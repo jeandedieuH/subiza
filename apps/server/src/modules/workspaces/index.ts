@@ -6,6 +6,7 @@ import {
   createWorkspaceTeam,
   getWorkspaceDetail,
   listUserWorkspaces,
+  listWorkspaceMembers,
   listWorkspaceTeams
 } from './service'
 
@@ -63,6 +64,27 @@ export function createWorkspacesModule({ dbClients, authPlugin }: CreateWorkspac
       },
       async ({ params, user, status }) => {
         const result = await listWorkspaceTeams({
+          dbClients,
+          workspaceId: params.workspaceId,
+          userId: user.id
+        })
+        if (!result.ok) return status(result.statusCode, { error: result.error })
+        return result.data
+      }
+    )
+    .get(
+      '/:workspaceId/members',
+      {
+        requireAuth: true,
+        params: WorkspaceModel.workspaceParams,
+        response: {
+          200: WorkspaceModel.membersResponse,
+          401: WorkspaceModel.errorResponse,
+          403: WorkspaceModel.errorResponse
+        }
+      },
+      async ({ params, user, status }) => {
+        const result = await listWorkspaceMembers({
           dbClients,
           workspaceId: params.workspaceId,
           userId: user.id

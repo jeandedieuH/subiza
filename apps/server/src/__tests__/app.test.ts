@@ -65,5 +65,33 @@ describe('@subiza/server modules & services', () => {
     // Verify SPA root responds cleanly when built assets exist
     const rootRes = await app.handle(new Request('http://localhost/'))
     expect([200, 404]).toContain(rootRes.status)
+
+    // M1 guards: unauthenticated inbox conversations & widget message sends reject cleanly
+    const convUnauthRes = await app.handle(
+      new Request(
+        'http://localhost/api/v1/workspaces/00000000-0000-7000-8000-000000000001/conversations'
+      )
+    )
+    expect(convUnauthRes.status).toBe(401)
+
+    const widgetBadInitRes = await app.handle(
+      new Request('http://localhost/api/v1/widget/init', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({})
+      })
+    )
+    expect(widgetBadInitRes.status).toBe(422)
+
+    const widgetUnauthMsgRes = await app.handle(
+      new Request('http://localhost/api/v1/widget/messages', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ bodyMarkdown: 'Hello' })
+      })
+    )
+    expect(widgetUnauthMsgRes.status).toBe(401)
+
+    await app.stop()
   })
 })

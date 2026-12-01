@@ -1,3 +1,5 @@
 export * from './auth'
+export * from './contacts'
+export * from './conversations'
 export * from './relations'
 export * from './tenancy'

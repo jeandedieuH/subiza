@@ -1,6 +1,12 @@
 import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres'
-import { Pool } from 'pg'
+import { Client, Pool } from 'pg'
 import * as schema from './schema'
+
+export type PgClient = Client
+
+export function createPgClient(connectionString: string): Client {
+  return new Client({ connectionString })
+}
 
 export type DbClient = NodePgDatabase<typeof schema>
 export type DbTransaction = Parameters<Parameters<DbClient['transaction']>[0]>[0]

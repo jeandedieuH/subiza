@@ -8,8 +8,16 @@ import type { AppEnv } from '@subiza/shared'
 import { Elysia, NotFound, ValidationError } from 'elysia'
 import { loadEnterprisePlugins } from './libs/ee-loader'
 import type { AppLogger } from './libs/logger'
+import { createInMemoryPubSub, createPostgresPubSub } from './libs/pubsub'
+import { RealtimeHub } from './libs/realtime-hub'
+import { createStorageDriver } from './libs/storage'
+import { createAttachmentsModule } from './modules/attachments'
+import { createContactsModule } from './modules/contacts'
+import { createConversationsModule } from './modules/conversations'
 import { createHealthModule } from './modules/health'
+import { createRealtimeModule } from './modules/realtime'
 import { createSetupModule } from './modules/setup'
+import { createWidgetModule } from './modules/widget'
 import { createWorkspacesModule } from './modules/workspaces'
 import { createAuthPlugin } from './plugins/auth'
 
@@ -27,19 +35,52 @@ export async function createApp({ env, dbClients, auth, logger }: CreateAppInput
     previousKeysRaw: env.SUBIZA_ENCRYPTION_KEYS_PREVIOUS
   }
 
-  // Pre-built Vite Agent Inbox SPA location when running in single-container production mode
+  const storageDriver = createStorageDriver(env)
+  const pubsub =
+    env.NODE_ENV === 'test'
+      ? createInMemoryPubSub()
+      : createPostgresPubSub({
+          connectionString: env.DATABASE_URL,
+          dbClients,
+          logger
+        })
+  await pubsub.start()
+  const realtimeHub = new RealtimeHub(pubsub)
+
+  // Pre-built Vite Agent Inbox SPA & Shadow DOM Widget locations in production mode
   const webDistDir = resolve(import.meta.dir, '../../web/dist')
   const indexHtmlPath = resolve(webDistDir, 'index.html')
   const hasWebDist = existsSync(indexHtmlPath)
+  const widgetDistDir = resolve(import.meta.dir, '../../widget/dist')
+  const hasWidgetDist = existsSync(widgetDistDir)
 
   const app = new Elysia({ name: 'subiza-app' })
     .use(
       cors({
-        origin: [env.APP_URL, env.WEB_URL],
+        origin: ({ headers }) => {
+          const origin = headers.get('origin')
+          if (!origin) return true
+          return origin === env.APP_URL || origin === env.WEB_URL
+        },
         credentials: true,
         allowedHeaders: ['Content-Type', 'Authorization', 'x-workspace-id']
       })
     )
+    // Customer websites embed the widget cross-origin using Bearer tokens rather than cookies
+    .onAfterHandle(({ request, set }) => {
+      const pathname = new URL(request.url).pathname
+      if (pathname.startsWith('/api/v1/widget/') || pathname.startsWith('/widget/')) {
+        set.headers['Access-Control-Allow-Origin'] = '*'
+        set.headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS'
+        set.headers['Access-Control-Allow-Headers'] = 'Content-Type, Authorization'
+      }
+    })
+    .options('/api/v1/widget/*', ({ set }) => {
+      set.headers['Access-Control-Allow-Origin'] = '*'
+      set.headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS'
+      set.headers['Access-Control-Allow-Headers'] = 'Content-Type, Authorization'
+      return ''
+    })
     .onError(ValidationError, ({ error, status }) =>
       status(422, {
         error: 'Validation failed',
@@ -52,7 +93,9 @@ export async function createApp({ env, dbClients, auth, logger }: CreateAppInput
         hasWebDist &&
         request.method === 'GET' &&
         !pathname.startsWith('/api/') &&
-        !pathname.startsWith('/health/')
+        !pathname.startsWith('/health/') &&
+        !pathname.startsWith('/widget/') &&
+        !pathname.startsWith('/ws/')
       ) {
         return Bun.file(indexHtmlPath)
       }
@@ -74,12 +117,26 @@ export async function createApp({ env, dbClients, auth, logger }: CreateAppInput
     .use(createHealthModule({ dbClients }))
     .use(createSetupModule({ dbClients, auth, keyConfig }))
     .use(createWorkspacesModule({ dbClients, authPlugin }))
+    .use(createContactsModule({ dbClients, authPlugin }))
+    .use(createConversationsModule({ dbClients, authPlugin, realtimeHub }))
+    .use(createAttachmentsModule({ dbClients, authPlugin, storageDriver, env }))
+    .use(createWidgetModule({ dbClients, env, keyConfig, realtimeHub }))
+    .use(createRealtimeModule({ dbClients, auth, env, realtimeHub }))
 
   await loadEnterprisePlugins({
     app,
     licenseKey: env.SUBIZA_LICENSE_KEY,
     logger
   })
+
+  if (hasWidgetDist) {
+    app.use(
+      staticPlugin({
+        assets: widgetDistDir,
+        prefix: '/widget'
+      })
+    )
+  }
 
   if (hasWebDist) {
     app.use(
@@ -88,6 +145,14 @@ export async function createApp({ env, dbClients, auth, logger }: CreateAppInput
         prefix: '/'
       })
     )
+  }
+
+  // Expose lifecycle cleanup on app stop
+  const originalStop = app.stop.bind(app)
+  app.stop = async (closeActiveConnections?: boolean) => {
+    realtimeHub.close()
+    await pubsub.close()
+    return originalStop(closeActiveConnections)
   }
 
   return app

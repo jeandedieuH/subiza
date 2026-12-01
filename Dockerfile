@@ -5,15 +5,19 @@ FROM base AS deps
 COPY package.json bun.lock* ./
 COPY apps/server/package.json ./apps/server/
 COPY apps/web/package.json ./apps/web/
+COPY apps/widget/package.json ./apps/widget/
 COPY packages/shared/package.json ./packages/shared/
 COPY packages/db/package.json ./packages/db/
 COPY packages/auth/package.json ./packages/auth/
+COPY packages/sdk-react/package.json ./packages/sdk-react/
 RUN bun install --frozen-lockfile
 
 FROM deps AS build
 COPY tsconfig.base.json ./
 COPY packages ./packages
 COPY apps ./apps
+RUN bun --filter @subiza/widget build
+RUN bun --filter @subiza/widget check:size
 RUN bun --filter @subiza/web build
 RUN bun build --target bun --minify-whitespace --minify-syntax --outfile /app/apps/server/dist/index.js /app/apps/server/src/index.ts
 
@@ -27,6 +31,7 @@ RUN addgroup -S subiza && adduser -S subiza -G subiza \
 
 COPY --from=build /app/apps/server/dist/index.js ./apps/server/dist/index.js
 COPY --from=build /app/apps/web/dist ./apps/web/dist
+COPY --from=build /app/apps/widget/dist ./apps/widget/dist
 COPY --from=build /app/packages/db/drizzle ./packages/db/drizzle
 
 USER subiza

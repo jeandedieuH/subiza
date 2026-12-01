@@ -42,3 +42,137 @@ export const TEAM_ROUTING_MODES = {
 export type TeamRoutingMode = (typeof TEAM_ROUTING_MODES)[keyof typeof TEAM_ROUTING_MODES]
 
 export const TEAM_ROUTING_MODE_VALUES = ['manual', 'round_robin', 'load_balanced'] as const
+
+export const CONVERSATION_CHANNELS = {
+  widget: 'widget',
+  email: 'email',
+  slack: 'slack',
+  discord: 'discord',
+  whatsapp: 'whatsapp',
+  mobile: 'mobile',
+  api: 'api'
+} as const
+
+export type ConversationChannel = (typeof CONVERSATION_CHANNELS)[keyof typeof CONVERSATION_CHANNELS]
+
+export const CONVERSATION_CHANNEL_VALUES = [
+  'widget',
+  'email',
+  'slack',
+  'discord',
+  'whatsapp',
+  'mobile',
+  'api'
+] as const
+
+export const CONVERSATION_STATUSES = {
+  open: 'open',
+  snoozed: 'snoozed',
+  pendingAi: 'pending_ai',
+  resolved: 'resolved'
+} as const
+
+export type ConversationStatus = (typeof CONVERSATION_STATUSES)[keyof typeof CONVERSATION_STATUSES]
+
+export const CONVERSATION_STATUS_VALUES = ['open', 'snoozed', 'pending_ai', 'resolved'] as const
+
+export const CONVERSATION_PRIORITIES = {
+  urgent: 'urgent',
+  high: 'high',
+  normal: 'normal',
+  low: 'low'
+} as const
+
+export type ConversationPriority =
+  (typeof CONVERSATION_PRIORITIES)[keyof typeof CONVERSATION_PRIORITIES]
+
+export const CONVERSATION_PRIORITY_VALUES = ['urgent', 'high', 'normal', 'low'] as const
+
+export const TIMELINE_ACTOR_TYPES = {
+  contact: 'contact',
+  agent: 'agent',
+  aiAgent: 'ai_agent',
+  system: 'system'
+} as const
+
+export type TimelineActorType = (typeof TIMELINE_ACTOR_TYPES)[keyof typeof TIMELINE_ACTOR_TYPES]
+
+export const TIMELINE_ACTOR_TYPE_VALUES = ['contact', 'agent', 'ai_agent', 'system'] as const
+
+export const TIMELINE_EVENT_TYPES = {
+  message: 'message',
+  internalNote: 'internal_note',
+  statusChange: 'status_change',
+  assignment: 'assignment',
+  aiTrace: 'ai_trace',
+  toolApprovalRequest: 'tool_approval_request',
+  toolApprovalResolution: 'tool_approval_resolution',
+  slaWarning: 'sla_warning',
+  slaBreach: 'sla_breach',
+  issueLink: 'issue_link'
+} as const
+
+export type TimelineEventType = (typeof TIMELINE_EVENT_TYPES)[keyof typeof TIMELINE_EVENT_TYPES]
+
+export const TIMELINE_EVENT_TYPE_VALUES = [
+  'message',
+  'internal_note',
+  'status_change',
+  'assignment',
+  'ai_trace',
+  'tool_approval_request',
+  'tool_approval_resolution',
+  'sla_warning',
+  'sla_breach',
+  'issue_link'
+] as const
+
+export const TIMELINE_VISIBILITIES = {
+  public: 'public',
+  internal: 'internal'
+} as const
+
+export type TimelineVisibility = (typeof TIMELINE_VISIBILITIES)[keyof typeof TIMELINE_VISIBILITIES]
+
+export const TIMELINE_VISIBILITY_VALUES = ['public', 'internal'] as const
+
+export const CONTACT_IDENTITY_PROVIDERS = {
+  externalId: 'external_id',
+  email: 'email',
+  whatsapp: 'whatsapp',
+  slack: 'slack',
+  discord: 'discord',
+  anonymousToken: 'anonymous_token'
+} as const
+
+export type ContactIdentityProvider =
+  (typeof CONTACT_IDENTITY_PROVIDERS)[keyof typeof CONTACT_IDENTITY_PROVIDERS]
+
+export const CONTACT_IDENTITY_PROVIDER_VALUES = [
+  'external_id',
+  'email',
+  'whatsapp',
+  'slack',
+  'discord',
+  'anonymous_token'
+] as const
+
+export const INBOX_VIEWS = {
+  myInbox: 'my_inbox',
+  unassigned: 'unassigned',
+  pendingAi: 'pending_ai',
+  snoozed: 'snoozed',
+  allOpen: 'all_open',
+  resolved: 'resolved'
+} as const
+
+export type InboxView = (typeof INBOX_VIEWS)[keyof typeof INBOX_VIEWS]
+
+export const INBOX_VIEW_VALUES = [
+  'my_inbox',
+  'unassigned',
+  'pending_ai',
+  'snoozed',
+  'all_open',
+  'resolved'
+] as const

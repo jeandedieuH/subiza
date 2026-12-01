@@ -3,6 +3,7 @@ import {
   flexibleIdSchema,
   teamSummarySchema,
   WORKSPACE_ROLE_VALUES,
+  workspaceMemberSummarySchema,
   workspaceSummarySchema
 } from '@subiza/shared'
 import { z } from 'zod'
@@ -28,6 +29,9 @@ export const WorkspaceModel = {
   teamsResponse: z.object({
     teams: z.array(teamSummarySchema)
   }),
+  membersResponse: z.object({
+    members: z.array(workspaceMemberSummarySchema)
+  }),
   createTeamBody: createTeamSchema,
   createTeamResponse: z.object({
     team: teamSummarySchema
@@ -40,5 +44,6 @@ export const WorkspaceModel = {
 export type WorkspaceListDto = z.infer<typeof WorkspaceModel.listResponse>
 export type WorkspaceDetailDto = z.infer<typeof WorkspaceModel.detailResponse>
 export type WorkspaceTeamsDto = z.infer<typeof WorkspaceModel.teamsResponse>
+export type WorkspaceMembersDto = z.infer<typeof WorkspaceModel.membersResponse>
 export type CreateTeamBody = z.infer<typeof WorkspaceModel.createTeamBody>
 export type CreateTeamDto = z.infer<typeof WorkspaceModel.createTeamResponse>

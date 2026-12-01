@@ -17,7 +17,8 @@ export const ID_PREFIXES = {
   webhook: 'wh',
   liveCard: 'card',
   apiKey: 'key',
-  team: 'tm'
+  team: 'tm',
+  attachment: 'att'
 } as const
 
 export type IdEntity = keyof typeof ID_PREFIXES

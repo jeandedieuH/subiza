@@ -10,17 +10,24 @@
   "scripts": {
     "dev:server": "bun --filter @subiza/server dev",
     "dev:web": "bun --filter @subiza/web dev",
-    "build": "bun --filter @subiza/web build && bun --filter @subiza/server build",
+    "build:widget": "bun --filter @subiza/widget build",
+    "check:widget-size": "bun --filter @subiza/widget check:size",
+    "build": "bun --filter @subiza/widget build && bun --filter @subiza/web build && bun --filter @subiza/server build",
     "typecheck": "bun --filter '*' typecheck",
     "lint": "biome check .",
     "format": "biome check --write .",
     "test": "bun test packages/shared packages/auth apps/server",
     "test:rls": "bun test packages/db/src/__tests__/rls.integration.test.ts",
+    "test:e2e": "bunx playwright test",
     "db:migrate": "bun --filter @subiza/db migrate"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",
+    "@playwright/test": "^1.52.0",
     "@types/bun": "^1.4.5",
     "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "cn": "^0.5.2"
   }
 }

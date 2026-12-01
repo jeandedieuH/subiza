@@ -26,6 +26,17 @@ export const envSchema = z.object({
   SUBIZA_ROLE: z.string().default('all'),
   PUBSUB_DRIVER: z.enum(['postgres', 'valkey']).default('postgres'),
   STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
+  STORAGE_LOCAL_DIR: z.string().min(1).default('./data/uploads'),
+  S3_ENDPOINT: z.string().url().optional(),
+  S3_BUCKET: z.string().min(1).optional(),
+  S3_REGION: z.string().min(1).default('auto'),
+  S3_ACCESS_KEY: z.string().min(1).optional(),
+  S3_SECRET_KEY: z.string().min(1).optional(),
+  UPLOAD_MAX_BYTES: z.coerce
+    .number()
+    .int()
+    .min(1024)
+    .default(10 * 1024 * 1024),
   SUBIZA_SSRF_ALLOWLIST: z.string().optional().default(''),
   SUBIZA_LICENSE_KEY: z.string().optional()
 })

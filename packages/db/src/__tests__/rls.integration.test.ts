@@ -2,11 +2,17 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { generateUuidV7 } from '@subiza/shared'
 import { eq } from 'drizzle-orm'
 import {
+  attachments,
+  contactIdentities,
+  contacts,
+  conversations,
   createDbClients,
   type DbClients,
   runMigrations,
   teams,
+  timelineEvents,
   withWorkspace,
+  workspaceSequences,
   workspaces
 } from '../index'
 
@@ -97,6 +103,121 @@ describe.skipIf(!hasDbEnv)('PostgreSQL Row-Level Security (subiza_app)', () => {
           workspaceId: wsB,
           slug: 'forged',
           name: 'Forged'
+        })
+      })
+    ).rejects.toThrow()
+  })
+
+  test('enforces RLS isolation across M1 contacts, conversations, timeline_events, attachments, and sequences', async () => {
+    const contactA = generateUuidV7()
+    const contactB = generateUuidV7()
+    const convA = generateUuidV7()
+    const convB = generateUuidV7()
+    const evtA = generateUuidV7()
+    const evtB = generateUuidV7()
+
+    await withWorkspace({ db: clients.appDb, workspaceId: wsA }, async (tx) => {
+      await tx.insert(contacts).values({ id: contactA, workspaceId: wsA, name: 'Alice A' })
+      await tx.insert(contactIdentities).values({
+        id: generateUuidV7(),
+        workspaceId: wsA,
+        contactId: contactA,
+        provider: 'anonymous_token',
+        identifier: `anon-${contactA}`
+      })
+      await tx.insert(workspaceSequences).values({ workspaceId: wsA, lastSeq: 1 })
+      await tx.insert(conversations).values({
+        id: convA,
+        workspaceId: wsA,
+        contactId: contactA,
+        subject: 'A Thread'
+      })
+      await tx.insert(timelineEvents).values({
+        id: evtA,
+        workspaceId: wsA,
+        conversationId: convA,
+        seqNum: 1,
+        actorType: 'contact',
+        actorId: contactA,
+        eventType: 'message',
+        bodyMarkdown: 'Secret from A'
+      })
+      await tx.insert(attachments).values({
+        id: generateUuidV7(),
+        workspaceId: wsA,
+        conversationId: convA,
+        timelineEventId: evtA,
+        storageKey: `${wsA}/file.png`,
+        filename: 'file.png',
+        mimeType: 'image/png',
+        sizeBytes: 128,
+        uploadedByType: 'contact',
+        uploadedById: contactA
+      })
+    })
+
+    await withWorkspace({ db: clients.appDb, workspaceId: wsB }, async (tx) => {
+      await tx.insert(contacts).values({ id: contactB, workspaceId: wsB, name: 'Bob B' })
+      await tx.insert(contactIdentities).values({
+        id: generateUuidV7(),
+        workspaceId: wsB,
+        contactId: contactB,
+        provider: 'anonymous_token',
+        identifier: `anon-${contactB}`
+      })
+      await tx.insert(workspaceSequences).values({ workspaceId: wsB, lastSeq: 1 })
+      await tx.insert(conversations).values({
+        id: convB,
+        workspaceId: wsB,
+        contactId: contactB,
+        subject: 'B Thread'
+      })
+      await tx.insert(timelineEvents).values({
+        id: evtB,
+        workspaceId: wsB,
+        conversationId: convB,
+        seqNum: 1,
+        actorType: 'contact',
+        actorId: contactB,
+        eventType: 'message',
+        bodyMarkdown: 'Secret from B'
+      })
+      await tx.insert(attachments).values({
+        id: generateUuidV7(),
+        workspaceId: wsB,
+        conversationId: convB,
+        timelineEventId: evtB,
+        storageKey: `${wsB}/file.png`,
+        filename: 'file.png',
+        mimeType: 'image/png',
+        sizeBytes: 256,
+        uploadedByType: 'contact',
+        uploadedById: contactB
+      })
+    })
+
+    const scopedA = await withWorkspace({ db: clients.appDb, workspaceId: wsA }, async (tx) => ({
+      contacts: await tx.select().from(contacts),
+      identities: await tx.select().from(contactIdentities),
+      sequences: await tx.select().from(workspaceSequences),
+      conversations: await tx.select().from(conversations),
+      events: await tx.select().from(timelineEvents),
+      attachments: await tx.select().from(attachments)
+    }))
+
+    expect(scopedA.contacts.map((c) => c.id)).toEqual([contactA])
+    expect(scopedA.identities.every((i) => i.workspaceId === wsA)).toBe(true)
+    expect(scopedA.sequences.map((s) => s.workspaceId)).toEqual([wsA])
+    expect(scopedA.conversations.map((c) => c.id)).toEqual([convA])
+    expect(scopedA.events.map((e) => e.id)).toEqual([evtA])
+    expect(scopedA.attachments.every((a) => a.workspaceId === wsA)).toBe(true)
+
+    await expect(
+      withWorkspace({ db: clients.appDb, workspaceId: wsA }, async (tx) => {
+        await tx.insert(conversations).values({
+          id: generateUuidV7(),
+          workspaceId: wsB,
+          contactId: contactB
         })
       })
     ).rejects.toThrow()

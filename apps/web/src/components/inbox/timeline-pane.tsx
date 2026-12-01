@@ -1,0 +1,360 @@
+import {
+  CONVERSATION_PRIORITY_VALUES,
+  type ConversationPriority,
+  type ConversationStatus,
+  type ConversationSummaryDto,
+  type TimelineEventDto,
+  type WorkspaceMemberSummaryDto
+} from '@subiza/shared'
+import {
+  CheckCircle2,
+  Clock,
+  Eye,
+  Inbox,
+  PanelRight,
+  Paperclip,
+  RotateCcw,
+  UserPlus
+} from 'lucide-react'
+import { useEffect, useRef } from 'react'
+import { TiptapComposer } from '@/components/composer/tiptap-composer'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { useInboxStore } from '@/stores/inbox-store'
+
+interface TimelinePaneProps {
+  workspaceId: string
+  conversation: ConversationSummaryDto | null
+  events: TimelineEventDto[]
+  members: WorkspaceMemberSummaryDto[]
+  currentUserId: string
+  isLoading: boolean
+  isSending: boolean
+  onSendMessage: (input: {
+    bodyMarkdown: string
+    visibility: 'public' | 'internal'
+    attachmentIds: string[]
+    resolveAfterSend?: boolean
+  }) => Promise<void>
+  onUpdateConversation: (input: {
+    status?: ConversationStatus
+    priority?: ConversationPriority
+    assigneeId?: string | null
+    snoozedUntil?: string | null
+  }) => void
+  onTypingChange: (isTyping: boolean) => void
+}
+
+function formatTimestamp(iso: string): string {
+  try {
+    return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+  } catch {
+    return ''
+  }
+}
+
+export function TimelinePane({
+  workspaceId,
+  conversation,
+  events,
+  members,
+  currentUserId,
+  isLoading,
+  isSending,
+  onSendMessage,
+  onUpdateConversation,
+  onTypingChange
+}: TimelinePaneProps) {
+  const {
+    isInspectorOpen,
+    isAssignMenuOpen,
+    isSnoozeMenuOpen,
+    presenceByConversation,
+    toggleInspector,
+    setAssignMenuOpen,
+    setSnoozeMenuOpen
+  } = useInboxStore()
+
+  const scrollRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    if (scrollRef.current && (conversation?.id || events.length > 0)) {
+      scrollRef.current.scrollTop = scrollRef.current.scrollHeight
+    }
+  }, [events.length, conversation?.id])
+
+  if (!conversation) {
+    return (
+      <main className="flex flex-1 flex-col items-center justify-center bg-bg-canvas p-6 text-center">
+        <Inbox className="mb-2 h-8 w-8 text-text-muted" />
+        <p className="text-sm font-medium text-text-secondary">Select a conversation</p>
+        <p className="mt-1 max-w-xs text-xs text-text-muted">
+          Use <kbd className="rounded border border-border-hairline px-1 font-mono">J</kbd> /{' '}
+          <kbd className="rounded border border-border-hairline px-1 font-mono">K</kbd> to navigate
+          threads or{' '}
+          <kbd className="rounded border border-border-hairline px-1 font-mono">Cmd+K</kbd> for
+          quick actions.
+        </p>
+      </main>
+    )
+  }
+
+  const presence = presenceByConversation[conversation.id]
+  const otherViewers = (presence?.viewers ?? []).filter((v) => v.userId !== currentUserId)
+  const typers = (presence?.typers ?? []).filter((t) => t.userId !== currentUserId)
+
+  function snoozeForHours(hours: number) {
+    const until = new Date(Date.now() + hours * 60 * 60 * 1000).toISOString()
+    onUpdateConversation({ status: 'snoozed', snoozedUntil: until })
+    setSnoozeMenuOpen(false)
+  }
+
+  return (
+    <main className="flex min-w-0 flex-1 flex-col bg-bg-canvas">
+      {/* Precision Conversation Toolbar */}
+      <header className="flex h-12 shrink-0 items-center justify-between gap-3 border-b border-border-hairline bg-bg-surface px-4">
+        <div className="min-w-0 flex items-center gap-2">
+          <h2 className="truncate text-xs font-semibold">
+            {conversation.subject ?? conversation.contactName ?? 'Conversation'}
+          </h2>
+          <Badge tone={conversation.status === 'resolved' ? 'success' : 'neutral'}>
+            {conversation.status}
+          </Badge>
+          {otherViewers.length > 0 ? (
+            <span
+              className="inline-flex items-center gap-1 rounded-full border border-border-hairline bg-bg-elevated px-2 py-0.5 text-[10px] text-text-secondary"
+              title={otherViewers.map((v) => v.name).join(', ')}
+            >
+              <Eye className="h-3 w-3 text-accent-primary" />
+              {otherViewers.map((v) => v.name.split(' ')[0]).join(', ')} viewing
+            </span>
+          ) : null}
+        </div>
+
+        <div className="flex shrink-0 items-center gap-1.5">
+          {/* Priority Selector */}
+          <select
+            aria-label="Conversation priority"
+            value={conversation.priority}
+            onChange={(e) =>
+              onUpdateConversation({ priority: e.target.value as ConversationPriority })
+            }
+            className="h-7 rounded-md border border-border-hairline bg-bg-elevated px-2 text-[11px] font-medium text-text-primary focus:outline-none"
+          >
+            {CONVERSATION_PRIORITY_VALUES.map((p) => (
+              <option key={p} value={p}>
+                {p}
+              </option>
+            ))}
+          </select>
+
+          {/* Assignee Menu */}
+          <div className="relative">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setAssignMenuOpen(!isAssignMenuOpen)}
+              className="h-7 gap-1 px-2 text-[11px]"
+              title="Assign (A)"
+            >
+              <UserPlus className="h-3 w-3" />
+              {conversation.assigneeName ?? 'Assign'}
+            </Button>
+            {isAssignMenuOpen ? (
+              <div className="absolute right-0 top-8 z-30 w-48 rounded-md border border-border-hairline bg-bg-surface p-1 shadow-lg">
+                <button
+                  type="button"
+                  onClick={() => {
+                    onUpdateConversation({ assigneeId: null })
+                    setAssignMenuOpen(false)
+                  }}
+                  className="flex w-full items-center justify-between rounded px-2 py-1.5 text-left text-xs text-text-secondary hover:bg-bg-elevated"
+                >
+                  Unassigned
+                </button>
+                {members.map((m) => (
+                  <button
+                    key={m.userId}
+                    type="button"
+                    onClick={() => {
+                      onUpdateConversation({ assigneeId: m.userId })
+                      setAssignMenuOpen(false)
+                    }}
+                    className="flex w-full items-center justify-between rounded px-2 py-1.5 text-left text-xs hover:bg-bg-elevated"
+                  >
+                    <span className="truncate">{m.name}</span>
+                    {conversation.assigneeId === m.userId ? (
+                      <span className="text-[10px] text-accent-primary">Assigned</span>
+                    ) : null}
+                  </button>
+                ))}
+              </div>
+            ) : null}
+          </div>
+
+          {/* Snooze Menu */}
+          <div className="relative">
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setSnoozeMenuOpen(!isSnoozeMenuOpen)}
+              className="h-7 gap-1 px-2 text-[11px]"
+              title="Snooze (H)"
+            >
+              <Clock className="h-3 w-3" />
+              Snooze
+            </Button>
+            {isSnoozeMenuOpen ? (
+              <div className="absolute right-0 top-8 z-30 w-40 rounded-md border border-border-hairline bg-bg-surface p-1 shadow-lg">
+                <button
+                  type="button"
+                  onClick={() => snoozeForHours(1)}
+                  className="w-full rounded px-2 py-1.5 text-left text-xs hover:bg-bg-elevated"
+                >
+                  In 1 hour
+                </button>
+                <button
+                  type="button"
+                  onClick={() => snoozeForHours(4)}
+                  className="w-full rounded px-2 py-1.5 text-left text-xs hover:bg-bg-elevated"
+                >
+                  In 4 hours
+                </button>
+                <button
+                  type="button"
+                  onClick={() => snoozeForHours(24)}
+                  className="w-full rounded px-2 py-1.5 text-left text-xs hover:bg-bg-elevated"
+                >
+                  Tomorrow
+                </button>
+              </div>
+            ) : null}
+          </div>
+
+          {/* Resolve / Reopen */}
+          {conversation.status === 'resolved' ? (
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => onUpdateConversation({ status: 'open', snoozedUntil: null })}
+              className="h-7 gap-1 px-2 text-[11px]"
+            >
+              <RotateCcw className="h-3 w-3" />
+              Reopen
+            </Button>
+          ) : (
+            <Button
+              size="sm"
+              onClick={() => onUpdateConversation({ status: 'resolved', snoozedUntil: null })}
+              className="h-7 gap-1 px-2 text-[11px]"
+              title="Resolve (E)"
+            >
+              <CheckCircle2 className="h-3 w-3" />
+              Resolve
+            </Button>
+          )}
+
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={toggleInspector}
+            aria-label="Toggle customer context inspector"
+            title="Toggle Inspector (Cmd/Ctrl+.)"
+            className={`h-7 w-7 p-0 ${isInspectorOpen ? 'bg-bg-elevated' : ''}`}
+          >
+            <PanelRight className="h-3.5 w-3.5" />
+          </Button>
+        </div>
+      </header>
+
+      {/* Chronological Timeline */}
+      <div ref={scrollRef} className="flex-1 space-y-3 overflow-y-auto p-4" aria-live="polite">
+        {isLoading ? (
+          <p className="text-center text-xs text-text-muted">Loading timeline...</p>
+        ) : events.length === 0 ? (
+          <p className="text-center text-xs text-text-muted">No timeline events yet.</p>
+        ) : (
+          events.map((evt) => {
+            if (evt.eventType === 'status_change' || evt.eventType === 'assignment') {
+              return (
+                <div
+                  key={evt.id}
+                  className="flex items-center justify-center gap-2 py-1 text-[11px] text-text-muted"
+                >
+                  <span className="h-px flex-1 bg-border-hairline" />
+                  <span>
+                    {evt.actorName ?? 'System'}: {evt.bodyMarkdown} ·{' '}
+                    <span className="font-mono">{formatTimestamp(evt.createdAt)}</span>
+                  </span>
+                  <span className="h-px flex-1 bg-border-hairline" />
+                </div>
+              )
+            }
+
+            const isContact = evt.actorType === 'contact'
+            const isInternal = evt.visibility === 'internal'
+
+            return (
+              <div
+                key={evt.id}
+                className={`flex flex-col ${isContact ? 'items-start' : 'items-end'}`}
+              >
+                <div
+                  className={`max-w-[78%] rounded-lg border px-3.5 py-2.5 text-xs leading-relaxed ${
+                    isInternal
+                      ? 'border-amber-500/40 bg-amber-500/10 text-text-primary'
+                      : isContact
+                        ? 'border-border-hairline bg-bg-surface text-text-primary'
+                        : 'border-accent-primary/30 bg-accent-primary/10 text-text-primary'
+                  }`}
+                >
+                  <div className="mb-1 flex items-center gap-2 text-[10px] text-text-muted">
+                    <span className="font-semibold text-text-secondary">
+                      {evt.actorName ?? (isContact ? 'Visitor' : 'Agent')}
+                    </span>
+                    {isInternal ? <Badge tone="neutral">Internal Note</Badge> : null}
+                    <span className="font-mono tabular-nums">{formatTimestamp(evt.createdAt)}</span>
+                  </div>
+
+                  <p className="whitespace-pre-wrap break-words">{evt.bodyMarkdown}</p>
+
+                  {evt.attachments.length > 0 ? (
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {evt.attachments.map((att) => (
+                        <a
+                          key={att.id}
+                          href={`/api/v1/workspaces/${encodeURIComponent(workspaceId)}/attachments/${encodeURIComponent(att.id)}`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1 rounded border border-border-hairline bg-bg-canvas px-2 py-1 text-[11px] text-text-secondary hover:text-text-primary"
+                        >
+                          <Paperclip className="h-3 w-3" />
+                          {att.filename}
+                        </a>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+            )
+          })
+        )}
+
+        {typers.length > 0 ? (
+          <p className="text-[11px] italic text-text-muted">
+            {typers.map((t) => t.name).join(', ')} typing...
+          </p>
+        ) : null}
+      </div>
+
+      {/* Tiptap Rich Composer */}
+      <TiptapComposer
+        workspaceId={workspaceId}
+        conversationId={conversation.id}
+        isSending={isSending}
+        onSend={onSendMessage}
+        onTypingChange={onTypingChange}
+      />
+    </main>
+  )
+}

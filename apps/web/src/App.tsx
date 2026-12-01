@@ -56,6 +56,7 @@ function SubizaRoot() {
 
   return (
     <AppShell
+      userId={sessionQuery.data.user.id}
       userEmail={sessionQuery.data.user.email}
       userName={sessionQuery.data.user.name}
       onSignedOut={refreshView}

@@ -1,0 +1,598 @@
+import {
+  decryptSecret,
+  type KeyRingConfig,
+  signWidgetToken,
+  verifyWidgetUserHash
+} from '@subiza/auth'
+import {
+  and,
+  asc,
+  contactIdentities,
+  contacts,
+  conversations,
+  type DbClients,
+  type DbTransaction,
+  desc,
+  eq,
+  isNull,
+  timelineEvents,
+  withWorkspace,
+  workspaceSequences,
+  workspaces
+} from '@subiza/db'
+import {
+  type AppEnv,
+  type ConversationChannel,
+  type ConversationPriority,
+  type ConversationStatus,
+  generateUuidV7,
+  isValidUuid,
+  safeParsePublicId,
+  type TimelineActorType,
+  type TimelineEventType,
+  toPublicId,
+  type WidgetInitResponse,
+  type WidgetMessageDto,
+  type WidgetSendMessageResponse
+} from '@subiza/shared'
+import type { RealtimeHub } from '../../libs/realtime-hub'
+import { mergeContactsTransactional } from '../contacts/service'
+import { allocateWorkspaceSeq } from '../conversations/sequence'
+import {
+  loadConversationSummary,
+  mapTimelineEventRow,
+  resolveAndLinkAttachments
+} from '../conversations/service'
+import type { WidgetInitBody, WidgetSendMessageBody } from './model'
+
+function toWidgetMessage(row: typeof timelineEvents.$inferSelect): WidgetMessageDto {
+  return {
+    id: toPublicId('event', row.id),
+    conversationId: toPublicId('conversation', row.conversationId),
+    seqNum: Number(row.seqNum),
+    actorType: row.actorType as TimelineActorType,
+    actorName: row.actorName,
+    eventType: row.eventType as TimelineEventType,
+    bodyMarkdown: row.bodyMarkdown,
+    attachments: row.attachmentsJson ?? [],
+    createdAt: row.createdAt.toISOString()
+  }
+}
+
+async function resolveWorkspaceUuid({
+  dbClients,
+  identifier
+}: {
+  dbClients: DbClients
+  identifier: string
+}): Promise<string | null> {
+  const trimmed = identifier.trim()
+  if (isValidUuid(trimmed)) return trimmed.toLowerCase()
+
+  const parsedPublic = safeParsePublicId('workspace', trimmed)
+  if (parsedPublic) return parsedPublic
+
+  // Slug resolution needs a minimal lookup before binding app.workspace_id for RLS queries
+  const [row] = await dbClients.adminDb
+    .select({ id: workspaces.id })
+    .from(workspaces)
+    .where(eq(workspaces.slug, trimmed.toLowerCase()))
+    .limit(1)
+
+  return row?.id ?? null
+}
+
+async function findIdentityContactId({
+  tx,
+  workspaceId,
+  provider,
+  identifier
+}: {
+  tx: DbTransaction
+  workspaceId: string
+  provider: 'external_id' | 'anonymous_token'
+  identifier: string
+}): Promise<string | null> {
+  const [row] = await tx
+    .select({ contactId: contactIdentities.contactId })
+    .from(contactIdentities)
+    .where(
+      and(
+        eq(contactIdentities.workspaceId, workspaceId),
+        eq(contactIdentities.provider, provider),
+        eq(contactIdentities.identifier, identifier)
+      )
+    )
+    .limit(1)
+  return row?.contactId ?? null
+}
+
+export type WidgetInitResult =
+  | { ok: true; data: WidgetInitResponse }
+  | { ok: false; statusCode: 401 | 404 | 422; error: string }
+
+export async function initWidgetSession({
+  dbClients,
+  env,
+  keyConfig,
+  input
+}: {
+  dbClients: DbClients
+  env: AppEnv
+  keyConfig: KeyRingConfig
+  input: WidgetInitBody
+}): Promise<WidgetInitResult> {
+  const workspaceUuid = await resolveWorkspaceUuid({
+    dbClients,
+    identifier: input.workspaceId
+  })
+  if (!workspaceUuid) {
+    return { ok: false, statusCode: 404, error: 'Workspace not found' }
+  }
+
+  return withWorkspace({ db: dbClients.appDb, workspaceId: workspaceUuid }, async (tx) => {
+    const [workspace] = await tx
+      .select({
+        id: workspaces.id,
+        name: workspaces.name,
+        settingsJson: workspaces.settingsJson,
+        hmacSecretEncrypted: workspaces.hmacSecretEncrypted
+      })
+      .from(workspaces)
+      .where(eq(workspaces.id, workspaceUuid))
+      .limit(1)
+
+    if (!workspace) {
+      return { ok: false, statusCode: 404, error: 'Workspace not found' } as const
+    }
+
+    let anonymousToken = input.anonymousToken?.trim() || generateUuidV7()
+    let contactId: string
+    let merged = false
+    const now = new Date()
+
+    if (input.userId) {
+      if (!input.userHash) {
+        return {
+          ok: false,
+          statusCode: 401,
+          error: 'userHash is required when authenticating widget userId'
+        } as const
+      }
+
+      const hmacSecret = decryptSecret({
+        ciphertext: workspace.hmacSecretEncrypted,
+        workspaceId: workspaceUuid,
+        keyConfig
+      })
+
+      const isValidHash = verifyWidgetUserHash({
+        hmacSecret,
+        externalUserId: input.userId,
+        userHash: input.userHash
+      })
+      if (!isValidHash) {
+        return { ok: false, statusCode: 401, error: 'Invalid userHash signature' } as const
+      }
+
+      const existingAuthContactId = await findIdentityContactId({
+        tx,
+        workspaceId: workspaceUuid,
+        provider: 'external_id',
+        identifier: input.userId
+      })
+      const existingAnonContactId = input.anonymousToken
+        ? await findIdentityContactId({
+            tx,
+            workspaceId: workspaceUuid,
+            provider: 'anonymous_token',
+            identifier: anonymousToken
+          })
+        : null
+
+      if (
+        existingAuthContactId &&
+        existingAnonContactId &&
+        existingAuthContactId !== existingAnonContactId
+      ) {
+        await mergeContactsTransactional({
+          tx,
+          workspaceId: workspaceUuid,
+          sourceContactId: existingAnonContactId,
+          targetContactId: existingAuthContactId,
+          updatedFields: {
+            name: input.name,
+            primaryEmail: input.email,
+            locale: input.locale,
+            attributes: input.attributes
+          }
+        })
+        contactId = existingAuthContactId
+        merged = true
+      } else if (existingAuthContactId) {
+        contactId = existingAuthContactId
+        const [existingContact] = await tx
+          .select()
+          .from(contacts)
+          .where(and(eq(contacts.workspaceId, workspaceUuid), eq(contacts.id, contactId)))
+          .limit(1)
+
+        await tx
+          .update(contacts)
+          .set({
+            name: input.name ?? existingContact?.name ?? null,
+            primaryEmail: input.email ?? existingContact?.primaryEmail ?? null,
+            locale: input.locale ?? existingContact?.locale ?? 'en',
+            attributesJson: {
+              ...(existingContact?.attributesJson ?? {}),
+              ...(input.attributes ?? {})
+            },
+            lastSeenAt: now,
+            updatedAt: now
+          })
+          .where(and(eq(contacts.workspaceId, workspaceUuid), eq(contacts.id, contactId)))
+      } else if (existingAnonContactId) {
+        // Upgrade the anonymous contact in place to an authenticated external_id contact
+        contactId = existingAnonContactId
+        const [existingContact] = await tx
+          .select()
+          .from(contacts)
+          .where(and(eq(contacts.workspaceId, workspaceUuid), eq(contacts.id, contactId)))
+          .limit(1)
+
+        await tx
+          .update(contacts)
+          .set({
+            name: input.name ?? existingContact?.name ?? null,
+            primaryEmail: input.email ?? existingContact?.primaryEmail ?? null,
+            locale: input.locale ?? existingContact?.locale ?? 'en',
+            attributesJson: {
+              ...(existingContact?.attributesJson ?? {}),
+              ...(input.attributes ?? {})
+            },
+            lastSeenAt: now,
+            updatedAt: now
+          })
+          .where(and(eq(contacts.workspaceId, workspaceUuid), eq(contacts.id, contactId)))
+
+        await tx.insert(contactIdentities).values({
+          id: generateUuidV7(),
+          workspaceId: workspaceUuid,
+          contactId,
+          provider: 'external_id',
+          identifier: input.userId,
+          verifiedAt: now
+        })
+      } else {
+        contactId = generateUuidV7()
+        await tx.insert(contacts).values({
+          id: contactId,
+          workspaceId: workspaceUuid,
+          name: input.name ?? null,
+          primaryEmail: input.email ?? null,
+          locale: input.locale ?? workspace.settingsJson.defaultLocale ?? 'en',
+          attributesJson: input.attributes ?? {},
+          firstSeenAt: now,
+          lastSeenAt: now
+        })
+        await tx.insert(contactIdentities).values([
+          {
+            id: generateUuidV7(),
+            workspaceId: workspaceUuid,
+            contactId,
+            provider: 'external_id',
+            identifier: input.userId,
+            verifiedAt: now
+          },
+          {
+            id: generateUuidV7(),
+            workspaceId: workspaceUuid,
+            contactId,
+            provider: 'anonymous_token',
+            identifier: anonymousToken
+          }
+        ])
+      }
+    } else {
+      const existingAnonId = input.anonymousToken
+        ? await findIdentityContactId({
+            tx,
+            workspaceId: workspaceUuid,
+            provider: 'anonymous_token',
+            identifier: anonymousToken
+          })
+        : null
+
+      let validAnonContactId: string | null = null
+      if (existingAnonId) {
+        const [anonRow] = await tx
+          .select({ id: contacts.id, mergedIntoContactId: contacts.mergedIntoContactId })
+          .from(contacts)
+          .where(and(eq(contacts.workspaceId, workspaceUuid), eq(contacts.id, existingAnonId)))
+          .limit(1)
+
+        // Never grant an unauthenticated anonymous token access to an already-merged authenticated contact
+        if (anonRow && !anonRow.mergedIntoContactId) {
+          validAnonContactId = anonRow.id
+        } else {
+          anonymousToken = generateUuidV7()
+        }
+      }
+
+      if (validAnonContactId) {
+        contactId = validAnonContactId
+        await tx
+          .update(contacts)
+          .set({
+            ...(input.name ? { name: input.name } : {}),
+            ...(input.email ? { primaryEmail: input.email } : {}),
+            lastSeenAt: now,
+            updatedAt: now
+          })
+          .where(and(eq(contacts.workspaceId, workspaceUuid), eq(contacts.id, contactId)))
+      } else {
+        contactId = generateUuidV7()
+        await tx.insert(contacts).values({
+          id: contactId,
+          workspaceId: workspaceUuid,
+          name: input.name ?? null,
+          primaryEmail: input.email ?? null,
+          locale: input.locale ?? workspace.settingsJson.defaultLocale ?? 'en',
+          attributesJson: input.attributes ?? {},
+          firstSeenAt: now,
+          lastSeenAt: now
+        })
+        await tx.insert(contactIdentities).values({
+          id: generateUuidV7(),
+          workspaceId: workspaceUuid,
+          contactId,
+          provider: 'anonymous_token',
+          identifier: anonymousToken
+        })
+      }
+    }
+
+    // Load the most recent conversation for this contact so returning/merged visitors see history
+    const [latestConv] = await tx
+      .select({ id: conversations.id })
+      .from(conversations)
+      .where(
+        and(eq(conversations.workspaceId, workspaceUuid), eq(conversations.contactId, contactId))
+      )
+      .orderBy(desc(conversations.updatedAt))
+      .limit(1)
+
+    const messageRows = latestConv
+      ? await tx
+          .select()
+          .from(timelineEvents)
+          .where(
+            and(
+              eq(timelineEvents.workspaceId, workspaceUuid),
+              eq(timelineEvents.conversationId, latestConv.id),
+              eq(timelineEvents.visibility, 'public')
+            )
+          )
+          .orderBy(asc(timelineEvents.seqNum))
+      : []
+
+    const [seqRow] = await tx
+      .select({ lastSeq: workspaceSequences.lastSeq })
+      .from(workspaceSequences)
+      .where(eq(workspaceSequences.workspaceId, workspaceUuid))
+      .limit(1)
+
+    const sessionToken = signWidgetToken({
+      secret: env.BETTER_AUTH_SECRET,
+      payload: {
+        workspaceId: workspaceUuid,
+        contactId,
+        anonymousToken
+      }
+    })
+
+    return {
+      ok: true,
+      data: {
+        sessionToken,
+        anonymousToken,
+        contactId: toPublicId('contact', contactId),
+        merged,
+        conversationId: latestConv ? toPublicId('conversation', latestConv.id) : null,
+        lastSeq: Number(seqRow?.lastSeq ?? 0),
+        branding: {
+          workspaceName: workspace.name,
+          brandColor: workspace.settingsJson.brandColor ?? '#4f46e5',
+          defaultLocale: workspace.settingsJson.defaultLocale ?? 'en'
+        },
+        messages: messageRows.map(toWidgetMessage)
+      }
+    } as const
+  })
+}
+
+export type WidgetSendMessageResult =
+  | { ok: true; data: WidgetSendMessageResponse }
+  | { ok: false; statusCode: 404 | 422; error: string }
+
+export async function sendWidgetMessage({
+  dbClients,
+  realtimeHub,
+  workspaceId,
+  contactId,
+  input
+}: {
+  dbClients: DbClients
+  realtimeHub: RealtimeHub
+  workspaceId: string
+  contactId: string
+  input: WidgetSendMessageBody
+}): Promise<WidgetSendMessageResult> {
+  const requestedConvUuid = input.conversationId
+    ? (safeParsePublicId('conversation', input.conversationId) ??
+      (isValidUuid(input.conversationId) ? input.conversationId.toLowerCase() : null))
+    : null
+
+  const txResult = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+    const [contact] = await tx
+      .select({ id: contacts.id, name: contacts.name, primaryEmail: contacts.primaryEmail })
+      .from(contacts)
+      .where(
+        and(
+          eq(contacts.workspaceId, workspaceId),
+          eq(contacts.id, contactId),
+          isNull(contacts.mergedIntoContactId)
+        )
+      )
+      .limit(1)
+
+    if (!contact) return null
+
+    const now = new Date()
+    let conversationId = requestedConvUuid
+
+    if (conversationId) {
+      const [existingConv] = await tx
+        .select({ id: conversations.id, status: conversations.status })
+        .from(conversations)
+        .where(
+          and(
+            eq(conversations.workspaceId, workspaceId),
+            eq(conversations.id, conversationId),
+            eq(conversations.contactId, contactId)
+          )
+        )
+        .limit(1)
+      if (!existingConv) {
+        conversationId = null
+      }
+    }
+
+    if (!conversationId) {
+      conversationId = generateUuidV7()
+      await tx.insert(conversations).values({
+        id: conversationId,
+        workspaceId,
+        contactId,
+        channel: 'widget' satisfies ConversationChannel,
+        status: 'open' satisfies ConversationStatus,
+        priority: 'normal' satisfies ConversationPriority,
+        subject: input.subject ?? input.bodyMarkdown.slice(0, 80),
+        lastEventAt: now,
+        lastEventPreview: input.bodyMarkdown.replace(/\s+/g, ' ').trim().slice(0, 140),
+        createdAt: now,
+        updatedAt: now
+      })
+    }
+
+    const eventId = generateUuidV7()
+    const seqNum = await allocateWorkspaceSeq({ tx, workspaceId })
+    const linkedAttachments = await resolveAndLinkAttachments({
+      tx,
+      workspaceId,
+      conversationId,
+      timelineEventId: eventId,
+      attachmentIds: input.attachmentIds,
+      urlPrefix: '/api/v1/widget/attachments'
+    })
+
+    const contactDisplayName = contact.name ?? contact.primaryEmail ?? 'Visitor'
+    const [inserted] = await tx
+      .insert(timelineEvents)
+      .values({
+        id: eventId,
+        workspaceId,
+        conversationId,
+        seqNum,
+        actorType: 'contact',
+        actorId: contactId,
+        actorName: contactDisplayName,
+        eventType: 'message',
+        visibility: 'public',
+        bodyMarkdown: input.bodyMarkdown,
+        attachmentsJson: linkedAttachments,
+        channelMetaJson: {
+          contactId: toPublicId('contact', contactId)
+        },
+        createdAt: now
+      })
+      .returning()
+
+    await tx
+      .update(conversations)
+      .set({
+        status: 'open',
+        resolvedAt: null,
+        lastEventId: eventId,
+        lastEventAt: now,
+        lastEventPreview: input.bodyMarkdown.replace(/\s+/g, ' ').trim().slice(0, 140),
+        updatedAt: now
+      })
+      .where(and(eq(conversations.workspaceId, workspaceId), eq(conversations.id, conversationId)))
+
+    await tx
+      .update(contacts)
+      .set({ lastSeenAt: now, updatedAt: now })
+      .where(and(eq(contacts.workspaceId, workspaceId), eq(contacts.id, contactId)))
+
+    const summary = await loadConversationSummary({ tx, workspaceId, conversationId })
+    return inserted && summary ? { conversationId, inserted, summary } : null
+  })
+
+  if (!txResult) return { ok: false, statusCode: 404, error: 'Contact not found' }
+
+  const eventDto = mapTimelineEventRow(txResult.inserted)
+  await realtimeHub.publishTimelineEvent({ workspaceId, event: eventDto })
+  await realtimeHub.publishConversationUpdated({ workspaceId, conversation: txResult.summary })
+
+  return {
+    ok: true,
+    data: {
+      conversationId: toPublicId('conversation', txResult.conversationId),
+      message: toWidgetMessage(txResult.inserted)
+    }
+  }
+}
+
+export async function listWidgetConversationMessages({
+  dbClients,
+  workspaceId,
+  contactId,
+  conversationId
+}: {
+  dbClients: DbClients
+  workspaceId: string
+  contactId: string
+  conversationId: string
+}): Promise<{ messages: WidgetMessageDto[] } | null> {
+  return withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+    const [conv] = await tx
+      .select({ id: conversations.id })
+      .from(conversations)
+      .where(
+        and(
+          eq(conversations.workspaceId, workspaceId),
+          eq(conversations.id, conversationId),
+          eq(conversations.contactId, contactId)
+        )
+      )
+      .limit(1)
+    if (!conv) return null
+
+    const rows = await tx
+      .select()
+      .from(timelineEvents)
+      .where(
+        and(
+          eq(timelineEvents.workspaceId, workspaceId),
+          eq(timelineEvents.conversationId, conversationId),
+          eq(timelineEvents.visibility, 'public')
+        )
+      )
+      .orderBy(asc(timelineEvents.seqNum))
+
+    return {
+      messages: rows.map(toWidgetMessage)
+    }
+  })
+}

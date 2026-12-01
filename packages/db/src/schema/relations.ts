@@ -1,5 +1,7 @@
 import { relations } from 'drizzle-orm'
 import { accounts, sessions, twoFactors, users } from './auth'
+import { contactIdentities, contacts } from './contacts'
+import { attachments, conversations, timelineEvents, workspaceSequences } from './conversations'
 import { auditLogs, teamMembers, teams, workspaceMembers, workspaces } from './tenancy'
 
 export const usersRelations = relations(users, ({ many }) => ({
@@ -79,5 +81,79 @@ export const auditLogsRelations = relations(auditLogs, ({ one }) => ({
   actor: one(users, {
     fields: [auditLogs.actorUserId],
     references: [users.id]
+  })
+}))
+
+export const contactsRelations = relations(contacts, ({ one, many }) => ({
+  workspace: one(workspaces, {
+    fields: [contacts.workspaceId],
+    references: [workspaces.id]
+  }),
+  identities: many(contactIdentities),
+  conversations: many(conversations)
+}))
+
+export const contactIdentitiesRelations = relations(contactIdentities, ({ one }) => ({
+  workspace: one(workspaces, {
+    fields: [contactIdentities.workspaceId],
+    references: [workspaces.id]
+  }),
+  contact: one(contacts, {
+    fields: [contactIdentities.contactId],
+    references: [contacts.id]
+  })
+}))
+
+export const workspaceSequencesRelations = relations(workspaceSequences, ({ one }) => ({
+  workspace: one(workspaces, {
+    fields: [workspaceSequences.workspaceId],
+    references: [workspaces.id]
+  })
+}))
+
+export const conversationsRelations = relations(conversations, ({ one, many }) => ({
+  workspace: one(workspaces, {
+    fields: [conversations.workspaceId],
+    references: [workspaces.id]
+  }),
+  contact: one(contacts, {
+    fields: [conversations.contactId],
+    references: [contacts.id]
+  }),
+  assignee: one(users, {
+    fields: [conversations.assigneeId],
+    references: [users.id]
+  }),
+  team: one(teams, {
+    fields: [conversations.teamId],
+    references: [teams.id]
+  }),
+  events: many(timelineEvents),
+  attachments: many(attachments)
+}))
+
+export const timelineEventsRelations = relations(timelineEvents, ({ one }) => ({
+  workspace: one(workspaces, {
+    fields: [timelineEvents.workspaceId],
+    references: [workspaces.id]
+  }),
+  conversation: one(conversations, {
+    fields: [timelineEvents.conversationId],
+    references: [conversations.id]
+  })
+}))
+
+export const attachmentsRelations = relations(attachments, ({ one }) => ({
+  workspace: one(workspaces, {
+    fields: [attachments.workspaceId],
+    references: [workspaces.id]
+  }),
+  conversation: one(conversations, {
+    fields: [attachments.conversationId],
+    references: [conversations.id]
+  }),
+  timelineEvent: one(timelineEvents, {
+    fields: [attachments.timelineEventId],
+    references: [timelineEvents.id]
   })
 }))

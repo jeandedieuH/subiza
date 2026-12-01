@@ -1,0 +1,263 @@
+import type { AttachmentDto } from '@subiza/shared'
+import Placeholder from '@tiptap/extension-placeholder'
+import { EditorContent, useEditor } from '@tiptap/react'
+import StarterKit from '@tiptap/starter-kit'
+import { Paperclip, Send, StickyNote, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Button } from '@/components/ui/button'
+import { uploadAttachment } from '@/lib/api'
+import { type ComposerMode, useInboxStore } from '@/stores/inbox-store'
+
+interface TiptapComposerProps {
+  workspaceId: string
+  conversationId: string
+  isSending: boolean
+  onSend: (input: {
+    bodyMarkdown: string
+    visibility: 'public' | 'internal'
+    attachmentIds: string[]
+    resolveAfterSend?: boolean
+  }) => Promise<void>
+  onTypingChange: (isTyping: boolean) => void
+}
+
+function htmlToPlainText(html: string): string {
+  const doc = new DOMParser().parseFromString(html, 'text/html')
+  return (doc.body.textContent ?? '').trim()
+}
+
+export function TiptapComposer({
+  workspaceId,
+  conversationId,
+  isSending,
+  onSend,
+  onTypingChange
+}: TiptapComposerProps) {
+  const {
+    composerMode,
+    composerFocusTick,
+    draftsByConversation,
+    setComposerMode,
+    setDraft,
+    clearDraft
+  } = useInboxStore()
+
+  const [pendingAttachments, setPendingAttachments] = useState<AttachmentDto[]>([])
+  const [uploadError, setUploadError] = useState<string | null>(null)
+  const [isUploading, setIsUploading] = useState(false)
+  const fileInputRef = useRef<HTMLInputElement | null>(null)
+  const typingTimeoutRef = useRef<number | null>(null)
+  const submitRef = useRef<(resolveAfterSend?: boolean) => void>(() => {})
+
+  const currentDraft =
+    composerMode === 'reply'
+      ? (draftsByConversation[conversationId]?.replyHtml ?? '')
+      : (draftsByConversation[conversationId]?.noteHtml ?? '')
+
+  const editor = useEditor(
+    {
+      extensions: [
+        StarterKit,
+        Placeholder.configure({
+          placeholder:
+            composerMode === 'note'
+              ? 'Add an internal note visible only to teammates... (Cmd/Ctrl+Enter to post)'
+              : 'Write a public reply... (Cmd/Ctrl+Enter to send, Shift+Cmd/Ctrl+Enter to send & resolve)'
+        })
+      ],
+      content: currentDraft,
+      editorProps: {
+        attributes: {
+          class:
+            'min-h-[76px] max-h-44 overflow-y-auto px-3 py-2 text-xs text-text-primary focus:outline-none'
+        },
+        handleKeyDown: (_view, event) => {
+          if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
+            event.preventDefault()
+            submitRef.current(event.shiftKey && composerMode === 'reply')
+            return true
+          }
+          return false
+        }
+      },
+      onUpdate: ({ editor: activeEditor }) => {
+        const html = activeEditor.getHTML()
+        setDraft(conversationId, composerMode, html)
+
+        const hasText = activeEditor.getText().trim().length > 0
+        onTypingChange(composerMode === 'reply' && hasText)
+        if (typingTimeoutRef.current !== null) window.clearTimeout(typingTimeoutRef.current)
+        typingTimeoutRef.current = window.setTimeout(() => onTypingChange(false), 3000)
+      }
+    },
+    [conversationId, composerMode]
+  )
+
+  useEffect(() => {
+    if (composerFocusTick > 0 && editor) {
+      editor.commands.focus('end')
+    }
+  }, [composerFocusTick, editor])
+
+  async function handleSubmit(resolveAfterSend = false) {
+    if (!editor || isSending) return
+    const text = editor.getText().trim() || htmlToPlainText(editor.getHTML())
+    if (!text) return
+
+    onTypingChange(false)
+    await onSend({
+      bodyMarkdown: text,
+      visibility: composerMode === 'note' ? 'internal' : 'public',
+      attachmentIds: pendingAttachments.map((a) => a.id),
+      ...(resolveAfterSend ? { resolveAfterSend: true } : {})
+    })
+    editor.commands.clearContent()
+    clearDraft(conversationId, composerMode)
+    setPendingAttachments([])
+  }
+
+  submitRef.current = (resolveAfterSend = false) => {
+    void handleSubmit(resolveAfterSend)
+  }
+
+  async function handleFileSelect(file: File) {
+    setUploadError(null)
+    setIsUploading(true)
+    try {
+      const res = await uploadAttachment({ workspaceId, file })
+      setPendingAttachments((prev) => [...prev, res.attachment])
+    } catch (err) {
+      setUploadError(err instanceof Error ? err.message : 'Upload failed')
+    } finally {
+      setIsUploading(false)
+    }
+  }
+
+  function switchMode(mode: ComposerMode) {
+    setComposerMode(mode)
+    if (mode === 'note') onTypingChange(false)
+  }
+
+  const isNote = composerMode === 'note'
+
+  return (
+    <div
+      className={`border-t border-border-hairline p-3 ${
+        isNote ? 'bg-amber-500/5' : 'bg-bg-surface'
+      }`}
+    >
+      <div className="mb-2 flex items-center justify-between">
+        <div className="flex items-center gap-1 rounded-md border border-border-hairline bg-bg-canvas p-0.5">
+          <button
+            type="button"
+            onClick={() => switchMode('reply')}
+            className={`rounded px-2.5 py-1 text-[11px] font-medium transition-colors ${
+              !isNote
+                ? 'bg-bg-elevated text-text-primary'
+                : 'text-text-muted hover:text-text-primary'
+            }`}
+          >
+            Public Reply
+          </button>
+          <button
+            type="button"
+            onClick={() => switchMode('note')}
+            className={`inline-flex items-center gap-1 rounded px-2.5 py-1 text-[11px] font-medium transition-colors ${
+              isNote ? 'bg-amber-500/20 text-amber-300' : 'text-text-muted hover:text-text-primary'
+            }`}
+          >
+            <StickyNote className="h-3 w-3" />
+            Internal Note
+          </button>
+        </div>
+
+        <span className="text-[10px] text-text-muted">
+          {isNote ? 'Private to workspace agents' : 'Delivered live to customer'}
+        </span>
+      </div>
+
+      <div
+        className={`rounded-md border bg-bg-canvas ${
+          isNote ? 'border-amber-500/40' : 'border-border-hairline'
+        }`}
+      >
+        <EditorContent editor={editor} />
+
+        {pendingAttachments.length > 0 ? (
+          <div className="flex flex-wrap gap-1.5 border-t border-border-hairline px-3 py-1.5">
+            {pendingAttachments.map((att) => (
+              <span
+                key={att.id}
+                className="inline-flex items-center gap-1 rounded bg-bg-elevated px-2 py-0.5 text-[11px] text-text-secondary"
+              >
+                {att.filename}
+                <button
+                  type="button"
+                  onClick={() =>
+                    setPendingAttachments((prev) => prev.filter((item) => item.id !== att.id))
+                  }
+                  aria-label={`Remove ${att.filename}`}
+                  className="text-text-muted hover:text-text-primary"
+                >
+                  <X className="h-3 w-3" />
+                </button>
+              </span>
+            ))}
+          </div>
+        ) : null}
+
+        <div className="flex items-center justify-between border-t border-border-hairline px-2.5 py-1.5">
+          <div className="flex items-center gap-2">
+            <input
+              ref={fileInputRef}
+              type="file"
+              hidden
+              onChange={(e) => {
+                const file = e.target.files?.[0]
+                if (file) void handleFileSelect(file)
+                e.target.value = ''
+              }}
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              disabled={isUploading}
+              onClick={() => fileInputRef.current?.click()}
+              className="h-7 gap-1 px-2 text-[11px]"
+            >
+              <Paperclip className="h-3 w-3" />
+              {isUploading ? 'Uploading...' : 'Attach'}
+            </Button>
+            {uploadError ? <span className="text-[11px] text-rose-400">{uploadError}</span> : null}
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            {!isNote ? (
+              <Button
+                type="button"
+                variant="secondary"
+                size="sm"
+                disabled={isSending}
+                onClick={() => void handleSubmit(true)}
+                className="h-7 text-[11px]"
+              >
+                Send & Resolve
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              size="sm"
+              disabled={isSending}
+              onClick={() => void handleSubmit(false)}
+              className="h-7 gap-1 text-[11px]"
+            >
+              <Send className="h-3 w-3" />
+              {isNote ? 'Add Note' : 'Send'}
+            </Button>
+          </div>
+        </div>
+      </div>
+    </div>
+  )
+}

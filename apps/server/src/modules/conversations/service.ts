@@ -1,0 +1,800 @@
+import {
+  and,
+  asc,
+  attachments,
+  contactIdentities,
+  contacts,
+  conversations,
+  type DbClients,
+  type DbTransaction,
+  desc,
+  eq,
+  gt,
+  ilike,
+  inArray,
+  isNull,
+  or,
+  sql,
+  timelineEvents,
+  users,
+  withWorkspace,
+  workspaceSequences
+} from '@subiza/db'
+import {
+  type AttachmentDto,
+  type ContactIdentityProvider,
+  type ConversationChannel,
+  type ConversationPriority,
+  type ConversationStatus,
+  type ConversationSummaryDto,
+  generateUuidV7,
+  type InboxViewCountsDto,
+  type ListConversationsQuery,
+  safeParsePublicId,
+  type TimelineActorType,
+  type TimelineEventDto,
+  type TimelineEventType,
+  type TimelineVisibility,
+  toPublicId
+} from '@subiza/shared'
+import type { RealtimeHub } from '../../libs/realtime-hub'
+import { requireWorkspaceAccess } from '../workspaces/service'
+import type {
+  ConversationDetailDto,
+  ConversationListDto,
+  CreateMessageBody,
+  CreateMessageResponseDto,
+  UpdateConversationBody,
+  UpdateConversationResponseDto
+} from './model'
+import { allocateWorkspaceSeq } from './sequence'
+
+function normalizeFlexibleUuid(
+  entity: 'user' | 'team' | 'attachment',
+  value: string
+): string | null {
+  const trimmed = value.trim()
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(trimmed)) {
+    return trimmed.toLowerCase()
+  }
+  return safeParsePublicId(entity, trimmed)
+}
+
+function buildPreview(bodyMarkdown: string): string {
+  return bodyMarkdown.replace(/\s+/g, ' ').trim().slice(0, 140)
+}
+
+export function mapTimelineEventRow(row: typeof timelineEvents.$inferSelect): TimelineEventDto {
+  return {
+    id: toPublicId('event', row.id),
+    workspaceId: toPublicId('workspace', row.workspaceId),
+    conversationId: toPublicId('conversation', row.conversationId),
+    seqNum: Number(row.seqNum),
+    actorType: row.actorType as TimelineActorType,
+    actorId: row.actorId
+      ? row.actorType === 'contact'
+        ? toPublicId('contact', row.actorId)
+        : row.actorType === 'agent'
+          ? toPublicId('user', row.actorId)
+          : row.actorId
+      : null,
+    actorName: row.actorName,
+    eventType: row.eventType as TimelineEventType,
+    visibility: row.visibility as TimelineVisibility,
+    bodyMarkdown: row.bodyMarkdown,
+    attachments: row.attachmentsJson ?? [],
+    channelMeta: row.channelMetaJson ?? {},
+    createdAt: row.createdAt.toISOString()
+  }
+}
+
+export async function loadConversationSummary({
+  tx,
+  workspaceId,
+  conversationId
+}: {
+  tx: DbTransaction
+  workspaceId: string
+  conversationId: string
+}): Promise<ConversationSummaryDto | null> {
+  const [row] = await tx
+    .select({
+      conv: conversations,
+      contactName: contacts.name,
+      contactEmail: contacts.primaryEmail,
+      assigneeName: users.name
+    })
+    .from(conversations)
+    .innerJoin(contacts, eq(conversations.contactId, contacts.id))
+    .leftJoin(users, eq(conversations.assigneeId, users.id))
+    .where(and(eq(conversations.workspaceId, workspaceId), eq(conversations.id, conversationId)))
+    .limit(1)
+
+  if (!row) return null
+
+  return {
+    id: toPublicId('conversation', row.conv.id),
+    workspaceId: toPublicId('workspace', row.conv.workspaceId),
+    contactId: toPublicId('contact', row.conv.contactId),
+    contactName: row.contactName,
+    contactEmail: row.contactEmail,
+    channel: row.conv.channel as ConversationChannel,
+    status: row.conv.status as ConversationStatus,
+    priority: row.conv.priority as ConversationPriority,
+    assigneeId: row.conv.assigneeId ? toPublicId('user', row.conv.assigneeId) : null,
+    assigneeName: row.assigneeName ?? null,
+    teamId: row.conv.teamId ? toPublicId('team', row.conv.teamId) : null,
+    subject: row.conv.subject,
+    tags: row.conv.tagsText ?? [],
+    snoozedUntil: row.conv.snoozedUntil ? row.conv.snoozedUntil.toISOString() : null,
+    lastEventId: row.conv.lastEventId ? toPublicId('event', row.conv.lastEventId) : null,
+    lastEventAt: row.conv.lastEventAt ? row.conv.lastEventAt.toISOString() : null,
+    lastEventPreview: row.conv.lastEventPreview,
+    createdAt: row.conv.createdAt.toISOString(),
+    updatedAt: row.conv.updatedAt.toISOString()
+  }
+}
+
+export type ListConversationsResult =
+  | { ok: true; data: ConversationListDto }
+  | { ok: false; statusCode: 403; error: string }
+
+export async function listConversations({
+  dbClients,
+  workspaceId,
+  userId,
+  query
+}: {
+  dbClients: DbClients
+  workspaceId: string
+  userId: string
+  query: ListConversationsQuery
+}): Promise<ListConversationsResult> {
+  const access = await requireWorkspaceAccess({
+    db: dbClients.appDb,
+    workspaceId,
+    userId,
+    requiredRole: 'viewer'
+  })
+  if (!access) return { ok: false, statusCode: 403, error: 'Forbidden' }
+
+  const result = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+    const conditions = [eq(conversations.workspaceId, workspaceId)]
+
+    if (query.view === 'my_inbox') {
+      conditions.push(eq(conversations.assigneeId, userId))
+      conditions.push(inArray(conversations.status, ['open', 'pending_ai']))
+    } else if (query.view === 'unassigned') {
+      conditions.push(isNull(conversations.assigneeId))
+      conditions.push(inArray(conversations.status, ['open', 'pending_ai']))
+    } else if (query.view === 'pending_ai') {
+      conditions.push(eq(conversations.status, 'pending_ai'))
+    } else if (query.view === 'snoozed') {
+      conditions.push(eq(conversations.status, 'snoozed'))
+    } else if (query.view === 'all_open') {
+      conditions.push(inArray(conversations.status, ['open', 'pending_ai']))
+    } else if (query.view === 'resolved') {
+      conditions.push(eq(conversations.status, 'resolved'))
+    }
+
+    if (query.priority) {
+      conditions.push(eq(conversations.priority, query.priority))
+    }
+
+    if (query.assigneeId) {
+      const normalizedAssignee = normalizeFlexibleUuid('user', query.assigneeId)
+      if (normalizedAssignee) conditions.push(eq(conversations.assigneeId, normalizedAssignee))
+    }
+
+    if (query.teamId) {
+      const normalizedTeam = normalizeFlexibleUuid('team', query.teamId)
+      if (normalizedTeam) conditions.push(eq(conversations.teamId, normalizedTeam))
+    }
+
+    const search = query.search?.trim()
+    if (search) {
+      const pattern = `%${search}%`
+      const searchCond = or(
+        ilike(conversations.subject, pattern),
+        ilike(conversations.lastEventPreview, pattern),
+        ilike(contacts.name, pattern),
+        ilike(contacts.primaryEmail, pattern)
+      )
+      if (searchCond) conditions.push(searchCond)
+    }
+
+    const rows = await tx
+      .select({
+        conv: conversations,
+        contactName: contacts.name,
+        contactEmail: contacts.primaryEmail,
+        assigneeName: users.name
+      })
+      .from(conversations)
+      .innerJoin(contacts, eq(conversations.contactId, contacts.id))
+      .leftJoin(users, eq(conversations.assigneeId, users.id))
+      .where(and(...conditions))
+      .orderBy(desc(sql`COALESCE(${conversations.lastEventAt}, ${conversations.createdAt})`))
+      .limit(query.limit)
+
+    const allConvs = await tx
+      .select({
+        status: conversations.status,
+        assigneeId: conversations.assigneeId
+      })
+      .from(conversations)
+      .where(eq(conversations.workspaceId, workspaceId))
+
+    const counts: InboxViewCountsDto = {
+      my_inbox: 0,
+      unassigned: 0,
+      pending_ai: 0,
+      snoozed: 0,
+      all_open: 0,
+      resolved: 0
+    }
+
+    for (const item of allConvs) {
+      if (item.status === 'resolved') {
+        counts.resolved += 1
+        continue
+      }
+      if (item.status === 'snoozed') {
+        counts.snoozed += 1
+        continue
+      }
+      if (item.status === 'pending_ai') {
+        counts.pending_ai += 1
+      }
+      counts.all_open += 1
+      if (item.assigneeId === userId) counts.my_inbox += 1
+      if (!item.assigneeId) counts.unassigned += 1
+    }
+
+    const [seqRow] = await tx
+      .select({ lastSeq: workspaceSequences.lastSeq })
+      .from(workspaceSequences)
+      .where(eq(workspaceSequences.workspaceId, workspaceId))
+      .limit(1)
+
+    return {
+      rows,
+      counts,
+      lastSeq: Number(seqRow?.lastSeq ?? 0)
+    }
+  })
+
+  return {
+    ok: true,
+    data: {
+      conversations: result.rows.map((row) => ({
+        id: toPublicId('conversation', row.conv.id),
+        workspaceId: toPublicId('workspace', row.conv.workspaceId),
+        contactId: toPublicId('contact', row.conv.contactId),
+        contactName: row.contactName,
+        contactEmail: row.contactEmail,
+        channel: row.conv.channel as ConversationChannel,
+        status: row.conv.status as ConversationStatus,
+        priority: row.conv.priority as ConversationPriority,
+        assigneeId: row.conv.assigneeId ? toPublicId('user', row.conv.assigneeId) : null,
+        assigneeName: row.assigneeName ?? null,
+        teamId: row.conv.teamId ? toPublicId('team', row.conv.teamId) : null,
+        subject: row.conv.subject,
+        tags: row.conv.tagsText ?? [],
+        snoozedUntil: row.conv.snoozedUntil ? row.conv.snoozedUntil.toISOString() : null,
+        lastEventId: row.conv.lastEventId ? toPublicId('event', row.conv.lastEventId) : null,
+        lastEventAt: row.conv.lastEventAt ? row.conv.lastEventAt.toISOString() : null,
+        lastEventPreview: row.conv.lastEventPreview,
+        createdAt: row.conv.createdAt.toISOString(),
+        updatedAt: row.conv.updatedAt.toISOString()
+      })),
+      counts: result.counts,
+      lastSeq: result.lastSeq
+    }
+  }
+}
+
+export type GetConversationDetailResult =
+  | { ok: true; data: ConversationDetailDto }
+  | { ok: false; statusCode: 403 | 404; error: string }
+
+export async function getConversationDetail({
+  dbClients,
+  workspaceId,
+  userId,
+  conversationId
+}: {
+  dbClients: DbClients
+  workspaceId: string
+  userId: string
+  conversationId: string
+}): Promise<GetConversationDetailResult> {
+  const access = await requireWorkspaceAccess({
+    db: dbClients.appDb,
+    workspaceId,
+    userId,
+    requiredRole: 'viewer'
+  })
+  if (!access) return { ok: false, statusCode: 403, error: 'Forbidden' }
+
+  const detail = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+    const summary = await loadConversationSummary({ tx, workspaceId, conversationId })
+    if (!summary) return null
+
+    const contactUuid = safeParsePublicId('contact', summary.contactId)
+    if (!contactUuid) return null
+
+    const [contact] = await tx
+      .select()
+      .from(contacts)
+      .where(and(eq(contacts.workspaceId, workspaceId), eq(contacts.id, contactUuid)))
+      .limit(1)
+    if (!contact) return null
+
+    const identities = await tx
+      .select()
+      .from(contactIdentities)
+      .where(
+        and(
+          eq(contactIdentities.workspaceId, workspaceId),
+          eq(contactIdentities.contactId, contact.id)
+        )
+      )
+      .orderBy(asc(contactIdentities.createdAt))
+
+    const events = await tx
+      .select()
+      .from(timelineEvents)
+      .where(
+        and(
+          eq(timelineEvents.workspaceId, workspaceId),
+          eq(timelineEvents.conversationId, conversationId)
+        )
+      )
+      .orderBy(asc(timelineEvents.seqNum))
+
+    const [seqRow] = await tx
+      .select({ lastSeq: workspaceSequences.lastSeq })
+      .from(workspaceSequences)
+      .where(eq(workspaceSequences.workspaceId, workspaceId))
+      .limit(1)
+
+    return {
+      summary,
+      contact,
+      identities,
+      events,
+      lastSeq: Number(seqRow?.lastSeq ?? 0)
+    }
+  })
+
+  if (!detail) return { ok: false, statusCode: 404, error: 'Conversation not found' }
+
+  return {
+    ok: true,
+    data: {
+      conversation: detail.summary,
+      contact: {
+        id: toPublicId('contact', detail.contact.id),
+        workspaceId: toPublicId('workspace', detail.contact.workspaceId),
+        name: detail.contact.name,
+        primaryEmail: detail.contact.primaryEmail,
+        phone: detail.contact.phone,
+        locale: detail.contact.locale,
+        timezone: detail.contact.timezone,
+        attributes: detail.contact.attributesJson,
+        firstSeenAt: detail.contact.firstSeenAt.toISOString(),
+        lastSeenAt: detail.contact.lastSeenAt.toISOString(),
+        identities: detail.identities.map((i) => ({
+          id: i.id,
+          provider: i.provider as ContactIdentityProvider,
+          identifier: i.identifier,
+          verifiedAt: i.verifiedAt ? i.verifiedAt.toISOString() : null,
+          createdAt: i.createdAt.toISOString()
+        }))
+      },
+      events: detail.events.map(mapTimelineEventRow),
+      lastSeq: detail.lastSeq
+    }
+  }
+}
+
+export async function resolveAndLinkAttachments({
+  tx,
+  workspaceId,
+  conversationId,
+  timelineEventId,
+  attachmentIds,
+  urlPrefix
+}: {
+  tx: DbTransaction
+  workspaceId: string
+  conversationId: string
+  timelineEventId: string
+  attachmentIds?: string[] | undefined
+  urlPrefix: string
+}): Promise<AttachmentDto[]> {
+  if (!attachmentIds || attachmentIds.length === 0) return []
+
+  const uuids = attachmentIds
+    .map((id) => normalizeFlexibleUuid('attachment', id))
+    .filter((id): id is string => Boolean(id))
+  if (uuids.length === 0) return []
+
+  const rows = await tx
+    .select()
+    .from(attachments)
+    .where(and(eq(attachments.workspaceId, workspaceId), inArray(attachments.id, uuids)))
+
+  if (rows.length === 0) return []
+
+  await tx
+    .update(attachments)
+    .set({
+      conversationId,
+      timelineEventId
+    })
+    .where(
+      and(
+        eq(attachments.workspaceId, workspaceId),
+        inArray(
+          attachments.id,
+          rows.map((r) => r.id)
+        )
+      )
+    )
+
+  return rows.map((row) => {
+    const publicId = toPublicId('attachment', row.id)
+    return {
+      id: publicId,
+      filename: row.filename,
+      mimeType: row.mimeType,
+      sizeBytes: row.sizeBytes,
+      url: `${urlPrefix}/${publicId}`
+    }
+  })
+}
+
+export type CreateAgentMessageResult =
+  | { ok: true; data: CreateMessageResponseDto }
+  | { ok: false; statusCode: 403 | 404 | 422; error: string }
+
+export async function createAgentTimelineEvent({
+  dbClients,
+  realtimeHub,
+  workspaceId,
+  conversationId,
+  userId,
+  userName,
+  input
+}: {
+  dbClients: DbClients
+  realtimeHub: RealtimeHub
+  workspaceId: string
+  conversationId: string
+  userId: string
+  userName: string
+  input: CreateMessageBody
+}): Promise<CreateAgentMessageResult> {
+  const access = await requireWorkspaceAccess({
+    db: dbClients.appDb,
+    workspaceId,
+    userId,
+    requiredRole: 'agent'
+  })
+  if (!access) return { ok: false, statusCode: 403, error: 'Agent role required to reply' }
+
+  const wsPublicId = toPublicId('workspace', workspaceId)
+
+  const txResult = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+    const [conv] = await tx
+      .select()
+      .from(conversations)
+      .where(and(eq(conversations.workspaceId, workspaceId), eq(conversations.id, conversationId)))
+      .limit(1)
+
+    if (!conv) return null
+
+    const now = new Date()
+    const eventId = generateUuidV7()
+    const seqNum = await allocateWorkspaceSeq({ tx, workspaceId })
+    const isInternal = input.visibility === 'internal'
+    const eventType: TimelineEventType = isInternal ? 'internal_note' : 'message'
+
+    const linkedAttachments = await resolveAndLinkAttachments({
+      tx,
+      workspaceId,
+      conversationId,
+      timelineEventId: eventId,
+      attachmentIds: input.attachmentIds,
+      urlPrefix: `/api/v1/workspaces/${wsPublicId}/attachments`
+    })
+
+    const [inserted] = await tx
+      .insert(timelineEvents)
+      .values({
+        id: eventId,
+        workspaceId,
+        conversationId,
+        seqNum,
+        actorType: 'agent',
+        actorId: userId,
+        actorName: userName,
+        eventType,
+        visibility: input.visibility,
+        bodyMarkdown: input.bodyMarkdown,
+        attachmentsJson: linkedAttachments,
+        channelMetaJson: {
+          contactId: toPublicId('contact', conv.contactId)
+        },
+        createdAt: now
+      })
+      .returning()
+
+    const nextStatus = input.resolveAfterSend ? 'resolved' : conv.status
+    await tx
+      .update(conversations)
+      .set({
+        lastEventId: eventId,
+        lastEventAt: now,
+        lastEventPreview: isInternal ? conv.lastEventPreview : buildPreview(input.bodyMarkdown),
+        firstRespondedAt: !isInternal && !conv.firstRespondedAt ? now : conv.firstRespondedAt,
+        status: nextStatus,
+        resolvedAt: input.resolveAfterSend ? now : conv.resolvedAt,
+        updatedAt: now
+      })
+      .where(and(eq(conversations.workspaceId, workspaceId), eq(conversations.id, conversationId)))
+
+    const summary = await loadConversationSummary({ tx, workspaceId, conversationId })
+    return inserted && summary ? { event: inserted, summary } : null
+  })
+
+  if (!txResult) return { ok: false, statusCode: 404, error: 'Conversation not found' }
+
+  const eventDto = mapTimelineEventRow(txResult.event)
+  await realtimeHub.publishTimelineEvent({ workspaceId, event: eventDto })
+  await realtimeHub.publishConversationUpdated({ workspaceId, conversation: txResult.summary })
+
+  return {
+    ok: true,
+    data: {
+      event: eventDto,
+      conversation: txResult.summary
+    }
+  }
+}
+
+export type UpdateConversationResult =
+  | { ok: true; data: UpdateConversationResponseDto }
+  | { ok: false; statusCode: 403 | 404 | 422; error: string }
+
+export async function updateConversation({
+  dbClients,
+  realtimeHub,
+  workspaceId,
+  conversationId,
+  userId,
+  userName,
+  input
+}: {
+  dbClients: DbClients
+  realtimeHub: RealtimeHub
+  workspaceId: string
+  conversationId: string
+  userId: string
+  userName: string
+  input: UpdateConversationBody
+}): Promise<UpdateConversationResult> {
+  const access = await requireWorkspaceAccess({
+    db: dbClients.appDb,
+    workspaceId,
+    userId,
+    requiredRole: 'agent'
+  })
+  if (!access) return { ok: false, statusCode: 403, error: 'Agent role required' }
+
+  let resolvedAssigneeId: string | null | undefined
+  if (input.assigneeId !== undefined) {
+    if (input.assigneeId === null) {
+      resolvedAssigneeId = null
+    } else {
+      const parsed = normalizeFlexibleUuid('user', input.assigneeId)
+      if (!parsed) return { ok: false, statusCode: 422, error: 'Invalid assigneeId' }
+      resolvedAssigneeId = parsed
+    }
+  }
+
+  let resolvedTeamId: string | null | undefined
+  if (input.teamId !== undefined) {
+    if (input.teamId === null) {
+      resolvedTeamId = null
+    } else {
+      const parsed = normalizeFlexibleUuid('team', input.teamId)
+      if (!parsed) return { ok: false, statusCode: 422, error: 'Invalid teamId' }
+      resolvedTeamId = parsed
+    }
+  }
+
+  const txResult = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+    const [existing] = await tx
+      .select()
+      .from(conversations)
+      .where(and(eq(conversations.workspaceId, workspaceId), eq(conversations.id, conversationId)))
+      .limit(1)
+
+    if (!existing) return null
+
+    const now = new Date()
+    const createdEvents: Array<typeof timelineEvents.$inferSelect> = []
+    let latestEventId = existing.lastEventId
+    let latestEventAt = existing.lastEventAt
+
+    if (input.status !== undefined && input.status !== existing.status) {
+      const seqNum = await allocateWorkspaceSeq({ tx, workspaceId })
+      const eventId = generateUuidV7()
+      const [statusEvt] = await tx
+        .insert(timelineEvents)
+        .values({
+          id: eventId,
+          workspaceId,
+          conversationId,
+          seqNum,
+          actorType: 'agent',
+          actorId: userId,
+          actorName: userName,
+          eventType: 'status_change',
+          visibility: 'internal',
+          bodyMarkdown: `Changed status from ${existing.status} to ${input.status}.`,
+          channelMetaJson: { from: existing.status, to: input.status },
+          createdAt: now
+        })
+        .returning()
+      if (statusEvt) {
+        createdEvents.push(statusEvt)
+        latestEventId = eventId
+        latestEventAt = now
+      }
+    }
+
+    if (resolvedAssigneeId !== undefined && resolvedAssigneeId !== existing.assigneeId) {
+      const seqNum = await allocateWorkspaceSeq({ tx, workspaceId })
+      const eventId = generateUuidV7()
+      let assigneeLabel = 'Unassigned'
+      if (resolvedAssigneeId) {
+        const [targetUser] = await tx
+          .select({ name: users.name })
+          .from(users)
+          .where(eq(users.id, resolvedAssigneeId))
+          .limit(1)
+        assigneeLabel = targetUser?.name ?? toPublicId('user', resolvedAssigneeId)
+      }
+
+      const [assignEvt] = await tx
+        .insert(timelineEvents)
+        .values({
+          id: eventId,
+          workspaceId,
+          conversationId,
+          seqNum,
+          actorType: 'agent',
+          actorId: userId,
+          actorName: userName,
+          eventType: 'assignment',
+          visibility: 'internal',
+          bodyMarkdown: resolvedAssigneeId
+            ? `Assigned conversation to ${assigneeLabel}.`
+            : 'Unassigned conversation.',
+          channelMetaJson: {
+            assigneeId: resolvedAssigneeId ? toPublicId('user', resolvedAssigneeId) : null
+          },
+          createdAt: now
+        })
+        .returning()
+      if (assignEvt) {
+        createdEvents.push(assignEvt)
+        latestEventId = eventId
+        latestEventAt = now
+      }
+    }
+
+    const nextStatus = input.status ?? existing.status
+    const nextResolvedAt =
+      input.status === 'resolved' ? now : input.status !== undefined ? null : existing.resolvedAt
+
+    await tx
+      .update(conversations)
+      .set({
+        status: nextStatus,
+        priority: input.priority ?? existing.priority,
+        assigneeId: resolvedAssigneeId !== undefined ? resolvedAssigneeId : existing.assigneeId,
+        teamId: resolvedTeamId !== undefined ? resolvedTeamId : existing.teamId,
+        subject: input.subject !== undefined ? input.subject : existing.subject,
+        tagsText: input.tags !== undefined ? input.tags : existing.tagsText,
+        snoozedUntil:
+          input.snoozedUntil !== undefined
+            ? input.snoozedUntil
+              ? new Date(input.snoozedUntil)
+              : null
+            : existing.snoozedUntil,
+        resolvedAt: nextResolvedAt,
+        lastEventId: latestEventId,
+        lastEventAt: latestEventAt,
+        updatedAt: now
+      })
+      .where(and(eq(conversations.workspaceId, workspaceId), eq(conversations.id, conversationId)))
+
+    const summary = await loadConversationSummary({ tx, workspaceId, conversationId })
+    return summary ? { summary, createdEvents } : null
+  })
+
+  if (!txResult) return { ok: false, statusCode: 404, error: 'Conversation not found' }
+
+  const mappedEvents = txResult.createdEvents.map(mapTimelineEventRow)
+  for (const event of mappedEvents) {
+    await realtimeHub.publishTimelineEvent({ workspaceId, event })
+  }
+  await realtimeHub.publishConversationUpdated({ workspaceId, conversation: txResult.summary })
+
+  return {
+    ok: true,
+    data: {
+      conversation: txResult.summary,
+      events: mappedEvents
+    }
+  }
+}
+
+export async function getEventsSinceSeq({
+  dbClients,
+  workspaceId,
+  lastSeq,
+  contactId
+}: {
+  dbClients: DbClients
+  workspaceId: string
+  lastSeq: number
+  contactId?: string | undefined
+}): Promise<{ syncRequired: boolean; events: TimelineEventDto[]; lastSeq: number }> {
+  return withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+    const conditions = [
+      eq(timelineEvents.workspaceId, workspaceId),
+      gt(timelineEvents.seqNum, lastSeq)
+    ]
+
+    if (contactId) {
+      const contactConvs = await tx
+        .select({ id: conversations.id })
+        .from(conversations)
+        .where(
+          and(eq(conversations.workspaceId, workspaceId), eq(conversations.contactId, contactId))
+        )
+
+      const convIds = contactConvs.map((c) => c.id)
+      if (convIds.length === 0) {
+        return { syncRequired: false, events: [], lastSeq }
+      }
+      conditions.push(eq(timelineEvents.visibility, 'public'))
+      conditions.push(inArray(timelineEvents.conversationId, convIds))
+    }
+
+    const rows = await tx
+      .select()
+      .from(timelineEvents)
+      .where(and(...conditions))
+      .orderBy(asc(timelineEvents.seqNum))
+      .limit(501)
+
+    if (rows.length > 500) {
+      return { syncRequired: true, events: [], lastSeq }
+    }
+
+    const mapped = rows.map(mapTimelineEventRow)
+    const newestSeq = mapped[mapped.length - 1]?.seqNum ?? lastSeq
+    return {
+      syncRequired: false,
+      events: mapped,
+      lastSeq: newestSeq
+    }
+  })
+}

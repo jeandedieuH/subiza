@@ -6,6 +6,7 @@ import {
   type DbClients,
   eq,
   teams,
+  users,
   withUser,
   withWorkspace,
   workspaceMembers,
@@ -14,6 +15,7 @@ import {
 import {
   generateUuidV7,
   hasMinimumRole,
+  type PresenceStatus,
   type TeamRoutingMode,
   toPublicId,
   type WorkspaceRole
@@ -23,6 +25,7 @@ import type {
   CreateTeamDto,
   WorkspaceDetailDto,
   WorkspaceListDto,
+  WorkspaceMembersDto,
   WorkspaceTeamsDto
 } from './model'
 
@@ -283,6 +286,56 @@ export async function createWorkspaceTeam({
         routingMode: created.routingMode as TeamRoutingMode,
         createdAt: created.createdAt.toISOString()
       }
+    }
+  }
+}
+
+export type ListWorkspaceMembersResult =
+  | { ok: true; data: WorkspaceMembersDto }
+  | { ok: false; statusCode: 403; error: string }
+
+export async function listWorkspaceMembers({
+  dbClients,
+  workspaceId,
+  userId
+}: {
+  dbClients: DbClients
+  workspaceId: string
+  userId: string
+}): Promise<ListWorkspaceMembersResult> {
+  const access = await requireWorkspaceAccess({
+    db: dbClients.appDb,
+    workspaceId,
+    userId,
+    requiredRole: 'viewer'
+  })
+  if (!access) return { ok: false, statusCode: 403, error: 'Forbidden' }
+
+  const rows = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+    return tx
+      .select({
+        userId: workspaceMembers.userId,
+        name: users.name,
+        email: users.email,
+        role: workspaceMembers.role,
+        presenceStatus: workspaceMembers.presenceStatus
+      })
+      .from(workspaceMembers)
+      .innerJoin(users, eq(workspaceMembers.userId, users.id))
+      .where(eq(workspaceMembers.workspaceId, workspaceId))
+      .orderBy(asc(users.name))
+  })
+
+  return {
+    ok: true,
+    data: {
+      members: rows.map((row) => ({
+        userId: toPublicId('user', row.userId),
+        name: row.name,
+        email: row.email,
+        role: row.role as WorkspaceRole,
+        presenceStatus: row.presenceStatus as PresenceStatus
+      }))
     }
   }
 }

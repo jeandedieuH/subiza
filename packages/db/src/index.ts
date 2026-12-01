@@ -1,4 +1,4 @@
-export { and, asc, desc, eq, sql } from 'drizzle-orm'
+export { and, asc, desc, eq, gt, ilike, inArray, isNotNull, isNull, ne, or, sql } from 'drizzle-orm'
 export * from './client'
 export * from './migrate'
 export * from './rls'
