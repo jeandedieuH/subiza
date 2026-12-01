@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  quality-and-unit:
+    name: Lint, Typecheck, Unit Tests & Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - run: bun install --frozen-lockfile
+      - run: bun run lint
+      - run: bun run typecheck
+      - run: bun test
+      - run: bun run build
+
+  rls-integration:
+    name: Postgres 17 RLS Isolation Tests
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg17
+        env:
+          POSTGRES_USER: subiza
+          POSTGRES_PASSWORD: subiza_admin_ci
+          POSTGRES_DB: subiza
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U subiza -d subiza"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      DATABASE_ADMIN_URL: postgres://subiza:subiza_admin_ci@localhost:5432/subiza
+      DATABASE_URL: postgres://subiza_app:subiza_app_dev@localhost:5432/subiza
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - run: bun install --frozen-lockfile
+      - run: bun run db:migrate
+      - run: bun run test:rls

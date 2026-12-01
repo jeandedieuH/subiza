@@ -1,0 +1,69 @@
+import { describe, expect, test } from 'bun:test'
+import { createAuth } from '@subiza/auth'
+import type { DbClients } from '@subiza/db'
+import { parseEnv } from '@subiza/shared'
+import { createApp } from '../app'
+import { createLogger } from '../libs/logger'
+import { getLiveHealth } from '../modules/health/service'
+
+function createTestEnv() {
+  return parseEnv({
+    NODE_ENV: 'test',
+    DATABASE_URL: 'postgres://subiza_app:subiza_app_dev@localhost:5432/subiza',
+    SUBIZA_ENCRYPTION_KEY: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+    BETTER_AUTH_SECRET: 'test-better-auth-secret-at-least-32-characters',
+    LOG_LEVEL: 'silent'
+  })
+}
+
+describe('@subiza/server modules & services', () => {
+  test('decoupled health service returns live payload', () => {
+    const live = getLiveHealth()
+    expect(live.status).toBe('ok')
+    expect(live.service).toBe('subiza-server')
+    expect(typeof live.timestamp).toBe('string')
+  })
+
+  test('serves /health/live, protects /api/v1/workspaces, and validates setup input', async () => {
+    const env = createTestEnv()
+    const fakeDb = {} as DbClients['appDb']
+    const fakeClients = {
+      appDb: fakeDb,
+      adminDb: fakeDb
+    } as DbClients
+
+    const auth = createAuth({ db: fakeDb, env })
+    const app = await createApp({
+      env,
+      dbClients: fakeClients,
+      auth,
+      logger: createLogger('silent')
+    })
+
+    const liveRes = await app.handle(new Request('http://localhost/health/live'))
+    expect(liveRes.status).toBe(200)
+    const liveJson = (await liveRes.json()) as { status: string; service: string }
+    expect(liveJson.status).toBe('ok')
+    expect(liveJson.service).toBe('subiza-server')
+
+    const unauthRes = await app.handle(new Request('http://localhost/api/v1/workspaces'))
+    expect(unauthRes.status).toBe(401)
+
+    const badSetupRes = await app.handle(
+      new Request('http://localhost/api/v1/setup/initialize', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ownerEmail: 'not-an-email' })
+      })
+    )
+    expect(badSetupRes.status).toBe(422)
+
+    // Verify Better Auth is mounted at root /api/auth/* (not prefixed under /api/v1/workspaces)
+    const authOkRes = await app.handle(new Request('http://localhost/api/auth/ok'))
+    expect(authOkRes.status).toBe(200)
+
+    // Verify SPA root responds cleanly when built assets exist
+    const rootRes = await app.handle(new Request('http://localhost/'))
+    expect([200, 404]).toContain(rootRes.status)
+  })
+})

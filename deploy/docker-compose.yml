@@ -1,0 +1,80 @@
+services:
+  subiza-db:
+    image: pgvector/pgvector:pg19
+    container_name: subiza-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-subiza}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-subiza_admin_dev}
+      POSTGRES_DB: ${POSTGRES_DB:-subiza}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    command:
+      - postgres
+      - -c
+      - shared_buffers=64MB
+      - -c
+      - max_connections=50
+      - -c
+      - work_mem=4MB
+    volumes:
+      - subiza_pgdata:/var/lib/postgresql/data
+      - ./postgres/init-roles.sql:/docker-entrypoint-initdb.d/01-init-roles.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-subiza} -d ${POSTGRES_DB:-subiza}"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    deploy:
+      resources:
+        limits:
+          memory: 220M
+
+  subiza-app:
+    build:
+      context: ..
+      dockerfile: Dockerfile
+    container_name: subiza-app
+    restart: unless-stopped
+    depends_on:
+      subiza-db:
+        condition: service_healthy
+    ports:
+      - "${PORT:-3000}:3000"
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      HOST: 0.0.0.0
+      APP_URL: ${APP_URL:-http://localhost:3000}
+      WEB_URL: ${WEB_URL:-http://localhost:3000}
+      AUTO_MIGRATE: "true"
+      DATABASE_URL: postgres://subiza_app:subiza_app_dev@subiza-db:5432/${POSTGRES_DB:-subiza}
+      DATABASE_ADMIN_URL: postgres://${POSTGRES_USER:-subiza}:${POSTGRES_PASSWORD:-subiza_admin_dev}@subiza-db:5432/${POSTGRES_DB:-subiza}
+      SUBIZA_ENCRYPTION_KEY: ${SUBIZA_ENCRYPTION_KEY:-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef}
+      SUBIZA_ENCRYPTION_KEYS_PREVIOUS: ${SUBIZA_ENCRYPTION_KEYS_PREVIOUS:-}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-change-this-better-auth-secret-32-chars-minimum}
+      SUBIZA_ROLE: all
+      PUBSUB_DRIVER: postgres
+      STORAGE_DRIVER: local
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    volumes:
+      - subiza_uploads:/data/uploads
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "bun",
+          "-e",
+          "fetch('http://127.0.0.1:3000/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+
+volumes:
+  subiza_pgdata:
+  subiza_uploads:

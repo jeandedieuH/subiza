@@ -1,0 +1,116 @@
+import { generateUuidV7 } from '@subiza/shared'
+import {
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid
+} from 'drizzle-orm/pg-core'
+import { users } from './auth'
+
+export interface WorkspaceSettings {
+  brandColor?: string
+  defaultLocale?: string
+  timezone?: string
+}
+
+export const workspaces = pgTable('workspaces', {
+  id: uuid('id').primaryKey().$defaultFn(generateUuidV7),
+  slug: text('slug').notNull().unique(),
+  name: text('name').notNull(),
+  customDomain: text('custom_domain').unique(),
+  planTier: text('plan_tier').notNull().default('oss'),
+  settingsJson: jsonb('settings_json').$type<WorkspaceSettings>().notNull().default({}),
+  aiConfigEncrypted: text('ai_config_encrypted'),
+  hmacSecretEncrypted: text('hmac_secret_encrypted').notNull(),
+  retentionDays: integer('retention_days').notNull().default(365),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+})
+
+export const workspaceMembers = pgTable(
+  'workspace_members',
+  {
+    id: uuid('id').primaryKey().$defaultFn(generateUuidV7),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    role: text('role').notNull().default('agent'),
+    presenceStatus: text('presence_status').notNull().default('offline'),
+    maxConcurrentChats: integer('max_concurrent_chats').notNull().default(10),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (table) => [
+    uniqueIndex('workspace_members_workspace_user_uidx').on(table.workspaceId, table.userId),
+    index('workspace_members_user_idx').on(table.userId)
+  ]
+)
+
+export const teams = pgTable(
+  'teams',
+  {
+    id: uuid('id').primaryKey().$defaultFn(generateUuidV7),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    slug: text('slug').notNull(),
+    name: text('name').notNull(),
+    routingMode: text('routing_mode').notNull().default('manual'),
+    businessHoursJson: jsonb('business_hours_json')
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (table) => [uniqueIndex('teams_workspace_slug_uidx').on(table.workspaceId, table.slug)]
+)
+
+export const teamMembers = pgTable(
+  'team_members',
+  {
+    id: uuid('id').primaryKey().$defaultFn(generateUuidV7),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    teamId: uuid('team_id')
+      .notNull()
+      .references(() => teams.id, { onDelete: 'cascade' }),
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (table) => [
+    uniqueIndex('team_members_workspace_team_user_uidx').on(
+      table.workspaceId,
+      table.teamId,
+      table.userId
+    )
+  ]
+)
+
+export const auditLogs = pgTable(
+  'audit_logs',
+  {
+    id: uuid('id').primaryKey().$defaultFn(generateUuidV7),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    actorUserId: uuid('actor_user_id').references(() => users.id, { onDelete: 'set null' }),
+    action: text('action').notNull(),
+    targetType: text('target_type').notNull(),
+    targetId: text('target_id').notNull(),
+    metadataJson: jsonb('metadata_json').$type<Record<string, unknown>>().notNull().default({}),
+    ipAddress: text('ip_address'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (table) => [index('audit_logs_workspace_created_idx').on(table.workspaceId, table.createdAt)]
+)

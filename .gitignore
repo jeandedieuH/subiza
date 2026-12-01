@@ -1,0 +1,26 @@
+# Dependencies
+node_modules/
+.pnp
+.pnp.js
+
+# Build outputs
+dist/
+build/
+out/
+.vite/
+*.tsbuildinfo
+
+# Environment & secrets
+.env
+.env.local
+.env.*.local
+
+# Logs & runtime data
+*.log
+npm-debug.log*
+bun-debug.log*
+coverage/
+data/
+uploads/
+.DS_Store
+Thumbs.db

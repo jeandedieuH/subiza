@@ -1,0 +1,44 @@
+import {
+  createTeamSchema,
+  flexibleIdSchema,
+  teamSummarySchema,
+  WORKSPACE_ROLE_VALUES,
+  workspaceSummarySchema
+} from '@subiza/shared'
+import { z } from 'zod'
+
+export const WorkspaceModel = {
+  workspaceParams: z.object({
+    workspaceId: flexibleIdSchema('workspace')
+  }),
+  listResponse: z.object({
+    workspaces: z.array(workspaceSummarySchema)
+  }),
+  detailResponse: z.object({
+    workspace: z.object({
+      id: z.string(),
+      slug: z.string(),
+      name: z.string(),
+      role: z.enum(WORKSPACE_ROLE_VALUES),
+      planTier: z.string(),
+      retentionDays: z.number().int(),
+      createdAt: z.string()
+    })
+  }),
+  teamsResponse: z.object({
+    teams: z.array(teamSummarySchema)
+  }),
+  createTeamBody: createTeamSchema,
+  createTeamResponse: z.object({
+    team: teamSummarySchema
+  }),
+  errorResponse: z.object({
+    error: z.string()
+  })
+}
+
+export type WorkspaceListDto = z.infer<typeof WorkspaceModel.listResponse>
+export type WorkspaceDetailDto = z.infer<typeof WorkspaceModel.detailResponse>
+export type WorkspaceTeamsDto = z.infer<typeof WorkspaceModel.teamsResponse>
+export type CreateTeamBody = z.infer<typeof WorkspaceModel.createTeamBody>
+export type CreateTeamDto = z.infer<typeof WorkspaceModel.createTeamResponse>
