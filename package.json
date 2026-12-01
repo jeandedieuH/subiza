@@ -16,7 +16,7 @@
     "typecheck": "bun --filter '*' typecheck",
     "lint": "biome check .",
     "format": "biome check --write .",
-    "test": "bun test packages/shared packages/auth apps/server",
+    "test": "bun test packages/shared packages/auth packages/channels apps/server",
     "test:rls": "bun test packages/db/src/__tests__/rls.integration.test.ts",
     "test:e2e": "bunx playwright test",
     "db:migrate": "bun --filter @subiza/db migrate"

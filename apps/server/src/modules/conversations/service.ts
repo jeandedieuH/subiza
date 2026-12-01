@@ -1,3 +1,4 @@
+import type { KeyRingConfig } from '@subiza/auth'
 import {
   and,
   asc,
@@ -38,6 +39,8 @@ import {
   toPublicId
 } from '@subiza/shared'
 import type { RealtimeHub } from '../../libs/realtime-hub'
+import type { StorageDriver } from '../../libs/storage'
+import { dispatchOutboundEmailReply } from '../channels/service'
 import { requireWorkspaceAccess } from '../workspaces/service'
 import type {
   ConversationDetailDto,
@@ -82,6 +85,7 @@ export function mapTimelineEventRow(row: typeof timelineEvents.$inferSelect): Ti
     eventType: row.eventType as TimelineEventType,
     visibility: row.visibility as TimelineVisibility,
     bodyMarkdown: row.bodyMarkdown,
+    bodyHtmlSanitized: row.bodyHtmlSanitized ?? null,
     attachments: row.attachmentsJson ?? [],
     channelMeta: row.channelMetaJson ?? {},
     createdAt: row.createdAt.toISOString()
@@ -463,6 +467,8 @@ export type CreateAgentMessageResult =
 export async function createAgentTimelineEvent({
   dbClients,
   realtimeHub,
+  keyConfig,
+  storageDriver,
   workspaceId,
   conversationId,
   userId,
@@ -471,6 +477,8 @@ export async function createAgentTimelineEvent({
 }: {
   dbClients: DbClients
   realtimeHub: RealtimeHub
+  keyConfig?: KeyRingConfig
+  storageDriver?: StorageDriver
   workspaceId: string
   conversationId: string
   userId: string
@@ -496,6 +504,12 @@ export async function createAgentTimelineEvent({
 
     if (!conv) return null
 
+    const [contact] = await tx
+      .select({ name: contacts.name, primaryEmail: contacts.primaryEmail })
+      .from(contacts)
+      .where(and(eq(contacts.workspaceId, workspaceId), eq(contacts.id, conv.contactId)))
+      .limit(1)
+
     const now = new Date()
     const eventId = generateUuidV7()
     const seqNum = await allocateWorkspaceSeq({ tx, workspaceId })
@@ -511,6 +525,34 @@ export async function createAgentTimelineEvent({
       urlPrefix: `/api/v1/workspaces/${wsPublicId}/attachments`
     })
 
+    const attachmentStorageRows =
+      linkedAttachments.length > 0
+        ? await tx
+            .select({
+              storageKey: attachments.storageKey,
+              filename: attachments.filename,
+              mimeType: attachments.mimeType
+            })
+            .from(attachments)
+            .where(
+              and(
+                eq(attachments.workspaceId, workspaceId),
+                eq(attachments.timelineEventId, eventId)
+              )
+            )
+        : []
+
+    const resolvedSubject = input.emailSubject?.trim() || conv.subject || 'Support Reply'
+    const channelMeta: Record<string, unknown> = {
+      contactId: toPublicId('contact', conv.contactId)
+    }
+    if (conv.channel === 'email' && !isInternal) {
+      channelMeta.channel = 'email'
+      channelMeta.subject = resolvedSubject
+      if (input.emailCc && input.emailCc.length > 0) channelMeta.cc = input.emailCc
+      if (input.emailBcc && input.emailBcc.length > 0) channelMeta.bcc = input.emailBcc
+    }
+
     const [inserted] = await tx
       .insert(timelineEvents)
       .values({
@@ -525,9 +567,7 @@ export async function createAgentTimelineEvent({
         visibility: input.visibility,
         bodyMarkdown: input.bodyMarkdown,
         attachmentsJson: linkedAttachments,
-        channelMetaJson: {
-          contactId: toPublicId('contact', conv.contactId)
-        },
+        channelMetaJson: channelMeta,
         createdAt: now
       })
       .returning()
@@ -540,6 +580,7 @@ export async function createAgentTimelineEvent({
         lastEventAt: now,
         lastEventPreview: isInternal ? conv.lastEventPreview : buildPreview(input.bodyMarkdown),
         firstRespondedAt: !isInternal && !conv.firstRespondedAt ? now : conv.firstRespondedAt,
+        subject: input.emailSubject?.trim() ? input.emailSubject.trim() : conv.subject,
         status: nextStatus,
         resolvedAt: input.resolveAfterSend ? now : conv.resolvedAt,
         updatedAt: now
@@ -547,12 +588,76 @@ export async function createAgentTimelineEvent({
       .where(and(eq(conversations.workspaceId, workspaceId), eq(conversations.id, conversationId)))
 
     const summary = await loadConversationSummary({ tx, workspaceId, conversationId })
-    return inserted && summary ? { event: inserted, summary } : null
+    return inserted && summary
+      ? {
+          event: inserted,
+          summary,
+          convChannel: conv.channel,
+          resolvedSubject,
+          contactEmail: contact?.primaryEmail ?? null,
+          contactName: contact?.name ?? null,
+          attachmentStorageRows
+        }
+      : null
   })
 
   if (!txResult) return { ok: false, statusCode: 404, error: 'Conversation not found' }
 
-  const eventDto = mapTimelineEventRow(txResult.event)
+  let finalEvent = txResult.event
+  if (
+    txResult.convChannel === 'email' &&
+    input.visibility === 'public' &&
+    keyConfig &&
+    storageDriver
+  ) {
+    let deliveryMeta: Record<string, unknown>
+    try {
+      const delivery = await dispatchOutboundEmailReply({
+        dbClients,
+        keyConfig,
+        storageDriver,
+        workspaceId,
+        conversationId,
+        contactEmail: txResult.contactEmail,
+        contactName: txResult.contactName,
+        agentName: userName,
+        subject: txResult.resolvedSubject,
+        bodyMarkdown: input.bodyMarkdown,
+        cc: input.emailCc,
+        bcc: input.emailBcc,
+        attachmentRows: txResult.attachmentStorageRows
+      })
+      deliveryMeta = delivery.sent
+        ? {
+            status: 'sent',
+            messageId: delivery.messageId,
+            ...(delivery.providerMessageId ? { providerMessageId: delivery.providerMessageId } : {})
+          }
+        : { status: 'skipped', error: delivery.error }
+    } catch (err) {
+      deliveryMeta = {
+        status: 'failed',
+        error: err instanceof Error ? err.message : 'Outbound email dispatch failed'
+      }
+    }
+
+    const updatedMeta = {
+      ...(finalEvent.channelMetaJson ?? {}),
+      emailDelivery: deliveryMeta
+    }
+    const [updatedEvent] = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+      return tx
+        .update(timelineEvents)
+        .set({ channelMetaJson: updatedMeta })
+        .where(
+          and(eq(timelineEvents.workspaceId, workspaceId), eq(timelineEvents.id, finalEvent.id))
+        )
+        .returning()
+    })
+    if (updatedEvent) finalEvent = updatedEvent
+  }
+
+  const eventDto = mapTimelineEventRow(finalEvent)
   await realtimeHub.publishTimelineEvent({ workspaceId, event: eventDto })
   await realtimeHub.publishConversationUpdated({ workspaceId, conversation: txResult.summary })
 

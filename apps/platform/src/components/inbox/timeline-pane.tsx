@@ -11,6 +11,7 @@ import {
   Clock,
   Eye,
   Inbox,
+  Mail,
   PanelRight,
   Paperclip,
   RotateCcw,
@@ -35,6 +36,9 @@ interface TimelinePaneProps {
     visibility: 'public' | 'internal'
     attachmentIds: string[]
     resolveAfterSend?: boolean
+    emailSubject?: string
+    emailCc?: string[]
+    emailBcc?: string[]
   }) => Promise<void>
   onUpdateConversation: (input: {
     status?: ConversationStatus
@@ -120,6 +124,12 @@ export function TimelinePane({
           <Badge tone={conversation.status === 'resolved' ? 'success' : 'neutral'}>
             {conversation.status}
           </Badge>
+          {conversation.channel === 'email' ? (
+            <Badge tone="accent" className="gap-1">
+              <Mail className="h-2.5 w-2.5" />
+              email
+            </Badge>
+          ) : null}
           {otherViewers.length > 0 ? (
             <span
               className="inline-flex items-center gap-1 rounded-full border border-border-hairline bg-bg-elevated px-2 py-0.5 text-[10px] text-text-secondary"
@@ -313,10 +323,22 @@ export function TimelinePane({
                       {evt.actorName ?? (isContact ? 'Visitor' : 'Agent')}
                     </span>
                     {isInternal ? <Badge tone="neutral">Internal Note</Badge> : null}
+                    {evt.channelMeta?.channel === 'email' ? (
+                      <span className="inline-flex items-center gap-1 font-mono text-[10px] text-text-muted">
+                        <Mail className="h-2.5 w-2.5" />
+                        Email
+                      </span>
+                    ) : null}
                     <span className="font-mono tabular-nums">{formatTimestamp(evt.createdAt)}</span>
                   </div>
 
-                  <p className="whitespace-pre-wrap break-words">{evt.bodyMarkdown}</p>
+                  {typeof evt.channelMeta?.subject === 'string' && evt.channelMeta.subject ? (
+                    <p className="mb-1 text-[11px] font-medium text-text-secondary">
+                      Subject: {evt.channelMeta.subject}
+                    </p>
+                  ) : null}
+
+                  <p className="whitespace-pre-wrap wrap-break-word">{evt.bodyMarkdown}</p>
 
                   {evt.attachments.length > 0 ? (
                     <div className="mt-2 flex flex-wrap gap-1.5">
@@ -351,6 +373,8 @@ export function TimelinePane({
       <TiptapComposer
         workspaceId={workspaceId}
         conversationId={conversation.id}
+        channel={conversation.channel}
+        defaultSubject={conversation.subject}
         isSending={isSending}
         onSend={onSendMessage}
         onTypingChange={onTypingChange}

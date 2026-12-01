@@ -1,7 +1,9 @@
 import { createAuth } from '@subiza/auth'
+import { sendSystemSmtpEmail } from '@subiza/channels'
 import { createDbClients, runMigrations } from '@subiza/db'
 import { parseEnv } from '@subiza/shared'
 import { createApp } from './app'
+import { renderMagicLinkEmail } from './emails/render'
 import { createLogger } from './libs/logger'
 
 const env = parseEnv()
@@ -19,10 +21,44 @@ if (env.AUTO_MIGRATE) {
 
 const auth = createAuth({
   db: dbClients.appDb,
-  env
+  env,
+  onMagicLink: async ({ email, url }) => {
+    if (!env.SMTP_HOST || !env.MAIL_FROM) {
+      if (env.NODE_ENV !== 'production') {
+        logger.info(
+          { email, url },
+          'Magic link generated (configure SMTP_HOST & MAIL_FROM to send)'
+        )
+      }
+      return
+    }
+    const { html, text } = await renderMagicLinkEmail({
+      url,
+      recipientEmail: email,
+      appName: 'Subiza'
+    })
+    await sendSystemSmtpEmail({
+      smtpHost: env.SMTP_HOST,
+      smtpPort: env.SMTP_PORT,
+      smtpSecure: env.SMTP_SECURE,
+      smtpUser: env.SMTP_USER,
+      smtpPass: env.SMTP_PASSWORD,
+      from: env.MAIL_FROM,
+      to: email,
+      subject: 'Sign in to Subiza',
+      html,
+      text
+    })
+  }
 })
 
-export const app = await createApp({ env, dbClients, auth, logger })
+export const app = await createApp({
+  env,
+  dbClients,
+  auth,
+  logger,
+  enableWorkers: true
+})
 
 app.listen({
   port: env.PORT,

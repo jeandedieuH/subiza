@@ -1,5 +1,6 @@
 import { relations } from 'drizzle-orm'
 import { accounts, sessions, twoFactors, users } from './auth'
+import { channelConnections, emailThreadRefs } from './channels'
 import { contactIdentities, contacts } from './contacts'
 import { attachments, conversations, timelineEvents, workspaceSequences } from './conversations'
 import { auditLogs, teamMembers, teams, workspaceMembers, workspaces } from './tenancy'
@@ -129,7 +130,26 @@ export const conversationsRelations = relations(conversations, ({ one, many }) =
     references: [teams.id]
   }),
   events: many(timelineEvents),
-  attachments: many(attachments)
+  attachments: many(attachments),
+  emailThreadRefs: many(emailThreadRefs)
+}))
+
+export const channelConnectionsRelations = relations(channelConnections, ({ one }) => ({
+  workspace: one(workspaces, {
+    fields: [channelConnections.workspaceId],
+    references: [workspaces.id]
+  })
+}))
+
+export const emailThreadRefsRelations = relations(emailThreadRefs, ({ one }) => ({
+  workspace: one(workspaces, {
+    fields: [emailThreadRefs.workspaceId],
+    references: [workspaces.id]
+  }),
+  conversation: one(conversations, {
+    fields: [emailThreadRefs.conversationId],
+    references: [conversations.id]
+  })
 }))
 
 export const timelineEventsRelations = relations(timelineEvents, ({ one }) => ({

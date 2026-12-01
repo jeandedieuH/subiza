@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "bun --watch src/index.ts",
     "start": "bun run src/index.ts",
+    "email": "email dev --dir src/emails",
     "build": "bun build --target bun --minify-whitespace --minify-syntax --outfile dist/index.js src/index.ts",
     "typecheck": "tsc --noEmit",
     "test": "bun test"
@@ -16,15 +17,23 @@
   "dependencies": {
     "@elysia/cors": "2.0.0-rc.1",
     "@elysia/static": "2.0.0-rc.0",
+    "@react-email/components": "^0.0.36",
+    "@react-email/render": "^1.0.5",
     "@subiza/auth": "workspace:*",
+    "@subiza/channels": "workspace:*",
     "@subiza/db": "workspace:*",
     "@subiza/shared": "workspace:*",
     "elysia": "2.0.0-rc.6",
     "pino": "^10.4.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/bun": "^1.4.5",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "react-email": "^3.0.7",
     "typescript": "^7.0.2"
   }
 }

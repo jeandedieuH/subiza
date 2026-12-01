@@ -1,0 +1,28 @@
+{
+  "name": "@subiza/channels",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@subiza/auth": "workspace:*",
+    "@subiza/db": "workspace:*",
+    "@subiza/shared": "workspace:*",
+    "imapflow": "^1.0.193",
+    "mailparser": "^3.7.4",
+    "nodemailer": "^7.0.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.5",
+    "@types/mailparser": "^3.4.6",
+    "@types/nodemailer": "^6.4.17",
+    "typescript": "^7.0.2"
+  }
+}

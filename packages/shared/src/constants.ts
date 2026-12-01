@@ -176,3 +176,41 @@ export const INBOX_VIEW_VALUES = [
   'all_open',
   'resolved'
 ] as const
+
+export const CHANNEL_CONNECTION_PROVIDERS = {
+  emailWebhook: 'email_webhook',
+  emailImapSmtp: 'email_imap_smtp',
+  slack: 'slack',
+  discord: 'discord',
+  whatsapp: 'whatsapp'
+} as const
+
+export type ChannelConnectionProvider =
+  (typeof CHANNEL_CONNECTION_PROVIDERS)[keyof typeof CHANNEL_CONNECTION_PROVIDERS]
+
+export const CHANNEL_CONNECTION_PROVIDER_VALUES = [
+  'email_webhook',
+  'email_imap_smtp',
+  'slack',
+  'discord',
+  'whatsapp'
+] as const
+
+export const EMAIL_WEBHOOK_PROVIDERS = {
+  resend: 'resend',
+  postmark: 'postmark',
+  mailgun: 'mailgun',
+  ses: 'ses',
+  emailit: 'emailit'
+} as const
+
+export type EmailWebhookProvider =
+  (typeof EMAIL_WEBHOOK_PROVIDERS)[keyof typeof EMAIL_WEBHOOK_PROVIDERS]
+
+export const EMAIL_WEBHOOK_PROVIDER_VALUES = [
+  'resend',
+  'postmark',
+  'mailgun',
+  'ses',
+  'emailit'
+] as const

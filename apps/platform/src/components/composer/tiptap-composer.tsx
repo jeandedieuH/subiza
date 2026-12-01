@@ -1,9 +1,11 @@
-import type { AttachmentDto } from '@subiza/shared'
+import type { AttachmentDto, ConversationChannel } from '@subiza/shared'
 import Placeholder from '@tiptap/extension-placeholder'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
-import { Paperclip, Send, StickyNote, X } from 'lucide-react'
+import { Eye, Paperclip, Pencil, Send, StickyNote, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { EmailComposerFields } from '@/components/composer/email-composer-fields'
+import { EmailPreviewPane } from '@/components/composer/email-preview-pane'
 import { Button } from '@/components/ui/button'
 import { uploadAttachment } from '@/lib/api'
 import { type ComposerMode, useInboxStore } from '@/stores/inbox-store'
@@ -11,12 +13,17 @@ import { type ComposerMode, useInboxStore } from '@/stores/inbox-store'
 interface TiptapComposerProps {
   workspaceId: string
   conversationId: string
+  channel: ConversationChannel
+  defaultSubject?: string | null
   isSending: boolean
   onSend: (input: {
     bodyMarkdown: string
     visibility: 'public' | 'internal'
     attachmentIds: string[]
     resolveAfterSend?: boolean
+    emailSubject?: string
+    emailCc?: string[]
+    emailBcc?: string[]
   }) => Promise<void>
   onTypingChange: (isTyping: boolean) => void
 }
@@ -29,6 +36,8 @@ function htmlToPlainText(html: string): string {
 export function TiptapComposer({
   workspaceId,
   conversationId,
+  channel,
+  defaultSubject,
   isSending,
   onSend,
   onTypingChange
@@ -42,12 +51,25 @@ export function TiptapComposer({
     clearDraft
   } = useInboxStore()
 
+  const isEmailChannel = channel === 'email'
+  const [emailSubject, setEmailSubject] = useState(defaultSubject ?? '')
+  const [emailCc, setEmailCc] = useState<string[]>([])
+  const [emailBcc, setEmailBcc] = useState<string[]>([])
+  const [isPreviewMode, setIsPreviewMode] = useState(false)
   const [pendingAttachments, setPendingAttachments] = useState<AttachmentDto[]>([])
   const [uploadError, setUploadError] = useState<string | null>(null)
   const [isUploading, setIsUploading] = useState(false)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const typingTimeoutRef = useRef<number | null>(null)
   const submitRef = useRef<(resolveAfterSend?: boolean) => void>(() => {})
+
+  useEffect(() => {
+    if (!conversationId) return
+    setEmailSubject(defaultSubject ?? '')
+    setEmailCc([])
+    setEmailBcc([])
+    setIsPreviewMode(false)
+  }, [conversationId, defaultSubject])
 
   const currentDraft =
     composerMode === 'reply'
@@ -109,11 +131,19 @@ export function TiptapComposer({
       bodyMarkdown: text,
       visibility: composerMode === 'note' ? 'internal' : 'public',
       attachmentIds: pendingAttachments.map((a) => a.id),
-      ...(resolveAfterSend ? { resolveAfterSend: true } : {})
+      ...(resolveAfterSend ? { resolveAfterSend: true } : {}),
+      ...(isEmailChannel && composerMode === 'reply'
+        ? {
+            ...(emailSubject.trim() ? { emailSubject: emailSubject.trim() } : {}),
+            ...(emailCc.length > 0 ? { emailCc } : {}),
+            ...(emailBcc.length > 0 ? { emailBcc } : {})
+          }
+        : {})
     })
     editor.commands.clearContent()
     clearDraft(conversationId, composerMode)
     setPendingAttachments([])
+    setIsPreviewMode(false)
   }
 
   submitRef.current = (resolveAfterSend = false) => {
@@ -171,25 +201,81 @@ export function TiptapComposer({
           </button>
         </div>
 
-        <span className="text-[10px] text-text-muted">
-          {isNote ? 'Private to workspace agents' : 'Delivered live to customer'}
-        </span>
+        <div className="flex items-center gap-2">
+          {isEmailChannel && !isNote ? (
+            <div className="flex items-center gap-0.5 rounded border border-border-hairline bg-bg-canvas p-0.5">
+              <button
+                type="button"
+                onClick={() => setIsPreviewMode(false)}
+                className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-medium ${
+                  !isPreviewMode
+                    ? 'bg-bg-elevated text-text-primary'
+                    : 'text-text-muted hover:text-text-primary'
+                }`}
+              >
+                <Pencil className="h-2.5 w-2.5" />
+                Write
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsPreviewMode(true)}
+                className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-medium ${
+                  isPreviewMode
+                    ? 'bg-bg-elevated text-text-primary'
+                    : 'text-text-muted hover:text-text-primary'
+                }`}
+              >
+                <Eye className="h-2.5 w-2.5" />
+                Preview
+              </button>
+            </div>
+          ) : null}
+          <span className="text-[10px] text-text-muted">
+            {isNote
+              ? 'Private to workspace agents'
+              : isEmailChannel
+                ? 'Delivered via Email'
+                : 'Delivered live to customer'}
+          </span>
+        </div>
       </div>
 
       <div
-        className={`rounded-md border bg-bg-canvas ${
+        className={`overflow-hidden rounded-md border bg-bg-canvas ${
           isNote ? 'border-amber-500/40' : 'border-border-hairline'
         }`}
       >
-        <EditorContent editor={editor} />
+        {isEmailChannel && !isNote ? (
+          <EmailComposerFields
+            subject={emailSubject}
+            cc={emailCc}
+            bcc={emailBcc}
+            onSubjectChange={setEmailSubject}
+            onCcChange={setEmailCc}
+            onBccChange={setEmailBcc}
+          />
+        ) : null}
+
+        {isEmailChannel && !isNote && isPreviewMode ? (
+          <EmailPreviewPane
+            workspaceId={workspaceId}
+            subject={emailSubject}
+            bodyMarkdown={editor?.getText().trim() || htmlToPlainText(currentDraft)}
+          />
+        ) : (
+          <EditorContent editor={editor} />
+        )}
 
         {pendingAttachments.length > 0 ? (
           <div className="flex flex-wrap gap-1.5 border-t border-border-hairline px-3 py-1.5">
             {pendingAttachments.map((att) => (
               <span
                 key={att.id}
-                className="inline-flex items-center gap-1 rounded bg-bg-elevated px-2 py-0.5 text-[11px] text-text-secondary"
+                className="inline-flex items-center gap-1.5 rounded bg-bg-elevated px-2 py-0.5 text-[11px] text-text-secondary"
               >
+                {att.mimeType.startsWith('image/') ? (
+                  <img src={att.url} alt={att.filename} className="h-4 w-4 rounded object-cover" />
+                ) : null}
                 {att.filename}
                 <button
                   type="button"

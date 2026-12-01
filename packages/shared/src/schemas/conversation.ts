@@ -102,6 +102,7 @@ export const timelineEventSchema = z.object({
   eventType: z.enum(TIMELINE_EVENT_TYPE_VALUES),
   visibility: z.enum(TIMELINE_VISIBILITY_VALUES),
   bodyMarkdown: z.string(),
+  bodyHtmlSanitized: z.string().nullable().optional(),
   attachments: z.array(attachmentSchema),
   channelMeta: z.record(z.string(), z.unknown()),
   createdAt: z.string()
@@ -113,7 +114,10 @@ export const createMessageInputSchema = z.object({
   bodyMarkdown: z.string().trim().min(1, 'Message cannot be empty').max(20_000),
   visibility: z.enum(TIMELINE_VISIBILITY_VALUES).default('public'),
   attachmentIds: z.array(z.string()).max(10).optional(),
-  resolveAfterSend: z.boolean().optional()
+  resolveAfterSend: z.boolean().optional(),
+  emailSubject: z.string().trim().max(200).optional(),
+  emailCc: z.array(z.string().email()).max(20).optional(),
+  emailBcc: z.array(z.string().email()).max(20).optional()
 })
 
 export type CreateMessageInput = z.infer<typeof createMessageInputSchema>

@@ -12,7 +12,7 @@ export interface ConversationPresenceState {
 
 interface InboxState {
   activeView: InboxView
-  activeSection: 'inbox' | 'teams'
+  activeSection: 'inbox' | 'teams' | 'channels'
   searchQuery: string
   selectedConversationId: string | null
   isInspectorOpen: boolean
@@ -28,7 +28,7 @@ interface InboxState {
   presenceByConversation: Record<string, ConversationPresenceState>
 
   setActiveView: (view: InboxView) => void
-  setActiveSection: (section: 'inbox' | 'teams') => void
+  setActiveSection: (section: 'inbox' | 'teams' | 'channels') => void
   setSearchQuery: (query: string) => void
   setSelectedConversationId: (id: string | null) => void
   toggleInspector: () => void

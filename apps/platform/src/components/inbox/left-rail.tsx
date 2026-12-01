@@ -7,6 +7,7 @@ import {
   Keyboard,
   Layers,
   LogOut,
+  Mail,
   Moon,
   Search,
   Shield,
@@ -68,7 +69,7 @@ export function LeftRail({
         <div className="flex items-center gap-2">
           <span className="h-2.5 w-2.5 rounded-sm bg-accent-primary" />
           <span className="text-sm font-semibold tracking-tight">Subiza</span>
-          <Badge tone="accent">M1</Badge>
+          <Badge tone="accent">M2</Badge>
         </div>
         <div className="flex items-center gap-1">
           <Button
@@ -198,6 +199,18 @@ export function LeftRail({
               <span className="ml-auto font-mono text-[11px] tabular-nums text-text-muted">
                 {teamsCount}
               </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveSection('channels')}
+              className={`flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-xs transition-colors ${
+                activeSection === 'channels'
+                  ? 'bg-bg-elevated font-medium text-text-primary'
+                  : 'text-text-secondary hover:bg-bg-elevated/60 hover:text-text-primary'
+              }`}
+            >
+              <Mail className="h-3.5 w-3.5 text-text-muted" />
+              <span>Email Channels</span>
             </button>
             <div className="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-xs text-text-muted">
               <Shield className="h-3.5 w-3.5" />

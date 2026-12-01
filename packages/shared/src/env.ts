@@ -38,7 +38,13 @@ export const envSchema = z.object({
     .min(1024)
     .default(10 * 1024 * 1024),
   SUBIZA_SSRF_ALLOWLIST: z.string().optional().default(''),
-  SUBIZA_LICENSE_KEY: z.string().optional()
+  SUBIZA_LICENSE_KEY: z.string().optional(),
+  SMTP_HOST: z.string().min(1).optional(),
+  SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
+  SMTP_SECURE: booleanFlagSchema.default(false),
+  SMTP_USER: z.string().min(1).optional(),
+  SMTP_PASSWORD: z.string().min(1).optional(),
+  MAIL_FROM: z.string().email().optional()
 })
 
 export type AppEnv = z.infer<typeof envSchema>

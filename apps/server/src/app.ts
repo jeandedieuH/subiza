@@ -3,6 +3,7 @@ import { resolve } from 'node:path'
 import { cors } from '@elysia/cors'
 import { staticPlugin } from '@elysia/static'
 import type { SubizaAuth } from '@subiza/auth'
+import { ImapPollingWorker } from '@subiza/channels'
 import type { DbClients } from '@subiza/db'
 import type { AppEnv } from '@subiza/shared'
 import { Elysia, NotFound, ValidationError } from 'elysia'
@@ -12,6 +13,12 @@ import { createInMemoryPubSub, createPostgresPubSub } from './libs/pubsub'
 import { RealtimeHub } from './libs/realtime-hub'
 import { createStorageDriver } from './libs/storage'
 import { createAttachmentsModule } from './modules/attachments'
+import { createChannelsModule } from './modules/channels'
+import {
+  ingestInboundEmail,
+  loadImapTargets,
+  saveImapTargetState
+} from './modules/channels/service'
 import { createContactsModule } from './modules/contacts'
 import { createConversationsModule } from './modules/conversations'
 import { createHealthModule } from './modules/health'
@@ -26,9 +33,16 @@ export interface CreateAppInput {
   dbClients: DbClients
   auth: SubizaAuth
   logger: AppLogger
+  enableWorkers?: boolean
 }
 
-export async function createApp({ env, dbClients, auth, logger }: CreateAppInput) {
+export async function createApp({
+  env,
+  dbClients,
+  auth,
+  logger,
+  enableWorkers = false
+}: CreateAppInput) {
   const authPlugin = createAuthPlugin({ auth })
   const keyConfig = {
     currentKeyHex: env.SUBIZA_ENCRYPTION_KEY,
@@ -118,7 +132,26 @@ export async function createApp({ env, dbClients, auth, logger }: CreateAppInput
     .use(createSetupModule({ dbClients, auth, keyConfig }))
     .use(createWorkspacesModule({ dbClients, authPlugin }))
     .use(createContactsModule({ dbClients, authPlugin }))
-    .use(createConversationsModule({ dbClients, authPlugin, realtimeHub }))
+    .use(
+      createConversationsModule({
+        dbClients,
+        authPlugin,
+        realtimeHub,
+        keyConfig,
+        storageDriver
+      })
+    )
+    .use(
+      createChannelsModule({
+        dbClients,
+        authPlugin,
+        keyConfig,
+        realtimeHub,
+        storageDriver,
+        env,
+        logger
+      })
+    )
     .use(createAttachmentsModule({ dbClients, authPlugin, storageDriver, env }))
     .use(createWidgetModule({ dbClients, env, keyConfig, realtimeHub }))
     .use(createRealtimeModule({ dbClients, auth, env, realtimeHub }))
@@ -147,9 +180,38 @@ export async function createApp({ env, dbClients, auth, logger }: CreateAppInput
     )
   }
 
+  const roles = env.SUBIZA_ROLE.split(',').map((r) => r.trim().toLowerCase())
+  const shouldRunImapWorker = enableWorkers && (roles.includes('all') || roles.includes('worker'))
+  const imapWorker = shouldRunImapWorker
+    ? new ImapPollingWorker({
+        loadTargets: () => loadImapTargets({ dbClients, keyConfig }),
+        saveState: ({ connectionId, workspaceId, uidValidity, lastUid }) =>
+          saveImapTargetState({ dbClients, connectionId, workspaceId, uidValidity, lastUid }),
+        onEmail: async ({ workspaceId, email }) => {
+          await ingestInboundEmail({
+            dbClients,
+            keyConfig,
+            realtimeHub,
+            storageDriver,
+            env,
+            workspaceId,
+            email,
+            logger
+          })
+        },
+        logger,
+        intervalMs: 30_000
+      })
+    : null
+
+  if (imapWorker) {
+    imapWorker.start()
+  }
+
   // Expose lifecycle cleanup on app stop
   const originalStop = app.stop.bind(app)
   app.stop = async (closeActiveConnections?: boolean) => {
+    imapWorker?.stop()
     realtimeHub.close()
     await pubsub.close()
     return originalStop(closeActiveConnections)

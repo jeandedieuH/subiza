@@ -4,8 +4,12 @@ import type {
   AttachmentDto,
   ContactDetailDto,
   ConversationSummaryDto,
+  CreateEmailConnectionInput,
   CreateMessageInput,
   CreateTeamInput,
+  EmailConnectionSummaryDto,
+  EmailPreviewInput,
+  EmailPreviewResponseDto,
   InboxView,
   InboxViewCountsDto,
   InitializeSetupInput,
@@ -177,5 +181,43 @@ export async function uploadAttachment(input: {
   const res = await server
     .workspaces({ workspaceId: input.workspaceId })
     .attachments.post({ file: input.file })
+  return unwrapEden(res)
+}
+
+export async function fetchEmailConnections(
+  workspaceId: string
+): Promise<{ connections: EmailConnectionSummaryDto[] }> {
+  const res = await server.workspaces({ workspaceId }).channels.email.get()
+  return unwrapEden(res)
+}
+
+export async function createEmailConnection(input: {
+  workspaceId: string
+  data: CreateEmailConnectionInput
+}): Promise<{ connection: EmailConnectionSummaryDto }> {
+  const res = await server
+    .workspaces({ workspaceId: input.workspaceId })
+    .channels.email.post(input.data)
+  return unwrapEden(res)
+}
+
+export async function deleteEmailConnection(input: {
+  workspaceId: string
+  connectionId: string
+}): Promise<{ deleted: boolean }> {
+  const res = await server
+    .workspaces({ workspaceId: input.workspaceId })
+    .channels.email({ connectionId: input.connectionId })
+    .delete()
+  return unwrapEden(res)
+}
+
+export async function previewEmailReply(input: {
+  workspaceId: string
+  data: EmailPreviewInput
+}): Promise<EmailPreviewResponseDto> {
+  const res = await server
+    .workspaces({ workspaceId: input.workspaceId })
+    .channels.email.preview.post(input.data)
   return unwrapEden(res)
 }

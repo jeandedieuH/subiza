@@ -18,7 +18,9 @@ export const ID_PREFIXES = {
   liveCard: 'card',
   apiKey: 'key',
   team: 'tm',
-  attachment: 'att'
+  attachment: 'att',
+  channelConnection: 'chn',
+  emailThreadRef: 'eref'
 } as const
 
 export type IdEntity = keyof typeof ID_PREFIXES

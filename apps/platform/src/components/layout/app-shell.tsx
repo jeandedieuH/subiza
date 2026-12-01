@@ -7,6 +7,7 @@ import { LeftRail } from '@/components/inbox/left-rail'
 import { ShortcutsModal } from '@/components/inbox/shortcuts-modal'
 import { TeamsPanel } from '@/components/inbox/teams-panel'
 import { TimelinePane } from '@/components/inbox/timeline-pane'
+import { EmailChannelsPanel } from '@/components/settings/email-channels-panel'
 import { ContactInspector } from '@/components/sidebar/contact-inspector'
 import {
   useSendMessageMutation,
@@ -182,6 +183,8 @@ export function AppShell({
 
       {activeSection === 'teams' ? (
         <TeamsPanel workspaceId={workspaceId} teams={teamsQuery.data?.teams ?? []} />
+      ) : activeSection === 'channels' ? (
+        <EmailChannelsPanel workspaceId={workspaceId} />
       ) : (
         <>
           <ConversationList

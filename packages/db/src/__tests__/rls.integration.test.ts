@@ -3,11 +3,13 @@ import { generateUuidV7 } from '@subiza/shared'
 import { eq } from 'drizzle-orm'
 import {
   attachments,
+  channelConnections,
   contactIdentities,
   contacts,
   conversations,
   createDbClients,
   type DbClients,
+  emailThreadRefs,
   runMigrations,
   teams,
   timelineEvents,
@@ -221,5 +223,70 @@ describe.skipIf(!hasDbEnv)('PostgreSQL Row-Level Security (subiza_app)', () => {
         })
       })
     ).rejects.toThrow()
+  })
+
+  test('enforces RLS isolation across M2 channel_connections and email_thread_refs', async () => {
+    const convA = generateUuidV7()
+    const convB = generateUuidV7()
+    const contactA = generateUuidV7()
+    const contactB = generateUuidV7()
+
+    await withWorkspace({ db: clients.appDb, workspaceId: wsA }, async (tx) => {
+      await tx.insert(contacts).values({ id: contactA, workspaceId: wsA, name: 'Email A' })
+      await tx.insert(conversations).values({
+        id: convA,
+        workspaceId: wsA,
+        contactId: contactA,
+        channel: 'email',
+        subject: 'Email A'
+      })
+      await tx.insert(channelConnections).values({
+        id: generateUuidV7(),
+        workspaceId: wsA,
+        provider: 'email_webhook',
+        name: 'Resend A',
+        configEncrypted: 'v1:test:test:test'
+      })
+      await tx.insert(emailThreadRefs).values({
+        id: generateUuidV7(),
+        workspaceId: wsA,
+        conversationId: convA,
+        messageIdHeader: `<msg-a-${convA}@example.com>`,
+        referencesHeaders: []
+      })
+    })
+
+    await withWorkspace({ db: clients.appDb, workspaceId: wsB }, async (tx) => {
+      await tx.insert(contacts).values({ id: contactB, workspaceId: wsB, name: 'Email B' })
+      await tx.insert(conversations).values({
+        id: convB,
+        workspaceId: wsB,
+        contactId: contactB,
+        channel: 'email',
+        subject: 'Email B'
+      })
+      await tx.insert(channelConnections).values({
+        id: generateUuidV7(),
+        workspaceId: wsB,
+        provider: 'email_webhook',
+        name: 'Resend B',
+        configEncrypted: 'v1:test:test:test'
+      })
+      await tx.insert(emailThreadRefs).values({
+        id: generateUuidV7(),
+        workspaceId: wsB,
+        conversationId: convB,
+        messageIdHeader: `<msg-b-${convB}@example.com>`,
+        referencesHeaders: []
+      })
+    })
+
+    const scopedA = await withWorkspace({ db: clients.appDb, workspaceId: wsA }, async (tx) => ({
+      connections: await tx.select().from(channelConnections),
+      refs: await tx.select().from(emailThreadRefs)
+    }))
+
+    expect(scopedA.connections.every((c) => c.workspaceId === wsA)).toBe(true)
+    expect(scopedA.refs.every((r) => r.workspaceId === wsA)).toBe(true)
   })
 })
