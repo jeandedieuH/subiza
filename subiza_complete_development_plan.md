@@ -42,7 +42,7 @@ Every architectural and product decision in Subiza is anchored to five measurabl
 subiza/
 ├── apps/
 │   ├── server/                 # ElysiaJS REST API, WebSocket Gateway, AI/MCP Engine, pg-boss workers
-│   ├── web/                    # TanStack Start (Agent Inbox + SSR Public/Private Help Center)
+│   ├── platform/                    # TanStack Start (Agent Inbox + SSR Public/Private Help Center)
 │   └── widget/                 # <15 KB Shadow DOM Preact/TS launcher + lazy-loaded chat bundle
 ├── packages/
 │   ├── db/                     # Drizzle schema, migrations, hybrid search SQL helpers

@@ -4,7 +4,7 @@ WORKDIR /app
 FROM base AS deps
 COPY package.json bun.lock* ./
 COPY apps/server/package.json ./apps/server/
-COPY apps/web/package.json ./apps/web/
+COPY apps/platform/package.json ./apps/platform/
 COPY apps/widget/package.json ./apps/widget/
 COPY packages/shared/package.json ./packages/shared/
 COPY packages/db/package.json ./packages/db/
@@ -18,7 +18,7 @@ COPY packages ./packages
 COPY apps ./apps
 RUN bun --filter @subiza/widget build
 RUN bun --filter @subiza/widget check:size
-RUN bun --filter @subiza/web build
+RUN bun --filter @subiza/platform build
 RUN bun build --target bun --minify-whitespace --minify-syntax --outfile /app/apps/server/dist/index.js /app/apps/server/src/index.ts
 
 FROM oven/bun:1.4.5-alpine AS runtime
@@ -30,7 +30,7 @@ RUN addgroup -S subiza && adduser -S subiza -G subiza \
   && mkdir -p /data/uploads && chown -R subiza:subiza /data/uploads
 
 COPY --from=build /app/apps/server/dist/index.js ./apps/server/dist/index.js
-COPY --from=build /app/apps/web/dist ./apps/web/dist
+COPY --from=build /app/apps/platform/dist ./apps/platform/dist
 COPY --from=build /app/apps/widget/dist ./apps/widget/dist
 COPY --from=build /app/packages/db/drizzle ./packages/db/drizzle
 

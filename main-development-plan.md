@@ -70,7 +70,7 @@ Subiza follows a **Dual-Track** strategy:
 subiza/
 ├── apps/
 │   ├── server/                   # ElysiaJS API (modules/<feature>/{index,service,model}, libs/, plugins/), WS, SSR, pg-boss
-│   ├── web/                      # Vite + React Agent Inbox SPA (routes, components/*, stores/, hooks/)
+│   ├── platform/                 # Vite + React Agent Inbox SPA (routes, components/*, stores/, hooks/)
 │   ├── widget/                   # <15 KB Shadow DOM Preact/TS launcher (loader.ts) + lazy chat bundle (chat.tsx)
 │   └── cli/                      # @subiza/cli (local dev, DB backup/restore, docs & YAML workflow GitOps sync)
 ├── packages/

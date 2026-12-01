@@ -48,9 +48,9 @@ export async function createApp({ env, dbClients, auth, logger }: CreateAppInput
   const realtimeHub = new RealtimeHub(pubsub)
 
   // Pre-built Vite Agent Inbox SPA & Shadow DOM Widget locations in production mode
-  const webDistDir = resolve(import.meta.dir, '../../web/dist')
-  const indexHtmlPath = resolve(webDistDir, 'index.html')
-  const hasWebDist = existsSync(indexHtmlPath)
+  const platformDistDir = resolve(import.meta.dir, '../../platform/dist')
+  const indexHtmlPath = resolve(platformDistDir, 'index.html')
+  const hasPlatformDist = existsSync(indexHtmlPath)
   const widgetDistDir = resolve(import.meta.dir, '../../widget/dist')
   const hasWidgetDist = existsSync(widgetDistDir)
 
@@ -90,7 +90,7 @@ export async function createApp({ env, dbClients, auth, logger }: CreateAppInput
     .onError(NotFound, ({ request, status }) => {
       const pathname = new URL(request.url).pathname
       if (
-        hasWebDist &&
+        hasPlatformDist &&
         request.method === 'GET' &&
         !pathname.startsWith('/api/') &&
         !pathname.startsWith('/health/') &&
@@ -138,10 +138,10 @@ export async function createApp({ env, dbClients, auth, logger }: CreateAppInput
     )
   }
 
-  if (hasWebDist) {
+  if (hasPlatformDist) {
     app.use(
       staticPlugin({
-        assets: webDistDir,
+        assets: platformDistDir,
         prefix: '/'
       })
     )

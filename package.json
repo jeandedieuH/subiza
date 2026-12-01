@@ -9,10 +9,10 @@
   ],
   "scripts": {
     "dev:server": "bun --filter @subiza/server dev",
-    "dev:web": "bun --filter @subiza/web dev",
+    "dev:platform": "bun --filter @subiza/platform dev",
     "build:widget": "bun --filter @subiza/widget build",
     "check:widget-size": "bun --filter @subiza/widget check:size",
-    "build": "bun --filter @subiza/widget build && bun --filter @subiza/web build && bun --filter @subiza/server build",
+    "build": "bun --filter @subiza/widget build && bun --filter @subiza/platform build && bun --filter @subiza/server build",
     "typecheck": "bun --filter '*' typecheck",
     "lint": "biome check .",
     "format": "biome check --write .",

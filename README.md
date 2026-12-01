@@ -22,10 +22,10 @@ cp .env.example .env
 # Start Postgres 17 (pgvector) if running DB in Docker:
 docker compose -f deploy/docker-compose.yml up -d subiza-db
 
-# Run migrations and launch API + Web dev servers
+# Run migrations and launch API + platform dev servers
 bun run db:migrate
 bun run dev:server
-bun run dev:web
+bun run dev:platform
 ```
 
 ## Verification Commands
