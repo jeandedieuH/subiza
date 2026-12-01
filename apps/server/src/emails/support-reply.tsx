@@ -9,6 +9,7 @@ import {
   Tailwind,
   Text
 } from '@react-email/components'
+import { EMAIL_TOKENS } from '@subiza/shared/design-tokens'
 
 export interface SupportReplyEmailProps {
   workspaceName: string
@@ -21,7 +22,7 @@ export interface SupportReplyEmailProps {
 
 /**
  * React Email template for outbound support replies dispatched from the Agent Inbox.
- * Styled with @react-email/components + Tailwind for reliable cross-client rendering (Gmail, Outlook, Apple Mail).
+ * Token colors are inline because email clients have inconsistent CSS support.
  */
 export function SupportReplyEmail({
   workspaceName,
@@ -38,29 +39,40 @@ export function SupportReplyEmail({
       <Head />
       <Preview>{preview}</Preview>
       <Tailwind>
-        <Body className="mx-auto my-0 bg-zinc-50 font-sans text-zinc-900">
-          <Container className="mx-auto my-8 max-w-xl rounded-xl border border-zinc-200 bg-white px-6 py-6">
+        <Body className="mx-auto my-0" style={styles.body}>
+          <Container
+            className="mx-auto my-8 max-w-xl rounded-xl border px-6 py-6"
+            style={styles.container}
+          >
             <Section className="mb-4">
-              <Text className="m-0 text-xs font-semibold uppercase tracking-wider text-indigo-600">
+              <Text
+                className="m-0 text-xs font-semibold uppercase tracking-wider"
+                style={styles.brandText}
+              >
                 {workspaceName} Support
               </Text>
-              <Text className="mt-1 mb-0 text-base font-semibold text-zinc-900">{subject}</Text>
+              <Text className="mt-1 mb-0 text-base font-semibold" style={styles.title}>
+                {subject}
+              </Text>
             </Section>
 
-            <Hr className="my-4 border-zinc-200" />
+            <Hr className="my-4" style={styles.rule} />
 
-            <Section className="text-sm leading-6 text-zinc-800">
+            <Section className="text-sm leading-6" style={styles.bodyText}>
               {/* biome-ignore lint/security/noDangerouslySetInnerHtml: bodyHtml is generated and escaped via markdownToSafeHtml */}
               <div dangerouslySetInnerHTML={{ __html: bodyHtml }} />
             </Section>
 
-            <Hr className="my-5 border-zinc-200" />
+            <Hr className="my-5" style={styles.rule} />
 
             <Section>
-              <Text className="m-0 text-xs text-zinc-600">
-                Replied by <strong className="font-medium text-zinc-900">{agentName}</strong>
+              <Text className="m-0 text-xs" style={styles.bodyText}>
+                Replied by{' '}
+                <strong className="font-medium" style={styles.title}>
+                  {agentName}
+                </strong>
               </Text>
-              <Text className="mt-1 mb-0 text-[11px] text-zinc-400">
+              <Text className="mt-1 mb-0 text-[11px]" style={styles.faintText}>
                 Reply directly to this email to continue thread {conversationId}.
               </Text>
             </Section>
@@ -70,6 +82,23 @@ export function SupportReplyEmail({
     </Html>
   )
 }
+
+const styles = {
+  body: {
+    backgroundColor: EMAIL_TOKENS.background,
+    color: EMAIL_TOKENS.text,
+    fontFamily: EMAIL_TOKENS.fontSans
+  },
+  container: {
+    backgroundColor: EMAIL_TOKENS.surface,
+    borderColor: EMAIL_TOKENS.border
+  },
+  brandText: { color: EMAIL_TOKENS.brandText },
+  title: { color: EMAIL_TOKENS.text },
+  bodyText: { color: EMAIL_TOKENS.bodyText },
+  rule: { borderColor: EMAIL_TOKENS.border },
+  faintText: { color: EMAIL_TOKENS.faintText }
+} as const
 
 SupportReplyEmail.PreviewProps = {
   workspaceName: 'Subiza',

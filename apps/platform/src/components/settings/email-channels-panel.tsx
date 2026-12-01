@@ -118,7 +118,7 @@ export function EmailChannelsPanel({ workspaceId }: { workspaceId: string | null
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-base font-semibold tracking-tight">Email Channels</h2>
-            <p className="text-xs text-text-secondary">
+            <p className="text-xs text-muted-foreground">
               Connect Resend, Postmark, Mailgun, SES, Emailit webhooks, or self-hosted IMAP/SMTP.
             </p>
           </div>
@@ -133,14 +133,14 @@ export function EmailChannelsPanel({ workspaceId }: { workspaceId: string | null
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <div className="mb-4 flex gap-1 rounded-md border border-border-hairline bg-bg-canvas p-1">
+            <div className="mb-4 flex gap-1 rounded-md border border-border bg-background p-1">
               <button
                 type="button"
                 onClick={() => setMode('email_webhook')}
                 className={`flex-1 rounded py-1.5 text-xs font-medium ${
                   mode === 'email_webhook'
-                    ? 'bg-bg-elevated text-text-primary'
-                    : 'text-text-muted hover:text-text-primary'
+                    ? 'bg-accent text-accent-foreground'
+                    : 'text-subtle-foreground hover:text-foreground'
                 }`}
               >
                 Webhook & API Provider
@@ -150,8 +150,8 @@ export function EmailChannelsPanel({ workspaceId }: { workspaceId: string | null
                 onClick={() => setMode('email_imap_smtp')}
                 className={`flex-1 rounded py-1.5 text-xs font-medium ${
                   mode === 'email_imap_smtp'
-                    ? 'bg-bg-elevated text-text-primary'
-                    : 'text-text-muted hover:text-text-primary'
+                    ? 'bg-accent text-accent-foreground'
+                    : 'text-subtle-foreground hover:text-foreground'
                 }`}
               >
                 Self-Hosted IMAP / SMTP
@@ -210,7 +210,7 @@ export function EmailChannelsPanel({ workspaceId }: { workspaceId: string | null
                       id="conn-provider"
                       value={webhookProvider}
                       onChange={(e) => setWebhookProvider(e.target.value as EmailWebhookProvider)}
-                      className="h-8 w-full rounded-md border border-border-hairline bg-bg-canvas px-2.5 text-xs text-text-primary focus:outline-none"
+                      className="h-8 w-full rounded-md border border-border bg-background px-2.5 text-xs text-foreground focus:outline-none"
                     >
                       {EMAIL_WEBHOOK_PROVIDER_VALUES.map((p) => (
                         <option key={p} value={p}>
@@ -322,7 +322,7 @@ export function EmailChannelsPanel({ workspaceId }: { workspaceId: string | null
               )}
 
               {createMutation.error ? (
-                <p className="text-xs text-rose-400">{createMutation.error.message}</p>
+                <p className="text-xs text-destructive">{createMutation.error.message}</p>
               ) : null}
 
               <Button type="submit" size="md" disabled={!workspaceId || createMutation.isPending}>
@@ -342,16 +342,16 @@ export function EmailChannelsPanel({ workspaceId }: { workspaceId: string | null
           </CardHeader>
           <CardContent>
             {connections.length === 0 ? (
-              <p className="py-4 text-center text-xs text-text-muted">
+              <p className="py-4 text-center text-xs text-subtle-foreground">
                 No email connections configured yet.
               </p>
             ) : (
-              <div className="divide-y divide-border-hairline rounded-md border border-border-hairline">
+              <div className="divide-y divide-border rounded-md border border-border">
                 {connections.map((conn) => (
                   <div key={conn.id} className="space-y-1.5 px-3 py-3">
                     <div className="flex items-center justify-between">
                       <div className="flex items-center gap-2">
-                        <Mail className="h-3.5 w-3.5 text-accent-primary" />
+                        <Mail className="h-3.5 w-3.5 text-primary-text" />
                         <span className="text-xs font-semibold">{conn.name}</span>
                         <Badge>{conn.webhookProvider ?? conn.provider}</Badge>
                         <Badge tone="success">{conn.status}</Badge>
@@ -363,24 +363,24 @@ export function EmailChannelsPanel({ workspaceId }: { workspaceId: string | null
                         disabled={deleteMutation.isPending}
                         onClick={() => deleteMutation.mutate(conn.id)}
                         aria-label={`Delete ${conn.name}`}
-                        className="h-7 w-7 p-0 text-text-muted hover:text-rose-400"
+                        className="h-7 w-7 p-0 text-subtle-foreground hover:text-destructive"
                       >
                         <Trash2 className="h-3.5 w-3.5" />
                       </Button>
                     </div>
-                    <p className="text-[11px] text-text-secondary">
+                    <p className="type-caption text-muted-foreground">
                       From: {conn.fromName} &lt;{conn.fromEmail}&gt; · Reply domain:{' '}
                       <code className="font-mono">{conn.replyDomain}</code>
                     </p>
                     {conn.webhookUrl ? (
-                      <div className="flex items-center gap-2 rounded bg-bg-canvas px-2 py-1">
-                        <code className="flex-1 truncate font-mono text-[10px] text-text-muted">
+                      <div className="flex items-center gap-2 rounded bg-background px-2 py-1">
+                        <code className="flex-1 truncate font-mono type-micro text-subtle-foreground">
                           {conn.webhookUrl}
                         </code>
                         <button
                           type="button"
                           onClick={() => copyWebhookUrl(conn.id, conn.webhookUrl ?? '')}
-                          className="inline-flex items-center gap-1 text-[10px] font-medium text-accent-primary"
+                          className="inline-flex items-center gap-1 type-micro font-medium text-primary-text"
                         >
                           <Copy className="h-3 w-3" />
                           {copiedId === conn.id ? 'Copied' : 'Copy'}

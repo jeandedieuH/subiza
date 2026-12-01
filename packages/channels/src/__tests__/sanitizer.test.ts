@@ -44,6 +44,8 @@ describe('@subiza/channels HTML sanitizer & Markdown helpers', () => {
     expect(rendered).toContain('<strong>Alex</strong>')
     expect(rendered).toContain('status')
     expect(rendered).toContain('href="https://subiza.dev"')
+    expect(rendered).toContain('color:#926E1C')
+    expect(rendered).toContain('background:#F4F4F5')
     expect(rendered).not.toContain('<script>')
   })
 })

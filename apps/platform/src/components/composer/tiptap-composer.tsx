@@ -91,7 +91,7 @@ export function TiptapComposer({
       editorProps: {
         attributes: {
           class:
-            'min-h-[76px] max-h-44 overflow-y-auto px-3 py-2 text-xs text-text-primary focus:outline-none'
+            'min-h-[76px] max-h-44 overflow-y-auto px-3 py-2 text-xs text-foreground focus:outline-none'
         },
         handleKeyDown: (_view, event) => {
           if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
@@ -171,20 +171,16 @@ export function TiptapComposer({
   const isNote = composerMode === 'note'
 
   return (
-    <div
-      className={`border-t border-border-hairline p-3 ${
-        isNote ? 'bg-amber-500/5' : 'bg-bg-surface'
-      }`}
-    >
+    <div className={`border-t border-border p-3 ${isNote ? 'bg-warning-subtle/50' : 'bg-card'}`}>
       <div className="mb-2 flex items-center justify-between">
-        <div className="flex items-center gap-1 rounded-md border border-border-hairline bg-bg-canvas p-0.5">
+        <div className="flex items-center gap-1 rounded-md border border-border bg-background p-0.5">
           <button
             type="button"
             onClick={() => switchMode('reply')}
-            className={`rounded px-2.5 py-1 text-[11px] font-medium transition-colors ${
+            className={`rounded px-2.5 py-1 type-caption font-medium transition-colors ${
               !isNote
-                ? 'bg-bg-elevated text-text-primary'
-                : 'text-text-muted hover:text-text-primary'
+                ? 'bg-accent text-accent-foreground'
+                : 'text-subtle-foreground hover:text-foreground'
             }`}
           >
             Public Reply
@@ -192,8 +188,10 @@ export function TiptapComposer({
           <button
             type="button"
             onClick={() => switchMode('note')}
-            className={`inline-flex items-center gap-1 rounded px-2.5 py-1 text-[11px] font-medium transition-colors ${
-              isNote ? 'bg-amber-500/20 text-amber-300' : 'text-text-muted hover:text-text-primary'
+            className={`inline-flex items-center gap-1 rounded px-2.5 py-1 type-caption font-medium transition-colors ${
+              isNote
+                ? 'bg-warning-subtle text-warning'
+                : 'text-subtle-foreground hover:text-foreground'
             }`}
           >
             <StickyNote className="h-3 w-3" />
@@ -203,14 +201,14 @@ export function TiptapComposer({
 
         <div className="flex items-center gap-2">
           {isEmailChannel && !isNote ? (
-            <div className="flex items-center gap-0.5 rounded border border-border-hairline bg-bg-canvas p-0.5">
+            <div className="flex items-center gap-0.5 rounded border border-border bg-background p-0.5">
               <button
                 type="button"
                 onClick={() => setIsPreviewMode(false)}
-                className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-medium ${
+                className={`inline-flex items-center gap-1 rounded px-2 py-0.5 type-micro font-medium ${
                   !isPreviewMode
-                    ? 'bg-bg-elevated text-text-primary'
-                    : 'text-text-muted hover:text-text-primary'
+                    ? 'bg-accent text-accent-foreground'
+                    : 'text-subtle-foreground hover:text-foreground'
                 }`}
               >
                 <Pencil className="h-2.5 w-2.5" />
@@ -219,10 +217,10 @@ export function TiptapComposer({
               <button
                 type="button"
                 onClick={() => setIsPreviewMode(true)}
-                className={`inline-flex items-center gap-1 rounded px-2 py-0.5 text-[10px] font-medium ${
+                className={`inline-flex items-center gap-1 rounded px-2 py-0.5 type-micro font-medium ${
                   isPreviewMode
-                    ? 'bg-bg-elevated text-text-primary'
-                    : 'text-text-muted hover:text-text-primary'
+                    ? 'bg-accent text-accent-foreground'
+                    : 'text-subtle-foreground hover:text-foreground'
                 }`}
               >
                 <Eye className="h-2.5 w-2.5" />
@@ -230,7 +228,7 @@ export function TiptapComposer({
               </button>
             </div>
           ) : null}
-          <span className="text-[10px] text-text-muted">
+          <span className="type-micro text-subtle-foreground">
             {isNote
               ? 'Private to workspace agents'
               : isEmailChannel
@@ -241,8 +239,8 @@ export function TiptapComposer({
       </div>
 
       <div
-        className={`overflow-hidden rounded-md border bg-bg-canvas ${
-          isNote ? 'border-amber-500/40' : 'border-border-hairline'
+        className={`overflow-hidden rounded-md border bg-background ${
+          isNote ? 'border-warning/40' : 'border-border'
         }`}
       >
         {isEmailChannel && !isNote ? (
@@ -267,11 +265,11 @@ export function TiptapComposer({
         )}
 
         {pendingAttachments.length > 0 ? (
-          <div className="flex flex-wrap gap-1.5 border-t border-border-hairline px-3 py-1.5">
+          <div className="flex flex-wrap gap-1.5 border-t border-border px-3 py-1.5">
             {pendingAttachments.map((att) => (
               <span
                 key={att.id}
-                className="inline-flex items-center gap-1.5 rounded bg-bg-elevated px-2 py-0.5 text-[11px] text-text-secondary"
+                className="inline-flex items-center gap-1.5 rounded bg-muted px-2 py-0.5 type-caption text-muted-foreground"
               >
                 {att.mimeType.startsWith('image/') ? (
                   <img src={att.url} alt={att.filename} className="h-4 w-4 rounded object-cover" />
@@ -283,7 +281,7 @@ export function TiptapComposer({
                     setPendingAttachments((prev) => prev.filter((item) => item.id !== att.id))
                   }
                   aria-label={`Remove ${att.filename}`}
-                  className="text-text-muted hover:text-text-primary"
+                  className="text-subtle-foreground hover:text-foreground"
                 >
                   <X className="h-3 w-3" />
                 </button>
@@ -292,7 +290,7 @@ export function TiptapComposer({
           </div>
         ) : null}
 
-        <div className="flex items-center justify-between border-t border-border-hairline px-2.5 py-1.5">
+        <div className="flex items-center justify-between border-t border-border px-2.5 py-1.5">
           <div className="flex items-center gap-2">
             <input
               ref={fileInputRef}
@@ -310,12 +308,14 @@ export function TiptapComposer({
               size="sm"
               disabled={isUploading}
               onClick={() => fileInputRef.current?.click()}
-              className="h-7 gap-1 px-2 text-[11px]"
+              className="h-7 gap-1 px-2 type-caption"
             >
               <Paperclip className="h-3 w-3" />
               {isUploading ? 'Uploading...' : 'Attach'}
             </Button>
-            {uploadError ? <span className="text-[11px] text-rose-400">{uploadError}</span> : null}
+            {uploadError ? (
+              <span className="type-caption text-destructive">{uploadError}</span>
+            ) : null}
           </div>
 
           <div className="flex items-center gap-1.5">
@@ -326,7 +326,7 @@ export function TiptapComposer({
                 size="sm"
                 disabled={isSending}
                 onClick={() => void handleSubmit(true)}
-                className="h-7 text-[11px]"
+                className="h-7 type-caption"
               >
                 Send & Resolve
               </Button>
@@ -336,7 +336,7 @@ export function TiptapComposer({
               size="sm"
               disabled={isSending}
               onClick={() => void handleSubmit(false)}
-              className="h-7 gap-1 text-[11px]"
+              className="h-7 gap-1 type-caption"
             >
               <Send className="h-3 w-3" />
               {isNote ? 'Add Note' : 'Send'}

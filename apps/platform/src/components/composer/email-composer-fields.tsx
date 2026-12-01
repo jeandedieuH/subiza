@@ -46,19 +46,19 @@ function EmailChipInput({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-1 border-b border-border-hairline px-3 py-1">
-      <span className="w-8 shrink-0 text-[11px] font-medium text-text-muted">{label}</span>
+    <div className="flex flex-wrap items-center gap-1 border-b border-border px-3 py-1">
+      <span className="w-8 shrink-0 type-caption font-medium text-subtle-foreground">{label}</span>
       {values.map((email) => (
         <span
           key={email}
-          className="inline-flex items-center gap-1 rounded bg-bg-elevated px-1.5 py-0.5 text-[11px] text-text-secondary"
+          className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 type-caption text-muted-foreground"
         >
           {email}
           <button
             type="button"
             onClick={() => onChange(values.filter((item) => item !== email))}
             aria-label={`Remove ${email}`}
-            className="text-text-muted hover:text-text-primary"
+            className="text-subtle-foreground hover:text-foreground"
           >
             <X className="h-2.5 w-2.5" />
           </button>
@@ -71,7 +71,7 @@ function EmailChipInput({
         onKeyDown={handleKeyDown}
         onBlur={commitDraft}
         placeholder={`Add ${label} email...`}
-        className="min-w-[140px] flex-1 bg-transparent py-0.5 text-xs text-text-primary placeholder:text-text-muted focus:outline-none"
+        className="min-w-[140px] flex-1 bg-transparent py-0.5 text-xs text-foreground placeholder:text-subtle-foreground focus:outline-none"
       />
     </div>
   )
@@ -88,20 +88,22 @@ export function EmailComposerFields({
   const [showCcBcc, setShowCcBcc] = useState(cc.length > 0 || bcc.length > 0)
 
   return (
-    <div className="border-b border-border-hairline bg-bg-surface/60">
-      <div className="flex items-center gap-2 border-b border-border-hairline px-3 py-1.5">
-        <span className="w-12 shrink-0 text-[11px] font-medium text-text-muted">Subject</span>
+    <div className="border-b border-border bg-card/60">
+      <div className="flex items-center gap-2 border-b border-border px-3 py-1.5">
+        <span className="w-12 shrink-0 type-caption font-medium text-subtle-foreground">
+          Subject
+        </span>
         <input
           type="text"
           value={subject}
           onChange={(e) => onSubjectChange(e.target.value)}
           placeholder="Email subject..."
-          className="flex-1 bg-transparent text-xs font-medium text-text-primary placeholder:text-text-muted focus:outline-none"
+          className="flex-1 bg-transparent text-xs font-medium text-foreground placeholder:text-subtle-foreground focus:outline-none"
         />
         <button
           type="button"
           onClick={() => setShowCcBcc((prev) => !prev)}
-          className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-[10px] font-medium text-text-muted hover:bg-bg-elevated hover:text-text-primary"
+          className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 type-micro font-medium text-subtle-foreground hover:bg-accent hover:text-foreground"
         >
           {showCcBcc ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
           CC/BCC

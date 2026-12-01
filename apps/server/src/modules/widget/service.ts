@@ -25,6 +25,7 @@ import {
   type ConversationChannel,
   type ConversationPriority,
   type ConversationStatus,
+  DEFAULT_BRAND_COLOR,
   generateUuidV7,
   isValidUuid,
   safeParsePublicId,
@@ -402,7 +403,7 @@ export async function initWidgetSession({
         lastSeq: Number(seqRow?.lastSeq ?? 0),
         branding: {
           workspaceName: workspace.name,
-          brandColor: workspace.settingsJson.brandColor ?? '#4f46e5',
+          brandColor: workspace.settingsJson.brandColor ?? DEFAULT_BRAND_COLOR,
           defaultLocale: workspace.settingsJson.defaultLocale ?? 'en'
         },
         messages: messageRows.map(toWidgetMessage)

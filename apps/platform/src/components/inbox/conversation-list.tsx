@@ -20,10 +20,10 @@ function formatRelativeTime(iso: string | null): string {
 }
 
 function priorityDotClass(priority: ConversationSummaryDto['priority']): string {
-  if (priority === 'urgent') return 'bg-rose-500'
-  if (priority === 'high') return 'bg-amber-500'
-  if (priority === 'low') return 'bg-zinc-500'
-  return 'bg-indigo-400'
+  if (priority === 'urgent') return 'bg-destructive'
+  if (priority === 'high') return 'bg-warning'
+  if (priority === 'low') return 'bg-muted-foreground'
+  return 'bg-info'
 }
 
 export function ConversationList({ conversations, isLoading }: ConversationListProps) {
@@ -39,16 +39,16 @@ export function ConversationList({ conversations, isLoading }: ConversationListP
   const viewLabel = activeView.replace(/_/g, ' ')
 
   return (
-    <section className="flex w-80 shrink-0 flex-col border-r border-border-hairline bg-bg-canvas">
-      <header className="space-y-2 border-b border-border-hairline p-3">
+    <section className="flex w-80 shrink-0 flex-col border-r border-border bg-background">
+      <header className="space-y-2 border-b border-border p-3">
         <div className="flex items-center justify-between">
           <span className="text-xs font-semibold capitalize">{viewLabel}</span>
-          <span className="font-mono text-[11px] tabular-nums text-text-muted">
+          <span className="font-mono type-caption tabular-nums text-subtle-foreground">
             {conversations.length} threads
           </span>
         </div>
         <div className="relative">
-          <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-text-muted" />
+          <Search className="pointer-events-none absolute left-2.5 top-2 h-3.5 w-3.5 text-subtle-foreground" />
           <Input
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -58,14 +58,16 @@ export function ConversationList({ conversations, isLoading }: ConversationListP
         </div>
       </header>
 
-      <div className="flex-1 overflow-y-auto divide-y divide-border-hairline">
+      <div className="flex-1 overflow-y-auto divide-y divide-border">
         {isLoading ? (
-          <div className="p-6 text-center text-xs text-text-muted">Loading conversations...</div>
+          <div className="p-6 text-center text-xs text-subtle-foreground">
+            Loading conversations...
+          </div>
         ) : conversations.length === 0 ? (
           <div className="flex h-full flex-col items-center justify-center p-6 text-center">
-            <Inbox className="mb-2 h-6 w-6 text-text-muted" />
-            <p className="text-xs font-medium text-text-secondary">No conversations here</p>
-            <p className="mt-1 text-[11px] text-text-muted">
+            <Inbox className="mb-2 h-6 w-6 text-subtle-foreground" />
+            <p className="text-xs font-medium text-muted-foreground">No conversations here</p>
+            <p className="mt-1 type-caption text-subtle-foreground">
               Messages from your embeddable widget will appear instantly in real time.
             </p>
           </div>
@@ -82,7 +84,7 @@ export function ConversationList({ conversations, isLoading }: ConversationListP
                   setSelectedConversationId(conv.id)
                 }}
                 className={`flex w-full flex-col gap-1 px-3 py-2.5 text-left transition-colors ${
-                  isSelected ? 'bg-bg-elevated' : 'hover:bg-bg-surface'
+                  isSelected ? 'bg-accent' : 'hover:bg-accent/60'
                 }`}
               >
                 <div className="flex items-center justify-between gap-2">
@@ -91,30 +93,30 @@ export function ConversationList({ conversations, isLoading }: ConversationListP
                       className={`h-1.5 w-1.5 shrink-0 rounded-full ${priorityDotClass(conv.priority)}`}
                       title={`Priority: ${conv.priority}`}
                     />
-                    <span className="truncate text-xs font-medium text-text-primary">
+                    <span className="truncate text-xs font-medium text-foreground">
                       {displayName}
                     </span>
                   </div>
-                  <span className="shrink-0 font-mono text-[10px] tabular-nums text-text-muted">
+                  <span className="shrink-0 font-mono type-micro tabular-nums text-subtle-foreground">
                     {formatRelativeTime(conv.lastEventAt ?? conv.createdAt)}
                   </span>
                 </div>
 
-                <p className="truncate text-[11px] font-medium text-text-secondary">
+                <p className="truncate type-caption font-medium text-muted-foreground">
                   {conv.subject ?? 'Support conversation'}
                 </p>
 
                 <div className="flex items-center justify-between gap-2">
-                  <p className="truncate text-[11px] text-text-muted">
+                  <p className="truncate type-caption text-subtle-foreground">
                     {conv.lastEventPreview ?? 'No messages yet'}
                   </p>
                   <div className="flex shrink-0 items-center gap-1">
-                    <span className="rounded bg-bg-surface px-1 py-0.5 font-mono text-[9px] uppercase text-text-muted border border-border-hairline">
+                    <span className="rounded bg-card px-1 py-0.5 font-mono text-[9px] uppercase text-subtle-foreground border border-border">
                       {conv.channel}
                     </span>
                     {conv.assigneeName ? (
                       <span
-                        className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-accent-primary/15 text-[9px] font-semibold text-accent-primary"
+                        className="inline-flex h-4 w-4 items-center justify-center rounded-full bg-primary-subtle text-[9px] font-semibold text-primary-text"
                         title={`Assigned to ${conv.assigneeName}`}
                       >
                         {conv.assigneeName.slice(0, 1).toUpperCase()}

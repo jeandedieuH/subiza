@@ -40,7 +40,7 @@ function SubizaRoot() {
 
   if (setupQuery.isLoading || sessionQuery.isPending) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-bg-canvas text-xs text-text-muted">
+      <div className="flex min-h-screen items-center justify-center bg-background text-xs text-subtle-foreground">
         Connecting to Subiza...
       </div>
     )

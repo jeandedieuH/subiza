@@ -60,17 +60,17 @@ export function SetupWizard({ onComplete }: { onComplete: () => void }) {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-bg-canvas px-4 py-12">
+    <div className="flex min-h-screen items-center justify-center bg-background px-4 py-12">
       <div className="w-full max-w-md space-y-6">
         <div className="space-y-2 text-center">
-          <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg border border-border-hairline bg-bg-surface">
-            <Sparkles className="h-5 w-5 text-accent-primary" />
+          <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-card">
+            <Sparkles className="h-5 w-5 text-primary-text" />
           </div>
           <div className="flex items-center justify-center gap-2">
             <h1 className="text-xl font-semibold tracking-tight">Initialize Subiza</h1>
             <Badge tone="accent">M0</Badge>
           </div>
-          <p className="text-xs text-text-secondary">
+          <p className="text-xs text-muted-foreground">
             Create the primary owner account and your first RLS-isolated workspace.
           </p>
         </div>
@@ -88,7 +88,9 @@ export function SetupWizard({ onComplete }: { onComplete: () => void }) {
                 <Label htmlFor="ownerName">Your Name</Label>
                 <Input id="ownerName" placeholder="Ada Lovelace" {...form.register('ownerName')} />
                 {form.formState.errors.ownerName && (
-                  <p className="text-xs text-rose-400">{form.formState.errors.ownerName.message}</p>
+                  <p className="text-xs text-destructive">
+                    {form.formState.errors.ownerName.message}
+                  </p>
                 )}
               </div>
 
@@ -101,7 +103,7 @@ export function SetupWizard({ onComplete }: { onComplete: () => void }) {
                   {...form.register('ownerEmail')}
                 />
                 {form.formState.errors.ownerEmail && (
-                  <p className="text-xs text-rose-400">
+                  <p className="text-xs text-destructive">
                     {form.formState.errors.ownerEmail.message}
                   </p>
                 )}
@@ -116,7 +118,7 @@ export function SetupWizard({ onComplete }: { onComplete: () => void }) {
                   {...form.register('ownerPassword')}
                 />
                 {form.formState.errors.ownerPassword && (
-                  <p className="text-xs text-rose-400">
+                  <p className="text-xs text-destructive">
                     {form.formState.errors.ownerPassword.message}
                   </p>
                 )}
@@ -131,7 +133,7 @@ export function SetupWizard({ onComplete }: { onComplete: () => void }) {
                     {...form.register('workspaceName')}
                   />
                   {form.formState.errors.workspaceName && (
-                    <p className="text-xs text-rose-400">
+                    <p className="text-xs text-destructive">
                       {form.formState.errors.workspaceName.message}
                     </p>
                   )}
@@ -146,7 +148,7 @@ export function SetupWizard({ onComplete }: { onComplete: () => void }) {
                     {...form.register('workspaceSlug')}
                   />
                   {form.formState.errors.workspaceSlug && (
-                    <p className="text-xs text-rose-400">
+                    <p className="text-xs text-destructive">
                       {form.formState.errors.workspaceSlug.message}
                     </p>
                   )}
@@ -154,7 +156,7 @@ export function SetupWizard({ onComplete }: { onComplete: () => void }) {
               </div>
 
               {mutation.error && (
-                <div className="rounded-md border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+                <div className="rounded-md border border-destructive/30 bg-destructive-subtle px-3 py-2 text-xs text-destructive">
                   {mutation.error.message}
                 </div>
               )}

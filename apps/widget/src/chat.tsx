@@ -1,3 +1,8 @@
+import {
+  DEFAULT_BRAND_COLOR,
+  getBrandForeground,
+  resolveBrandColor
+} from '@subiza/shared/design-tokens/contrast'
 import { render } from 'preact'
 import { useCallback, useEffect, useRef, useState } from 'preact/hooks'
 import { getStrings, isRtlLocale } from './i18n'
@@ -75,7 +80,7 @@ function SubizaChatApp({ ctx }: { ctx: SubizaMountContext }) {
   const [conversationId, setConversationId] = useState<string | null>(null)
   const [branding, setBranding] = useState({
     workspaceName: 'Support',
-    brandColor: ctx.settings.brandColor ?? '#4f46e5',
+    brandColor: ctx.settings.brandColor ?? DEFAULT_BRAND_COLOR,
     defaultLocale: ctx.settings.locale ?? 'en'
   })
   const [messages, setMessages] = useState<WidgetMessage[]>([])
@@ -129,10 +134,11 @@ function SubizaChatApp({ ctx }: { ctx: SubizaMountContext }) {
 
         const wrap = ctx.shadowRoot.querySelector('.sbz-wrap') as HTMLElement | null
         if (wrap) {
-          wrap.style.setProperty(
-            '--sbz-brand',
+          const brandColor = resolveBrandColor(
             activeSettings.brandColor ?? data.branding.brandColor
           )
+          wrap.style.setProperty('--sbz-brand', brandColor)
+          wrap.style.setProperty('--sbz-brand-fg', getBrandForeground(brandColor))
           if (isRtlLocale(activeSettings.locale ?? data.branding.defaultLocale)) {
             wrap.setAttribute('dir', 'rtl')
           } else {

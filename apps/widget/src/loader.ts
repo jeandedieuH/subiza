@@ -1,3 +1,4 @@
+import { getBrandForeground, resolveBrandColor } from '@subiza/shared/design-tokens/contrast'
 import { LOADER_CSS } from './styles'
 
 export interface SubizaWidgetSettings {
@@ -120,7 +121,11 @@ function bootstrapWidget(): void {
   const wrap = document.createElement('div')
   wrap.className = 'sbz-wrap'
   if (isRtl(settings.locale)) wrap.setAttribute('dir', 'rtl')
-  if (settings.brandColor) wrap.style.setProperty('--sbz-brand', settings.brandColor)
+  if (settings.brandColor) {
+    const brandColor = resolveBrandColor(settings.brandColor)
+    wrap.style.setProperty('--sbz-brand', brandColor)
+    wrap.style.setProperty('--sbz-brand-fg', getBrandForeground(brandColor))
+  }
 
   const panelMount = document.createElement('div')
   const launcher = document.createElement('button')

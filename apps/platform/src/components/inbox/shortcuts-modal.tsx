@@ -33,7 +33,7 @@ export function ShortcutsModal() {
         role="dialog"
         aria-modal="true"
         aria-label="Keyboard shortcuts"
-        className="relative z-10 w-full max-w-md rounded-lg border border-border-hairline bg-bg-surface p-4 shadow-2xl"
+        className="relative z-10 w-full max-w-md rounded-lg border border-border bg-popover p-4 text-popover-foreground shadow-overlay"
       >
         <div className="mb-3 flex items-center justify-between">
           <h3 className="text-sm font-semibold">Keyboard Shortcuts</h3>
@@ -47,11 +47,11 @@ export function ShortcutsModal() {
           </Button>
         </div>
 
-        <div className="divide-y divide-border-hairline rounded-md border border-border-hairline">
+        <div className="divide-y divide-border rounded-md border border-border">
           {SHORTCUTS.map((item) => (
             <div key={item.keys} className="flex items-center justify-between px-3 py-2 text-xs">
-              <span className="text-text-secondary">{item.label}</span>
-              <kbd className="rounded border border-border-hairline bg-bg-elevated px-1.5 py-0.5 font-mono text-[10px]">
+              <span className="text-muted-foreground">{item.label}</span>
+              <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono type-micro">
                 {item.keys}
               </kbd>
             </div>

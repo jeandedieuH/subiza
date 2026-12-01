@@ -46,11 +46,11 @@ export function LoginForm({ onSuccess }: { onSuccess: () => void }) {
   }
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-bg-canvas px-4">
+    <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <Card className="w-full max-w-sm">
         <CardHeader>
           <div className="mb-1 flex items-center gap-2">
-            <Lock className="h-4 w-4 text-accent-primary" />
+            <Lock className="h-4 w-4 text-primary-text" />
             <CardTitle>Sign in to Subiza</CardTitle>
           </div>
           <CardDescription>Access your support queues and team workspace.</CardDescription>
@@ -66,7 +66,7 @@ export function LoginForm({ onSuccess }: { onSuccess: () => void }) {
                 {...form.register('email')}
               />
               {form.formState.errors.email && (
-                <p className="text-xs text-rose-400">{form.formState.errors.email.message}</p>
+                <p className="text-xs text-destructive">{form.formState.errors.email.message}</p>
               )}
             </div>
 
@@ -79,12 +79,12 @@ export function LoginForm({ onSuccess }: { onSuccess: () => void }) {
                 {...form.register('password')}
               />
               {form.formState.errors.password && (
-                <p className="text-xs text-rose-400">{form.formState.errors.password.message}</p>
+                <p className="text-xs text-destructive">{form.formState.errors.password.message}</p>
               )}
             </div>
 
             {serverError && (
-              <div className="rounded-md border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs text-rose-300">
+              <div className="rounded-md border border-destructive/30 bg-destructive-subtle px-3 py-2 text-xs text-destructive">
                 {serverError}
               </div>
             )}

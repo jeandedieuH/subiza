@@ -389,11 +389,15 @@ actions:
 
 ### 6.1 Split-Personality Visual System
 
+- **Shared Design Tokens:**
+  - `packages/shared/src/design-tokens.ts` is the canonical product token source. It defines the approved gold primary (`#D6A829`), accessible primary foreground (`#181207`), neutral/status scales, semantic light/dark colors, typography, radius, shadows, motion, widget tokens, and email tokens.
+  - Platform CSS variables are generated from the shared module into `apps/platform/src/styles/tokens.generated.css`; `bun run check:tokens` must pass so the TypeScript source and CSS cannot drift.
 - **Agent Inbox (Precision Workspace):**
-  - **Tokens:** Neutral slate/zinc surfaces (`#0B0C0E` dark / `#FAFAFA` light), crisp `1px` hairline borders, subtle focus rings, tabular-numeral timestamps/token costs, restrained semantic accents (Indigo primary, Emerald resolved, Amber snoozed/approval, Rose SLA breach).
-  - **Component Stack:** Tailwind CSS v4 + Shadcn UI (Radix primitives) + modular `apps/web/src/components/<domain>/` subfolders (`inbox/`, `composer/`, `sidebar/`, `command-palette/`, `ai-trace/`, `workflows/`, `analytics/`, `settings/`).
+  - **Tokens:** Neutral zinc-like surfaces (`#0B0C0E` dark / `#FAFAFA` light), crisp `1px` borders, subtle gold focus rings, tabular-numeral timestamps/token costs, and semantic statuses (`success` resolved, `warning` snoozed/approval, `destructive` SLA breach/error, `info` pending AI). Components consume semantic utilities such as `bg-primary`, `text-primary-text`, `bg-muted`, and `border-border` rather than raw palette colors.
+  - **Component Stack:** Tailwind CSS v4 + Shadcn UI (Radix primitives) + modular `apps/platform/src/components/<domain>/` subfolders (`inbox/`, `composer/`, `sidebar/`, `command-palette/`, `ai-trace/`, `workflows/`, `analytics/`, `settings/`).
 - **Widget & Help Center (Warm, Brandable Customer Surfaces):**
-  - Workspace-configurable primary brand color, border radius, custom logo, greeting copy, and clean Apple/Stripe-inspired typography with comfortable whitespace.
+  - The widget defaults to the same gold brand color. Workspace-configurable primary color, border radius, custom logo, greeting copy, and clean Apple/Stripe-inspired typography remain supported; the widget resolves malformed overrides safely and chooses a dark or white foreground by WCAG contrast so brand-colored text surfaces remain readable.
+  - Transactional email uses shared `EMAIL_TOKENS` as inline styles for reliable rendering across Gmail, Outlook, and Apple Mail. Gold buttons use the dark token foreground rather than white text.
 
 ### 6.2 Three-Pane Agent Inbox Anatomy & Keyboard Map
 

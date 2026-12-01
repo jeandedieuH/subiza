@@ -4,7 +4,11 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./design-tokens": "./src/design-tokens.ts",
+    "./design-tokens/contrast": "./src/brand-contrast.ts",
+    "./design-tokens/foundation": "./src/foundation-tokens.ts",
+    "./design-tokens/widget": "./src/widget-tokens.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

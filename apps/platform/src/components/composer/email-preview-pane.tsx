@@ -23,7 +23,7 @@ export function EmailPreviewPane({ workspaceId, subject, bodyMarkdown }: EmailPr
 
   if (!bodyMarkdown.trim()) {
     return (
-      <div className="flex h-44 items-center justify-center px-3 text-xs text-text-muted">
+      <div className="flex h-44 items-center justify-center px-3 text-xs text-subtle-foreground">
         Write a message to preview the React Email layout.
       </div>
     )
@@ -31,14 +31,14 @@ export function EmailPreviewPane({ workspaceId, subject, bodyMarkdown }: EmailPr
 
   return (
     <div className="flex flex-col">
-      <div className="flex items-center justify-between border-b border-border-hairline bg-bg-surface px-3 py-1">
-        <span className="text-[10px] text-text-muted">React Email Render Preview</span>
+      <div className="flex items-center justify-between border-b border-border bg-card px-3 py-1">
+        <span className="type-micro text-subtle-foreground">React Email Render Preview</span>
         <div className="flex items-center gap-1">
           <button
             type="button"
             onClick={() => setFormat('html')}
-            className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
-              format === 'html' ? 'bg-bg-elevated text-text-primary' : 'text-text-muted'
+            className={`rounded px-1.5 py-0.5 type-micro font-medium ${
+              format === 'html' ? 'bg-accent text-accent-foreground' : 'text-subtle-foreground'
             }`}
           >
             HTML
@@ -46,8 +46,8 @@ export function EmailPreviewPane({ workspaceId, subject, bodyMarkdown }: EmailPr
           <button
             type="button"
             onClick={() => setFormat('text')}
-            className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${
-              format === 'text' ? 'bg-bg-elevated text-text-primary' : 'text-text-muted'
+            className={`rounded px-1.5 py-0.5 type-micro font-medium ${
+              format === 'text' ? 'bg-accent text-accent-foreground' : 'text-subtle-foreground'
             }`}
           >
             Markdown / Text
@@ -56,11 +56,11 @@ export function EmailPreviewPane({ workspaceId, subject, bodyMarkdown }: EmailPr
       </div>
 
       {previewQuery.isLoading ? (
-        <div className="flex h-44 items-center justify-center text-xs text-text-muted">
+        <div className="flex h-44 items-center justify-center text-xs text-subtle-foreground">
           Rendering React Email preview...
         </div>
       ) : previewQuery.error ? (
-        <div className="p-3 text-xs text-rose-400">
+        <div className="p-3 text-xs text-destructive">
           {previewQuery.error instanceof Error
             ? previewQuery.error.message
             : 'Preview failed to render'}
@@ -73,7 +73,7 @@ export function EmailPreviewPane({ workspaceId, subject, bodyMarkdown }: EmailPr
           className="h-52 w-full border-0 bg-white"
         />
       ) : (
-        <pre className="h-52 overflow-y-auto whitespace-pre-wrap p-3 font-mono text-[11px] text-text-secondary">
+        <pre className="h-52 overflow-y-auto whitespace-pre-wrap p-3 font-mono type-caption text-muted-foreground">
           {previewQuery.data?.text ?? bodyMarkdown}
         </pre>
       )}

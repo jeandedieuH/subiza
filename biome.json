@@ -12,7 +12,8 @@
       "!**/dist",
       "!**/build",
       "!**/coverage",
-      "!**/packages/db/drizzle"
+      "!**/packages/db/drizzle",
+      "!apps/platform/src/styles/tokens.generated.css"
     ]
   },
   "assist": { "actions": { "source": { "organizeImports": "on" } } },

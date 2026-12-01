@@ -170,7 +170,7 @@ export function AppShell({
   }
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-bg-canvas text-text-primary">
+    <div className="flex h-screen w-full overflow-hidden bg-background text-foreground">
       <LeftRail
         workspaces={workspaces}
         currentWorkspace={currentWorkspace}

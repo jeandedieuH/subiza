@@ -9,6 +9,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@subiza/shared": "workspace:*",
     "preact": "^10.26.4"
   },
   "devDependencies": {

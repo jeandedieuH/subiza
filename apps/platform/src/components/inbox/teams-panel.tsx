@@ -44,7 +44,7 @@ export function TeamsPanel({
         <div className="flex items-center justify-between">
           <div>
             <h2 className="text-base font-semibold tracking-tight">Workspace Teams</h2>
-            <p className="text-xs text-text-secondary">
+            <p className="text-xs text-muted-foreground">
               Teams are stored in an RLS-protected table scoped by transaction-local{' '}
               <code className="font-mono">app.workspace_id</code>.
             </p>
@@ -77,22 +77,22 @@ export function TeamsPanel({
             </form>
 
             {createTeamMutation.error ? (
-              <p className="text-xs text-rose-400">{createTeamMutation.error.message}</p>
+              <p className="text-xs text-destructive">{createTeamMutation.error.message}</p>
             ) : null}
 
-            <div className="divide-y divide-border-hairline rounded-md border border-border-hairline">
+            <div className="divide-y divide-border rounded-md border border-border">
               {teams.length > 0 ? (
                 teams.map((team) => (
                   <div key={team.id} className="flex items-center justify-between px-3 py-2.5">
                     <div>
                       <p className="text-xs font-medium">{team.name}</p>
-                      <p className="font-mono text-[11px] text-text-muted">{team.id}</p>
+                      <p className="font-mono type-caption text-subtle-foreground">{team.id}</p>
                     </div>
                     <Badge>{team.routingMode}</Badge>
                   </div>
                 ))
               ) : (
-                <p className="px-3 py-4 text-center text-xs text-text-muted">
+                <p className="px-3 py-4 text-center text-xs text-subtle-foreground">
                   No teams yet. Create your first support or engineering team above.
                 </p>
               )}

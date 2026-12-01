@@ -64,10 +64,10 @@ export function LeftRail({
   } = useInboxStore()
 
   return (
-    <aside className="flex w-60 shrink-0 flex-col border-r border-border-hairline bg-bg-surface">
-      <div className="flex h-12 items-center justify-between border-b border-border-hairline px-3">
+    <aside className="flex w-60 shrink-0 flex-col border-r border-border bg-card">
+      <div className="flex h-12 items-center justify-between border-b border-border px-3">
         <div className="flex items-center gap-2">
-          <span className="h-2.5 w-2.5 rounded-sm bg-accent-primary" />
+          <span className="h-2.5 w-2.5 rounded-sm bg-primary" />
           <span className="text-sm font-semibold tracking-tight">Subiza</span>
           <Badge tone="accent">M2</Badge>
         </div>
@@ -94,22 +94,22 @@ export function LeftRail({
         </div>
       </div>
 
-      <div className="border-b border-border-hairline p-3">
+      <div className="border-b border-border p-3">
         <div className="flex items-center justify-between">
-          <p className="text-[11px] font-medium uppercase tracking-wider text-text-muted">
+          <p className="type-caption font-medium uppercase tracking-wider text-subtle-foreground">
             Workspace
           </p>
           <span
-            className="inline-flex items-center gap-1 text-[10px] text-text-muted"
+            className="inline-flex items-center gap-1 type-micro text-subtle-foreground"
             title={`Realtime WebSocket: ${wsStatus}`}
           >
             <span
               className={`h-1.5 w-1.5 rounded-full ${
                 wsStatus === 'connected'
-                  ? 'bg-emerald-500'
+                  ? 'bg-success'
                   : wsStatus === 'connecting'
-                    ? 'bg-amber-500'
-                    : 'bg-zinc-500'
+                    ? 'bg-warning'
+                    : 'bg-muted-foreground'
               }`}
             />
             {wsStatus === 'connected' ? 'Live' : wsStatus === 'connecting' ? 'Sync' : 'Offline'}
@@ -122,7 +122,7 @@ export function LeftRail({
               aria-label="Select workspace"
               value={currentWorkspace.id}
               onChange={(e) => setActiveWorkspaceId(e.target.value)}
-              className="mt-1.5 w-full rounded-md border border-border-hairline bg-bg-elevated px-2.5 py-1.5 text-xs font-medium text-text-primary focus:outline-none"
+              className="mt-1.5 w-full rounded-md border border-border bg-muted px-2.5 py-1.5 text-xs font-medium text-foreground focus:outline-none"
             >
               {workspaces.map((ws) => (
                 <option key={ws.id} value={ws.id}>
@@ -131,10 +131,10 @@ export function LeftRail({
               ))}
             </select>
           ) : (
-            <div className="mt-1.5 flex items-center justify-between rounded-md border border-border-hairline bg-bg-elevated px-2.5 py-1.5">
+            <div className="mt-1.5 flex items-center justify-between rounded-md border border-border bg-muted px-2.5 py-1.5">
               <div className="min-w-0">
                 <p className="truncate text-xs font-medium">{currentWorkspace.name}</p>
-                <p className="truncate font-mono text-[10px] text-text-muted">
+                <p className="truncate font-mono type-micro text-subtle-foreground">
                   {currentWorkspace.id}
                 </p>
               </div>
@@ -142,13 +142,13 @@ export function LeftRail({
             </div>
           )
         ) : (
-          <p className="mt-1 text-xs text-text-muted">Loading workspace...</p>
+          <p className="mt-1 text-xs text-subtle-foreground">Loading workspace...</p>
         )}
       </div>
 
       <nav className="flex-1 space-y-4 overflow-y-auto p-2">
         <div>
-          <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-text-muted">
+          <p className="px-2 pb-1 type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
             Inbox Views
           </p>
           <div className="space-y-0.5">
@@ -163,15 +163,15 @@ export function LeftRail({
                   onClick={() => setActiveView(item.id)}
                   className={`flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-xs transition-colors ${
                     isActive
-                      ? 'bg-bg-elevated font-medium text-text-primary'
-                      : 'text-text-secondary hover:bg-bg-elevated/60 hover:text-text-primary'
+                      ? 'bg-accent font-medium text-accent-foreground'
+                      : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'
                   }`}
                 >
                   <Icon
-                    className={`h-3.5 w-3.5 ${isActive ? 'text-accent-primary' : 'text-text-muted'}`}
+                    className={`h-3.5 w-3.5 ${isActive ? 'text-primary-text' : 'text-subtle-foreground'}`}
                   />
                   <span>{item.label}</span>
-                  <span className="ml-auto font-mono text-[11px] tabular-nums text-text-muted">
+                  <span className="ml-auto font-mono type-caption tabular-nums text-subtle-foreground">
                     {count}
                   </span>
                 </button>
@@ -181,7 +181,7 @@ export function LeftRail({
         </div>
 
         <div>
-          <p className="px-2 pb-1 text-[10px] font-semibold uppercase tracking-wider text-text-muted">
+          <p className="px-2 pb-1 type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
             Workspace
           </p>
           <div className="space-y-0.5">
@@ -190,13 +190,13 @@ export function LeftRail({
               onClick={() => setActiveSection('teams')}
               className={`flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-xs transition-colors ${
                 activeSection === 'teams'
-                  ? 'bg-bg-elevated font-medium text-text-primary'
-                  : 'text-text-secondary hover:bg-bg-elevated/60 hover:text-text-primary'
+                  ? 'bg-accent font-medium text-accent-foreground'
+                  : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'
               }`}
             >
-              <Users className="h-3.5 w-3.5 text-text-muted" />
+              <Users className="h-3.5 w-3.5 text-subtle-foreground" />
               <span>Teams</span>
-              <span className="ml-auto font-mono text-[11px] tabular-nums text-text-muted">
+              <span className="ml-auto font-mono type-caption tabular-nums text-subtle-foreground">
                 {teamsCount}
               </span>
             </button>
@@ -205,14 +205,14 @@ export function LeftRail({
               onClick={() => setActiveSection('channels')}
               className={`flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-xs transition-colors ${
                 activeSection === 'channels'
-                  ? 'bg-bg-elevated font-medium text-text-primary'
-                  : 'text-text-secondary hover:bg-bg-elevated/60 hover:text-text-primary'
+                  ? 'bg-accent font-medium text-accent-foreground'
+                  : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'
               }`}
             >
-              <Mail className="h-3.5 w-3.5 text-text-muted" />
+              <Mail className="h-3.5 w-3.5 text-subtle-foreground" />
               <span>Email Channels</span>
             </button>
-            <div className="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-xs text-text-muted">
+            <div className="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-xs text-subtle-foreground">
               <Shield className="h-3.5 w-3.5" />
               <span>RLS Isolation Active</span>
             </div>
@@ -220,23 +220,23 @@ export function LeftRail({
         </div>
       </nav>
 
-      <div className="border-t border-border-hairline p-2">
+      <div className="border-t border-border p-2">
         <button
           type="button"
           onClick={() => setShortcutsModalOpen(true)}
-          className="mb-2 flex w-full items-center justify-between rounded-md px-2.5 py-1 text-[11px] text-text-muted hover:bg-bg-elevated hover:text-text-primary"
+          className="mb-2 flex w-full items-center justify-between rounded-md px-2.5 py-1 type-caption text-subtle-foreground hover:bg-accent hover:text-foreground"
         >
           <span className="inline-flex items-center gap-1.5">
             <Keyboard className="h-3 w-3" />
             Shortcuts
           </span>
-          <kbd className="rounded border border-border-hairline px-1 font-mono text-[10px]">?</kbd>
+          <kbd className="rounded border border-border px-1 font-mono type-micro">?</kbd>
         </button>
 
         <div className="flex items-center justify-between px-1 py-1">
           <div className="min-w-0">
             <p className="truncate text-xs font-medium">{userName}</p>
-            <p className="truncate text-[11px] text-text-muted">{userEmail}</p>
+            <p className="truncate type-caption text-subtle-foreground">{userEmail}</p>
           </div>
           <Button
             variant="ghost"

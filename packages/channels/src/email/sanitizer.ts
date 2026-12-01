@@ -1,3 +1,5 @@
+import { EMAIL_TOKENS } from '@subiza/shared/design-tokens'
+
 export interface SanitizeEmailHtmlOptions {
   blockRemoteTrackingPixels?: boolean | undefined
 }
@@ -235,11 +237,11 @@ function renderInlineMarkdown(escapedText: string): string {
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label: string, rawUrl: string) => {
       const safe = isSafeUrl(rawUrl, SAFE_LINK_SCHEMES)
       if (!safe) return label
-      return `<a href="${escapeHtml(safe)}" rel="noopener noreferrer nofollow" target="_blank" style="color:#4f46e5;text-decoration:underline;">${label}</a>`
+      return `<a href="${escapeHtml(safe)}" rel="noopener noreferrer nofollow" target="_blank" style="color:${EMAIL_TOKENS.link};text-decoration:underline;">${label}</a>`
     })
     .replace(
       /`([^`]+)`/g,
-      '<code style="background:#f4f4f5;padding:1px 4px;border-radius:3px;font-family:monospace;font-size:12px;">$1</code>'
+      `<code style="background:${EMAIL_TOKENS.codeBackground};padding:1px 4px;border-radius:3px;font-family:monospace;font-size:12px;">$1</code>`
     )
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/\*([^*]+)\*/g, '<em>$1</em>')
@@ -262,7 +264,7 @@ export function markdownToSafeHtml(markdown: string): string {
     if (trimmed.startsWith('```') && trimmed.endsWith('```')) {
       const inner = trimmed.replace(/^```[^\n]*\n?/, '').replace(/```$/, '')
       htmlBlocks.push(
-        `<pre style="background:#f4f4f5;padding:12px;border-radius:6px;overflow-x:auto;font-family:monospace;font-size:12px;line-height:1.5;"><code>${escapeHtml(inner)}</code></pre>`
+        `<pre style="background:${EMAIL_TOKENS.codeBackground};padding:12px;border-radius:6px;overflow-x:auto;font-family:monospace;font-size:12px;line-height:1.5;"><code>${escapeHtml(inner)}</code></pre>`
       )
       continue
     }
@@ -283,7 +285,7 @@ export function markdownToSafeHtml(markdown: string): string {
         .map((line) => renderInlineMarkdown(escapeHtml(line.replace(/^>\s?/, ''))))
         .join('<br />')
       htmlBlocks.push(
-        `<blockquote style="margin:0 0 12px;padding-left:12px;border-left:3px solid #d4d4d8;color:#52525b;">${quoteContent}</blockquote>`
+        `<blockquote style="margin:0 0 12px;padding-left:12px;border-left:3px solid ${EMAIL_TOKENS.quoteBorder};color:${EMAIL_TOKENS.mutedText};">${quoteContent}</blockquote>`
       )
       continue
     }

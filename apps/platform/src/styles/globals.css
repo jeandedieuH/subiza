@@ -1,48 +1,110 @@
+@import "@fontsource-variable/inter";
+@import "@fontsource-variable/jetbrains-mono";
 @import "tailwindcss";
+@import "./tokens.generated.css";
 
-@theme {
-  --color-bg-canvas: var(--bg-canvas);
-  --color-bg-surface: var(--bg-surface);
-  --color-bg-elevated: var(--bg-elevated);
-  --color-border-hairline: var(--border-hairline);
-  --color-text-primary: var(--text-primary);
-  --color-text-secondary: var(--text-secondary);
-  --color-text-muted: var(--text-muted);
-  --color-accent-primary: var(--accent-primary);
-  --color-accent-primary-fg: var(--accent-primary-fg);
-  --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme inline {
+  /* Semantic colors */
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-subtle-foreground: var(--subtle-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary-hover: var(--primary-hover);
+  --color-primary-active: var(--primary-active);
+  --color-primary-text: var(--primary-text);
+  --color-primary-subtle: var(--primary-subtle);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-destructive-subtle: var(--destructive-subtle);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-success-subtle: var(--success-subtle);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-warning-subtle: var(--warning-subtle);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-info-subtle: var(--info-subtle);
+
+  /* Primitive brand scale */
+  --color-brand-50: var(--brand-50);
+  --color-brand-100: var(--brand-100);
+  --color-brand-200: var(--brand-200);
+  --color-brand-300: var(--brand-300);
+  --color-brand-400: var(--brand-400);
+  --color-brand-500: var(--brand-500);
+  --color-brand-600: var(--brand-600);
+  --color-brand-700: var(--brand-700);
+  --color-brand-800: var(--brand-800);
+  --color-brand-900: var(--brand-900);
+  --color-brand-950: var(--brand-950);
+
+  /* Typography */
+  --font-sans: var(--sbz-font-sans);
+  --font-mono: var(--sbz-font-mono);
+
+  /* Radius */
+  --radius-sm: var(--sbz-radius-sm);
+  --radius-md: var(--sbz-radius-md);
+  --radius-lg: var(--sbz-radius-lg);
+  --radius-xl: var(--sbz-radius-xl);
+  --radius-2xl: var(--sbz-radius-2xl);
+  --radius-pill: var(--sbz-radius-pill);
+
+  /* Elevation */
+  --shadow-sm: var(--sbz-shadow-sm);
+  --shadow-md: var(--sbz-shadow-md);
+  --shadow-lg: var(--sbz-shadow-lg);
+  --shadow-overlay: var(--sbz-shadow-overlay);
+
+  /* Motion */
+  --ease-out: var(--sbz-motion-ease-out);
+  --ease-in-out: var(--sbz-motion-ease-in-out);
 }
 
-:root {
-  --bg-canvas: #fafafa;
-  --bg-surface: #ffffff;
-  --bg-elevated: #f4f4f5;
-  --border-hairline: #e4e4e7;
-  --text-primary: #09090b;
-  --text-secondary: #52525b;
-  --text-muted: #71717a;
-  --accent-primary: #4f46e5;
-  --accent-primary-fg: #ffffff;
+@utility type-micro {
+  font-size: var(--sbz-type-micro-size);
+  line-height: var(--sbz-type-micro-line-height);
 }
 
-.dark {
-  --bg-canvas: #0b0c0e;
-  --bg-surface: #111317;
-  --bg-elevated: #181b21;
-  --border-hairline: #232730;
-  --text-primary: #f4f4f5;
-  --text-secondary: #a1a1aa;
-  --text-muted: #71717a;
-  --accent-primary: #6366f1;
-  --accent-primary-fg: #ffffff;
+@utility type-caption {
+  font-size: var(--sbz-type-caption-size);
+  line-height: var(--sbz-type-caption-line-height);
 }
 
-* {
-  border-color: var(--border-hairline);
-}
+@layer base {
+  * {
+    border-color: var(--border);
+  }
 
-body {
-  font-family: var(--font-sans);
-  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  html {
+    background: var(--background);
+  }
+
+  body {
+    background: var(--background);
+    color: var(--foreground);
+    font-family: var(--sbz-font-sans);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  ::selection {
+    background: color-mix(in oklab, var(--primary) 24%, transparent);
+  }
 }

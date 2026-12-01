@@ -53,21 +53,24 @@ export function CommandPalette({
         role="dialog"
         aria-modal="true"
         aria-label="Command palette"
-        className="relative z-10 w-full max-w-lg overflow-hidden rounded-lg border border-border-hairline bg-bg-surface shadow-2xl"
+        className="relative z-10 w-full max-w-lg overflow-hidden rounded-lg border border-border bg-popover text-popover-foreground shadow-overlay"
       >
         <Command className="flex flex-col">
           <Command.Input
             autoFocus
             placeholder="Type a command or jump to conversation..."
-            className="h-11 w-full border-b border-border-hairline bg-transparent px-4 text-xs text-text-primary placeholder:text-text-muted focus:outline-none"
+            className="h-11 w-full border-b border-border bg-transparent px-4 text-xs text-foreground placeholder:text-subtle-foreground focus:outline-none"
           />
           <Command.List className="max-h-80 overflow-y-auto p-2 text-xs">
-            <Command.Empty className="py-6 text-center text-xs text-text-muted">
+            <Command.Empty className="py-6 text-center text-xs text-subtle-foreground">
               No matching commands.
             </Command.Empty>
 
             {selectedConversation ? (
-              <Command.Group heading="Current Conversation" className="text-[10px] text-text-muted">
+              <Command.Group
+                heading="Current Conversation"
+                className="type-micro text-subtle-foreground"
+              >
                 <Command.Item
                   onSelect={() => {
                     onUpdateStatus(
@@ -77,12 +80,12 @@ export function CommandPalette({
                     )
                     setCommandPaletteOpen(false)
                   }}
-                  className="flex cursor-pointer items-center gap-2 rounded px-2.5 py-2 text-xs text-text-primary aria-selected:bg-bg-elevated"
+                  className="flex cursor-pointer items-center gap-2 rounded px-2.5 py-2 text-xs text-foreground aria-selected:bg-accent"
                 >
                   {selectedConversation.status === 'resolved' ? (
                     <RotateCcw className="h-3.5 w-3.5" />
                   ) : (
-                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
+                    <CheckCircle2 className="h-3.5 w-3.5 text-success" />
                   )}
                   <span>
                     {selectedConversation.status === 'resolved'
@@ -99,9 +102,9 @@ export function CommandPalette({
                     )
                     setCommandPaletteOpen(false)
                   }}
-                  className="flex cursor-pointer items-center gap-2 rounded px-2.5 py-2 text-xs text-text-primary aria-selected:bg-bg-elevated"
+                  className="flex cursor-pointer items-center gap-2 rounded px-2.5 py-2 text-xs text-foreground aria-selected:bg-accent"
                 >
-                  <Clock className="h-3.5 w-3.5 text-amber-400" />
+                  <Clock className="h-3.5 w-3.5 text-warning" />
                   <span>Snooze for 1 hour</span>
                 </Command.Item>
                 <Command.Item
@@ -109,21 +112,24 @@ export function CommandPalette({
                     focusComposer('note')
                     setCommandPaletteOpen(false)
                   }}
-                  className="flex cursor-pointer items-center gap-2 rounded px-2.5 py-2 text-xs text-text-primary aria-selected:bg-bg-elevated"
+                  className="flex cursor-pointer items-center gap-2 rounded px-2.5 py-2 text-xs text-foreground aria-selected:bg-accent"
                 >
-                  <StickyNote className="h-3.5 w-3.5 text-amber-400" />
+                  <StickyNote className="h-3.5 w-3.5 text-warning" />
                   <span>Write internal note</span>
                 </Command.Item>
               </Command.Group>
             ) : null}
 
-            <Command.Group heading="Navigation & UI" className="mt-2 text-[10px] text-text-muted">
+            <Command.Group
+              heading="Navigation & UI"
+              className="mt-2 type-micro text-subtle-foreground"
+            >
               <Command.Item
                 onSelect={() => {
                   setActiveView('my_inbox')
                   setCommandPaletteOpen(false)
                 }}
-                className="flex cursor-pointer items-center gap-2 rounded px-2.5 py-2 text-xs text-text-primary aria-selected:bg-bg-elevated"
+                className="flex cursor-pointer items-center gap-2 rounded px-2.5 py-2 text-xs text-foreground aria-selected:bg-accent"
               >
                 <Inbox className="h-3.5 w-3.5" />
                 <span>Go to My Inbox</span>
@@ -133,7 +139,7 @@ export function CommandPalette({
                   setActiveView('all_open')
                   setCommandPaletteOpen(false)
                 }}
-                className="flex cursor-pointer items-center gap-2 rounded px-2.5 py-2 text-xs text-text-primary aria-selected:bg-bg-elevated"
+                className="flex cursor-pointer items-center gap-2 rounded px-2.5 py-2 text-xs text-foreground aria-selected:bg-accent"
               >
                 <Inbox className="h-3.5 w-3.5" />
                 <span>Go to All Open</span>
@@ -143,7 +149,7 @@ export function CommandPalette({
                   toggleInspector()
                   setCommandPaletteOpen(false)
                 }}
-                className="flex cursor-pointer items-center gap-2 rounded px-2.5 py-2 text-xs text-text-primary aria-selected:bg-bg-elevated"
+                className="flex cursor-pointer items-center gap-2 rounded px-2.5 py-2 text-xs text-foreground aria-selected:bg-accent"
               >
                 <PanelRight className="h-3.5 w-3.5" />
                 <span>Toggle Context Inspector</span>
@@ -153,7 +159,7 @@ export function CommandPalette({
                   toggleTheme()
                   setCommandPaletteOpen(false)
                 }}
-                className="flex cursor-pointer items-center gap-2 rounded px-2.5 py-2 text-xs text-text-primary aria-selected:bg-bg-elevated"
+                className="flex cursor-pointer items-center gap-2 rounded px-2.5 py-2 text-xs text-foreground aria-selected:bg-accent"
               >
                 <Moon className="h-3.5 w-3.5" />
                 <span>Toggle Dark / Light Theme</span>
@@ -163,7 +169,7 @@ export function CommandPalette({
                   setShortcutsModalOpen(true)
                   setCommandPaletteOpen(false)
                 }}
-                className="flex cursor-pointer items-center gap-2 rounded px-2.5 py-2 text-xs text-text-primary aria-selected:bg-bg-elevated"
+                className="flex cursor-pointer items-center gap-2 rounded px-2.5 py-2 text-xs text-foreground aria-selected:bg-accent"
               >
                 <Keyboard className="h-3.5 w-3.5" />
                 <span>Show Keyboard Shortcuts</span>
@@ -171,7 +177,10 @@ export function CommandPalette({
             </Command.Group>
 
             {conversations.length > 0 ? (
-              <Command.Group heading="Conversations" className="mt-2 text-[10px] text-text-muted">
+              <Command.Group
+                heading="Conversations"
+                className="mt-2 type-micro text-subtle-foreground"
+              >
                 {conversations.slice(0, 10).map((c) => (
                   <Command.Item
                     key={c.id}
@@ -179,13 +188,13 @@ export function CommandPalette({
                       setSelectedConversationId(c.id)
                       setCommandPaletteOpen(false)
                     }}
-                    className="flex cursor-pointer items-center justify-between gap-2 rounded px-2.5 py-2 text-xs text-text-primary aria-selected:bg-bg-elevated"
+                    className="flex cursor-pointer items-center justify-between gap-2 rounded px-2.5 py-2 text-xs text-foreground aria-selected:bg-accent"
                   >
                     <span className="truncate">
                       {c.contactName ?? c.contactEmail ?? 'Visitor'} —{' '}
                       {c.subject ?? c.lastEventPreview}
                     </span>
-                    <span className="font-mono text-[10px] text-text-muted">{c.status}</span>
+                    <span className="font-mono type-micro text-subtle-foreground">{c.status}</span>
                   </Command.Item>
                 ))}
               </Command.Group>

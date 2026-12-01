@@ -31,6 +31,8 @@ describe('@subiza/server React Email & M2 channels routes', () => {
     expect(reply.html).toContain('Acme Support')
     expect(reply.html).toContain('<strong>Alice</strong>')
     expect(reply.html).toContain('Aline')
+    expect(reply.html).toContain('#926E1C')
+    expect(reply.html).not.toContain('indigo')
     expect(reply.text).toContain('Acme Support')
     expect(reply.text).toContain('Alice')
 
@@ -41,6 +43,9 @@ describe('@subiza/server React Email & M2 channels routes', () => {
     expect(magic.html).toContain('Sign in to Subiza')
     expect(magic.html).toContain('alice@acme.com')
     expect(magic.html).toContain('https://support.subiza.dev/api/auth/magic-link/verify?token=abc')
+    expect(magic.html).toContain('#D6A829')
+    expect(magic.html).toContain('#181207')
+    expect(magic.html).not.toContain('indigo')
     expect(magic.text).toContain('alice@acme.com')
   })
 
