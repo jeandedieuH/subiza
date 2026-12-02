@@ -1,5 +1,5 @@
 import type { AttachmentDto, ConversationChannel } from '@subiza/shared'
-import Placeholder from '@tiptap/extension-placeholder'
+import { Placeholder } from '@tiptap/extensions'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
 import { Eye, Paperclip, Pencil, Send, StickyNote, X } from 'lucide-react'

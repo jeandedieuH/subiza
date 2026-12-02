@@ -9,14 +9,18 @@ function buildAgentWsUrl(workspaceId: string): string {
   return `${protocol}//${window.location.host}/ws/agent?workspaceId=${encodeURIComponent(workspaceId)}`
 }
 
-export function useRealtimeSync(workspaceId: string | null) {
+export function useRealtimeSync(workspaceId: string | null, selectedConversationId: string | null) {
   const queryClient = useQueryClient()
   const wsRef = useRef<WebSocket | null>(null)
-  const selectedConversationId = useInboxStore((s) => s.selectedConversationId)
+  const selectedConversationIdRef = useRef(selectedConversationId)
   const setWsStatus = useInboxStore((s) => s.setWsStatus)
   const setLastSeq = useInboxStore((s) => s.setLastSeq)
   const setViewers = useInboxStore((s) => s.setViewers)
   const setTypers = useInboxStore((s) => s.setTypers)
+
+  useEffect(() => {
+    selectedConversationIdRef.current = selectedConversationId
+  }, [selectedConversationId])
 
   const applyTimelineEvent = useCallback(
     (event: TimelineEventDto) => {
@@ -89,7 +93,7 @@ export function useRealtimeSync(workspaceId: string | null) {
         const currentSeq = useInboxStore.getState().lastSeq
         ws.send(JSON.stringify({ type: 'sync', lastSeq: currentSeq }))
 
-        const currentConv = useInboxStore.getState().selectedConversationId
+        const currentConv = selectedConversationIdRef.current
         if (currentConv) {
           ws.send(JSON.stringify({ type: 'presence.viewing', conversationId: currentConv }))
         }
@@ -122,7 +126,7 @@ export function useRealtimeSync(workspaceId: string | null) {
             }
           } else if (msg.type === 'sync.required') {
             void queryClient.invalidateQueries({ queryKey: ['conversations', workspaceId] })
-            const currentConv = useInboxStore.getState().selectedConversationId
+            const currentConv = selectedConversationIdRef.current
             if (currentConv) {
               void queryClient.invalidateQueries({
                 queryKey: ['conversation', workspaceId, currentConv]

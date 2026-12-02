@@ -1,4 +1,4 @@
-import type { InboxView, PresenceUserDto } from '@subiza/shared'
+import type { PresenceUserDto } from '@subiza/shared'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
@@ -11,10 +11,7 @@ export interface ConversationPresenceState {
 }
 
 interface InboxState {
-  activeView: InboxView
-  activeSection: 'inbox' | 'teams' | 'channels'
   searchQuery: string
-  selectedConversationId: string | null
   isInspectorOpen: boolean
   isCommandPaletteOpen: boolean
   isShortcutsModalOpen: boolean
@@ -27,10 +24,7 @@ interface InboxState {
   draftsByConversation: Record<string, { replyHtml: string; noteHtml: string }>
   presenceByConversation: Record<string, ConversationPresenceState>
 
-  setActiveView: (view: InboxView) => void
-  setActiveSection: (section: 'inbox' | 'teams' | 'channels') => void
   setSearchQuery: (query: string) => void
-  setSelectedConversationId: (id: string | null) => void
   toggleInspector: () => void
   setCommandPaletteOpen: (open: boolean) => void
   setShortcutsModalOpen: (open: boolean) => void
@@ -49,10 +43,7 @@ interface InboxState {
 export const useInboxStore = create<InboxState>()(
   persist(
     (set) => ({
-      activeView: 'all_open',
-      activeSection: 'inbox',
       searchQuery: '',
-      selectedConversationId: null,
       isInspectorOpen: true,
       isCommandPaletteOpen: false,
       isShortcutsModalOpen: false,
@@ -65,11 +56,7 @@ export const useInboxStore = create<InboxState>()(
       draftsByConversation: {},
       presenceByConversation: {},
 
-      setActiveView: (activeView) => set({ activeView, activeSection: 'inbox' }),
-      setActiveSection: (activeSection) => set({ activeSection }),
       setSearchQuery: (searchQuery) => set({ searchQuery }),
-      setSelectedConversationId: (selectedConversationId) =>
-        set({ selectedConversationId, isAssignMenuOpen: false, isSnoozeMenuOpen: false }),
       toggleInspector: () => set((s) => ({ isInspectorOpen: !s.isInspectorOpen })),
       setCommandPaletteOpen: (isCommandPaletteOpen) => set({ isCommandPaletteOpen }),
       setShortcutsModalOpen: (isShortcutsModalOpen) => set({ isShortcutsModalOpen }),
@@ -126,7 +113,6 @@ export const useInboxStore = create<InboxState>()(
     {
       name: 'subiza-inbox-state',
       partialize: (state) => ({
-        activeView: state.activeView,
         isInspectorOpen: state.isInspectorOpen,
         draftsByConversation: state.draftsByConversation
       })

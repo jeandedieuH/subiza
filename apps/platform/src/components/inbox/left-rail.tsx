@@ -1,4 +1,5 @@
 import type { InboxView, InboxViewCountsDto, WorkspaceSummary } from '@subiza/shared'
+import { Link, useMatchRoute } from '@tanstack/react-router'
 import {
   Bot,
   CheckCircle2,
@@ -17,6 +18,7 @@ import {
 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { isInboxView } from '@/lib/inbox-views'
 import { useInboxStore } from '@/stores/inbox-store'
 import { useUiStore } from '@/stores/ui-store'
 
@@ -53,15 +55,15 @@ export function LeftRail({
   onSignedOut
 }: LeftRailProps) {
   const { theme, toggleTheme, setActiveWorkspaceId } = useUiStore()
-  const {
-    activeView,
-    activeSection,
-    wsStatus,
-    setActiveView,
-    setActiveSection,
-    setCommandPaletteOpen,
-    setShortcutsModalOpen
-  } = useInboxStore()
+  const { wsStatus, setCommandPaletteOpen, setShortcutsModalOpen } = useInboxStore()
+  const matchRoute = useMatchRoute()
+  const inboxMatch = matchRoute({
+    to: '/inbox/$view/{-$conversationId}',
+    fuzzy: true
+  })
+  const activeView = inboxMatch && isInboxView(inboxMatch.view) ? inboxMatch.view : null
+  const isTeamsActive = Boolean(matchRoute({ to: '/teams', fuzzy: true }))
+  const isChannelsActive = Boolean(matchRoute({ to: '/channels', fuzzy: true }))
 
   return (
     <aside className="flex w-60 shrink-0 flex-col border-r border-border bg-card">
@@ -154,13 +156,13 @@ export function LeftRail({
           <div className="space-y-0.5">
             {VIEW_ITEMS.map((item) => {
               const Icon = item.icon
-              const isActive = activeSection === 'inbox' && activeView === item.id
+              const isActive = activeView === item.id
               const count = counts[item.id]
               return (
-                <button
+                <Link
                   key={item.id}
-                  type="button"
-                  onClick={() => setActiveView(item.id)}
+                  to="/inbox/$view/{-$conversationId}"
+                  params={{ view: item.id, conversationId: undefined }}
                   className={`flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-xs transition-colors ${
                     isActive
                       ? 'bg-accent font-medium text-accent-foreground'
@@ -174,7 +176,7 @@ export function LeftRail({
                   <span className="ml-auto font-mono type-caption tabular-nums text-subtle-foreground">
                     {count}
                   </span>
-                </button>
+                </Link>
               )
             })}
           </div>
@@ -185,11 +187,10 @@ export function LeftRail({
             Workspace
           </p>
           <div className="space-y-0.5">
-            <button
-              type="button"
-              onClick={() => setActiveSection('teams')}
+            <Link
+              to="/teams"
               className={`flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-xs transition-colors ${
-                activeSection === 'teams'
+                isTeamsActive
                   ? 'bg-accent font-medium text-accent-foreground'
                   : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'
               }`}
@@ -199,19 +200,18 @@ export function LeftRail({
               <span className="ml-auto font-mono type-caption tabular-nums text-subtle-foreground">
                 {teamsCount}
               </span>
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveSection('channels')}
+            </Link>
+            <Link
+              to="/channels"
               className={`flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-xs transition-colors ${
-                activeSection === 'channels'
+                isChannelsActive
                   ? 'bg-accent font-medium text-accent-foreground'
                   : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'
               }`}
             >
               <Mail className="h-3.5 w-3.5 text-subtle-foreground" />
               <span>Email Channels</span>
-            </button>
+            </Link>
             <div className="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-xs text-subtle-foreground">
               <Shield className="h-3.5 w-3.5" />
               <span>RLS Isolation Active</span>

@@ -1,10 +1,12 @@
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
-import { useEffect, useState } from 'react'
+import { RouterProvider } from '@tanstack/react-router'
+import { useEffect } from 'react'
 import { LoginForm } from '@/components/auth/login-form'
-import { AppShell } from '@/components/layout/app-shell'
 import { SetupWizard } from '@/components/setup/setup-wizard'
 import { fetchSetupStatus } from '@/lib/api'
+import { AppAuthProvider } from '@/lib/app-auth-context'
 import { authClient } from '@/lib/auth-client'
+import { router } from '@/router'
 import { useUiStore } from '@/stores/ui-store'
 
 const queryClient = new QueryClient({
@@ -18,7 +20,6 @@ const queryClient = new QueryClient({
 
 function SubizaRoot() {
   const theme = useUiStore((state) => state.theme)
-  const [, setNavTick] = useState(0)
 
   useEffect(() => {
     const root = document.documentElement
@@ -33,7 +34,6 @@ function SubizaRoot() {
   const sessionQuery = authClient.useSession()
 
   function refreshView() {
-    setNavTick((tick) => tick + 1)
     void sessionQuery.refetch()
     void setupQuery.refetch()
   }
@@ -55,12 +55,16 @@ function SubizaRoot() {
   }
 
   return (
-    <AppShell
-      userId={sessionQuery.data.user.id}
-      userEmail={sessionQuery.data.user.email}
-      userName={sessionQuery.data.user.name}
-      onSignedOut={refreshView}
-    />
+    <AppAuthProvider
+      value={{
+        userId: sessionQuery.data.user.id,
+        userEmail: sessionQuery.data.user.email,
+        userName: sessionQuery.data.user.name,
+        onSignedOut: refreshView
+      }}
+    >
+      <RouterProvider router={router} />
+    </AppAuthProvider>
   )
 }
 

@@ -1,4 +1,5 @@
-import type { ConversationStatus, ConversationSummaryDto } from '@subiza/shared'
+import type { ConversationStatus, ConversationSummaryDto, InboxView } from '@subiza/shared'
+import { useNavigate } from '@tanstack/react-router'
 import { Command } from 'cmdk'
 import {
   CheckCircle2,
@@ -14,6 +15,7 @@ import { useInboxStore } from '@/stores/inbox-store'
 import { useUiStore } from '@/stores/ui-store'
 
 interface CommandPaletteProps {
+  activeView: InboxView
   conversations: ConversationSummaryDto[]
   selectedConversation: ConversationSummaryDto | null
   onUpdateStatus: (
@@ -24,6 +26,7 @@ interface CommandPaletteProps {
 }
 
 export function CommandPalette({
+  activeView,
   conversations,
   selectedConversation,
   onUpdateStatus
@@ -31,12 +34,11 @@ export function CommandPalette({
   const {
     isCommandPaletteOpen,
     setCommandPaletteOpen,
-    setActiveView,
-    setSelectedConversationId,
     toggleInspector,
     focusComposer,
     setShortcutsModalOpen
   } = useInboxStore()
+  const navigate = useNavigate()
   const toggleTheme = useUiStore((s) => s.toggleTheme)
 
   if (!isCommandPaletteOpen) return null
@@ -126,7 +128,10 @@ export function CommandPalette({
             >
               <Command.Item
                 onSelect={() => {
-                  setActiveView('my_inbox')
+                  void navigate({
+                    to: '/inbox/$view/{-$conversationId}',
+                    params: { view: 'my_inbox', conversationId: undefined }
+                  })
                   setCommandPaletteOpen(false)
                 }}
                 className="flex cursor-pointer items-center gap-2 rounded px-2.5 py-2 text-xs text-foreground aria-selected:bg-accent"
@@ -136,7 +141,10 @@ export function CommandPalette({
               </Command.Item>
               <Command.Item
                 onSelect={() => {
-                  setActiveView('all_open')
+                  void navigate({
+                    to: '/inbox/$view/{-$conversationId}',
+                    params: { view: 'all_open', conversationId: undefined }
+                  })
                   setCommandPaletteOpen(false)
                 }}
                 className="flex cursor-pointer items-center gap-2 rounded px-2.5 py-2 text-xs text-foreground aria-selected:bg-accent"
@@ -185,7 +193,10 @@ export function CommandPalette({
                   <Command.Item
                     key={c.id}
                     onSelect={() => {
-                      setSelectedConversationId(c.id)
+                      void navigate({
+                        to: '/inbox/$view/{-$conversationId}',
+                        params: { view: activeView, conversationId: c.id }
+                      })
                       setCommandPaletteOpen(false)
                     }}
                     className="flex cursor-pointer items-center justify-between gap-2 rounded px-2.5 py-2 text-xs text-foreground aria-selected:bg-accent"

@@ -1,5 +1,6 @@
-import type { ConversationSummaryDto } from '@subiza/shared'
-import { useEffect, useRef } from 'react'
+import type { ConversationSummaryDto, InboxView } from '@subiza/shared'
+import { useNavigate } from '@tanstack/react-router'
+import { useCallback, useEffect, useRef } from 'react'
 import { useInboxStore } from '@/stores/inbox-store'
 
 function isEditableElement(target: EventTarget | null): boolean {
@@ -12,39 +13,34 @@ function isEditableElement(target: EventTarget | null): boolean {
 
 export function useInboxShortcuts({
   conversations,
+  activeView,
+  selectedConversationId,
   onResolveSelected,
   onSnoozeSelected
 }: {
   conversations: ConversationSummaryDto[]
+  activeView: InboxView
+  selectedConversationId: string | null
   onResolveSelected: (conversationId: string) => void
   onSnoozeSelected: (conversationId: string) => void
 }) {
   const gPressedAtRef = useRef<number>(0)
-  const selectedId = useInboxStore((s) => s.selectedConversationId)
-  const setSelectedId = useInboxStore((s) => s.setSelectedConversationId)
-  const setActiveView = useInboxStore((s) => s.setActiveView)
-  const toggleInspector = useInboxStore((s) => s.toggleInspector)
-  const setCommandPaletteOpen = useInboxStore((s) => s.setCommandPaletteOpen)
-  const setShortcutsModalOpen = useInboxStore((s) => s.setShortcutsModalOpen)
+  const navigate = useNavigate()
   const setAssignMenuOpen = useInboxStore((s) => s.setAssignMenuOpen)
   const focusComposer = useInboxStore((s) => s.focusComposer)
 
+  const selectConversation = useCallback(
+    (conversationId: string) => {
+      void navigate({
+        to: '/inbox/$view/{-$conversationId}',
+        params: { view: activeView, conversationId }
+      })
+    },
+    [activeView, navigate]
+  )
+
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
-      const mod = e.metaKey || e.ctrlKey
-
-      if (mod && e.key.toLowerCase() === 'k') {
-        e.preventDefault()
-        setCommandPaletteOpen(!useInboxStore.getState().isCommandPaletteOpen)
-        return
-      }
-
-      if (mod && e.key === '.') {
-        e.preventDefault()
-        toggleInspector()
-        return
-      }
-
       if (isEditableElement(e.target) || useInboxStore.getState().isCommandPaletteOpen) {
         return
       }
@@ -60,30 +56,27 @@ export function useInboxShortcuts({
       if (key === 'i' && now - gPressedAtRef.current < 900) {
         e.preventDefault()
         gPressedAtRef.current = 0
-        setActiveView('my_inbox')
-        return
-      }
-
-      if (e.key === '?' || (e.shiftKey && key === '/')) {
-        e.preventDefault()
-        setShortcutsModalOpen(!useInboxStore.getState().isShortcutsModalOpen)
+        void navigate({
+          to: '/inbox/$view/{-$conversationId}',
+          params: { view: 'my_inbox', conversationId: undefined }
+        })
         return
       }
 
       if (key === 'j' || key === 'k') {
         if (conversations.length === 0) return
         e.preventDefault()
-        const currentIdx = conversations.findIndex((c) => c.id === selectedId)
+        const currentIdx = conversations.findIndex((c) => c.id === selectedConversationId)
         const nextIdx =
           key === 'j'
             ? Math.min(conversations.length - 1, currentIdx + 1)
             : Math.max(0, currentIdx <= 0 ? 0 : currentIdx - 1)
         const nextConv = conversations[nextIdx]
-        if (nextConv) setSelectedId(nextConv.id)
+        if (nextConv) selectConversation(nextConv.id)
         return
       }
 
-      if (!selectedId) return
+      if (!selectedConversationId) return
 
       if (key === 'r') {
         e.preventDefault()
@@ -93,10 +86,10 @@ export function useInboxShortcuts({
         focusComposer('note')
       } else if (key === 'e') {
         e.preventDefault()
-        onResolveSelected(selectedId)
+        onResolveSelected(selectedConversationId)
       } else if (key === 'h') {
         e.preventDefault()
-        onSnoozeSelected(selectedId)
+        onSnoozeSelected(selectedConversationId)
       } else if (key === 'a') {
         e.preventDefault()
         setAssignMenuOpen(!useInboxStore.getState().isAssignMenuOpen)
@@ -108,14 +101,11 @@ export function useInboxShortcuts({
   }, [
     conversations,
     focusComposer,
+    navigate,
     onResolveSelected,
     onSnoozeSelected,
-    selectedId,
-    setActiveView,
-    setAssignMenuOpen,
-    setCommandPaletteOpen,
-    setSelectedId,
-    setShortcutsModalOpen,
-    toggleInspector
+    selectConversation,
+    selectedConversationId,
+    setAssignMenuOpen
   ])
 }

@@ -1,4 +1,5 @@
-import type { ConversationSummaryDto } from '@subiza/shared'
+import type { ConversationSummaryDto, InboxView } from '@subiza/shared'
+import { Link } from '@tanstack/react-router'
 import { Inbox, Search } from 'lucide-react'
 import { Input } from '@/components/ui/input'
 import { useInboxStore } from '@/stores/inbox-store'
@@ -6,6 +7,8 @@ import { useInboxStore } from '@/stores/inbox-store'
 interface ConversationListProps {
   conversations: ConversationSummaryDto[]
   isLoading: boolean
+  activeView: InboxView
+  selectedConversationId: string | null
 }
 
 function formatRelativeTime(iso: string | null): string {
@@ -26,15 +29,13 @@ function priorityDotClass(priority: ConversationSummaryDto['priority']): string 
   return 'bg-info'
 }
 
-export function ConversationList({ conversations, isLoading }: ConversationListProps) {
-  const {
-    activeView,
-    searchQuery,
-    selectedConversationId,
-    setSearchQuery,
-    setSelectedConversationId,
-    setActiveSection
-  } = useInboxStore()
+export function ConversationList({
+  conversations,
+  isLoading,
+  activeView,
+  selectedConversationId
+}: ConversationListProps) {
+  const { searchQuery, setSearchQuery } = useInboxStore()
 
   const viewLabel = activeView.replace(/_/g, ' ')
 
@@ -76,13 +77,10 @@ export function ConversationList({ conversations, isLoading }: ConversationListP
             const isSelected = conv.id === selectedConversationId
             const displayName = conv.contactName ?? conv.contactEmail ?? 'Visitor'
             return (
-              <button
+              <Link
                 key={conv.id}
-                type="button"
-                onClick={() => {
-                  setActiveSection('inbox')
-                  setSelectedConversationId(conv.id)
-                }}
+                to="/inbox/$view/{-$conversationId}"
+                params={{ view: activeView, conversationId: conv.id }}
                 className={`flex w-full flex-col gap-1 px-3 py-2.5 text-left transition-colors ${
                   isSelected ? 'bg-accent' : 'hover:bg-accent/60'
                 }`}
@@ -124,7 +122,7 @@ export function ConversationList({ conversations, isLoading }: ConversationListP
                     ) : null}
                   </div>
                 </div>
-              </button>
+              </Link>
             )
           })
         )}

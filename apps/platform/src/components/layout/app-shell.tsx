@@ -1,28 +1,20 @@
 import type { InboxViewCountsDto } from '@subiza/shared'
 import { useQuery } from '@tanstack/react-query'
-import { useCallback, useEffect } from 'react'
+import { Outlet, useMatchRoute } from '@tanstack/react-router'
+import { useEffect, useMemo } from 'react'
 import { CommandPalette } from '@/components/command-palette/command-palette'
-import { ConversationList } from '@/components/inbox/conversation-list'
 import { LeftRail } from '@/components/inbox/left-rail'
 import { ShortcutsModal } from '@/components/inbox/shortcuts-modal'
-import { TeamsPanel } from '@/components/inbox/teams-panel'
-import { TimelinePane } from '@/components/inbox/timeline-pane'
-import { EmailChannelsPanel } from '@/components/settings/email-channels-panel'
-import { ContactInspector } from '@/components/sidebar/contact-inspector'
-import {
-  useSendMessageMutation,
-  useUpdateConversationMutation
-} from '@/hooks/use-conversation-mutations'
-import { useInboxShortcuts } from '@/hooks/use-inbox-shortcuts'
+import { useUpdateConversationMutation } from '@/hooks/use-conversation-mutations'
+import { useConversationsQuery } from '@/hooks/use-conversations-query'
+import { useGlobalShortcuts } from '@/hooks/use-global-shortcuts'
 import { useRealtimeSync } from '@/hooks/use-realtime'
-import {
-  fetchConversationDetail,
-  fetchConversations,
-  fetchTeams,
-  fetchWorkspaceMembers,
-  fetchWorkspaces
-} from '@/lib/api'
+import { fetchConversationDetail, fetchTeams, fetchWorkspaces } from '@/lib/api'
+import { useAppAuth } from '@/lib/app-auth-context'
 import { authClient } from '@/lib/auth-client'
+import { DEFAULT_INBOX_VIEW, isInboxView } from '@/lib/inbox-views'
+import { RealtimeProvider } from '@/lib/realtime-context'
+import { WorkspaceProvider } from '@/lib/workspace-context'
 import { useInboxStore } from '@/stores/inbox-store'
 import { useUiStore } from '@/stores/ui-store'
 
@@ -35,27 +27,20 @@ const EMPTY_COUNTS: InboxViewCountsDto = {
   resolved: 0
 }
 
-export function AppShell({
-  userId,
-  userEmail,
-  userName,
-  onSignedOut
-}: {
-  userId: string
-  userEmail: string
-  userName: string
-  onSignedOut: () => void
-}) {
+export function AppShell() {
+  const { userName, userEmail, onSignedOut } = useAppAuth()
   const { activeWorkspaceId, setActiveWorkspaceId } = useUiStore()
-  const {
-    activeView,
-    activeSection,
-    searchQuery,
-    selectedConversationId,
-    isInspectorOpen,
-    setSelectedConversationId,
-    setLastSeq
-  } = useInboxStore()
+  const searchQuery = useInboxStore((state) => state.searchQuery)
+  const matchRoute = useMatchRoute()
+  useGlobalShortcuts()
+
+  const inboxMatch = matchRoute({
+    to: '/inbox/$view/{-$conversationId}',
+    fuzzy: true
+  })
+  const inboxView =
+    inboxMatch && isInboxView(inboxMatch.view) ? inboxMatch.view : DEFAULT_INBOX_VIEW
+  const selectedConversationId = inboxMatch ? (inboxMatch.conversationId ?? null) : null
 
   const workspacesQuery = useQuery({
     queryKey: ['workspaces'],
@@ -79,33 +64,26 @@ export function AppShell({
     enabled: Boolean(workspaceId)
   })
 
-  const membersQuery = useQuery({
-    queryKey: ['members', workspaceId],
-    queryFn: () => fetchWorkspaceMembers(workspaceId ?? ''),
-    enabled: Boolean(workspaceId)
+  // The list endpoint also returns global inbox counts for the rail. React Query
+  // shares this request with the inbox page when the route uses the same view.
+  const inboxCountsQuery = useConversationsQuery({
+    workspaceId,
+    view: inboxView,
+    searchQuery
   })
 
-  const conversationsQuery = useQuery({
-    queryKey: ['conversations', workspaceId, activeView, searchQuery],
-    queryFn: () =>
-      fetchConversations({
-        workspaceId: workspaceId ?? '',
-        view: activeView,
-        search: searchQuery
-      }),
-    enabled: Boolean(workspaceId)
-  })
+  const workspaceContextValue = useMemo(
+    () => ({
+      workspaces,
+      currentWorkspace,
+      workspaceId,
+      teams: teamsQuery.data?.teams ?? []
+    }),
+    [currentWorkspace, teamsQuery.data?.teams, workspaceId, workspaces]
+  )
 
-  useEffect(() => {
-    if (conversationsQuery.data?.lastSeq) {
-      setLastSeq(conversationsQuery.data.lastSeq)
-    }
-  }, [conversationsQuery.data?.lastSeq, setLastSeq])
-
-  const conversations = conversationsQuery.data?.conversations ?? []
-  const selectedConversation = conversations.find((c) => c.id === selectedConversationId) ?? null
-
-  const detailQuery = useQuery({
+  const conversations = inboxCountsQuery.data?.conversations ?? []
+  const conversationDetailQuery = useQuery({
     queryKey: ['conversation', workspaceId, selectedConversationId],
     queryFn: () =>
       fetchConversationDetail({
@@ -114,55 +92,16 @@ export function AppShell({
       }),
     enabled: Boolean(workspaceId && selectedConversationId)
   })
-
-  const activeConversation = detailQuery.data?.conversation ?? selectedConversation
-  const { sendTyping } = useRealtimeSync(workspaceId)
-
-  const sendMessageMutation = useSendMessageMutation({
-    workspaceId: workspaceId ?? '',
-    conversationId: selectedConversationId ?? '',
-    currentUserName: userName
-  })
-
+  const selectedConversation =
+    conversationDetailQuery.data?.conversation ??
+    conversations.find((conversation) => conversation.id === selectedConversationId) ??
+    null
   const updateConversationMutation = useUpdateConversationMutation({
     workspaceId: workspaceId ?? ''
   })
 
-  const handleResolveSelected = useCallback(
-    (conversationId: string) => {
-      updateConversationMutation.mutate({
-        conversationId,
-        data: { status: 'resolved', snoozedUntil: null }
-      })
-    },
-    [updateConversationMutation]
-  )
-
-  const handleSnoozeSelected = useCallback(
-    (conversationId: string) => {
-      updateConversationMutation.mutate({
-        conversationId,
-        data: {
-          status: 'snoozed',
-          snoozedUntil: new Date(Date.now() + 60 * 60 * 1000).toISOString()
-        }
-      })
-    },
-    [updateConversationMutation]
-  )
-
-  useInboxShortcuts({
-    conversations,
-    onResolveSelected: handleResolveSelected,
-    onSnoozeSelected: handleSnoozeSelected
-  })
-
-  // Auto-select first conversation when current list updates and nothing is selected
-  useEffect(() => {
-    if (!selectedConversationId && conversations[0]) {
-      setSelectedConversationId(conversations[0].id)
-    }
-  }, [conversations, selectedConversationId, setSelectedConversationId])
+  // Keep the workspace socket connected across inbox, teams, and channel routes.
+  const realtimeContextValue = useRealtimeSync(workspaceId, selectedConversationId)
 
   async function handleSignOut() {
     await authClient.signOut()
@@ -170,78 +109,33 @@ export function AppShell({
   }
 
   return (
-    <div className="flex h-screen w-full overflow-hidden bg-background text-foreground">
-      <LeftRail
-        workspaces={workspaces}
-        currentWorkspace={currentWorkspace}
-        counts={conversationsQuery.data?.counts ?? EMPTY_COUNTS}
-        teamsCount={teamsQuery.data?.teams.length ?? 0}
-        userName={userName}
-        userEmail={userEmail}
-        onSignedOut={handleSignOut}
-      />
-
-      {activeSection === 'teams' ? (
-        <TeamsPanel workspaceId={workspaceId} teams={teamsQuery.data?.teams ?? []} />
-      ) : activeSection === 'channels' ? (
-        <EmailChannelsPanel workspaceId={workspaceId} />
-      ) : (
-        <>
-          <ConversationList
-            conversations={conversations}
-            isLoading={conversationsQuery.isLoading}
-          />
-          <TimelinePane
-            workspaceId={workspaceId ?? ''}
-            conversation={activeConversation}
-            events={detailQuery.data?.events ?? []}
-            members={membersQuery.data?.members ?? []}
-            currentUserId={userId}
-            isLoading={detailQuery.isLoading}
-            isSending={sendMessageMutation.isPending}
-            onSendMessage={async (input) => {
-              if (!selectedConversationId || !workspaceId) return
-              await sendMessageMutation.mutateAsync(input)
-            }}
-            onUpdateConversation={(data) => {
-              if (!activeConversation || !workspaceId) return
-              updateConversationMutation.mutate({
-                conversationId: activeConversation.id,
-                data
-              })
-            }}
-            onTypingChange={(isTyping) => {
-              if (selectedConversationId) sendTyping(selectedConversationId, isTyping)
-            }}
-          />
-          {isInspectorOpen && workspaceId ? (
-            <ContactInspector
-              workspaceId={workspaceId}
-              conversation={activeConversation}
-              contact={detailQuery.data?.contact ?? null}
-              onUpdateTags={(tags) => {
-                if (!activeConversation) return
-                updateConversationMutation.mutate({
-                  conversationId: activeConversation.id,
-                  data: { tags }
-                })
-              }}
-            />
-          ) : null}
-        </>
-      )}
-
-      <CommandPalette
-        conversations={conversations}
-        selectedConversation={activeConversation}
-        onUpdateStatus={(conversationId, status, snoozedUntil) =>
-          updateConversationMutation.mutate({
-            conversationId,
-            data: { status, ...(snoozedUntil !== undefined ? { snoozedUntil } : {}) }
-          })
-        }
-      />
-      <ShortcutsModal />
-    </div>
+    <WorkspaceProvider value={workspaceContextValue}>
+      <div className="flex h-screen w-full overflow-hidden bg-background text-foreground">
+        <LeftRail
+          workspaces={workspaces}
+          currentWorkspace={currentWorkspace}
+          counts={inboxCountsQuery.data?.counts ?? EMPTY_COUNTS}
+          teamsCount={teamsQuery.data?.teams.length ?? 0}
+          userName={userName}
+          userEmail={userEmail}
+          onSignedOut={handleSignOut}
+        />
+        <RealtimeProvider value={realtimeContextValue}>
+          <Outlet />
+        </RealtimeProvider>
+        <CommandPalette
+          activeView={inboxView}
+          conversations={conversations}
+          selectedConversation={selectedConversation}
+          onUpdateStatus={(conversationId, status, snoozedUntil) =>
+            updateConversationMutation.mutate({
+              conversationId,
+              data: { status, ...(snoozedUntil !== undefined ? { snoozedUntil } : {}) }
+            })
+          }
+        />
+        <ShortcutsModal />
+      </div>
+    </WorkspaceProvider>
   )
 }
