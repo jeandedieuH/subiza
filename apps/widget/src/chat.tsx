@@ -35,6 +35,7 @@ interface InitResponse {
   contactId: string
   merged: boolean
   conversationId: string | null
+  csatUrl?: string | null
   lastSeq: number
   branding: {
     workspaceName: string
@@ -78,6 +79,7 @@ function SubizaChatApp({ ctx }: { ctx: SubizaMountContext }) {
   const [settings, setSettings] = useState<SubizaWidgetSettings>(ctx.settings)
   const [sessionToken, setSessionToken] = useState<string | null>(null)
   const [conversationId, setConversationId] = useState<string | null>(null)
+  const [csatUrl, setCsatUrl] = useState<string | null>(null)
   const [branding, setBranding] = useState({
     workspaceName: 'Support',
     brandColor: ctx.settings.brandColor ?? DEFAULT_BRAND_COLOR,
@@ -128,6 +130,7 @@ function SubizaChatApp({ ctx }: { ctx: SubizaMountContext }) {
         localStorage.setItem(anonStorageKey, data.anonymousToken)
         setSessionToken(data.sessionToken)
         setConversationId(data.conversationId)
+        setCsatUrl(data.csatUrl ?? null)
         setBranding(data.branding)
         setMessages(data.messages)
         lastSeqRef.current = data.lastSeq
@@ -262,6 +265,51 @@ function SubizaChatApp({ ctx }: { ctx: SubizaMountContext }) {
       wsRef.current?.close()
     }
   }, [apiUrl, sessionToken])
+
+  useEffect(() => {
+    if (!sessionToken) return
+    const started = Date.now()
+    const key = `subiza_proactive_${ctx.settings.workspaceId}`
+    const timer = window.setInterval(async () => {
+      if (localStorage.getItem(key)) return
+      try {
+        const res = await fetch(`${apiUrl}/api/v1/widget/proactive/evaluate`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${sessionToken}` },
+          body: JSON.stringify({
+            pageUrl: location.href,
+            timeOnPageSeconds: Math.floor((Date.now() - started) / 1000),
+            events: [],
+            attributes: ctx.settings.attributes ?? {}
+          })
+        })
+        const data = (await res.json()) as {
+          trigger: { id: string; messageMarkdown: string; delaySeconds: number } | null
+        }
+        if (!data.trigger) return
+        localStorage.setItem(key, data.trigger.id)
+        window.setTimeout(() => {
+          setMessages((prev) => [
+            ...prev,
+            {
+              id: `proactive-${data.trigger?.id}`,
+              conversationId: conversationId ?? '',
+              seqNum: -1,
+              actorType: 'system',
+              actorName: 'Support',
+              eventType: 'message',
+              bodyMarkdown: data.trigger?.messageMarkdown ?? '',
+              attachments: [],
+              createdAt: new Date().toISOString()
+            }
+          ])
+          ctx.setOpen(true)
+        }, data.trigger.delaySeconds * 1000)
+        window.clearInterval(timer)
+      } catch {}
+    }, 5000)
+    return () => window.clearInterval(timer)
+  }, [apiUrl, conversationId, ctx, sessionToken])
 
   useEffect(() => {
     if (listRef.current) {
@@ -420,6 +468,11 @@ function SubizaChatApp({ ctx }: { ctx: SubizaMountContext }) {
           </div>
         ) : null}
 
+        {csatUrl ? (
+          <a class="sbz-att" href={csatUrl} target="_blank" rel="noreferrer">
+            Rate support
+          </a>
+        ) : null}
         <form class="sbz-form" onSubmit={handleSubmit}>
           <input
             ref={fileInputRef}

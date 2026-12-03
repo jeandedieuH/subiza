@@ -26,13 +26,14 @@
     "@subiza/db": "workspace:*",
     "@subiza/kb": "workspace:*",
     "@subiza/shared": "workspace:*",
+    "@subiza/workflows": "workspace:*",
     "elysia": "2.0.0-rc.6",
+    "fflate": "^0.8.3",
     "pg-boss": "^12.4.0",
     "pino": "^10.4.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "zod": "^4.6.7",
-    "@subiza/workflows": "workspace:*"
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/bun": "^1.4.5",

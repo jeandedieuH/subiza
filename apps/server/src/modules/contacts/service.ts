@@ -117,6 +117,17 @@ export async function mergeContactsTransactional({
     }
   }
 
+  // M6 contact-owned records must follow the surviving contact identity as well.
+  await tx.execute(
+    sql`update csat_ratings set contact_id=${targetContactId} where workspace_id=${workspaceId} and contact_id=${sourceContactId}`
+  )
+  await tx.execute(
+    sql`update mobile_devices set contact_id=${targetContactId} where workspace_id=${workspaceId} and contact_id=${sourceContactId}`
+  )
+  await tx.execute(
+    sql`update gdpr_requests set contact_id=${targetContactId} where workspace_id=${workspaceId} and contact_id=${sourceContactId}`
+  )
+
   // Merge non-conflicting attributes (target values win, updatedFields override both)
   const mergedAttributes: Record<string, unknown> = {
     ...sourceRow.attributesJson,

@@ -1,5 +1,6 @@
 import type { KeyRingConfig } from '@subiza/auth'
 import type { DbClients } from '@subiza/db'
+import type { AppEnv } from '@subiza/shared'
 import { Elysia } from 'elysia'
 import type { RealtimeHub } from '../../libs/realtime-hub'
 import type { StorageDriver } from '../../libs/storage'
@@ -16,6 +17,7 @@ export interface CreateConversationsModuleInput {
   dbClients: DbClients
   authPlugin: ReturnType<typeof createAuthPlugin>
   realtimeHub: RealtimeHub
+  env: AppEnv
   keyConfig?: KeyRingConfig
   storageDriver?: StorageDriver
 }
@@ -24,6 +26,7 @@ export function createConversationsModule({
   dbClients,
   authPlugin,
   realtimeHub,
+  env,
   keyConfig,
   storageDriver
 }: CreateConversationsModuleInput) {
@@ -96,6 +99,7 @@ export function createConversationsModule({
         const result = await createAgentTimelineEvent({
           dbClients,
           realtimeHub,
+          env,
           ...(keyConfig ? { keyConfig } : {}),
           ...(storageDriver ? { storageDriver } : {}),
           workspaceId: params.workspaceId,

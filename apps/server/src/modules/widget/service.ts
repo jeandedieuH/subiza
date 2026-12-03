@@ -1,3 +1,4 @@
+import { createHmac } from 'node:crypto'
 import {
   decryptSecret,
   type KeyRingConfig,
@@ -355,7 +356,7 @@ export async function initWidgetSession({
 
     // Load the most recent conversation for this contact so returning/merged visitors see history
     const [latestConv] = await tx
-      .select({ id: conversations.id })
+      .select({ id: conversations.id, status: conversations.status })
       .from(conversations)
       .where(
         and(eq(conversations.workspaceId, workspaceUuid), eq(conversations.contactId, contactId))
@@ -400,6 +401,16 @@ export async function initWidgetSession({
         contactId: toPublicId('contact', contactId),
         merged,
         conversationId: latestConv ? toPublicId('conversation', latestConv.id) : null,
+        csatUrl:
+          latestConv?.status === 'resolved'
+            ? (() => {
+                const payload = `${workspaceUuid}.${latestConv.id}.${contactId}`
+                const signature = createHmac('sha256', env.BETTER_AUTH_SECRET)
+                  .update(payload)
+                  .digest('base64url')
+                return `${env.APP_URL.replace(/\/+$/, '')}/api/v1/csat?token=${encodeURIComponent(`${payload}.${signature}`)}`
+              })()
+            : null,
         lastSeq: Number(seqRow?.lastSeq ?? 0),
         branding: {
           workspaceName: workspace.name,
@@ -568,7 +579,7 @@ export async function listWidgetConversationMessages({
 }): Promise<{ messages: WidgetMessageDto[] } | null> {
   return withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
     const [conv] = await tx
-      .select({ id: conversations.id })
+      .select({ id: conversations.id, status: conversations.status })
       .from(conversations)
       .where(
         and(

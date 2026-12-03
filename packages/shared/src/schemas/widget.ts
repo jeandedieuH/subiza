@@ -45,6 +45,7 @@ export const widgetInitResponseSchema = z.object({
   contactId: z.string(),
   merged: z.boolean(),
   conversationId: z.string().nullable(),
+  csatUrl: z.string().nullable().optional(),
   lastSeq: z.number().int().nonnegative(),
   branding: widgetBrandingSchema,
   messages: z.array(widgetMessageSchema)

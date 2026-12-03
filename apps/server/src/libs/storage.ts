@@ -83,6 +83,21 @@ const MAGIC_SIGNATURES: ReadonlyArray<{
   {
     mimeType: 'application/pdf',
     match: (b) => b.length >= 4 && b[0] === 0x25 && b[1] === 0x50 && b[2] === 0x44 && b[3] === 0x46
+  },
+  {
+    mimeType: 'audio/mpeg',
+    match: (b) =>
+      b.length >= 3 &&
+      ((b[0] === 0x49 && b[1] === 0x44 && b[2] === 0x33) ||
+        (b[0] === 0xff && ((b[1] ?? 0) & 0xe0) === 0xe0))
+  },
+  {
+    mimeType: 'audio/ogg',
+    match: (b) => b.length >= 4 && b[0] === 0x4f && b[1] === 0x67 && b[2] === 0x67 && b[3] === 0x53
+  },
+  {
+    mimeType: 'video/mp4',
+    match: (b) => b.length >= 12 && b[4] === 0x66 && b[5] === 0x74 && b[6] === 0x79 && b[7] === 0x70
   }
 ]
 
@@ -150,7 +165,7 @@ export function validateAttachmentUpload({
   }
 
   throw new Error(
-    `Unsupported attachment format (${normalizedMime || 'unknown'}). Allowed: PNG, JPEG, GIF, WebP, PDF, TXT, CSV, JSON`
+    `Unsupported attachment format (${normalizedMime || 'unknown'}). Allowed: PNG, JPEG, GIF, WebP, PDF, MP3, OGG, MP4, TXT, CSV, JSON`
   )
 }
 

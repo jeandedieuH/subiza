@@ -15,8 +15,10 @@ import {
 } from '@subiza/db'
 import { generateUuidV7 } from '@subiza/shared'
 import type { RealtimeHub } from '../../libs/realtime-hub'
+import { dispatchOutboundWhatsappMessage } from '../channels/whatsapp'
 import { allocateWorkspaceSeq } from '../conversations/sequence'
 import { loadConversationSummary, mapTimelineEventRow } from '../conversations/service'
+import { sendMobilePushNotifications } from '../engagement'
 
 export const integrationJobNames = {
   echoExternalMessage: 'integrations.echo-external-message'
@@ -397,6 +399,26 @@ export async function echoAgentMessageToExternalProviders({
         )
       )
   )
+
+  try {
+    await sendMobilePushNotifications({ dbClients, workspaceId, conversationId, bodyMarkdown })
+  } catch {
+    // Push delivery is best-effort and must not block channel echoes.
+  }
+
+  // WhatsApp conversations use phone-number identities rather than thread links. The same
+  // outbound hook enforces Meta's 24-hour customer-service window before sending.
+  try {
+    await dispatchOutboundWhatsappMessage({
+      dbClients,
+      keyConfig,
+      workspaceId,
+      conversationId,
+      bodyMarkdown
+    })
+  } catch {
+    // Provider delivery failures are isolated so other channel echoes still run.
+  }
 
   for (const link of links) {
     if (link.provider !== 'slack' && link.provider !== 'discord') continue

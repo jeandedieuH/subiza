@@ -21,7 +21,7 @@
     "typecheck": "bun --filter '*' typecheck",
     "lint": "bun run check:tokens && biome check .",
     "format": "biome check --write .",
-    "test": "bun test packages/shared packages/auth packages/workflows packages/channels packages/kb packages/ai apps/server",
+    "test": "bun test packages/shared packages/auth packages/workflows packages/channels packages/kb packages/ai packages/sdk-react-native apps/server",
     "test:rls": "bun test packages/db/src/__tests__/rls.integration.test.ts",
     "test:e2e": "bun scripts/run-e2e.ts",
     "db:migrate": "bun --filter @subiza/db migrate"

@@ -25,7 +25,12 @@ export const ID_PREFIXES = {
   kbReindexJob: 'rj',
   aiAgent: 'aia',
   aiUsage: 'aiu',
-  mcpApproval: 'mpa'
+  mcpApproval: 'mpa',
+  whatsappTemplate: 'wtp',
+  proactiveTrigger: 'ptr',
+  mobileDevice: 'mdv',
+  csatRating: 'csr',
+  gdprRequest: 'gdr'
 } as const
 
 export type IdEntity = keyof typeof ID_PREFIXES

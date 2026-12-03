@@ -18,6 +18,11 @@ import { createStorageDriver } from './libs/storage'
 import { createAiModule } from './modules/ai'
 import { aiJobNames } from './modules/ai/jobs'
 import { processAiTurn } from './modules/ai/service'
+import {
+  analyticsJobNames,
+  createAnalyticsModule,
+  rollupWorkspaceAnalytics
+} from './modules/analytics'
 import { createAttachmentsModule } from './modules/attachments'
 import { createAutomationModule } from './modules/automation'
 import { automationJobNames } from './modules/automation/jobs'
@@ -28,6 +33,7 @@ import {
   loadImapTargets,
   saveImapTargetState
 } from './modules/channels/service'
+import { createWhatsappModule } from './modules/channels/whatsapp-module'
 import { createContactsModule } from './modules/contacts'
 import { createConversationsModule } from './modules/conversations'
 import { createDeveloperModule } from './modules/developer'
@@ -51,6 +57,7 @@ import {
   processKbReindexJob,
   syncKbSource
 } from './modules/knowledge/service'
+import { createEngagementModule, privacyJobNames, sweepRetention } from './modules/engagement'
 import { createMcpModule } from './modules/mcp'
 import { createRealtimeModule } from './modules/realtime'
 import { createSetupModule } from './modules/setup'
@@ -166,6 +173,7 @@ export async function createApp({
     if (event.eventType === 'sla_warning') webhookTypes.add('sla.warning')
     if (event.eventType === 'sla_breach') webhookTypes.add('sla.breached')
     if (event.eventType === 'issue_link') webhookTypes.add('issue.linked')
+    if (event.eventType === 'csat_submitted') webhookTypes.add('csat.submitted')
     for (const eventType of webhookTypes) {
       queue(
         queueStandardWebhookEvent({
@@ -308,6 +316,7 @@ export async function createApp({
         dbClients,
         authPlugin,
         realtimeHub,
+        env,
         keyConfig,
         storageDriver
       })
@@ -323,6 +332,19 @@ export async function createApp({
         logger
       })
     )
+    .use(
+      createWhatsappModule({
+        dbClients,
+        authPlugin,
+        keyConfig,
+        realtimeHub,
+        storageDriver,
+        env,
+        logger
+      })
+    )
+    .use(createAnalyticsModule({ dbClients, authPlugin }))
+    .use(createEngagementModule({ dbClients, authPlugin, storageDriver, env }))
     .use(createAttachmentsModule({ dbClients, authPlugin, storageDriver, env }))
     .use(createKnowledgeModule({ dbClients, authPlugin, jobQueue, env }))
     .use(createAiModule({ dbClients, authPlugin, realtimeHub, jobQueue, keyConfig, env }))
@@ -458,6 +480,41 @@ export async function createApp({
       }
       await echoAgentMessageToExternalProviders({ dbClients, keyConfig, ...job })
     })
+    const enqueueRecurring = async (name: string, intervalMs: number, delayMs: number) => {
+      const fireAtMs = Date.now() + delayMs
+      const singletonKey = `${name}-${Math.floor(fireAtMs / intervalMs)}`
+      await jobQueue.send(
+        name,
+        {},
+        { singletonKey, startAfter: Math.max(0, Math.ceil(delayMs / 1000)) }
+      )
+    }
+    const rescheduling = async (name: string, intervalMs: number, run: () => Promise<void>) => {
+      try {
+        await run()
+      } finally {
+        // Keep operational rollups in pg-boss rather than process-local timers so multi-instance
+        // deployments coordinate through Postgres and retries survive server restarts.
+        await enqueueRecurring(name, intervalMs, intervalMs).catch((error) =>
+          logger.warn(
+            { err: error instanceof Error ? error.message : String(error) },
+            `Failed to reschedule ${name}`
+          )
+        )
+      }
+    }
+    await jobQueue.work(privacyJobNames.retentionSweep, async () => {
+      await rescheduling(privacyJobNames.retentionSweep, 60 * 60 * 1000, async () => {
+        await sweepRetention({ dbClients, storageDriver })
+      })
+    })
+    await jobQueue.work(analyticsJobNames.rollupAll, async () => {
+      await rescheduling(analyticsJobNames.rollupAll, 60_000, async () => {
+        const rows = await dbClients.adminDb.query.workspaces.findMany()
+        for (const workspace of rows)
+          await rollupWorkspaceAnalytics({ dbClients, workspaceId: workspace.id })
+      })
+    })
     await jobQueue.work(automationJobNames.evaluateEvent, async (data) => {
       const job = data as {
         workspaceId: string
@@ -479,6 +536,19 @@ export async function createApp({
         manualMacro: job.manualMacro
       })
     })
+  }
+
+  if (shouldRunKnowledgeWorker) {
+    await jobQueue.send(
+      privacyJobNames.retentionSweep,
+      {},
+      { singletonKey: `${privacyJobNames.retentionSweep}-bootstrap` }
+    )
+    await jobQueue.send(
+      analyticsJobNames.rollupAll,
+      {},
+      { singletonKey: `${analyticsJobNames.rollupAll}-bootstrap` }
+    )
   }
 
   const slaScanTimer = shouldRunKnowledgeWorker

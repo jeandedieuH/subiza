@@ -2,23 +2,31 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { generateUuidV7 } from '@subiza/shared'
 import { eq } from 'drizzle-orm'
 import {
+  analyticsDailyMetrics,
+  analyticsHourlyMetrics,
   attachments,
   channelConnections,
   contactIdentities,
   contacts,
   conversations,
   createDbClients,
+  csatRatings,
   type DbClients,
   emailThreadRefs,
+  gdprRequests,
   kbArticles,
   kbChunkEmbeddings,
   kbChunks,
   kbCollections,
   kbReindexJobs,
   kbSources,
+  mobileDevices,
+  proactiveWidgetTriggers,
   runMigrations,
   teams,
   timelineEvents,
+  whatsappMessages,
+  whatsappTemplates,
   withWorkspace,
   workspaceSequences,
   workspaces
@@ -434,6 +442,118 @@ describe.skipIf(!hasDbEnv)('PostgreSQL Row-Level Security (subiza_app)', () => {
           workspaceId: wsB,
           slug: 'forged-kb',
           title: 'Forged KB'
+        })
+      })
+    ).rejects.toThrow()
+  })
+
+  test('enforces RLS isolation across M6 analytics, omnichannel, proactive, device, CSAT, and GDPR tables', async () => {
+    async function seedM6(workspaceId: string, suffix: string) {
+      const contactId = generateUuidV7()
+      const conversationId = generateUuidV7()
+      const connectionId = generateUuidV7()
+      await withWorkspace({ db: clients.appDb, workspaceId }, async (tx) => {
+        await tx.insert(contacts).values({ id: contactId, workspaceId, name: `M6 ${suffix}` })
+        await tx.insert(conversations).values({ id: conversationId, workspaceId, contactId })
+        await tx.insert(channelConnections).values({
+          id: connectionId,
+          workspaceId,
+          provider: 'whatsapp',
+          name: `WhatsApp ${suffix}`,
+          configEncrypted: 'v1:test:test:test'
+        })
+        await tx.insert(timelineEvents).values({
+          id: generateUuidV7(),
+          workspaceId,
+          conversationId,
+          seqNum: 100,
+          actorType: 'contact',
+          eventType: 'message',
+          bodyMarkdown: `m6 ${suffix}`
+        })
+        await tx.insert(analyticsHourlyMetrics).values({
+          workspaceId,
+          bucketHour: new Date('2025-01-01T00:00:00Z'),
+          channel: 'whatsapp',
+          conversationsOpened: 1
+        })
+        await tx.insert(analyticsDailyMetrics).values({
+          workspaceId,
+          bucketDay: new Date('2025-01-01T00:00:00Z'),
+          channel: 'whatsapp',
+          conversationsOpened: 1
+        })
+        await tx.insert(whatsappTemplates).values({
+          workspaceId,
+          connectionId,
+          name: `template_${suffix}`,
+          bodyText: `Hello ${suffix}`
+        })
+        await tx.insert(whatsappMessages).values({
+          workspaceId,
+          connectionId,
+          conversationId,
+          direction: 'inbound',
+          waMessageId: `wam-${suffix}`
+        })
+        await tx.insert(proactiveWidgetTriggers).values({
+          workspaceId,
+          name: `trigger-${suffix}`,
+          messageMarkdown: 'hello',
+          rulesJson: { urlIncludes: [suffix] }
+        })
+        await tx.insert(mobileDevices).values({
+          workspaceId,
+          contactId,
+          platform: 'ios',
+          pushToken: `token-${suffix}`
+        })
+        await tx.insert(csatRatings).values({
+          workspaceId,
+          conversationId,
+          contactId,
+          score: 5,
+          channel: 'whatsapp'
+        })
+        await tx.insert(gdprRequests).values({
+          workspaceId,
+          contactId,
+          requestType: 'export',
+          status: 'completed'
+        })
+      })
+      return { contactId, conversationId, connectionId }
+    }
+
+    const a = await seedM6(wsA, 'a')
+    await seedM6(wsB, 'b')
+
+    const scopedA = await withWorkspace({ db: clients.appDb, workspaceId: wsA }, async (tx) => ({
+      hourly: await tx.select().from(analyticsHourlyMetrics),
+      daily: await tx.select().from(analyticsDailyMetrics),
+      templates: await tx.select().from(whatsappTemplates),
+      messages: await tx.select().from(whatsappMessages),
+      triggers: await tx.select().from(proactiveWidgetTriggers),
+      devices: await tx.select().from(mobileDevices),
+      ratings: await tx.select().from(csatRatings),
+      gdpr: await tx.select().from(gdprRequests)
+    }))
+
+    expect(scopedA.hourly.every((row) => row.workspaceId === wsA)).toBe(true)
+    expect(scopedA.daily.every((row) => row.workspaceId === wsA)).toBe(true)
+    expect(scopedA.templates.map((row) => row.connectionId)).toEqual([a.connectionId])
+    expect(scopedA.messages.map((row) => row.conversationId)).toEqual([a.conversationId])
+    expect(scopedA.triggers).toHaveLength(1)
+    expect(scopedA.devices.map((row) => row.contactId)).toEqual([a.contactId])
+    expect(scopedA.ratings.map((row) => row.contactId)).toEqual([a.contactId])
+    expect(scopedA.gdpr.map((row) => row.contactId)).toEqual([a.contactId])
+
+    await expect(
+      withWorkspace({ db: clients.appDb, workspaceId: wsA }, async (tx) => {
+        await tx.insert(proactiveWidgetTriggers).values({
+          workspaceId: wsB,
+          name: 'forged-trigger',
+          messageMarkdown: 'forged'
         })
       })
     ).rejects.toThrow()

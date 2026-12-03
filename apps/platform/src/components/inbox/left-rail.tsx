@@ -70,6 +70,9 @@ export function LeftRail({
   const activeView = inboxMatch && isInboxView(inboxMatch.view) ? inboxMatch.view : null
   const isTeamsActive = Boolean(matchRoute({ to: '/teams', fuzzy: true }))
   const isChannelsActive = Boolean(matchRoute({ to: '/channels', fuzzy: true }))
+  const isProactiveActive = Boolean(matchRoute({ to: '/proactive', fuzzy: true }))
+  const isPrivacyActive = Boolean(matchRoute({ to: '/privacy', fuzzy: true }))
+  const isAnalyticsActive = Boolean(matchRoute({ to: '/analytics', fuzzy: true }))
   const isKnowledgeActive = Boolean(matchRoute({ to: '/knowledge', fuzzy: true }))
   const isAiActive = Boolean(matchRoute({ to: '/ai', fuzzy: true }))
   const isMcpActive = Boolean(matchRoute({ to: '/mcp', fuzzy: true }))
@@ -222,6 +225,27 @@ export function LeftRail({
             >
               <Mail className="h-3.5 w-3.5 text-subtle-foreground" />
               <span>Email Channels</span>
+            </Link>
+            <Link
+              to="/proactive"
+              className={`flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-xs transition-colors ${isProactiveActive ? 'bg-accent font-medium text-accent-foreground' : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'}`}
+            >
+              <Bot className="h-3.5 w-3.5 text-subtle-foreground" />
+              <span>Proactive</span>
+            </Link>
+            <Link
+              to="/privacy"
+              className={`flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-xs transition-colors ${isPrivacyActive ? 'bg-accent font-medium text-accent-foreground' : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'}`}
+            >
+              <Bot className="h-3.5 w-3.5 text-subtle-foreground" />
+              <span>Privacy</span>
+            </Link>
+            <Link
+              to="/analytics"
+              className={`flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-xs transition-colors ${isAnalyticsActive ? 'bg-accent font-medium text-accent-foreground' : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'}`}
+            >
+              <Shield className="h-3.5 w-3.5 text-subtle-foreground" />
+              <span>Analytics</span>
             </Link>
             <Link
               to="/knowledge"

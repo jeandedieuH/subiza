@@ -109,7 +109,8 @@ export const TIMELINE_EVENT_TYPES = {
   toolApprovalResolution: 'tool_approval_resolution',
   slaWarning: 'sla_warning',
   slaBreach: 'sla_breach',
-  issueLink: 'issue_link'
+  issueLink: 'issue_link',
+  csatSubmitted: 'csat_submitted'
 } as const
 
 export type TimelineEventType = (typeof TIMELINE_EVENT_TYPES)[keyof typeof TIMELINE_EVENT_TYPES]
@@ -124,7 +125,8 @@ export const TIMELINE_EVENT_TYPE_VALUES = [
   'tool_approval_resolution',
   'sla_warning',
   'sla_breach',
-  'issue_link'
+  'issue_link',
+  'csat_submitted'
 ] as const
 
 export const TIMELINE_VISIBILITIES = {
@@ -305,7 +307,10 @@ export const API_KEY_SCOPE_VALUES = [
   'knowledge:read',
   'webhooks:manage',
   'workflows:manage',
-  'integrations:manage'
+  'integrations:manage',
+  'channels:manage',
+  'analytics:read',
+  'gdpr:manage'
 ] as const
 
 export type ApiKeyScope = (typeof API_KEY_SCOPE_VALUES)[number]
@@ -320,7 +325,8 @@ export const STANDARD_WEBHOOK_EVENT_VALUES = [
   'sla.warning',
   'sla.breached',
   'issue.linked',
-  'issue.updated'
+  'issue.updated',
+  'csat.submitted'
 ] as const
 
 export type StandardWebhookEventType = (typeof STANDARD_WEBHOOK_EVENT_VALUES)[number]

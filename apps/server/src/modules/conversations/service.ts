@@ -22,6 +22,7 @@ import {
   workspaceSequences
 } from '@subiza/db'
 import {
+  type AppEnv,
   type AttachmentDto,
   type ContactIdentityProvider,
   type ConversationChannel,
@@ -41,6 +42,7 @@ import {
 import type { RealtimeHub } from '../../libs/realtime-hub'
 import type { StorageDriver } from '../../libs/storage'
 import { dispatchOutboundEmailReply } from '../channels/service'
+import { buildCsatLink } from '../engagement'
 import { requireWorkspaceAccess } from '../workspaces/service'
 import type {
   ConversationDetailDto,
@@ -467,6 +469,7 @@ export type CreateAgentMessageResult =
 export async function createAgentTimelineEvent({
   dbClients,
   realtimeHub,
+  env,
   keyConfig,
   storageDriver,
   workspaceId,
@@ -477,6 +480,7 @@ export async function createAgentTimelineEvent({
 }: {
   dbClients: DbClients
   realtimeHub: RealtimeHub
+  env: AppEnv
   keyConfig?: KeyRingConfig
   storageDriver?: StorageDriver
   workspaceId: string
@@ -593,6 +597,7 @@ export async function createAgentTimelineEvent({
           event: inserted,
           summary,
           convChannel: conv.channel,
+          contactId: conv.contactId,
           resolvedSubject,
           contactEmail: contact?.primaryEmail ?? null,
           contactName: contact?.name ?? null,
@@ -622,7 +627,12 @@ export async function createAgentTimelineEvent({
         contactName: txResult.contactName,
         agentName: userName,
         subject: txResult.resolvedSubject,
-        bodyMarkdown: input.bodyMarkdown,
+        bodyMarkdown: input.resolveAfterSend
+          ? `${input.bodyMarkdown}
+
+---
+How was your support experience? [Rate this conversation](${buildCsatLink({ appUrl: env.APP_URL, secret: env.BETTER_AUTH_SECRET, workspaceId, conversationId, contactId: txResult.contactId })})`
+          : input.bodyMarkdown,
         cc: input.emailCc,
         bcc: input.emailBcc,
         attachmentRows: txResult.attachmentStorageRows

@@ -1,0 +1,880 @@
+import { createHmac, randomBytes } from 'node:crypto'
+import { verifyWidgetToken } from '@subiza/auth'
+import {
+  and,
+  attachments,
+  contacts,
+  conversations,
+  csatRatings,
+  type DbClients,
+  desc,
+  eq,
+  gdprRequests,
+  inArray,
+  mobileDevices,
+  proactiveWidgetTriggers,
+  sql,
+  timelineEvents,
+  withWorkspace
+} from '@subiza/db'
+import {
+  type AppEnv,
+  csatRatingSchema,
+  csatSubmitInputSchema,
+  flexibleIdSchema,
+  gdprRequestSchema,
+  mobileDeviceRegisterInputSchema,
+  proactiveEvaluationResponseSchema,
+  proactiveTriggerSchema,
+  toPublicId,
+  upsertProactiveTriggerInputSchema,
+  widgetContextSchema
+} from '@subiza/shared'
+import { Elysia } from 'elysia'
+import { strToU8, zipSync } from 'fflate'
+import { z } from 'zod'
+import type { StorageDriver } from '../../libs/storage'
+import type { createAuthPlugin } from '../../plugins/auth'
+import { requireWorkspaceAccess } from '../workspaces/service'
+
+export const privacyJobNames = {
+  retentionSweep: 'privacy.retention-sweep',
+  gdprErasure: 'privacy.gdpr-erasure'
+} as const
+
+const errorModel = z.object({ error: z.string() })
+
+function triggerDto(row: typeof proactiveWidgetTriggers.$inferSelect) {
+  return {
+    id: toPublicId('proactiveTrigger', row.id),
+    workspaceId: toPublicId('workspace', row.workspaceId),
+    name: row.name,
+    enabled: row.enabled,
+    priority: row.priority,
+    rules: row.rulesJson as never,
+    messageMarkdown: row.messageMarkdown,
+    delaySeconds: row.delaySeconds,
+    oncePerContact: row.oncePerContact,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString()
+  }
+}
+
+/** Server-side rule matcher keeps trigger logic out of the size-constrained widget bundle. */
+export function evaluateProactiveRules({
+  rules,
+  context
+}: {
+  rules: Record<string, unknown>
+  context: z.infer<typeof widgetContextSchema>
+}) {
+  const url = context.pageUrl ?? ''
+  const includes = Array.isArray(rules.urlIncludes) ? rules.urlIncludes.map(String) : []
+  const excludes = Array.isArray(rules.urlExcludes) ? rules.urlExcludes.map(String) : []
+  const events = Array.isArray(rules.events) ? rules.events.map(String) : []
+  const minTime = typeof rules.minTimeOnPageSeconds === 'number' ? rules.minTimeOnPageSeconds : 0
+  if (includes.length && !includes.some((part) => url.includes(part))) return false
+  if (excludes.some((part) => url.includes(part))) return false
+  if (context.timeOnPageSeconds < minTime) return false
+  if (events.length && !events.some((event) => context.events.includes(event))) return false
+  const attrs = rules.attributeEquals
+  if (attrs && typeof attrs === 'object') {
+    for (const [key, expected] of Object.entries(attrs as Record<string, unknown>)) {
+      if (context.attributes[key] !== expected) return false
+    }
+  }
+  return true
+}
+
+function makeCsatToken(
+  secret: string,
+  workspaceId: string,
+  conversationId: string,
+  contactId: string
+) {
+  const payload = `${workspaceId}.${conversationId}.${contactId}`
+  return `${payload}.${createHmac('sha256', secret).update(payload).digest('base64url')}`
+}
+
+function parseCsatToken(secret: string, token: string) {
+  const parts = token.split('.')
+  if (parts.length !== 4) return null
+  const [workspaceId, conversationId, contactId, signature] = parts
+  if (!workspaceId || !conversationId || !contactId || !signature) return null
+  const expected = makeCsatToken(secret, workspaceId, conversationId, contactId).split('.')[3]
+  return signature === expected ? { workspaceId, conversationId, contactId } : null
+}
+
+export function buildCsatLink({
+  appUrl,
+  secret,
+  workspaceId,
+  conversationId,
+  contactId
+}: {
+  appUrl: string
+  secret: string
+  workspaceId: string
+  conversationId: string
+  contactId: string
+}) {
+  const token = makeCsatToken(secret, workspaceId, conversationId, contactId)
+  return `${appUrl.replace(/\/+$/, '')}/api/v1/csat?token=${encodeURIComponent(token)}`
+}
+
+async function saveCsat({
+  dbClients,
+  secret,
+  input
+}: {
+  dbClients: DbClients
+  secret: string
+  input: z.infer<typeof csatSubmitInputSchema>
+}) {
+  const claims = parseCsatToken(secret, input.token)
+  if (!claims)
+    return { ok: false as const, statusCode: 401 as const, error: 'Invalid or expired CSAT token' }
+  const result = await withWorkspace(
+    { db: dbClients.appDb, workspaceId: claims.workspaceId },
+    async (tx) => {
+      const [conversation] = await tx
+        .select()
+        .from(conversations)
+        .where(
+          and(
+            eq(conversations.workspaceId, claims.workspaceId),
+            eq(conversations.id, claims.conversationId)
+          )
+        )
+        .limit(1)
+      if (!conversation || conversation.contactId !== claims.contactId) return null
+      const [row] = await tx
+        .insert(csatRatings)
+        .values({
+          workspaceId: claims.workspaceId,
+          conversationId: claims.conversationId,
+          contactId: claims.contactId,
+          score: input.score,
+          comment: input.comment ?? null,
+          channel: conversation.channel
+        })
+        .onConflictDoUpdate({
+          target: [csatRatings.workspaceId, csatRatings.conversationId, csatRatings.contactId],
+          set: { score: input.score, comment: input.comment ?? null, submittedAt: new Date() }
+        })
+        .returning()
+      if (!row) return null
+      const eventId = crypto.randomUUID()
+      const [maxSeq] = await tx
+        .select({ max: sql<number>`coalesce(max(${timelineEvents.seqNum}),0)` })
+        .from(timelineEvents)
+        .where(eq(timelineEvents.workspaceId, claims.workspaceId))
+      await tx.insert(timelineEvents).values({
+        id: eventId,
+        workspaceId: claims.workspaceId,
+        conversationId: claims.conversationId,
+        seqNum: Number(maxSeq?.max ?? 0) + 1,
+        actorType: 'contact',
+        actorId: claims.contactId,
+        eventType: 'csat_submitted',
+        visibility: 'internal',
+        bodyMarkdown: `CSAT ${input.score}/5${input.comment ? `: ${input.comment}` : ''}`,
+        channelMetaJson: { score: input.score, channel: conversation.channel }
+      })
+      return row
+    }
+  )
+  if (!result)
+    return { ok: false as const, statusCode: 404 as const, error: 'Conversation not found' }
+  return {
+    ok: true as const,
+    data: {
+      rating: {
+        id: toPublicId('csatRating', result.id),
+        conversationId: toPublicId('conversation', result.conversationId),
+        score: result.score,
+        comment: result.comment,
+        channel: result.channel,
+        submittedAt: result.submittedAt.toISOString()
+      }
+    }
+  }
+}
+
+function publicExportPayload(data: NonNullable<Awaited<ReturnType<typeof exportContact>>>) {
+  return {
+    ...data,
+    attachments: data.attachments.map(({ storageKey: _storageKey, ...attachment }) => attachment)
+  }
+}
+
+function signExportPayload(data: unknown, secret: string) {
+  const canonicalJson = JSON.stringify(data)
+  return {
+    ...(data as Record<string, unknown>),
+    integrity: {
+      algorithm: 'HMAC-SHA256',
+      signature: createHmac('sha256', secret).update(canonicalJson).digest('base64url'),
+      signedPayloadJson: canonicalJson
+    }
+  }
+}
+
+async function buildExportArchive({
+  dbClients,
+  storageDriver,
+  workspaceId,
+  contactId,
+  secret
+}: {
+  dbClients: DbClients
+  storageDriver: StorageDriver
+  workspaceId: string
+  contactId: string
+  secret: string
+}) {
+  const data = await exportContact({ dbClients, workspaceId, contactId })
+  if (!data) return null
+  const signed = signExportPayload(publicExportPayload(data), secret)
+  const files: Record<string, Uint8Array> = {
+    'export.json': strToU8(JSON.stringify(signed, null, 2))
+  }
+  for (const attachment of data.attachments) {
+    const object = await storageDriver.getObject(attachment.storageKey).catch(() => null)
+    if (!object) continue
+    const safeName = attachment.filename.replace(/[^a-zA-Z0-9._-]+/g, '-')
+    files[`attachments/${attachment.id}-${safeName}`] = object.bytes
+  }
+  return {
+    bytes: zipSync(files),
+    filename: `subiza-gdpr-export-${contactId}.zip`,
+    attachmentCount: Object.keys(files).length - 1
+  }
+}
+
+async function exportContact({
+  dbClients,
+  workspaceId,
+  contactId
+}: {
+  dbClients: DbClients
+  workspaceId: string
+  contactId: string
+}) {
+  return withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+    const [contact] = await tx
+      .select()
+      .from(contacts)
+      .where(and(eq(contacts.workspaceId, workspaceId), eq(contacts.id, contactId)))
+      .limit(1)
+    if (!contact) return null
+    const convos = await tx
+      .select()
+      .from(conversations)
+      .where(
+        and(eq(conversations.workspaceId, workspaceId), eq(conversations.contactId, contactId))
+      )
+    const events = await tx
+      .select()
+      .from(timelineEvents)
+      .where(eq(timelineEvents.workspaceId, workspaceId))
+    return {
+      exportedAt: new Date().toISOString(),
+      contact,
+      conversations: convos,
+      timelineEvents: events.filter((event) =>
+        convos.some((conversation) => conversation.id === event.conversationId)
+      ),
+      attachments: convos.length
+        ? await tx
+            .select({
+              id: attachments.id,
+              conversationId: attachments.conversationId,
+              timelineEventId: attachments.timelineEventId,
+              storageKey: attachments.storageKey,
+              filename: attachments.filename,
+              mimeType: attachments.mimeType,
+              sizeBytes: attachments.sizeBytes,
+              createdAt: attachments.createdAt
+            })
+            .from(attachments)
+            .where(
+              and(
+                eq(attachments.workspaceId, workspaceId),
+                inArray(
+                  attachments.conversationId,
+                  convos.map((conversation) => conversation.id)
+                )
+              )
+            )
+        : [],
+      csatRatings: await tx
+        .select()
+        .from(csatRatings)
+        .where(and(eq(csatRatings.workspaceId, workspaceId), eq(csatRatings.contactId, contactId)))
+    }
+  })
+}
+
+/** Irreversibly pseudonymizes contact PII. Random per-erasure key material is never persisted. */
+export async function cryptographicallyEraseContact({
+  dbClients,
+  storageDriver,
+  workspaceId,
+  contactId
+}: {
+  dbClients: DbClients
+  storageDriver?: StorageDriver | undefined
+  workspaceId: string
+  contactId: string
+}) {
+  const shreddingKey = randomBytes(32)
+  const pseudonym = createHmac('sha256', shreddingKey)
+    .update(`${workspaceId}:${contactId}`)
+    .digest('hex')
+    .slice(0, 24)
+  shreddingKey.fill(0)
+  const result = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+    const now = new Date()
+    const convos = await tx
+      .select({ id: conversations.id })
+      .from(conversations)
+      .where(
+        and(eq(conversations.workspaceId, workspaceId), eq(conversations.contactId, contactId))
+      )
+    await tx
+      .update(contacts)
+      .set({
+        name: `Erased contact ${pseudonym}`,
+        primaryEmail: null,
+        phone: null,
+        attributesJson: { gdprErased: true, pseudonym },
+        anonymizedAt: now,
+        updatedAt: now
+      })
+      .where(and(eq(contacts.workspaceId, workspaceId), eq(contacts.id, contactId)))
+    await tx.execute(
+      sql`delete from contact_identities where workspace_id=${workspaceId} and contact_id=${contactId}`
+    )
+    await tx.execute(
+      sql`delete from mobile_devices where workspace_id=${workspaceId} and contact_id=${contactId}`
+    )
+    const attachmentKeys: string[] = []
+    for (const conversation of convos) {
+      const rows = await tx
+        .select({ id: attachments.id, storageKey: attachments.storageKey })
+        .from(attachments)
+        .where(
+          and(
+            eq(attachments.workspaceId, workspaceId),
+            eq(attachments.conversationId, conversation.id)
+          )
+        )
+      attachmentKeys.push(...rows.map((row) => row.storageKey))
+      for (const row of rows) await tx.delete(attachments).where(eq(attachments.id, row.id))
+      // Erasure covers the whole conversation transcript because even agent-authored replies can
+      // quote or repeat customer PII. Aggregate rollup rows contain no contact identifiers.
+      await tx.execute(
+        sql`update timeline_events set body_markdown='[erased]', body_html_sanitized=null, attachments_json='[]'::jsonb, channel_meta_json='{}'::jsonb, actor_name=null where workspace_id=${workspaceId} and conversation_id=${conversation.id}`
+      )
+      await tx.execute(
+        sql`update conversations set subject='Erased conversation', last_event_preview='[erased]', updated_at=now() where workspace_id=${workspaceId} and id=${conversation.id}`
+      )
+    }
+    await tx.execute(
+      sql`update csat_ratings set comment=null where workspace_id=${workspaceId} and contact_id=${contactId}`
+    )
+    return { erasedConversations: convos.length, pseudonym, attachmentKeys }
+  })
+  if (storageDriver) {
+    for (const key of result.attachmentKeys) {
+      await storageDriver.deleteObject(key).catch(() => undefined)
+    }
+  }
+  return { erasedConversations: result.erasedConversations, pseudonym: result.pseudonym }
+}
+
+export async function sweepRetention({
+  dbClients,
+  storageDriver
+}: {
+  dbClients: DbClients
+  storageDriver?: StorageDriver | undefined
+}) {
+  const workspaces = await dbClients.adminDb.query.workspaces.findMany()
+  let deletedConversations = 0
+  for (const workspace of workspaces) {
+    const attachmentKeys: string[] = []
+    const deleted = await withWorkspace(
+      { db: dbClients.appDb, workspaceId: workspace.id },
+      async (tx) => {
+        const keys = await tx.execute(sql`
+        select a.storage_key from attachments a
+        join conversations c on c.id=a.conversation_id
+        where a.workspace_id=${workspace.id} and c.workspace_id=${workspace.id}
+          and c.resolved_at is not null
+          and c.resolved_at < now() - (${workspace.retentionDays} || ' days')::interval
+      `)
+        attachmentKeys.push(
+          ...keys.rows
+            .map((row) => String((row as { storage_key?: string }).storage_key ?? ''))
+            .filter(Boolean)
+        )
+        // Attachment rows intentionally use SET NULL conversation references so inbound lifecycle
+        // operations do not lose files accidentally; retention therefore deletes their metadata first.
+        await tx.execute(sql`
+        delete from attachments a using conversations c
+        where a.conversation_id=c.id and a.workspace_id=${workspace.id} and c.workspace_id=${workspace.id}
+          and c.resolved_at is not null
+          and c.resolved_at < now() - (${workspace.retentionDays} || ' days')::interval
+      `)
+        // Deleting the expired closed conversation cascades tenant-owned timeline events, CSAT rows,
+        // and channel refs in one RLS-checked transaction.
+        const result = await tx.execute(sql`
+        delete from conversations
+        where workspace_id=${workspace.id} and resolved_at is not null
+          and resolved_at < now() - (${workspace.retentionDays} || ' days')::interval
+      `)
+        return Number((result as { rowCount?: number }).rowCount ?? 0)
+      }
+    )
+    deletedConversations += deleted
+    if (storageDriver) {
+      for (const key of attachmentKeys) await storageDriver.deleteObject(key).catch(() => undefined)
+    }
+  }
+  return { deletedConversations, workspaces: workspaces.length }
+}
+
+/** Sends Expo push notifications for public agent replies. Token registration is tenant-scoped;
+ * Expo transport failures are deliberately non-blocking for the canonical conversation flow. */
+export async function sendMobilePushNotifications({
+  dbClients,
+  workspaceId,
+  conversationId,
+  bodyMarkdown,
+  fetcher = fetch
+}: {
+  dbClients: DbClients
+  workspaceId: string
+  conversationId: string
+  bodyMarkdown: string
+  fetcher?: typeof fetch
+}) {
+  const rows = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+    const [conversation] = await tx
+      .select({ contactId: conversations.contactId })
+      .from(conversations)
+      .where(and(eq(conversations.workspaceId, workspaceId), eq(conversations.id, conversationId)))
+      .limit(1)
+    if (!conversation) return []
+    return tx
+      .select()
+      .from(mobileDevices)
+      .where(
+        and(
+          eq(mobileDevices.workspaceId, workspaceId),
+          eq(mobileDevices.contactId, conversation.contactId)
+        )
+      )
+  })
+  const messages = rows
+    .filter((row) => row.pushToken.startsWith('ExponentPushToken'))
+    .map((row) => ({
+      to: row.pushToken,
+      title: 'New support reply',
+      body: bodyMarkdown.replace(/\s+/g, ' ').slice(0, 160),
+      data: { conversationId }
+    }))
+  if (!messages.length) return { sent: 0 }
+  const response = await fetcher('https://exp.host/--/api/v2/push/send', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(messages)
+  })
+  if (!response.ok) throw new Error(`Expo push failed (${response.status})`)
+  return { sent: messages.length }
+}
+
+export function createEngagementModule({
+  dbClients,
+  authPlugin,
+  storageDriver,
+  env
+}: {
+  dbClients: DbClients
+  authPlugin: ReturnType<typeof createAuthPlugin>
+  storageDriver: StorageDriver
+  env: AppEnv
+}) {
+  const admin = new Elysia({ name: 'module:engagement-admin', prefix: '/api/v1/workspaces/:workspaceId' })
+    .use(authPlugin)
+    .guard({ requireAuth: true, params: z.object({ workspaceId: flexibleIdSchema('workspace') }) })
+    .get(
+      '/proactive-triggers',
+      {
+        response: {
+          200: z.object({ triggers: z.array(proactiveTriggerSchema) }),
+          401: errorModel,
+          403: errorModel
+        }
+      },
+      async ({ params, user, status }) => {
+        if (
+          !(await requireWorkspaceAccess({
+            db: dbClients.appDb,
+            workspaceId: params.workspaceId,
+            userId: user.id,
+            requiredRole: 'admin'
+          }))
+        )
+          return status(403, { error: 'Admin role required' })
+        const rows = await withWorkspace(
+          { db: dbClients.appDb, workspaceId: params.workspaceId },
+          async (tx) =>
+            tx
+              .select()
+              .from(proactiveWidgetTriggers)
+              .where(eq(proactiveWidgetTriggers.workspaceId, params.workspaceId))
+              .orderBy(proactiveWidgetTriggers.priority)
+        )
+        return { triggers: rows.map(triggerDto) }
+      }
+    )
+    .post(
+      '/proactive-triggers',
+      {
+        body: upsertProactiveTriggerInputSchema,
+        response: {
+          201: z.object({ trigger: proactiveTriggerSchema }),
+          401: errorModel,
+          403: errorModel
+        }
+      },
+      async ({ params, body, user, status }) => {
+        if (
+          !(await requireWorkspaceAccess({
+            db: dbClients.appDb,
+            workspaceId: params.workspaceId,
+            userId: user.id,
+            requiredRole: 'admin'
+          }))
+        )
+          return status(403, { error: 'Admin role required' })
+        const [row] = await withWorkspace(
+          { db: dbClients.appDb, workspaceId: params.workspaceId },
+          async (tx) =>
+            tx
+              .insert(proactiveWidgetTriggers)
+              .values({
+                workspaceId: params.workspaceId,
+                name: body.name,
+                enabled: body.enabled,
+                priority: body.priority,
+                rulesJson: body.rules,
+                messageMarkdown: body.messageMarkdown,
+                delaySeconds: body.delaySeconds,
+                oncePerContact: body.oncePerContact
+              })
+              .returning()
+        )
+        if (!row) throw new Error('Failed to create trigger')
+        return status(201, { trigger: triggerDto(row) })
+      }
+    )
+    .post(
+      '/contacts/:contactId/gdpr/export',
+      {
+        params: z.object({
+          workspaceId: flexibleIdSchema('workspace'),
+          contactId: flexibleIdSchema('contact')
+        }),
+        response: {
+          200: z.object({ export: z.unknown() }),
+          401: errorModel,
+          403: errorModel,
+          404: errorModel
+        }
+      },
+      async ({ params, user, status }) => {
+        if (
+          !(await requireWorkspaceAccess({
+            db: dbClients.appDb,
+            workspaceId: params.workspaceId,
+            userId: user.id,
+            requiredRole: 'admin'
+          }))
+        )
+          return status(403, { error: 'Admin role required' })
+        const data = await exportContact({
+          dbClients,
+          workspaceId: params.workspaceId,
+          contactId: params.contactId
+        })
+        if (!data) return status(404, { error: 'Contact not found' })
+        await withWorkspace({ db: dbClients.appDb, workspaceId: params.workspaceId }, async (tx) =>
+          tx.insert(gdprRequests).values({
+            workspaceId: params.workspaceId,
+            contactId: params.contactId,
+            requestType: 'export',
+            status: 'completed',
+            requestedByUserId: user.id,
+            payloadJson: { exportedAt: data.exportedAt },
+            completedAt: new Date()
+          })
+        )
+        // Sign the exact public export payload so recipients can detect post-download tampering.
+        return { export: signExportPayload(publicExportPayload(data), env.BETTER_AUTH_SECRET) }
+      }
+    )
+    .post(
+      '/contacts/:contactId/gdpr/export/archive',
+      {
+        params: z.object({
+          workspaceId: flexibleIdSchema('workspace'),
+          contactId: flexibleIdSchema('contact')
+        })
+      },
+      async ({ params, user, status }) => {
+        if (
+          !(await requireWorkspaceAccess({
+            db: dbClients.appDb,
+            workspaceId: params.workspaceId,
+            userId: user.id,
+            requiredRole: 'admin'
+          }))
+        )
+          return status(403, { error: 'Admin role required' })
+        const archive = await buildExportArchive({
+          dbClients,
+          storageDriver,
+          workspaceId: params.workspaceId,
+          contactId: params.contactId,
+          secret: env.BETTER_AUTH_SECRET
+        })
+        if (!archive) return status(404, { error: 'Contact not found' })
+        const body = archive.bytes.buffer.slice(
+          archive.bytes.byteOffset,
+          archive.bytes.byteOffset + archive.bytes.byteLength
+        ) as ArrayBuffer
+        return new Response(body, {
+          headers: {
+            'content-type': 'application/zip',
+            'content-disposition': `attachment; filename="${archive.filename}"`,
+            'x-subiza-attachment-count': String(archive.attachmentCount)
+          }
+        })
+      }
+    )
+    .post(
+      '/contacts/:contactId/gdpr/erasure',
+      {
+        params: z.object({
+          workspaceId: flexibleIdSchema('workspace'),
+          contactId: flexibleIdSchema('contact')
+        }),
+        response: {
+          200: z.object({
+            erasure: z.object({ erasedConversations: z.number(), pseudonym: z.string() })
+          }),
+          401: errorModel,
+          403: errorModel
+        }
+      },
+      async ({ params, user, status }) => {
+        if (
+          !(await requireWorkspaceAccess({
+            db: dbClients.appDb,
+            workspaceId: params.workspaceId,
+            userId: user.id,
+            requiredRole: 'admin'
+          }))
+        )
+          return status(403, { error: 'Admin role required' })
+        const result = await cryptographicallyEraseContact({
+          dbClients,
+          storageDriver,
+          workspaceId: params.workspaceId,
+          contactId: params.contactId
+        })
+        await withWorkspace({ db: dbClients.appDb, workspaceId: params.workspaceId }, async (tx) =>
+          tx.insert(gdprRequests).values({
+            workspaceId: params.workspaceId,
+            contactId: params.contactId,
+            requestType: 'erasure',
+            status: 'completed',
+            requestedByUserId: user.id,
+            payloadJson: result,
+            completedAt: new Date()
+          })
+        )
+        return { erasure: result }
+      }
+    )
+    .get(
+      '/gdpr/requests',
+      {
+        response: {
+          200: z.object({ requests: z.array(gdprRequestSchema) }),
+          401: errorModel,
+          403: errorModel
+        }
+      },
+      async ({ params, user, status }) => {
+        if (
+          !(await requireWorkspaceAccess({
+            db: dbClients.appDb,
+            workspaceId: params.workspaceId,
+            userId: user.id,
+            requiredRole: 'admin'
+          }))
+        )
+          return status(403, { error: 'Admin role required' })
+        const rows = await withWorkspace(
+          { db: dbClients.appDb, workspaceId: params.workspaceId },
+          async (tx) =>
+            tx
+              .select()
+              .from(gdprRequests)
+              .where(eq(gdprRequests.workspaceId, params.workspaceId))
+              .orderBy(desc(gdprRequests.createdAt))
+        )
+        return {
+          requests: rows.map((row) => ({
+            id: toPublicId('gdprRequest', row.id),
+            contactId: toPublicId('contact', row.contactId),
+            requestType: row.requestType as 'export' | 'erasure',
+            status: row.status,
+            error: row.error,
+            createdAt: row.createdAt.toISOString(),
+            completedAt: row.completedAt?.toISOString() ?? null
+          }))
+        }
+      }
+    )
+
+  const publicRoutes = new Elysia({ name: 'module:engagement-public' })
+    .post(
+      '/api/v1/csat',
+      {
+        body: csatSubmitInputSchema,
+        response: { 201: z.object({ rating: csatRatingSchema }), 401: errorModel, 404: errorModel }
+      },
+      async ({ body, status }) => {
+        const result = await saveCsat({ dbClients, secret: env.BETTER_AUTH_SECRET, input: body })
+        if (!result.ok) return status(result.statusCode, { error: result.error })
+        return status(201, result.data)
+      }
+    )
+    .get(
+      '/api/v1/csat',
+      { query: z.object({ token: z.string().optional(), score: z.string().optional() }) },
+      async ({ query, status }) => {
+        if (!query.token) return new Response('Invalid CSAT link', { status: 400 })
+        if (!query.score) {
+          const links = [1, 2, 3, 4, 5]
+            .map(
+              (score) =>
+                `<a style="display:inline-block;margin:.4rem;padding:.8rem 1rem;border:1px solid #ccc;border-radius:8px;text-decoration:none;color:inherit" href="?token=${encodeURIComponent(query.token ?? '')}&score=${score}">${score}</a>`
+            )
+            .join('')
+          return new Response(
+            `<!doctype html><title>Rate support</title><main style="font-family:system-ui;max-width:32rem;margin:4rem auto;text-align:center"><h1>How was your support experience?</h1><p>1 is poor, 5 is excellent.</p>${links}</main>`,
+            { headers: { 'content-type': 'text/html' } }
+          )
+        }
+        const score = Number(query.score)
+        const result = await saveCsat({
+          dbClients,
+          secret: env.BETTER_AUTH_SECRET,
+          input: { token: query.token, score }
+        })
+        if (!result.ok) return status(result.statusCode, { error: result.error })
+        return new Response(
+          '<!doctype html><title>Thank you</title><main style="font-family:system-ui;max-width:32rem;margin:4rem auto;text-align:center"><h1>Thank you</h1><p>Your feedback has been recorded.</p></main>',
+          { headers: { 'content-type': 'text/html' } }
+        )
+      }
+    )
+    .post(
+      '/api/v1/widget/proactive/evaluate',
+      {
+        body: widgetContextSchema,
+        response: { 200: proactiveEvaluationResponseSchema, 401: errorModel }
+      },
+      async ({ request, body, status }) => {
+        const token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '')
+        const claims = token ? verifyWidgetToken({ secret: env.BETTER_AUTH_SECRET, token }) : null
+        if (!claims) return status(401, { error: 'Invalid widget token' })
+        const rows = await withWorkspace(
+          { db: dbClients.appDb, workspaceId: claims.workspaceId },
+          async (tx) =>
+            tx
+              .select()
+              .from(proactiveWidgetTriggers)
+              .where(
+                and(
+                  eq(proactiveWidgetTriggers.workspaceId, claims.workspaceId),
+                  eq(proactiveWidgetTriggers.enabled, true)
+                )
+              )
+              .orderBy(proactiveWidgetTriggers.priority)
+        )
+        const match = rows.find((row) =>
+          evaluateProactiveRules({ rules: row.rulesJson, context: body })
+        )
+        return {
+          trigger: match
+            ? {
+                id: toPublicId('proactiveTrigger', match.id),
+                messageMarkdown: match.messageMarkdown,
+                delaySeconds: match.delaySeconds,
+                oncePerContact: match.oncePerContact
+              }
+            : null
+        }
+      }
+    )
+    .post(
+      '/api/v1/widget/mobile/devices',
+      {
+        body: mobileDeviceRegisterInputSchema,
+        response: { 201: z.object({ registered: z.boolean() }), 401: errorModel }
+      },
+      async ({ request, body, status }) => {
+        const token = request.headers.get('authorization')?.replace(/^Bearer\s+/i, '')
+        const claims = token ? verifyWidgetToken({ secret: env.BETTER_AUTH_SECRET, token }) : null
+        if (!claims) return status(401, { error: 'Invalid widget token' })
+        const now = new Date()
+        await withWorkspace({ db: dbClients.appDb, workspaceId: claims.workspaceId }, async (tx) =>
+          tx
+            .insert(mobileDevices)
+            .values({
+              workspaceId: claims.workspaceId,
+              contactId: claims.contactId,
+              platform: body.platform,
+              pushToken: body.pushToken,
+              appVersion: body.appVersion ?? null,
+              locale: body.locale ?? null,
+              timezone: body.timezone ?? null,
+              lastSeenAt: now,
+              updatedAt: now
+            })
+            .onConflictDoUpdate({
+              target: [mobileDevices.workspaceId, mobileDevices.platform, mobileDevices.pushToken],
+              set: {
+                contactId: claims.contactId,
+                appVersion: body.appVersion ?? null,
+                locale: body.locale ?? null,
+                timezone: body.timezone ?? null,
+                lastSeenAt: now,
+                updatedAt: now
+              }
+            })
+        )
+        return status(201, { registered: true })
+      }
+    )
+
+  return new Elysia({ name: 'module:engagement' }).use(admin).use(publicRoutes)
+}

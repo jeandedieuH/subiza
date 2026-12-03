@@ -10,9 +10,13 @@ import { TeamsPanel } from '@/components/inbox/teams-panel'
 import { KnowledgePanel } from '@/components/knowledge/knowledge-panel'
 import { AppShell } from '@/components/layout/app-shell'
 import { AiSettingsPanel } from '@/components/settings/ai-settings-panel'
+import { AnalyticsDashboard } from '@/components/settings/analytics-dashboard'
 import { EmailChannelsPanel } from '@/components/settings/email-channels-panel'
 import { DeveloperPanel, IntegrationsPanel, WorkflowsPanel } from '@/components/settings/m5-panels'
 import { McpSettingsPanel } from '@/components/settings/mcp-settings-panel'
+import { PrivacyPanel } from '@/components/settings/privacy-panel'
+import { ProactiveTriggersPanel } from '@/components/settings/proactive-triggers-panel'
+import { WhatsappChannelsPanel } from '@/components/settings/whatsapp-channels-panel'
 import { DEFAULT_INBOX_VIEW, isInboxView } from '@/lib/inbox-views'
 import { useWorkspace } from '@/lib/workspace-context'
 
@@ -82,7 +86,14 @@ const teamsRoute = createRoute({
 
 function ChannelsRouteComponent() {
   const { workspaceId } = useWorkspace()
-  return <EmailChannelsPanel workspaceId={workspaceId} />
+  return (
+    <div className="h-full overflow-y-auto p-6">
+      <div className="mx-auto max-w-6xl space-y-8">
+        <EmailChannelsPanel workspaceId={workspaceId} />
+        <WhatsappChannelsPanel workspaceId={workspaceId} />
+      </div>
+    </div>
+  )
 }
 
 function KnowledgeRouteComponent() {
@@ -151,6 +162,39 @@ const integrationsRoute = createRoute({
   component: IntegrationsRouteComponent
 })
 
+function AnalyticsRouteComponent() {
+  const { workspaceId } = useWorkspace()
+  return <AnalyticsDashboard workspaceId={workspaceId ?? ''} />
+}
+
+const analyticsRoute = createRoute({
+  getParentRoute: () => appShellRoute,
+  path: 'analytics',
+  component: AnalyticsRouteComponent
+})
+
+function ProactiveRouteComponent() {
+  const { workspaceId } = useWorkspace()
+  return <ProactiveTriggersPanel workspaceId={workspaceId ?? ''} />
+}
+
+const proactiveRoute = createRoute({
+  getParentRoute: () => appShellRoute,
+  path: 'proactive',
+  component: ProactiveRouteComponent
+})
+
+function PrivacyRouteComponent() {
+  const { workspaceId } = useWorkspace()
+  return <PrivacyPanel workspaceId={workspaceId ?? ''} />
+}
+
+const privacyRoute = createRoute({
+  getParentRoute: () => appShellRoute,
+  path: 'privacy',
+  component: PrivacyRouteComponent
+})
+
 const channelsRoute = createRoute({
   getParentRoute: () => appShellRoute,
   path: 'channels',
@@ -180,6 +224,9 @@ const routeTree = rootRoute.addChildren([
     developerRoute,
     workflowsRoute,
     integrationsRoute,
+    analyticsRoute,
+    proactiveRoute,
+    privacyRoute,
     channelsRoute,
     catchAllRoute
   ])
