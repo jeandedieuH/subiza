@@ -1,0 +1,26 @@
+# Reference reverse proxy for Subiza with automatic custom-domain TLS.
+# Usage: docker compose -f deploy/docker-compose.yml --profile tls up -d caddy
+# Point customer help-center DNS records at this host and save the same hostname
+# in workspaces.custom_domain. Caddy asks Subiza before issuing on-demand certs.
+# Add an ACME account `email` directive in the global block for production notifications.
+{
+	on_demand_tls {
+		ask http://subiza-app:3000/api/v1/internal/help-center-domain/ask
+	}
+}
+
+# Primary application/inbox domain. Set APP_DOMAIN to the public application hostname in production.
+{$APP_DOMAIN:localhost} {
+	reverse_proxy subiza-app:3000
+}
+
+# Catch-all HTTPS hostnames are workspace Help Center custom domains.
+# The on-demand TLS ask endpoint prevents certificate issuance for unknown domains.
+https:// {
+	reverse_proxy subiza-app:3000
+}
+
+# HTTP remains proxied for local development and ACME HTTP-01 challenge traffic.
+http:// {
+	reverse_proxy subiza-app:3000
+}

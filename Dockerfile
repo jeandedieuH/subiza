@@ -9,6 +9,9 @@ COPY apps/widget/package.json ./apps/widget/
 COPY packages/shared/package.json ./packages/shared/
 COPY packages/db/package.json ./packages/db/
 COPY packages/auth/package.json ./packages/auth/
+COPY packages/channels/package.json ./packages/channels/
+COPY packages/kb/package.json ./packages/kb/
+COPY packages/ai/package.json ./packages/ai/
 COPY packages/sdk-react/package.json ./packages/sdk-react/
 RUN bun install --frozen-lockfile
 

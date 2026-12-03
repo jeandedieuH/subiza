@@ -8,6 +8,8 @@ dist/
 build/
 out/
 .vite/
+.tanstack/
+.output/
 *.tsbuildinfo
 
 # Environment & secrets
@@ -20,7 +22,9 @@ out/
 npm-debug.log*
 bun-debug.log*
 coverage/
+test-results/
 data/
 uploads/
 .DS_Store
 Thumbs.db
+nul
