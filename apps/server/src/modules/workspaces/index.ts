@@ -7,7 +7,8 @@ import {
   getWorkspaceDetail,
   listUserWorkspaces,
   listWorkspaceMembers,
-  listWorkspaceTeams
+  listWorkspaceTeams,
+  updateWorkspaceSettings
 } from './service'
 
 export interface CreateWorkspacesModuleInput {
@@ -46,6 +47,31 @@ export function createWorkspacesModule({ dbClients, authPlugin }: CreateWorkspac
           dbClients,
           workspaceId: params.workspaceId,
           userId: user.id
+        })
+        if (!result.ok) return status(result.statusCode, { error: result.error })
+        return result.data
+      }
+    )
+    .patch(
+      '/:workspaceId',
+      {
+        requireAuth: true,
+        params: WorkspaceModel.workspaceParams,
+        body: WorkspaceModel.updateWorkspaceBody,
+        response: {
+          200: WorkspaceModel.detailResponse,
+          401: WorkspaceModel.errorResponse,
+          403: WorkspaceModel.errorResponse,
+          404: WorkspaceModel.errorResponse,
+          409: WorkspaceModel.errorResponse
+        }
+      },
+      async ({ params, body, user, status }) => {
+        const result = await updateWorkspaceSettings({
+          dbClients,
+          workspaceId: params.workspaceId,
+          userId: user.id,
+          input: body
         })
         if (!result.ok) return status(result.statusCode, { error: result.error })
         return result.data

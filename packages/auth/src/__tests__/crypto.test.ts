@@ -4,7 +4,8 @@ import {
   decryptSecret,
   encryptSecret,
   isPrivateIp,
-  needsReencryption
+  needsReencryption,
+  safeOutboundFetch
 } from '../index'
 
 const KEY_V1 = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
@@ -80,5 +81,32 @@ describe('@subiza/auth AES-256-GCM & SSRF', () => {
       allowlist: '127.0.0.1'
     })
     expect(allowed.resolvedAddress).toBe('127.0.0.1')
+  })
+
+  test('does not forward credentials across cross-origin safe-fetch redirects', async () => {
+    const originalFetch = globalThis.fetch
+    const seenHeaders: Array<Record<string, string>> = []
+    globalThis.fetch = (async (_input: unknown, init?: RequestInit) => {
+      seenHeaders.push({ ...((init?.headers ?? {}) as Record<string, string>) })
+      if (seenHeaders.length === 1) {
+        return new Response(null, {
+          status: 302,
+          headers: { location: 'http://8.8.8.8/redirected' }
+        })
+      }
+      return new Response('ok', { status: 200 })
+    }) as typeof fetch
+
+    try {
+      const result = await safeOutboundFetch('http://93.184.216.34/start', {
+        headers: { authorization: 'Bearer secret' }
+      })
+      expect(new TextDecoder().decode(result.bytes)).toBe('ok')
+      expect(seenHeaders).toHaveLength(2)
+      expect(seenHeaders[0]?.authorization).toBe('Bearer secret')
+      expect(seenHeaders[1]?.authorization).toBeUndefined()
+    } finally {
+      globalThis.fetch = originalFetch
+    }
   })
 })

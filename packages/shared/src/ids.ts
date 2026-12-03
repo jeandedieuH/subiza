@@ -20,7 +20,12 @@ export const ID_PREFIXES = {
   team: 'tm',
   attachment: 'att',
   channelConnection: 'chn',
-  emailThreadRef: 'eref'
+  emailThreadRef: 'eref',
+  kbSource: 'src',
+  kbReindexJob: 'rj',
+  aiAgent: 'aia',
+  aiUsage: 'aiu',
+  mcpApproval: 'mpa'
 } as const
 
 export type IdEntity = keyof typeof ID_PREFIXES

@@ -10,6 +10,12 @@ import {
   createDbClients,
   type DbClients,
   emailThreadRefs,
+  kbArticles,
+  kbChunkEmbeddings,
+  kbChunks,
+  kbCollections,
+  kbReindexJobs,
+  kbSources,
   runMigrations,
   teams,
   timelineEvents,
@@ -76,6 +82,12 @@ describe.skipIf(!hasDbEnv)('PostgreSQL Row-Level Security (subiza_app)', () => {
   test('returns zero rows when queried without withWorkspace() RLS context', async () => {
     const unscoped = await clients.appDb.select().from(teams)
     expect(unscoped.length).toBe(0)
+    expect(await clients.appDb.select().from(kbSources)).toHaveLength(0)
+    expect(await clients.appDb.select().from(kbCollections)).toHaveLength(0)
+    expect(await clients.appDb.select().from(kbArticles)).toHaveLength(0)
+    expect(await clients.appDb.select().from(kbChunks)).toHaveLength(0)
+    expect(await clients.appDb.select().from(kbChunkEmbeddings)).toHaveLength(0)
+    expect(await clients.appDb.select().from(kbReindexJobs)).toHaveLength(0)
   })
 
   test('Workspace A context cannot read or modify Workspace B teams', async () => {
@@ -288,5 +300,142 @@ describe.skipIf(!hasDbEnv)('PostgreSQL Row-Level Security (subiza_app)', () => {
 
     expect(scopedA.connections.every((c) => c.workspaceId === wsA)).toBe(true)
     expect(scopedA.refs.every((r) => r.workspaceId === wsA)).toBe(true)
+  })
+
+  test('enforces RLS isolation across all M3 knowledge-base tables', async () => {
+    const sourceA = generateUuidV7()
+    const collectionA = generateUuidV7()
+    const articleA = generateUuidV7()
+    const chunkA = generateUuidV7()
+    const embeddingA = generateUuidV7()
+    const reindexA = generateUuidV7()
+
+    const sourceB = generateUuidV7()
+    const collectionB = generateUuidV7()
+    const articleB = generateUuidV7()
+    const chunkB = generateUuidV7()
+    const embeddingB = generateUuidV7()
+    const reindexB = generateUuidV7()
+
+    async function seedKnowledgeWorkspace({
+      workspaceId,
+      sourceId,
+      collectionId,
+      articleId,
+      chunkId,
+      embeddingId,
+      reindexJobId,
+      suffix
+    }: {
+      workspaceId: string
+      sourceId: string
+      collectionId: string
+      articleId: string
+      chunkId: string
+      embeddingId: string
+      reindexJobId: string
+      suffix: string
+    }) {
+      await withWorkspace({ db: clients.appDb, workspaceId }, async (tx) => {
+        await tx.insert(kbSources).values({
+          id: sourceId,
+          workspaceId,
+          type: 'manual',
+          name: `Manual ${suffix}`,
+          configEncrypted: 'v1:test:test:test'
+        })
+        await tx.insert(kbCollections).values({
+          id: collectionId,
+          workspaceId,
+          slug: `docs-${suffix}`,
+          title: `Docs ${suffix}`
+        })
+        await tx.insert(kbArticles).values({
+          id: articleId,
+          workspaceId,
+          collectionId,
+          sourceId,
+          slug: `article-${suffix}`,
+          title: `Article ${suffix}`,
+          contentMarkdown: `# Secret ${suffix}`,
+          contentHash: `hash-${suffix}`,
+          status: 'published'
+        })
+        await tx.insert(kbChunks).values({
+          id: chunkId,
+          workspaceId,
+          articleId,
+          chunkIndex: 0,
+          contentText: `Secret retrieval content ${suffix}`,
+          tokenCount: 4
+        })
+        await tx.insert(kbChunkEmbeddings).values({
+          id: embeddingId,
+          workspaceId,
+          chunkId,
+          modelId: 'rls-smoke-768',
+          dimensions: 768,
+          embedding: Array.from({ length: 768 }, () => 0.01),
+          isActive: true
+        })
+        await tx.insert(kbReindexJobs).values({
+          id: reindexJobId,
+          workspaceId,
+          targetModelId: 'rls-smoke-768',
+          targetDimensions: 768,
+          targetConfigEncrypted: 'v1:test:test:test',
+          status: 'queued'
+        })
+      })
+    }
+
+    await seedKnowledgeWorkspace({
+      workspaceId: wsA,
+      sourceId: sourceA,
+      collectionId: collectionA,
+      articleId: articleA,
+      chunkId: chunkA,
+      embeddingId: embeddingA,
+      reindexJobId: reindexA,
+      suffix: 'a'
+    })
+    await seedKnowledgeWorkspace({
+      workspaceId: wsB,
+      sourceId: sourceB,
+      collectionId: collectionB,
+      articleId: articleB,
+      chunkId: chunkB,
+      embeddingId: embeddingB,
+      reindexJobId: reindexB,
+      suffix: 'b'
+    })
+
+    const scopedA = await withWorkspace({ db: clients.appDb, workspaceId: wsA }, async (tx) => ({
+      sources: await tx.select().from(kbSources),
+      collections: await tx.select().from(kbCollections),
+      articles: await tx.select().from(kbArticles),
+      chunks: await tx.select().from(kbChunks),
+      embeddings: await tx.select().from(kbChunkEmbeddings),
+      jobs: await tx.select().from(kbReindexJobs)
+    }))
+
+    expect(scopedA.sources.map((row) => row.id)).toEqual([sourceA])
+    expect(scopedA.collections.map((row) => row.id)).toEqual([collectionA])
+    expect(scopedA.articles.map((row) => row.id)).toEqual([articleA])
+    expect(scopedA.chunks.map((row) => row.id)).toEqual([chunkA])
+    expect(scopedA.embeddings.map((row) => row.id)).toEqual([embeddingA])
+    expect(scopedA.jobs.map((row) => row.id)).toEqual([reindexA])
+
+    // RLS WITH CHECK must reject writes that attempt to forge Workspace B ownership.
+    await expect(
+      withWorkspace({ db: clients.appDb, workspaceId: wsA }, async (tx) => {
+        await tx.insert(kbCollections).values({
+          id: generateUuidV7(),
+          workspaceId: wsB,
+          slug: 'forged-kb',
+          title: 'Forged KB'
+        })
+      })
+    ).rejects.toThrow()
   })
 })

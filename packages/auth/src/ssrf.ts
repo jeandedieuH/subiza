@@ -124,3 +124,66 @@ export async function assertSafeOutboundUrl({
 
   return { parsedUrl, resolvedAddress: first.address }
 }
+
+export interface SafeOutboundFetchOptions {
+  allowlist?: string | undefined
+  maxRedirects?: number
+  maxBytes?: number
+  headers?: Record<string, string>
+  timeoutMs?: number
+  method?: 'GET' | 'POST'
+  body?: string
+}
+
+/**
+ * Fetch helper for user-configured outbound URLs. Redirects are followed one at
+ * a time because every hop must pass the same DNS/private-address validation.
+ */
+export async function safeOutboundFetch(
+  inputUrl: string,
+  options: SafeOutboundFetchOptions = {}
+): Promise<{ response: Response; bytes: Uint8Array; finalUrl: string }> {
+  const maxRedirects = options.maxRedirects ?? 4
+  const maxBytes = options.maxBytes ?? 5 * 1024 * 1024
+  let currentUrl = inputUrl
+  const currentHeaders = { ...options.headers }
+
+  for (let redirectCount = 0; redirectCount <= maxRedirects; redirectCount += 1) {
+    const { parsedUrl } = await assertSafeOutboundUrl({
+      url: currentUrl,
+      allowlist: options.allowlist
+    })
+    const response = await fetch(parsedUrl, {
+      method: options.method ?? 'GET',
+      body: options.body ?? null,
+      redirect: 'manual',
+      headers: { 'user-agent': 'SubizaKnowledgeBot/1.0', ...currentHeaders },
+      signal: AbortSignal.timeout(options.timeoutMs ?? 15_000)
+    })
+
+    if ([301, 302, 303, 307, 308].includes(response.status)) {
+      const location = response.headers.get('location')
+      if (!location) throw new Error(`Redirect from ${currentUrl} did not include a location`)
+      const nextUrl = new URL(location, parsedUrl)
+      // Never forward credentials across an origin boundary when following redirects.
+      if (nextUrl.origin !== parsedUrl.origin) {
+        for (const name of Object.keys(currentHeaders)) {
+          if (['authorization', 'cookie', 'proxy-authorization'].includes(name.toLowerCase())) {
+            delete currentHeaders[name]
+          }
+        }
+      }
+      currentUrl = nextUrl.toString()
+      continue
+    }
+
+    const bytes = new Uint8Array(await response.arrayBuffer())
+    if (bytes.byteLength > maxBytes) {
+      throw new Error(`Outbound response exceeds ${maxBytes} byte safety limit`)
+    }
+
+    return { response, bytes, finalUrl: parsedUrl.toString() }
+  }
+
+  throw new Error(`Outbound URL exceeded ${maxRedirects} redirects`)
+}

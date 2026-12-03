@@ -2,6 +2,7 @@ import {
   createTeamSchema,
   flexibleIdSchema,
   teamSummarySchema,
+  updateWorkspaceSchema,
   WORKSPACE_ROLE_VALUES,
   workspaceMemberSummarySchema,
   workspaceSummarySchema
@@ -23,6 +24,7 @@ export const WorkspaceModel = {
       role: z.enum(WORKSPACE_ROLE_VALUES),
       planTier: z.string(),
       retentionDays: z.number().int(),
+      customDomain: z.string().nullable(),
       createdAt: z.string()
     })
   }),
@@ -32,6 +34,7 @@ export const WorkspaceModel = {
   membersResponse: z.object({
     members: z.array(workspaceMemberSummarySchema)
   }),
+  updateWorkspaceBody: updateWorkspaceSchema,
   createTeamBody: createTeamSchema,
   createTeamResponse: z.object({
     team: teamSummarySchema

@@ -3,6 +3,14 @@ import { accounts, sessions, twoFactors, users } from './auth'
 import { channelConnections, emailThreadRefs } from './channels'
 import { contactIdentities, contacts } from './contacts'
 import { attachments, conversations, timelineEvents, workspaceSequences } from './conversations'
+import {
+  kbArticles,
+  kbChunkEmbeddings,
+  kbChunks,
+  kbCollections,
+  kbReindexJobs,
+  kbSources
+} from './knowledge'
 import { auditLogs, teamMembers, teams, workspaceMembers, workspaces } from './tenancy'
 
 export const usersRelations = relations(users, ({ many }) => ({
@@ -175,5 +183,67 @@ export const attachmentsRelations = relations(attachments, ({ one }) => ({
   timelineEvent: one(timelineEvents, {
     fields: [attachments.timelineEventId],
     references: [timelineEvents.id]
+  })
+}))
+
+export const kbSourcesRelations = relations(kbSources, ({ one, many }) => ({
+  workspace: one(workspaces, {
+    fields: [kbSources.workspaceId],
+    references: [workspaces.id]
+  }),
+  articles: many(kbArticles)
+}))
+
+export const kbCollectionsRelations = relations(kbCollections, ({ one, many }) => ({
+  workspace: one(workspaces, {
+    fields: [kbCollections.workspaceId],
+    references: [workspaces.id]
+  }),
+  articles: many(kbArticles)
+}))
+
+export const kbArticlesRelations = relations(kbArticles, ({ one, many }) => ({
+  workspace: one(workspaces, {
+    fields: [kbArticles.workspaceId],
+    references: [workspaces.id]
+  }),
+  collection: one(kbCollections, {
+    fields: [kbArticles.collectionId],
+    references: [kbCollections.id]
+  }),
+  source: one(kbSources, {
+    fields: [kbArticles.sourceId],
+    references: [kbSources.id]
+  }),
+  chunks: many(kbChunks)
+}))
+
+export const kbChunksRelations = relations(kbChunks, ({ one, many }) => ({
+  workspace: one(workspaces, {
+    fields: [kbChunks.workspaceId],
+    references: [workspaces.id]
+  }),
+  article: one(kbArticles, {
+    fields: [kbChunks.articleId],
+    references: [kbArticles.id]
+  }),
+  embeddings: many(kbChunkEmbeddings)
+}))
+
+export const kbChunkEmbeddingsRelations = relations(kbChunkEmbeddings, ({ one }) => ({
+  workspace: one(workspaces, {
+    fields: [kbChunkEmbeddings.workspaceId],
+    references: [workspaces.id]
+  }),
+  chunk: one(kbChunks, {
+    fields: [kbChunkEmbeddings.chunkId],
+    references: [kbChunks.id]
+  })
+}))
+
+export const kbReindexJobsRelations = relations(kbReindexJobs, ({ one }) => ({
+  workspace: one(workspaces, {
+    fields: [kbReindexJobs.workspaceId],
+    references: [workspaces.id]
   })
 }))

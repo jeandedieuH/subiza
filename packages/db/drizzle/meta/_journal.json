@@ -29,6 +29,20 @@
       "when": 1796121515000,
       "tag": "0003_email_channel",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796121525000,
+      "tag": "0004_knowledge_base",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796121535000,
+      "tag": "0005_ai_mcp",
+      "breakpoints": true
     }
   ]
 }

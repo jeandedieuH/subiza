@@ -18,6 +18,7 @@ import {
   type PresenceStatus,
   type TeamRoutingMode,
   toPublicId,
+  type UpdateWorkspaceInput,
   type WorkspaceRole
 } from '@subiza/shared'
 import type {
@@ -131,6 +132,7 @@ export async function getWorkspaceDetail({
         name: workspaces.name,
         planTier: workspaces.planTier,
         retentionDays: workspaces.retentionDays,
+        customDomain: workspaces.customDomain,
         createdAt: workspaces.createdAt
       })
       .from(workspaces)
@@ -151,9 +153,80 @@ export async function getWorkspaceDetail({
         role: access.role,
         planTier: workspace.planTier,
         retentionDays: workspace.retentionDays,
+        customDomain: workspace.customDomain,
         createdAt: workspace.createdAt.toISOString()
       }
     }
+  }
+}
+
+export type UpdateWorkspaceResult =
+  | { ok: true; data: WorkspaceDetailDto }
+  | { ok: false; statusCode: 403 | 404 | 409; error: string }
+
+export async function updateWorkspaceSettings({
+  dbClients,
+  workspaceId,
+  userId,
+  input
+}: {
+  dbClients: DbClients
+  workspaceId: string
+  userId: string
+  input: UpdateWorkspaceInput
+}): Promise<UpdateWorkspaceResult> {
+  const access = await requireWorkspaceAccess({
+    db: dbClients.appDb,
+    workspaceId,
+    userId,
+    requiredRole: 'admin'
+  })
+  if (!access) return { ok: false, statusCode: 403, error: 'Admin role required' }
+
+  try {
+    const updated = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+      const [row] = await tx
+        .update(workspaces)
+        .set({
+          ...(input.name !== undefined ? { name: input.name } : {}),
+          ...(input.retentionDays !== undefined ? { retentionDays: input.retentionDays } : {}),
+          ...(input.customDomain !== undefined ? { customDomain: input.customDomain } : {}),
+          updatedAt: new Date()
+        })
+        .where(eq(workspaces.id, workspaceId))
+        .returning({
+          id: workspaces.id,
+          slug: workspaces.slug,
+          name: workspaces.name,
+          planTier: workspaces.planTier,
+          retentionDays: workspaces.retentionDays,
+          customDomain: workspaces.customDomain,
+          createdAt: workspaces.createdAt
+        })
+      return row ?? null
+    })
+
+    if (!updated) return { ok: false, statusCode: 404, error: 'Workspace not found' }
+    return {
+      ok: true,
+      data: {
+        workspace: {
+          id: toPublicId('workspace', updated.id),
+          slug: updated.slug,
+          name: updated.name,
+          role: access.role,
+          planTier: updated.planTier,
+          retentionDays: updated.retentionDays,
+          customDomain: updated.customDomain,
+          createdAt: updated.createdAt.toISOString()
+        }
+      }
+    }
+  } catch (error) {
+    if (error instanceof Error && error.message.includes('workspaces_custom_domain_unique')) {
+      return { ok: false, statusCode: 409, error: 'Custom domain is already in use' }
+    }
+    throw error
   }
 }
 

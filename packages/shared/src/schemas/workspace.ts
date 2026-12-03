@@ -2,9 +2,15 @@ import { z } from 'zod'
 import { TEAM_ROUTING_MODE_VALUES, WORKSPACE_ROLE_VALUES } from '../constants'
 import { workspaceSlugSchema } from './setup'
 
+const hostnamePattern =
+  /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/
+
 export const updateWorkspaceSchema = z.object({
   name: z.string().trim().min(2).max(80).optional(),
-  retentionDays: z.number().int().min(30).max(3650).optional()
+  retentionDays: z.number().int().min(30).max(3650).optional(),
+  customDomain: z
+    .union([z.string().trim().toLowerCase().regex(hostnamePattern), z.null()])
+    .optional()
 })
 
 export type UpdateWorkspaceInput = z.infer<typeof updateWorkspaceSchema>

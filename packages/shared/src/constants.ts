@@ -214,3 +214,84 @@ export const EMAIL_WEBHOOK_PROVIDER_VALUES = [
   'ses',
   'emailit'
 ] as const
+
+export const AI_PROVIDERS = {
+  openai: 'openai',
+  anthropic: 'anthropic',
+  gemini: 'gemini',
+  openrouter: 'openrouter',
+  ollama: 'ollama',
+  vllm: 'vllm'
+} as const
+
+export type AiProvider = (typeof AI_PROVIDERS)[keyof typeof AI_PROVIDERS]
+
+export const AI_PROVIDER_VALUES = [
+  'openai',
+  'anthropic',
+  'gemini',
+  'openrouter',
+  'ollama',
+  'vllm'
+] as const
+
+export const AI_TIERS = {
+  router: 'router',
+  supportAgent: 'support_agent',
+  copilot: 'copilot'
+} as const
+
+export type AiTier = (typeof AI_TIERS)[keyof typeof AI_TIERS]
+
+export const AI_TIER_VALUES = ['router', 'support_agent', 'copilot'] as const
+
+export const AI_AUTONOMY_MODES = {
+  off: 'off',
+  copilotOnly: 'copilot_only',
+  autonomous: 'autonomous'
+} as const
+
+export type AiAutonomyMode = (typeof AI_AUTONOMY_MODES)[keyof typeof AI_AUTONOMY_MODES]
+
+export const AI_AUTONOMY_MODE_VALUES = ['off', 'copilot_only', 'autonomous'] as const
+
+export const AI_SENTIMENT_VALUES = ['positive', 'neutral', 'negative', 'very_negative'] as const
+
+export type AiSentiment = (typeof AI_SENTIMENT_VALUES)[number]
+
+export const MCP_TRANSPORTS = {
+  streamableHttp: 'streamable_http',
+  httpSse: 'http_sse'
+} as const
+
+export type McpTransport = (typeof MCP_TRANSPORTS)[keyof typeof MCP_TRANSPORTS]
+
+export const MCP_TRANSPORT_VALUES = ['streamable_http', 'http_sse'] as const
+
+export const MCP_TOOL_POLICIES = {
+  autoAllow: 'auto_allow',
+  requireApproval: 'require_approval',
+  disabled: 'disabled'
+} as const
+
+export type McpToolPolicy = (typeof MCP_TOOL_POLICIES)[keyof typeof MCP_TOOL_POLICIES]
+
+export const MCP_TOOL_POLICY_VALUES = ['auto_allow', 'require_approval', 'disabled'] as const
+
+export const MCP_APPROVAL_STATUSES = {
+  pending: 'pending',
+  approved: 'approved',
+  rejected: 'rejected',
+  executed: 'executed',
+  failed: 'failed'
+} as const
+
+export type McpApprovalStatus = (typeof MCP_APPROVAL_STATUSES)[keyof typeof MCP_APPROVAL_STATUSES]
+
+export const MCP_APPROVAL_STATUS_VALUES = [
+  'pending',
+  'approved',
+  'rejected',
+  'executed',
+  'failed'
+] as const

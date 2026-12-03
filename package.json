@@ -10,7 +10,10 @@
   "scripts": {
     "dev:server": "bun --filter @subiza/server dev",
     "dev:platform": "bun run generate:tokens && bun --filter @subiza/platform dev",
+    "dev:marketing": "bun run generate:tokens && bun --filter @subiza/marketing dev",
     "build:widget": "bun --filter @subiza/widget build",
+    "build:marketing": "bun run generate:tokens && bun --filter @subiza/marketing build",
+    "preview:marketing": "bun --filter @subiza/marketing preview",
     "check:widget-size": "bun --filter @subiza/widget check:size",
     "generate:tokens": "bun packages/shared/scripts/generate-design-tokens.ts",
     "check:tokens": "bun packages/shared/scripts/generate-design-tokens.ts --check",
@@ -18,9 +21,9 @@
     "typecheck": "bun --filter '*' typecheck",
     "lint": "bun run check:tokens && biome check .",
     "format": "biome check --write .",
-    "test": "bun test packages/shared packages/auth packages/channels apps/server",
+    "test": "bun test packages/shared packages/auth packages/channels packages/kb packages/ai apps/server",
     "test:rls": "bun test packages/db/src/__tests__/rls.integration.test.ts",
-    "test:e2e": "bunx playwright test",
+    "test:e2e": "bun scripts/run-e2e.ts",
     "db:migrate": "bun --filter @subiza/db migrate"
   },
   "devDependencies": {
