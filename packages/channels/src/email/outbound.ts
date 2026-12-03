@@ -54,6 +54,39 @@ export async function sendSystemSmtpEmail(input: SystemSmtpEmailInput): Promise<
   })
 }
 
+export interface SystemResendEmailInput {
+  apiKey: string
+  from: string
+  to: string
+  subject: string
+  html: string
+  text: string
+  apiBaseUrl?: string | undefined
+  fetchImpl?: typeof fetch | undefined
+}
+
+export async function sendSystemResendEmail(input: SystemResendEmailInput): Promise<void> {
+  const endpoint = input.apiBaseUrl ?? 'https://api.resend.com/emails'
+  const fetchFn = input.fetchImpl ?? globalThis.fetch
+  const res = await fetchFn(endpoint, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${input.apiKey}`,
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      from: input.from,
+      to: [input.to],
+      subject: input.subject,
+      html: input.html,
+      text: input.text
+    })
+  })
+  if (!res.ok) {
+    throw new Error(`Resend API error (${res.status}): ${await res.text()}`)
+  }
+}
+
 export async function sendViaSmtp(
   config: Pick<
     EmailImapSmtpConnectionConfig,

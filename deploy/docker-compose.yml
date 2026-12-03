@@ -58,6 +58,14 @@ services:
       PUBSUB_DRIVER: postgres
       STORAGE_DRIVER: local
       LOG_LEVEL: ${LOG_LEVEL:-info}
+      MAIL_DRIVER: ${MAIL_DRIVER:-smtp}
+      MAIL_FROM: ${MAIL_FROM:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
     volumes:
       - subiza_uploads:/data/uploads
     healthcheck:

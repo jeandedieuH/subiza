@@ -13,6 +13,7 @@ describe('@subiza/env server', () => {
     expect(valid.PORT).toBe(3001)
     expect(valid.AUTO_MIGRATE).toBe(true)
     expect(valid.NODE_ENV).toBe('development')
+    expect(valid.MAIL_DRIVER).toBe('smtp')
   })
 
   test('coerces boolean-ish string flags', () => {
@@ -22,9 +23,34 @@ describe('@subiza/env server', () => {
   })
 
   test('treats empty strings as unset so defaults apply', () => {
-    const env = parseEnv({ ...validBase, SMTP_HOST: '', PORT: '' })
+    const env = parseEnv({
+      ...validBase,
+      SMTP_HOST: '',
+      PORT: '',
+      EMAILIT_API_KEY: '',
+      RESEND_API_KEY: ''
+    })
     expect(env.SMTP_HOST).toBeUndefined()
+    expect(env.EMAILIT_API_KEY).toBeUndefined()
+    expect(env.RESEND_API_KEY).toBeUndefined()
     expect(env.PORT).toBe(3001)
+  })
+
+  test('parses mail driver and provider api keys', () => {
+    const env = parseEnv({
+      ...validBase,
+      MAIL_DRIVER: 'resend',
+      EMAILIT_API_KEY: 'em_test_key',
+      RESEND_API_KEY: 're_test_key'
+    })
+    expect(env.MAIL_DRIVER).toBe('resend')
+    expect(env.EMAILIT_API_KEY).toBe('em_test_key')
+    expect(env.RESEND_API_KEY).toBe('re_test_key')
+  })
+
+  test('throws on invalid MAIL_DRIVER values', () => {
+    expect(() => parseEnv({ ...validBase, MAIL_DRIVER: 'emailit' })).toThrow()
+    expect(() => parseEnv({ ...validBase, MAIL_DRIVER: 'invalid' })).toThrow()
   })
 
   test('throws on invalid required configuration', () => {

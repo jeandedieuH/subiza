@@ -55,6 +55,12 @@ const serverSchema = {
     .default(10 * 1024 * 1024),
   SUBIZA_SSRF_ALLOWLIST: z.string().optional().default(''),
   SUBIZA_LICENSE_KEY: z.string().optional(),
+  // Transactional email delivery:
+  // - `cloud` always uses Emailit (`EMAILIT_API_KEY`)
+  // - `self-hosted` chooses between `smtp` (default) and `resend` (`RESEND_API_KEY`) via `MAIL_DRIVER`
+  MAIL_DRIVER: z.enum(['smtp', 'resend']).default('smtp'),
+  EMAILIT_API_KEY: z.string().min(1).optional(),
+  RESEND_API_KEY: z.string().min(1).optional(),
   SMTP_HOST: z.string().min(1).optional(),
   SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
   SMTP_SECURE: booleanFlagSchema.default(false),
