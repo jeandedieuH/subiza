@@ -6,7 +6,7 @@ import { staticPlugin } from '@elysia/static'
 import type { SubizaAuth } from '@subiza/auth'
 import { ImapPollingWorker } from '@subiza/channels'
 import type { DbClients } from '@subiza/db'
-import type { AppEnv } from '@subiza/shared'
+import type { AppEnv } from '@subiza/env/server'
 import { safeParsePublicId } from '@subiza/shared'
 import { Elysia, NotFound, ValidationError } from 'elysia'
 import { loadEnterprisePlugins } from './libs/ee-loader'
@@ -232,7 +232,7 @@ export async function createApp({
         origin: ({ headers }) => {
           const origin = headers.get('origin')
           if (!origin) return true
-          return origin === env.APP_URL || origin === env.WEB_URL
+          return origin === env.APP_URL || origin === env.PLATFORM_URL
         },
         credentials: true,
         allowedHeaders: ['Content-Type', 'Authorization', 'x-workspace-id']
@@ -271,7 +271,7 @@ export async function createApp({
       ) {
         const host = request.headers.get('host')?.split(':')[0]?.toLowerCase()
         const appHost = new URL(env.APP_URL).host.split(':')[0]?.toLowerCase()
-        const webHost = new URL(env.WEB_URL).host.split(':')[0]?.toLowerCase()
+        const webHost = new URL(env.PLATFORM_URL).host.split(':')[0]?.toLowerCase()
         if (host && host !== appHost && host !== webHost) {
           const result = await renderHelpCenter({
             auth,

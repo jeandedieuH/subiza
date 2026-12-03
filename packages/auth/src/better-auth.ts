@@ -9,18 +9,19 @@ import {
   users,
   verifications
 } from '@subiza/db'
-import { type AppEnv, generateUuidV7 } from '@subiza/shared'
+import type { AppEnv } from '@subiza/env/server'
+import { generateUuidV7 } from '@subiza/shared'
 import { betterAuth } from 'better-auth'
 import { magicLink, twoFactor } from 'better-auth/plugins'
 
 export interface CreateAuthInput {
   db: DbClient
-  env: Pick<AppEnv, 'APP_URL' | 'WEB_URL' | 'BETTER_AUTH_SECRET' | 'NODE_ENV'>
+  env: Pick<AppEnv, 'APP_URL' | 'PLATFORM_URL' | 'BETTER_AUTH_SECRET' | 'NODE_ENV'>
   onMagicLink?: (payload: { email: string; url: string }) => Promise<void> | void
 }
 
 export function createAuth({ db, env, onMagicLink }: CreateAuthInput) {
-  const trustedOrigins = Array.from(new Set([env.APP_URL, env.WEB_URL]))
+  const trustedOrigins = Array.from(new Set([env.APP_URL, env.PLATFORM_URL]))
 
   return betterAuth({
     appName: 'Subiza',

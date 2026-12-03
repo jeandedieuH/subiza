@@ -21,8 +21,8 @@ import {
   withWorkspace,
   workspaceSequences
 } from '@subiza/db'
+import type { AppEnv } from '@subiza/env/server'
 import {
-  type AppEnv,
   type AttachmentDto,
   type ContactIdentityProvider,
   type ConversationChannel,

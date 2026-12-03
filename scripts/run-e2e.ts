@@ -100,7 +100,7 @@ async function main(): Promise<void> {
       PORT: String(e2ePort),
       HOST: '127.0.0.1',
       APP_URL: e2eBaseUrl,
-      WEB_URL: e2eBaseUrl,
+      PLATFORM_URL: e2eBaseUrl,
       AUTO_MIGRATE: 'true',
       SUBIZA_SSRF_ALLOWLIST: withLoopbackAllowlist(process.env.SUBIZA_SSRF_ALLOWLIST)
     }),

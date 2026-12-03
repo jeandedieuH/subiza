@@ -1,6 +1,7 @@
 import { verifyWidgetToken } from '@subiza/auth'
 import type { DbClients } from '@subiza/db'
-import { type AppEnv, toPublicId } from '@subiza/shared'
+import type { AppEnv } from '@subiza/env/server'
+import { toPublicId } from '@subiza/shared'
 import { Elysia } from 'elysia'
 import type { StorageDriver } from '../../libs/storage'
 import type { createAuthPlugin } from '../../plugins/auth'

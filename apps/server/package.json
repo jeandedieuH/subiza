@@ -25,6 +25,7 @@
     "@subiza/channels": "workspace:*",
     "@subiza/db": "workspace:*",
     "@subiza/kb": "workspace:*",
+    "@subiza/env": "workspace:*",
     "@subiza/shared": "workspace:*",
     "@subiza/workflows": "workspace:*",
     "elysia": "2.0.0-rc.6",

@@ -17,8 +17,8 @@ import {
   timelineEvents,
   withWorkspace
 } from '@subiza/db'
+import type { AppEnv } from '@subiza/env/server'
 import {
-  type AppEnv,
   csatRatingSchema,
   csatSubmitInputSchema,
   flexibleIdSchema,

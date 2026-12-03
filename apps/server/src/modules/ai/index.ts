@@ -1,6 +1,6 @@
 import type { KeyRingConfig } from '@subiza/auth'
 import type { DbClients } from '@subiza/db'
-import type { AppEnv } from '@subiza/shared'
+import type { AppEnv } from '@subiza/env/server'
 import { Elysia } from 'elysia'
 import type { JobQueue } from '../../libs/job-queue'
 import type { RealtimeHub } from '../../libs/realtime-hub'

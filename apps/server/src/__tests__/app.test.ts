@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { createAuth } from '@subiza/auth'
 import type { DbClients } from '@subiza/db'
-import { parseEnv } from '@subiza/shared'
+import { parseEnv } from '@subiza/env/server'
 import { createApp } from '../app'
 import { createLogger } from '../libs/logger'
 import { getLiveHealth } from '../modules/health/service'

@@ -28,20 +28,30 @@
     "test:e2e": "bun scripts/run-e2e.ts",
     "db:migrate": "bun --filter @subiza/db migrate"
   },
+  "dependencies": {
+    "cn": "^0.5.2"
+  },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",
     "@playwright/test": "^1.52.0",
     "@types/bun": "^1.4.5",
+    "@types/node": "^26.6.11",
     "turbo": "2.11.13",
-    "typescript": "^7.0.2"
+    "typescript": "^7.0.2",
+    "vite": "catalog:",
+    "vite-plus": "catalog:"
   },
-  "dependencies": {
-    "cn": "^0.5.2"
+  "overrides": {
+    "vite": "catalog:"
   },
   "devEngines": {
     "packageManager": {
       "name": "bun",
       "version": "1.4.5"
     }
+  },
+  "catalog": {
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.0",
+    "vite-plus": "1.9.0"
   }
 }

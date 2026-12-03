@@ -1,7 +1,7 @@
 import { createAuth } from '@subiza/auth'
 import { sendSystemSmtpEmail } from '@subiza/channels'
 import { createDbClients, runMigrations } from '@subiza/db'
-import { parseEnv } from '@subiza/shared'
+import { parseEnv } from '@subiza/env/server'
 import { createApp } from './app'
 import { renderMagicLinkEmail } from './emails/render'
 import { createLogger } from './libs/logger'

@@ -1,5 +1,6 @@
 /* biome-ignore-all lint/suspicious/noExplicitAny: Eden Treaty dynamic proxies require loose access for newly added M5 routes. */
 import { treaty } from '@elysia/eden'
+import { platformEnv } from '@subiza/env/platform'
 import type { App } from '@subiza/server/app'
 import type {
   AiAgentDto,
@@ -51,7 +52,11 @@ export class ApiError extends Error {
   }
 }
 
-const apiOrigin = typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3000'
+// VITE_SERVER_URL (validated in @subiza/env/platform) overrides the API origin;
+// otherwise fall back to same-origin, which the Vite dev proxy forwards to the server.
+const apiOrigin =
+  platformEnv.VITE_SERVER_URL ??
+  (typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3001')
 
 /**
  * End-to-end typed Eden Treaty client inferred directly from @subiza/server's App type.

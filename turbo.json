@@ -1,6 +1,7 @@
 {
   "$schema": "https://turborepo.dev/schema.json",
   "envMode": "strict",
+  "ui":"tui",
   "globalEnv": ["CI", "NODE_ENV"],
   "tasks": {
     "build": {
@@ -31,7 +32,7 @@
         "PORT",
         "HOST",
         "APP_URL",
-        "WEB_URL",
+        "PLATFORM_URL",
         "LOG_LEVEL",
         "DATABASE_URL",
         "DATABASE_ADMIN_URL",

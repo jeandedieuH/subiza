@@ -1,7 +1,7 @@
 import type { KeyRingConfig } from '@subiza/auth'
 import { verifyAndParseInboundWebhook } from '@subiza/channels'
 import type { DbClients } from '@subiza/db'
-import type { AppEnv } from '@subiza/shared'
+import type { AppEnv } from '@subiza/env/server'
 import { Elysia } from 'elysia'
 import type { AppLogger } from '../../libs/logger'
 import type { RealtimeHub } from '../../libs/realtime-hub'

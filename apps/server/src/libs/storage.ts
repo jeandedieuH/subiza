@@ -1,7 +1,7 @@
 import { createHash, createHmac } from 'node:crypto'
 import { mkdir, unlink } from 'node:fs/promises'
 import { dirname, relative, resolve } from 'node:path'
-import type { AppEnv } from '@subiza/shared'
+import type { AppEnv } from '@subiza/env/server'
 
 export interface PutObjectInput {
   key: string

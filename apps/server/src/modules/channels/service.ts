@@ -36,8 +36,8 @@ import {
   withWorkspace,
   workspaces
 } from '@subiza/db'
+import type { AppEnv } from '@subiza/env/server'
 import {
-  type AppEnv,
   type AttachmentDto,
   type EmailConnectionSummaryDto,
   type EmailPreviewResponseDto,

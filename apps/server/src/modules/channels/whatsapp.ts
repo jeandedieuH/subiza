@@ -21,8 +21,8 @@ import {
   whatsappTemplates,
   withWorkspace
 } from '@subiza/db'
+import type { AppEnv } from '@subiza/env/server'
 import {
-  type AppEnv,
   generateUuidV7,
   toPublicId,
   type WhatsappConnectionSummaryDto,

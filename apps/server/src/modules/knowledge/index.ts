@@ -1,5 +1,5 @@
 import type { DbClients } from '@subiza/db'
-import type { AppEnv } from '@subiza/shared'
+import type { AppEnv } from '@subiza/env/server'
 import { Elysia } from 'elysia'
 import { z } from 'zod'
 import type { JobQueue } from '../../libs/job-queue'

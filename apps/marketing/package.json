@@ -4,9 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vite dev --port 3002",
-    "build": "vite build",
-    "preview": "vite preview --port 4174",
+    "dev": "vp dev --port 3002",
+    "build": "vp build",
+    "preview": "vp preview --port 4174",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -19,12 +19,14 @@
     "@radix-ui/react-switch": "^1.4.1",
     "@radix-ui/react-tabs": "^1.2.1",
     "@subiza/react": "workspace:*",
+    "@subiza/env": "workspace:*",
     "@subiza/shared": "workspace:*",
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/react-router": "1.170.46",
     "@tanstack/react-start": "1.170.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
+    "cn": "^0.5.2",
     "lucide-react": "^1.85.0",
     "motion": "^14.14.0",
     "react": "^19.3.1",
@@ -41,6 +43,7 @@
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "typescript": "^7.0.2",
-    "vite": "^8.4.0"
+    "vite": "catalog:",
+    "vite-plus": "catalog:"
   }
 }

@@ -14,6 +14,7 @@
     "@better-auth/api-key": "^1.7.29",
     "@better-auth/drizzle-adapter": "^1.7.29",
     "@subiza/db": "workspace:*",
+    "@subiza/env": "workspace:*",
     "@subiza/shared": "workspace:*",
     "better-auth": "^1.7.29"
   },

@@ -5,8 +5,8 @@ import {
   verifyWhatsAppSignature
 } from '@subiza/channels'
 import type { DbClients } from '@subiza/db'
+import type { AppEnv } from '@subiza/env/server'
 import {
-  type AppEnv,
   createWhatsappConnectionInputSchema,
   flexibleIdSchema,
   isValidUuid,

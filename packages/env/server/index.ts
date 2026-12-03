@@ -1,16 +1,22 @@
+import { createEnv } from '@t3-oss/env-core'
 import { z } from 'zod'
 
+// Accepts boolean-ish strings ('true'/'1') so flags can be toggled from plain .env files.
 const booleanFlagSchema = z.union([z.boolean(), z.string()]).transform((value) => {
   if (typeof value === 'boolean') return value
   return value.trim().toLowerCase() === 'true' || value.trim() === '1'
 })
 
-export const envSchema = z.object({
+/**
+ * Server environment schema for @subiza/server (Elysia/Bun).
+ * Secrets must stay server-only — never expose these to client bundles.
+ */
+const serverSchema = {
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
-  PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  PORT: z.coerce.number().int().min(1).max(65535).default(3001),
   HOST: z.string().min(1).default('0.0.0.0'),
-  APP_URL: z.string().url().default('http://localhost:3000'),
-  WEB_URL: z.string().url().default('http://localhost:5173'),
+  APP_URL: z.url().default('http://localhost:3001'),
+  PLATFORM_URL: z.url().default('http://localhost:3000'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
   DATABASE_ADMIN_URL: z.string().min(1).optional(),
@@ -27,7 +33,7 @@ export const envSchema = z.object({
   PUBSUB_DRIVER: z.enum(['postgres', 'valkey']).default('postgres'),
   STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
   STORAGE_LOCAL_DIR: z.string().min(1).default('./data/uploads'),
-  S3_ENDPOINT: z.string().url().optional(),
+  S3_ENDPOINT: z.url().optional(),
   S3_BUCKET: z.string().min(1).optional(),
   S3_REGION: z.string().min(1).default('auto'),
   S3_ACCESS_KEY: z.string().min(1).optional(),
@@ -44,17 +50,19 @@ export const envSchema = z.object({
   SMTP_SECURE: booleanFlagSchema.default(false),
   SMTP_USER: z.string().min(1).optional(),
   SMTP_PASSWORD: z.string().min(1).optional(),
-  MAIL_FROM: z.string().email().optional()
-})
+  MAIL_FROM: z.email().optional()
+} as const
 
-export type AppEnv = z.infer<typeof envSchema>
-
-export function parseEnv(raw: Record<string, string | undefined> = process.env): AppEnv {
-  const result = envSchema.safeParse(raw)
-  if (result.success) return result.data
-
-  const issues = result.error.issues
-    .map((issue) => `${issue.path.join('.') || 'env'}: ${issue.message}`)
-    .join('; ')
-  throw new Error(`Invalid environment configuration: ${issues}`)
+/**
+ * Validate the server environment. Defaults to process.env but accepts an
+ * override so tests can validate isolated configurations.
+ */
+export function parseEnv(raw: Record<string, string | undefined> = process.env) {
+  return createEnv({
+    server: serverSchema,
+    runtimeEnv: raw,
+    emptyStringAsUndefined: true
+  })
 }
+
+export type AppEnv = ReturnType<typeof parseEnv>

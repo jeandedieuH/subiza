@@ -1,7 +1,7 @@
 import { type SubizaAuth, verifyWidgetToken } from '@subiza/auth'
 import type { DbClients } from '@subiza/db'
+import type { AppEnv } from '@subiza/env/server'
 import {
-  type AppEnv,
   flexibleIdSchema,
   toPublicId,
   type WsServerMessage,

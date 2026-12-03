@@ -21,8 +21,8 @@ import {
   workspaceSequences,
   workspaces
 } from '@subiza/db'
+import type { AppEnv } from '@subiza/env/server'
 import {
-  type AppEnv,
   type ConversationChannel,
   type ConversationPriority,
   type ConversationStatus,
