@@ -2,13 +2,29 @@ import type { AttachmentDto, ConversationChannel } from '@subiza/shared'
 import { Placeholder } from '@tiptap/extensions'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
-import { Eye, Paperclip, Pencil, Send, Sparkles, StickyNote, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
+import {
+  Bold,
+  Code,
+  Eye,
+  Italic,
+  List,
+  ListOrdered,
+  Paperclip,
+  Pencil,
+  Quote,
+  Send,
+  Sparkles,
+  StickyNote,
+  X
+} from 'lucide-react'
+import { type DragEvent, useEffect, useRef, useState } from 'react'
 import { EmailComposerFields } from '@/components/composer/email-composer-fields'
 import { EmailPreviewPane } from '@/components/composer/email-preview-pane'
 import { Button } from '@/components/ui/button'
 import { createCopilotDraft, uploadAttachment } from '@/lib/api'
+import { cn } from '@/lib/utils'
 import { type ComposerMode, useInboxStore } from '@/stores/inbox-store'
+import { toast } from '@/stores/toast-store'
 
 interface TiptapComposerProps {
   workspaceId: string
@@ -61,6 +77,7 @@ export function TiptapComposer({
   const [isUploading, setIsUploading] = useState(false)
   const [isGeneratingCopilot, setIsGeneratingCopilot] = useState(false)
   const [copilotError, setCopilotError] = useState<string | null>(null)
+  const [isDraggingFile, setIsDraggingFile] = useState(false)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const typingTimeoutRef = useRef<number | null>(null)
   const submitRef = useRef<(resolveAfterSend?: boolean) => void>(() => {})
@@ -85,15 +102,15 @@ export function TiptapComposer({
         Placeholder.configure({
           placeholder:
             composerMode === 'note'
-              ? 'Add an internal note visible only to teammates... (Cmd/Ctrl+Enter to post)'
-              : 'Write a public reply... (Cmd/Ctrl+Enter to send, Shift+Cmd/Ctrl+Enter to send & resolve)'
+              ? 'Add an internal note visible only to teammates... (⌘Enter to post)'
+              : 'Write a public reply... (⌘Enter to send, ⇧⌘Enter to send & resolve)'
         })
       ],
       content: currentDraft,
       editorProps: {
         attributes: {
           class:
-            'min-h-[76px] max-h-44 overflow-y-auto px-3 py-2 text-xs text-foreground focus:outline-none'
+            'min-h-[82px] max-h-44 overflow-y-auto px-3.5 py-2.5 text-[13px] leading-relaxed text-foreground focus:outline-none'
         },
         handleKeyDown: (_view, event) => {
           if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
@@ -171,7 +188,9 @@ export function TiptapComposer({
       setDraft(conversationId, composerMode, editor.getHTML())
       editor.commands.focus('end')
     } catch (error) {
-      setCopilotError(error instanceof Error ? error.message : 'Copilot draft failed')
+      const msg = error instanceof Error ? error.message : 'Copilot draft failed'
+      setCopilotError(msg)
+      toast.error('Copilot draft failed', msg)
     } finally {
       setIsGeneratingCopilot(false)
     }
@@ -184,10 +203,19 @@ export function TiptapComposer({
       const res = await uploadAttachment({ workspaceId, file })
       setPendingAttachments((prev) => [...prev, res.attachment])
     } catch (err) {
-      setUploadError(err instanceof Error ? err.message : 'Upload failed')
+      const msg = err instanceof Error ? err.message : 'Upload failed'
+      setUploadError(msg)
+      toast.error('Attachment upload failed', msg)
     } finally {
       setIsUploading(false)
     }
+  }
+
+  function handleDrop(event: DragEvent<HTMLDivElement>) {
+    event.preventDefault()
+    setIsDraggingFile(false)
+    const file = event.dataTransfer.files?.[0]
+    if (file) void handleFileSelect(file)
   }
 
   function switchMode(mode: ComposerMode) {
@@ -198,195 +226,291 @@ export function TiptapComposer({
   const isNote = composerMode === 'note'
 
   return (
-    <div className={`border-t border-border p-3 ${isNote ? 'bg-warning-subtle/50' : 'bg-card'}`}>
-      <div className="mb-2 flex items-center justify-between">
-        <div className="flex items-center gap-1 rounded-md border border-border bg-background p-0.5">
-          <button
-            type="button"
-            onClick={() => switchMode('reply')}
-            className={`rounded px-2.5 py-1 type-caption font-medium transition-colors ${
-              !isNote
-                ? 'bg-accent text-accent-foreground'
-                : 'text-subtle-foreground hover:text-foreground'
-            }`}
-          >
-            Public Reply
-          </button>
-          <button
-            type="button"
-            onClick={() => switchMode('note')}
-            className={`inline-flex items-center gap-1 rounded px-2.5 py-1 type-caption font-medium transition-colors ${
-              isNote
-                ? 'bg-warning-subtle text-warning'
-                : 'text-subtle-foreground hover:text-foreground'
-            }`}
-          >
-            <StickyNote className="h-3 w-3" />
-            Internal Note
-          </button>
-        </div>
-
-        <div className="flex items-center gap-2">
-          {isEmailChannel && !isNote ? (
-            <div className="flex items-center gap-0.5 rounded border border-border bg-background p-0.5">
+    <div className="shrink-0 border-t border-border/80 bg-card/50 px-4 py-3">
+      <div className="mx-auto max-w-3xl">
+        <section
+          aria-label="Message composer"
+          onDragOver={(e) => {
+            e.preventDefault()
+            setIsDraggingFile(true)
+          }}
+          onDragLeave={() => setIsDraggingFile(false)}
+          onDrop={handleDrop}
+          className={cn(
+            'relative overflow-hidden rounded-xl border transition-[border-color,background-color] duration-150 surface-elevated',
+            isDraggingFile
+              ? 'border-primary bg-primary-subtle/30'
+              : isNote
+                ? 'border-warning/45 bg-warning-subtle/30'
+                : 'border-border/90 bg-card'
+          )}
+        >
+          {/* Mode + Delivery Header */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 px-3 py-2">
+            <div className="flex items-center gap-1 rounded-lg border border-border/80 bg-background/80 p-0.5">
               <button
                 type="button"
-                onClick={() => setIsPreviewMode(false)}
-                className={`inline-flex items-center gap-1 rounded px-2 py-0.5 type-micro font-medium ${
-                  !isPreviewMode
-                    ? 'bg-accent text-accent-foreground'
+                onClick={() => switchMode('reply')}
+                className={cn(
+                  'cursor-pointer rounded-md px-2.5 py-1 type-caption font-medium transition-colors',
+                  !isNote
+                    ? 'bg-accent text-foreground shadow-sm'
                     : 'text-subtle-foreground hover:text-foreground'
-                }`}
+                )}
               >
-                <Pencil className="h-2.5 w-2.5" />
-                Write
+                Public Reply
               </button>
               <button
                 type="button"
-                onClick={() => setIsPreviewMode(true)}
-                className={`inline-flex items-center gap-1 rounded px-2 py-0.5 type-micro font-medium ${
-                  isPreviewMode
-                    ? 'bg-accent text-accent-foreground'
+                onClick={() => switchMode('note')}
+                className={cn(
+                  'inline-flex cursor-pointer items-center gap-1 rounded-md px-2.5 py-1 type-caption font-medium transition-colors',
+                  isNote
+                    ? 'bg-warning-subtle text-warning shadow-sm'
                     : 'text-subtle-foreground hover:text-foreground'
-                }`}
+                )}
               >
-                <Eye className="h-2.5 w-2.5" />
-                Preview
+                <StickyNote className="h-3 w-3" />
+                Internal Note
               </button>
             </div>
-          ) : null}
-          <span className="type-micro text-subtle-foreground">
-            {isNote
-              ? 'Private to workspace agents'
-              : isEmailChannel
-                ? 'Delivered via Email'
-                : 'Delivered live to customer'}
-          </span>
-        </div>
-      </div>
 
-      <div
-        className={`overflow-hidden rounded-md border bg-background ${
-          isNote ? 'border-warning/40' : 'border-border'
-        }`}
-      >
-        {isEmailChannel && !isNote ? (
-          <EmailComposerFields
-            subject={emailSubject}
-            cc={emailCc}
-            bcc={emailBcc}
-            onSubjectChange={setEmailSubject}
-            onCcChange={setEmailCc}
-            onBccChange={setEmailBcc}
-          />
-        ) : null}
+            <div className="flex items-center gap-2">
+              {isEmailChannel && !isNote ? (
+                <div className="flex items-center gap-0.5 rounded-lg border border-border/80 bg-background/80 p-0.5">
+                  <button
+                    type="button"
+                    onClick={() => setIsPreviewMode(false)}
+                    className={cn(
+                      'inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-0.5 type-micro font-medium',
+                      !isPreviewMode
+                        ? 'bg-accent text-foreground'
+                        : 'text-subtle-foreground hover:text-foreground'
+                    )}
+                  >
+                    <Pencil className="h-2.5 w-2.5" />
+                    Write
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsPreviewMode(true)}
+                    className={cn(
+                      'inline-flex cursor-pointer items-center gap-1 rounded-md px-2 py-0.5 type-micro font-medium',
+                      isPreviewMode
+                        ? 'bg-accent text-foreground'
+                        : 'text-subtle-foreground hover:text-foreground'
+                    )}
+                  >
+                    <Eye className="h-2.5 w-2.5" />
+                    Preview
+                  </button>
+                </div>
+              ) : null}
 
-        {isEmailChannel && !isNote && isPreviewMode ? (
-          <EmailPreviewPane
-            workspaceId={workspaceId}
-            subject={emailSubject}
-            bodyMarkdown={editor?.getText().trim() || htmlToPlainText(currentDraft)}
-          />
-        ) : (
-          <EditorContent editor={editor} />
-        )}
-
-        {pendingAttachments.length > 0 ? (
-          <div className="flex flex-wrap gap-1.5 border-t border-border px-3 py-1.5">
-            {pendingAttachments.map((att) => (
-              <span
-                key={att.id}
-                className="inline-flex items-center gap-1.5 rounded bg-muted px-2 py-0.5 type-caption text-muted-foreground"
-              >
-                {att.mimeType.startsWith('image/') ? (
-                  <img src={att.url} alt={att.filename} className="h-4 w-4 rounded object-cover" />
-                ) : null}
-                {att.filename}
-                <button
-                  type="button"
-                  onClick={() =>
-                    setPendingAttachments((prev) => prev.filter((item) => item.id !== att.id))
-                  }
-                  aria-label={`Remove ${att.filename}`}
-                  className="text-subtle-foreground hover:text-foreground"
-                >
-                  <X className="h-3 w-3" />
-                </button>
+              <span className="hidden sm:inline type-micro text-subtle-foreground">
+                {isNote
+                  ? 'Private to workspace agents'
+                  : isEmailChannel
+                    ? 'Delivered via Email'
+                    : 'Delivered live to customer'}
               </span>
-            ))}
+            </div>
           </div>
-        ) : null}
 
-        <div className="flex items-center justify-between border-t border-border px-2.5 py-1.5">
-          <div className="flex items-center gap-2">
-            <input
-              ref={fileInputRef}
-              type="file"
-              hidden
-              onChange={(e) => {
-                const file = e.target.files?.[0]
-                if (file) void handleFileSelect(file)
-                e.target.value = ''
-              }}
+          {isEmailChannel && !isNote ? (
+            <EmailComposerFields
+              subject={emailSubject}
+              cc={emailCc}
+              bcc={emailBcc}
+              onSubjectChange={setEmailSubject}
+              onCcChange={setEmailCc}
+              onBccChange={setEmailBcc}
             />
-            {!isNote ? (
+          ) : null}
+
+          {isEmailChannel && !isNote && isPreviewMode ? (
+            <EmailPreviewPane
+              workspaceId={workspaceId}
+              subject={emailSubject}
+              bodyMarkdown={editor?.getText().trim() || htmlToPlainText(currentDraft)}
+            />
+          ) : (
+            <EditorContent editor={editor} />
+          )}
+
+          {pendingAttachments.length > 0 ? (
+            <div className="flex flex-wrap gap-1.5 border-t border-border/70 px-3 py-2">
+              {pendingAttachments.map((att) => (
+                <span
+                  key={att.id}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-border/80 bg-muted/80 px-2 py-1 type-caption text-muted-foreground"
+                >
+                  {att.mimeType.startsWith('image/') ? (
+                    <img
+                      src={att.url}
+                      alt={att.filename}
+                      className="h-4 w-4 rounded object-cover"
+                    />
+                  ) : null}
+                  <span className="max-w-[160px] truncate">{att.filename}</span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setPendingAttachments((prev) => prev.filter((item) => item.id !== att.id))
+                    }
+                    aria-label={`Remove ${att.filename}`}
+                    className="cursor-pointer text-subtle-foreground hover:text-foreground"
+                  >
+                    <X className="h-3 w-3" />
+                  </button>
+                </span>
+              ))}
+            </div>
+          ) : null}
+
+          {/* Bottom Formatting + Actions Footer */}
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 bg-background/40 px-2.5 py-2">
+            <div className="flex flex-wrap items-center gap-1">
+              <input
+                ref={fileInputRef}
+                type="file"
+                hidden
+                onChange={(e) => {
+                  const file = e.target.files?.[0]
+                  if (file) void handleFileSelect(file)
+                  e.target.value = ''
+                }}
+              />
+
+              {!isPreviewMode && editor ? (
+                <div className="mr-1 hidden sm:flex items-center gap-0.5 border-r border-border/70 pr-2">
+                  <button
+                    type="button"
+                    aria-label="Bold"
+                    onClick={() => editor.chain().focus().toggleBold().run()}
+                    className={cn(
+                      'flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-subtle-foreground transition-colors hover:bg-accent hover:text-foreground',
+                      editor.isActive('bold') && 'bg-accent text-foreground'
+                    )}
+                  >
+                    <Bold className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Italic"
+                    onClick={() => editor.chain().focus().toggleItalic().run()}
+                    className={cn(
+                      'flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-subtle-foreground transition-colors hover:bg-accent hover:text-foreground',
+                      editor.isActive('italic') && 'bg-accent text-foreground'
+                    )}
+                  >
+                    <Italic className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Inline code"
+                    onClick={() => editor.chain().focus().toggleCode().run()}
+                    className={cn(
+                      'flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-subtle-foreground transition-colors hover:bg-accent hover:text-foreground',
+                      editor.isActive('code') && 'bg-accent text-foreground'
+                    )}
+                  >
+                    <Code className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Bullet list"
+                    onClick={() => editor.chain().focus().toggleBulletList().run()}
+                    className={cn(
+                      'flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-subtle-foreground transition-colors hover:bg-accent hover:text-foreground',
+                      editor.isActive('bulletList') && 'bg-accent text-foreground'
+                    )}
+                  >
+                    <List className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Numbered list"
+                    onClick={() => editor.chain().focus().toggleOrderedList().run()}
+                    className={cn(
+                      'flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-subtle-foreground transition-colors hover:bg-accent hover:text-foreground',
+                      editor.isActive('orderedList') && 'bg-accent text-foreground'
+                    )}
+                  >
+                    <ListOrdered className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    aria-label="Quote"
+                    onClick={() => editor.chain().focus().toggleBlockquote().run()}
+                    className={cn(
+                      'flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-subtle-foreground transition-colors hover:bg-accent hover:text-foreground',
+                      editor.isActive('blockquote') && 'bg-accent text-foreground'
+                    )}
+                  >
+                    <Quote className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              ) : null}
+
+              {!isNote ? (
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="xs"
+                  disabled={isGeneratingCopilot}
+                  onClick={() => void handleCopilotDraft()}
+                  className="text-primary-text hover:bg-primary-subtle/70 hover:text-primary-text"
+                  data-testid="copilot-draft-button"
+                >
+                  <Sparkles className="h-3 w-3" />
+                  {isGeneratingCopilot ? 'Drafting...' : 'Copilot'}
+                </Button>
+              ) : null}
+
               <Button
                 type="button"
                 variant="ghost"
-                size="sm"
-                disabled={isGeneratingCopilot}
-                onClick={() => void handleCopilotDraft()}
-                className="h-7 gap-1 px-2 type-caption"
-                data-testid="copilot-draft-button"
+                size="xs"
+                disabled={isUploading}
+                onClick={() => fileInputRef.current?.click()}
               >
-                <Sparkles className="h-3 w-3" />
-                {isGeneratingCopilot ? 'Drafting...' : 'Copilot'}
+                <Paperclip className="h-3 w-3" />
+                {isUploading ? 'Uploading...' : 'Attach'}
               </Button>
-            ) : null}
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              disabled={isUploading}
-              onClick={() => fileInputRef.current?.click()}
-              className="h-7 gap-1 px-2 type-caption"
-            >
-              <Paperclip className="h-3 w-3" />
-              {isUploading ? 'Uploading...' : 'Attach'}
-            </Button>
-            {uploadError ? (
-              <span className="type-caption text-destructive">{uploadError}</span>
-            ) : null}
-            {copilotError ? (
-              <span className="type-caption text-destructive">{copilotError}</span>
-            ) : null}
-          </div>
 
-          <div className="flex items-center gap-1.5">
-            {!isNote ? (
+              {uploadError ? (
+                <span className="type-caption text-destructive">{uploadError}</span>
+              ) : null}
+              {copilotError ? (
+                <span className="type-caption text-destructive">{copilotError}</span>
+              ) : null}
+            </div>
+
+            <div className="flex items-center gap-1.5">
+              {!isNote ? (
+                <Button
+                  type="button"
+                  variant="secondary"
+                  size="xs"
+                  disabled={isSending}
+                  onClick={() => void handleSubmit(true)}
+                >
+                  Send &amp; Resolve
+                </Button>
+              ) : null}
               <Button
                 type="button"
-                variant="secondary"
-                size="sm"
+                size="xs"
                 disabled={isSending}
-                onClick={() => void handleSubmit(true)}
-                className="h-7 type-caption"
+                onClick={() => void handleSubmit(false)}
               >
-                Send & Resolve
+                <Send className="h-3 w-3" />
+                {isNote ? 'Add Note' : 'Send'}
               </Button>
-            ) : null}
-            <Button
-              type="button"
-              size="sm"
-              disabled={isSending}
-              onClick={() => void handleSubmit(false)}
-              className="h-7 gap-1 type-caption"
-            >
-              <Send className="h-3 w-3" />
-              {isNote ? 'Add Note' : 'Send'}
-            </Button>
+            </div>
           </div>
-        </div>
+        </section>
       </div>
     </div>
   )

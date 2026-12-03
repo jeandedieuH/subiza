@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { previewEmailReply } from '@/lib/api'
+import { cn } from '@/lib/utils'
 
 interface EmailPreviewPaneProps {
   workspaceId: string
@@ -31,24 +32,28 @@ export function EmailPreviewPane({ workspaceId, subject, bodyMarkdown }: EmailPr
 
   return (
     <div className="flex flex-col">
-      <div className="flex items-center justify-between border-b border-border bg-card px-3 py-1">
-        <span className="type-micro text-subtle-foreground">React Email Render Preview</span>
-        <div className="flex items-center gap-1">
+      <div className="flex items-center justify-between border-b border-border/70 bg-muted/50 px-3.5 py-1.5">
+        <span className="type-micro font-medium text-subtle-foreground">
+          React Email Render Preview
+        </span>
+        <div className="flex items-center gap-1 rounded-md border border-border/70 bg-background p-0.5">
           <button
             type="button"
             onClick={() => setFormat('html')}
-            className={`rounded px-1.5 py-0.5 type-micro font-medium ${
-              format === 'html' ? 'bg-accent text-accent-foreground' : 'text-subtle-foreground'
-            }`}
+            className={cn(
+              'cursor-pointer rounded px-2 py-0.5 type-micro font-medium',
+              format === 'html' ? 'bg-accent text-foreground' : 'text-subtle-foreground'
+            )}
           >
             HTML
           </button>
           <button
             type="button"
             onClick={() => setFormat('text')}
-            className={`rounded px-1.5 py-0.5 type-micro font-medium ${
-              format === 'text' ? 'bg-accent text-accent-foreground' : 'text-subtle-foreground'
-            }`}
+            className={cn(
+              'cursor-pointer rounded px-2 py-0.5 type-micro font-medium',
+              format === 'text' ? 'bg-accent text-foreground' : 'text-subtle-foreground'
+            )}
           >
             Markdown / Text
           </button>

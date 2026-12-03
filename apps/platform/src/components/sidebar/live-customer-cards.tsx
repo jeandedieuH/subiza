@@ -1,16 +1,19 @@
 import type { LiveCardBlock, LiveCardResultDto } from '@subiza/shared'
-import { ExternalLink } from 'lucide-react'
+import { ExternalLink, RefreshCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { ConfirmDialog } from '@/components/ui/dialog'
+import { Skeleton } from '@/components/ui/skeleton'
 import { fetchLiveCards, performLiveCardAction } from '@/lib/api'
+import { toast } from '@/stores/toast-store'
 
 function LiveBlock({ block }: { block: LiveCardBlock }) {
   switch (block.type) {
     case 'header':
       return (
         <div>
-          <p className="text-xs font-semibold">{block.title}</p>
+          <p className="text-xs font-semibold text-foreground">{block.title}</p>
           {block.subtitle ? (
             <p className="type-caption text-subtle-foreground">{block.subtitle}</p>
           ) : null}
@@ -20,12 +23,15 @@ function LiveBlock({ block }: { block: LiveCardBlock }) {
       return (
         <div className="flex justify-between gap-2 text-xs">
           <span className="text-subtle-foreground">{block.label}</span>
-          <span className={block.mono ? 'font-mono' : ''}>{block.value}</span>
+          <span className={block.mono ? 'font-mono text-foreground/90' : 'text-foreground/90'}>
+            {block.value}
+          </span>
         </div>
       )
     case 'badge':
       return (
         <Badge
+          pill
           tone={
             block.tone === 'destructive'
               ? 'destructive'
@@ -40,14 +46,14 @@ function LiveBlock({ block }: { block: LiveCardBlock }) {
         </Badge>
       )
     case 'divider':
-      return <hr className="border-border" />
+      return <hr className="border-border/70" />
     case 'link_button':
       return (
         <a
           href={block.url}
           target="_blank"
           rel="noreferrer"
-          className="inline-flex items-center gap-1 text-xs text-primary-text underline"
+          className="inline-flex items-center gap-1 text-xs font-medium text-primary-text hover:underline"
         >
           <ExternalLink className="h-3 w-3" />
           {block.label}
@@ -69,31 +75,46 @@ function LiveCard({
   conversationId: string
   onRefresh: () => void
 }) {
-  async function runAction(block: Extract<LiveCardBlock, { type: 'action_button' }>) {
-    if (block.confirm && !window.confirm(block.confirm)) return
-    await performLiveCardAction(
-      workspaceId,
-      card.endpointId,
-      conversationId,
-      block.action,
-      block.payload
-    )
-    onRefresh()
+  const [confirmAction, setConfirmAction] = useState<Extract<
+    LiveCardBlock,
+    { type: 'action_button' }
+  > | null>(null)
+  const [isRunning, setIsRunning] = useState(false)
+
+  async function executeAction(block: Extract<LiveCardBlock, { type: 'action_button' }>) {
+    setIsRunning(true)
+    try {
+      await performLiveCardAction(
+        workspaceId,
+        card.endpointId,
+        conversationId,
+        block.action,
+        block.payload
+      )
+      toast.success('Action completed', block.label)
+      onRefresh()
+    } catch (error) {
+      toast.error('Action failed', error instanceof Error ? error.message : 'Request failed')
+    } finally {
+      setIsRunning(false)
+    }
   }
 
   return (
-    <div className="rounded-md border border-border bg-muted p-3">
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <p className="text-xs font-medium">{card.title ?? card.endpointName}</p>
+    <div className="rounded-xl border border-border/80 bg-card p-3 surface-elevated">
+      <div className="mb-2.5 flex items-center justify-between gap-2">
+        <p className="truncate text-xs font-semibold text-foreground">
+          {card.title ?? card.endpointName}
+        </p>
         <Badge
+          dot
+          pill
           tone={
             card.status === 'ok'
               ? 'success'
-              : card.status === 'stale'
+              : card.status === 'stale' || card.status === 'timeout'
                 ? 'warning'
-                : card.status === 'timeout'
-                  ? 'warning'
-                  : 'destructive'
+                : 'destructive'
           }
         >
           {card.status}
@@ -104,10 +125,16 @@ function LiveCard({
           block.type === 'action_button' ? (
             <Button
               key={JSON.stringify(block)}
-              size="sm"
+              size="xs"
               variant="secondary"
-              className="h-7 text-xs"
-              onClick={() => void runAction(block)}
+              disabled={isRunning}
+              onClick={() => {
+                if (block.confirm) {
+                  setConfirmAction(block)
+                  return
+                }
+                void executeAction(block)
+              }}
             >
               {block.label}
             </Button>
@@ -117,6 +144,19 @@ function LiveCard({
         )}
       </div>
       {card.error ? <p className="mt-2 type-caption text-destructive">{card.error}</p> : null}
+
+      <ConfirmDialog
+        open={Boolean(confirmAction)}
+        onClose={() => setConfirmAction(null)}
+        onConfirm={() => {
+          if (confirmAction) void executeAction(confirmAction)
+        }}
+        title={confirmAction?.label ?? 'Confirm action'}
+        description={confirmAction?.confirm ?? 'Are you sure you want to perform this action?'}
+        confirmLabel={confirmAction?.label ?? 'Confirm'}
+        tone="primary"
+        isPending={isRunning}
+      />
     </div>
   )
 }
@@ -152,14 +192,37 @@ export function LiveCustomerCards({
     }
   }, [workspaceId, conversationId, version])
 
-  if (loading) return <p className="text-xs text-subtle-foreground">Loading live customer cards…</p>
+  if (loading) {
+    return (
+      <section className="space-y-2">
+        <p className="type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
+          Live Customer Cards
+        </p>
+        <div className="rounded-xl border border-border/80 bg-card p-3 space-y-2">
+          <Skeleton className="h-3.5 w-28" />
+          <Skeleton className="h-3 w-full" />
+          <Skeleton className="h-3 w-3/4" />
+        </div>
+      </section>
+    )
+  }
   if (!cards.length) return null
 
   return (
     <section className="space-y-2">
-      <p className="type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
-        Live Customer Cards
-      </p>
+      <div className="flex items-center justify-between">
+        <p className="type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
+          Live Customer Cards
+        </p>
+        <button
+          type="button"
+          onClick={() => setVersion((value) => value + 1)}
+          aria-label="Refresh live cards"
+          className="cursor-pointer rounded p-0.5 text-subtle-foreground hover:bg-accent hover:text-foreground"
+        >
+          <RefreshCw className="h-3 w-3" />
+        </button>
+      </div>
       {cards.map((card) => (
         <LiveCard
           key={card.endpointId}

@@ -6,6 +6,19 @@
     <link rel="icon" type="image/png" href="/images/icon-trimmed.png" />
     <link rel="apple-touch-icon" href="/images/icon-trimmed.png" />
     <title>Subiza — Support Workspace</title>
+    <script>
+      (() => {
+        try {
+          const raw = localStorage.getItem('subiza-ui-state')
+          if (!raw) return
+          const parsed = JSON.parse(raw)
+          const theme = parsed?.state?.theme
+          document.documentElement.classList.toggle('dark', theme !== 'light')
+        } catch {
+          // Ignore malformed localStorage state and keep dark default
+        }
+      })()
+    </script>
   </head>
   <body class="bg-background text-foreground antialiased">
     <div id="root"></div>

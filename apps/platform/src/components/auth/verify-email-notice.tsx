@@ -1,7 +1,8 @@
 import { ArrowLeft, Loader2, MailCheck, RefreshCw } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { authClient } from '@/lib/auth-client'
+import { toast } from '@/stores/toast-store'
 import { AuthAlert } from './auth-alert'
 import { AuthShell } from './auth-shell'
 
@@ -13,9 +14,19 @@ export interface VerifyEmailNoticeProps {
 export function VerifyEmailNotice({ email, onBackToLogin }: VerifyEmailNoticeProps) {
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
+  const [cooldown, setCooldown] = useState(0)
   const [isSending, setIsSending] = useState(false)
 
+  useEffect(() => {
+    if (cooldown <= 0) return
+    const timer = window.setTimeout(() => {
+      setCooldown((prev) => prev - 1)
+    }, 1000)
+    return () => window.clearTimeout(timer)
+  }, [cooldown])
+
   async function handleResend() {
+    if (cooldown > 0) return
     setStatusMessage(null)
     setErrorMessage(null)
     setIsSending(true)
@@ -25,12 +36,18 @@ export function VerifyEmailNotice({ email, onBackToLogin }: VerifyEmailNoticePro
         callbackURL: window.location.origin
       })
       if (result.error) {
-        setErrorMessage(result.error.message ?? 'Could not resend verification email.')
+        const msg = result.error.message ?? 'Could not resend verification email.'
+        setErrorMessage(msg)
+        toast.error('Could not resend email', msg)
         return
       }
-      setStatusMessage('Verification link sent. Check your inbox.')
+      setCooldown(30)
+      setStatusMessage('Fresh verification link sent. Check your inbox.')
+      toast.success('Verification email sent', `Check ${email} for the fresh link.`)
     } catch {
-      setErrorMessage('Unable to resend verification email right now.')
+      const msg = 'Unable to resend verification email right now.'
+      setErrorMessage(msg)
+      toast.error('Could not resend email', msg)
     } finally {
       setIsSending(false)
     }
@@ -38,34 +55,50 @@ export function VerifyEmailNotice({ email, onBackToLogin }: VerifyEmailNoticePro
 
   return (
     <AuthShell
-      variant="verify"
+      align="center"
       title="Check your inbox"
-      description="We sent a confirmation link to activate your account and launch your workspace."
+      description="Confirm your email address to activate your account and create your workspace."
+      steps={[
+        { label: 'Account', status: 'complete' },
+        { label: 'Verify email', status: 'current' },
+        { label: 'Workspace', status: 'upcoming' }
+      ]}
       headerIcon={
-        <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-primary/30 bg-primary-subtle text-primary-text shadow-sm">
+        <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-primary/30 bg-primary-subtle text-primary-text">
           <MailCheck className="h-5 w-5" aria-hidden="true" />
         </div>
       }
     >
       <div className="space-y-4">
-        <div className="rounded-lg border border-border bg-muted/70 px-3 py-2.5 text-center font-mono text-xs text-foreground">
+        <div className="rounded-lg border border-border bg-card/80 px-3.5 py-2.5 text-center font-mono text-xs text-foreground">
           {email}
         </div>
 
-        <ol className="space-y-2 rounded-lg border border-border/70 bg-background/60 p-3.5 text-xs text-muted-foreground">
-          <li className="flex items-start gap-2.5">
-            <span className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-primary/35 bg-primary-subtle font-mono type-micro font-semibold text-primary-text">
-              1
-            </span>
-            <span>Open the verification email from Subiza in your inbox.</span>
-          </li>
-          <li className="flex items-start gap-2.5">
-            <span className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-primary/35 bg-primary-subtle font-mono type-micro font-semibold text-primary-text">
-              2
-            </span>
-            <span>Click the link to activate your account and create your workspace.</span>
-          </li>
-        </ol>
+        <div className="space-y-2.5 rounded-xl border border-border/70 bg-card/60 p-4 text-left">
+          <p className="font-mono type-caption font-medium uppercase tracking-wider text-subtle-foreground">
+            What happens next
+          </p>
+          <ol className="space-y-2 text-xs leading-relaxed text-muted-foreground">
+            <li className="flex items-start gap-2.5">
+              <span className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-primary/35 bg-primary-subtle font-mono type-micro font-semibold text-primary-text">
+                1
+              </span>
+              <span>
+                Open the email sent to <span className="font-medium text-foreground">{email}</span>{' '}
+                (check spam if it doesn&apos;t arrive within a minute).
+              </span>
+            </li>
+            <li className="flex items-start gap-2.5">
+              <span className="mt-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full border border-primary/35 bg-primary-subtle font-mono type-micro font-semibold text-primary-text">
+                2
+              </span>
+              <span>
+                Click the verification link — you&apos;ll be signed in automatically and taken
+                straight to workspace setup.
+              </span>
+            </li>
+          </ol>
+        </div>
 
         {statusMessage && <AuthAlert tone="success" message={statusMessage} />}
         {errorMessage && <AuthAlert tone="error" message={errorMessage} />}
@@ -74,8 +107,8 @@ export function VerifyEmailNotice({ email, onBackToLogin }: VerifyEmailNoticePro
           <Button
             type="button"
             variant="secondary"
-            className="h-10 w-full rounded-lg"
-            disabled={isSending}
+            className="h-10 w-full rounded-lg bg-card/80"
+            disabled={isSending || cooldown > 0}
             onClick={() => void handleResend()}
           >
             {isSending ? (
@@ -86,7 +119,7 @@ export function VerifyEmailNotice({ email, onBackToLogin }: VerifyEmailNoticePro
             ) : (
               <>
                 <RefreshCw className="h-4 w-4" aria-hidden="true" />
-                <span>Resend verification email</span>
+                <span>{cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend verification email'}</span>
               </>
             )}
           </Button>

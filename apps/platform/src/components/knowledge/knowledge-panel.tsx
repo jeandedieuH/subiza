@@ -1,6 +1,9 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { BookOpen, CheckCircle2, FileText, FolderKanban, Globe2, Plug, Search } from 'lucide-react'
 import { useState } from 'react'
 import { Badge } from '@/components/ui/badge'
+import { PageContent, PageHeader, PageShell, StatCard } from '@/components/ui/page-shell'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { fetchKbArticles, fetchKbCollections } from '@/lib/api'
 import { ArticlesCard } from './articles-card'
 import { CollectionsCard } from './collections-card'
@@ -33,6 +36,8 @@ export function KnowledgePanel({ workspaceId, workspaceSlug }: KnowledgePanelPro
   const collections = collectionsQuery.data?.collections ?? []
   const articles = articlesQuery.data?.articles ?? []
   const selectedCollection = selectedCollectionId || collections[0]?.id || ''
+  const publishedCount = articles.filter((a) => a.status === 'published').length
+  const draftCount = articles.filter((a) => a.status === 'draft').length
 
   async function invalidateKnowledge() {
     await Promise.all([
@@ -42,54 +47,104 @@ export function KnowledgePanel({ workspaceId, workspaceSlug }: KnowledgePanelPro
   }
 
   return (
-    <main className="flex-1 overflow-y-auto p-6">
-      <div className="mx-auto max-w-7xl space-y-5">
-        <div className="flex items-center justify-between">
-          <div>
-            <h2 className="text-base font-semibold tracking-tight">Knowledge Base</h2>
-            <p className="text-xs text-muted-foreground">
-              Collections, Markdown articles, ingestion sources, BYOK embeddings, and hybrid
-              retrieval.
-            </p>
-          </div>
-          <Badge tone="accent">M3 Hybrid RAG</Badge>
+    <PageShell>
+      <PageHeader
+        title="Knowledge Base"
+        description="Organize public help-center collections, ingest external docs, and tune hybrid RAG retrieval."
+        badge={
+          <Badge dot pill tone="accent">
+            Hybrid RAG Active
+          </Badge>
+        }
+      />
+
+      <PageContent maxWidth="xl">
+        <div className="grid gap-3 sm:grid-cols-3">
+          <StatCard
+            label="Collections"
+            value={String(collections.length)}
+            detail="Public & internal sections"
+            icon={<FolderKanban className="h-4 w-4 text-primary-text" />}
+            accent
+          />
+          <StatCard
+            label="Published Articles"
+            value={String(publishedCount)}
+            detail="Indexed for AI & Help Center"
+            icon={<CheckCircle2 className="h-4 w-4 text-success" />}
+          />
+          <StatCard
+            label="Drafts"
+            value={String(draftCount)}
+            detail="Pending review & publish"
+            icon={<FileText className="h-4 w-4" />}
+          />
         </div>
 
-        <div className="grid gap-4 xl:grid-cols-[360px_1fr]">
-          <div className="space-y-4">
-            <CollectionsCard
-              workspaceId={workspaceId}
-              collections={collections}
-              isLoading={collectionsQuery.isLoading}
-              error={collectionsQuery.error}
-              selectedCollectionId={selectedCollection}
-              onSelectCollection={setSelectedCollectionId}
-              onChanged={invalidateKnowledge}
-            />
-            <SourcesCard
-              workspaceId={workspaceId}
-              collections={collections}
-              onArticlesChanged={invalidateKnowledge}
-            />
-            <HelpCenterDomainCard workspaceId={workspaceId} />
-          </div>
+        <Tabs defaultValue="content">
+          <TabsList>
+            <TabsTrigger value="content" icon={<BookOpen className="h-3.5 w-3.5" />}>
+              Articles &amp; Collections
+            </TabsTrigger>
+            <TabsTrigger value="sources" icon={<Plug className="h-3.5 w-3.5" />}>
+              Ingestion Sources
+            </TabsTrigger>
+            <TabsTrigger value="search" icon={<Search className="h-3.5 w-3.5" />}>
+              Search Playground
+            </TabsTrigger>
+            <TabsTrigger value="settings" icon={<Globe2 className="h-3.5 w-3.5" />}>
+              Embeddings &amp; Domain
+            </TabsTrigger>
+          </TabsList>
 
-          <div className="space-y-4">
-            <KnowledgeSearchCard workspaceId={workspaceId} />
-            <EmbeddingCard workspaceId={workspaceId} />
-            <ArticlesCard
-              workspaceId={workspaceId}
-              workspaceSlug={workspaceSlug}
-              collections={collections}
-              articles={articles}
-              isLoading={articlesQuery.isLoading}
-              error={articlesQuery.error}
-              selectedCollectionId={selectedCollection}
-              onChanged={invalidateKnowledge}
-            />
-          </div>
-        </div>
-      </div>
-    </main>
+          <TabsContent value="content">
+            <div className="grid gap-5 xl:grid-cols-[340px_1fr]">
+              <CollectionsCard
+                workspaceId={workspaceId}
+                collections={collections}
+                isLoading={collectionsQuery.isLoading}
+                error={collectionsQuery.error}
+                selectedCollectionId={selectedCollection}
+                onSelectCollection={setSelectedCollectionId}
+                onChanged={invalidateKnowledge}
+              />
+              <ArticlesCard
+                workspaceId={workspaceId}
+                workspaceSlug={workspaceSlug}
+                collections={collections}
+                articles={articles}
+                isLoading={articlesQuery.isLoading}
+                error={articlesQuery.error}
+                selectedCollectionId={selectedCollection}
+                onChanged={invalidateKnowledge}
+              />
+            </div>
+          </TabsContent>
+
+          <TabsContent value="sources">
+            <div className="max-w-3xl">
+              <SourcesCard
+                workspaceId={workspaceId}
+                collections={collections}
+                onArticlesChanged={invalidateKnowledge}
+              />
+            </div>
+          </TabsContent>
+
+          <TabsContent value="search">
+            <div className="max-w-3xl">
+              <KnowledgeSearchCard workspaceId={workspaceId} />
+            </div>
+          </TabsContent>
+
+          <TabsContent value="settings">
+            <div className="grid gap-5 lg:grid-cols-2">
+              <EmbeddingCard workspaceId={workspaceId} />
+              <HelpCenterDomainCard workspaceId={workspaceId} />
+            </div>
+          </TabsContent>
+        </Tabs>
+      </PageContent>
+    </PageShell>
   )
 }

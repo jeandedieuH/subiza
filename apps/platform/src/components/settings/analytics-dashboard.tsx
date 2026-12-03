@@ -1,6 +1,12 @@
 import type { AnalyticsDashboardResponseDto } from '@subiza/shared'
 import { useQuery } from '@tanstack/react-query'
+import { Activity, Bot, Clock, Coins, Inbox, ShieldCheck, Smile, Timer } from 'lucide-react'
 import { useState } from 'react'
+import { Badge } from '@/components/ui/badge'
+import { EmptyState } from '@/components/ui/empty-state'
+import { PageContent, PageHeader, PageShell, StatCard } from '@/components/ui/page-shell'
+import { Skeleton } from '@/components/ui/skeleton'
+import { cn } from '@/lib/utils'
 
 interface AnalyticsDashboardProps {
   workspaceId: string
@@ -22,16 +28,6 @@ function formatMs(value: number | null) {
   return `${(value / 3_600_000).toFixed(1)}h`
 }
 
-function MetricCard({ label, value, detail }: { label: string; value: string; detail: string }) {
-  return (
-    <div className="rounded-lg border border-border bg-card p-4">
-      <p className="type-micro uppercase tracking-wider text-subtle-foreground">{label}</p>
-      <p className="mt-2 font-semibold text-2xl tabular-nums">{value}</p>
-      <p className="mt-1 text-muted-foreground text-xs">{detail}</p>
-    </div>
-  )
-}
-
 export function AnalyticsDashboard({ workspaceId }: AnalyticsDashboardProps) {
   const [granularity, setGranularity] = useState<'hour' | 'day'>('day')
   const query = useQuery({
@@ -41,127 +37,206 @@ export function AnalyticsDashboard({ workspaceId }: AnalyticsDashboardProps) {
   })
   const data = query.data
   const maxVolume = Math.max(1, ...(data?.series.map((point) => point.conversationsOpened) ?? [1]))
+  const csatScore = data?.totals.csatAverage ?? null
+  const csatPercent = csatScore !== null ? Math.min(100, Math.round((csatScore / 5) * 100)) : 0
 
   return (
-    <div className="h-full overflow-y-auto p-6">
-      <div className="mx-auto max-w-6xl space-y-6">
-        <div className="flex items-start justify-between gap-4">
-          <div>
-            <h1 className="font-semibold text-2xl">Analytics</h1>
-            <p className="mt-1 text-muted-foreground text-sm">
-              Conversation operations, AI deflection, SLA, CSAT, and token spend from incremental
-              Postgres rollups.
-            </p>
-          </div>
-          <div className="flex rounded-md border border-border p-1">
+    <PageShell>
+      <PageHeader
+        title="Analytics"
+        description="Conversation operations, AI deflection, SLA compliance, CSAT, and token spend."
+        badge={
+          <Badge dot pill tone="success">
+            Incremental Rollups
+          </Badge>
+        }
+        actions={
+          <div className="flex items-center gap-1 rounded-xl border border-border/80 bg-muted/70 p-1">
             {(['day', 'hour'] as const).map((value) => (
               <button
                 key={value}
                 type="button"
                 onClick={() => setGranularity(value)}
-                className={`rounded px-3 py-1 text-xs ${granularity === value ? 'bg-accent font-medium' : 'text-muted-foreground'}`}
+                className={cn(
+                  'cursor-pointer rounded-lg px-3 py-1 text-xs font-medium transition-colors',
+                  granularity === value
+                    ? 'bg-card text-foreground shadow-sm'
+                    : 'text-muted-foreground hover:text-foreground'
+                )}
               >
                 {value === 'day' ? 'Daily' : 'Hourly'}
               </button>
             ))}
           </div>
-        </div>
+        }
+      />
 
+      <PageContent maxWidth="xl">
         {query.isLoading ? (
-          <div className="rounded-lg border border-border p-8 text-center text-muted-foreground text-sm">
-            Loading analytics…
+          <div className="space-y-6">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+              {[0, 1, 2, 3, 4, 5].map((i) => (
+                <div key={i} className="rounded-xl border border-border/80 bg-card p-4 space-y-3">
+                  <Skeleton className="h-3 w-20" />
+                  <Skeleton className="h-7 w-16" />
+                  <Skeleton className="h-3 w-28" />
+                </div>
+              ))}
+            </div>
+            <Skeleton className="h-72 w-full rounded-xl" />
           </div>
         ) : null}
+
         {query.error ? (
-          <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-destructive text-sm">
+          <div className="rounded-xl border border-destructive/35 bg-destructive-subtle/40 p-4 text-xs text-destructive">
             {query.error.message}
           </div>
         ) : null}
 
         {data ? (
           <>
-            <div className="grid gap-3 md:grid-cols-3 xl:grid-cols-6">
-              <MetricCard
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">
+              <StatCard
                 label="Volume"
                 value={String(data.totals.conversationsOpened)}
                 detail={`${data.totals.conversationsResolved} resolved`}
+                icon={<Inbox className="h-4 w-4 text-primary-text" />}
+                accent
               />
-              <MetricCard
-                label="First response"
+              <StatCard
+                label="First Response"
                 value={formatMs(data.totals.avgFirstResponseMs)}
                 detail="Average across channels"
+                icon={<Timer className="h-4 w-4" />}
               />
-              <MetricCard
-                label="Resolution"
+              <StatCard
+                label="Resolution Time"
                 value={formatMs(data.totals.avgResolutionMs)}
                 detail="Creation to resolution"
+                icon={<Clock className="h-4 w-4" />}
               />
-              <MetricCard
-                label="SLA"
+              <StatCard
+                label="SLA Met"
                 value={data.totals.slaPercent === null ? '—' : `${data.totals.slaPercent}%`}
                 detail="Resolution target met"
+                icon={<ShieldCheck className="h-4 w-4 text-success" />}
               />
-              <MetricCard
-                label="AI deflection"
+              <StatCard
+                label="AI Deflection"
                 value={
                   data.totals.aiDeflectionPercent === null
                     ? '—'
                     : `${data.totals.aiDeflectionPercent}%`
                 }
                 detail={`${data.totals.aiDeflected} AI resolutions`}
+                icon={<Bot className="h-4 w-4 text-primary-text" />}
               />
-              <MetricCard
-                label="BYOK spend"
+              <StatCard
+                label="BYOK Spend"
                 value={`$${data.totals.aiCostUsd.toFixed(4)}`}
                 detail={`${data.totals.aiTokensTotal.toLocaleString()} tokens`}
+                icon={<Coins className="h-4 w-4" />}
               />
             </div>
 
-            <div className="grid gap-4 lg:grid-cols-[1fr_280px]">
-              <section className="rounded-lg border border-border bg-card p-4">
-                <div className="mb-4 flex items-center justify-between">
-                  <h2 className="font-medium text-sm">Conversation volume</h2>
-                  <span className="text-muted-foreground text-xs">
+            <div className="grid gap-5 lg:grid-cols-[1fr_300px]">
+              <section className="rounded-xl border border-border/80 bg-card p-5 surface-elevated">
+                <div className="mb-5 flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-sm font-semibold text-foreground">Conversation Volume</h2>
+                    <p className="mt-0.5 text-xs text-muted-foreground">
+                      Opened threads per {granularity} bucket
+                    </p>
+                  </div>
+                  <Badge>
                     {data.range.from.slice(0, 10)} → {data.range.to.slice(0, 10)}
-                  </span>
+                  </Badge>
                 </div>
-                <div className="flex h-56 items-end gap-1">
-                  {data.series.map((point) => (
+
+                {data.series.length === 0 ? (
+                  <EmptyState
+                    icon={<Activity className="h-4 w-4" />}
+                    title="No volume data in range"
+                    description="Volume bars appear automatically as conversations are opened across channels."
+                  />
+                ) : (
+                  <div className="relative h-60 pt-4">
                     <div
-                      key={`${point.bucketStart}:${point.channel}`}
-                      className="group flex min-w-1 flex-1 flex-col items-center justify-end"
-                      title={`${point.bucketStart}: ${point.conversationsOpened}`}
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-x-0 top-4 bottom-0 flex flex-col justify-between"
                     >
-                      <div
-                        className="w-full rounded-t bg-primary/80 transition-colors group-hover:bg-primary"
-                        style={{
-                          height: `${Math.max(2, (point.conversationsOpened / maxVolume) * 100)}%`
-                        }}
-                      />
+                      {[0, 1, 2, 3].map((row) => (
+                        <div key={row} className="w-full border-b border-dashed border-border/60" />
+                      ))}
                     </div>
-                  ))}
-                </div>
+                    <div className="relative z-10 flex h-full items-end gap-1.5">
+                      {data.series.map((point) => {
+                        const heightPct = Math.max(
+                          4,
+                          Math.round((point.conversationsOpened / maxVolume) * 100)
+                        )
+                        return (
+                          <div
+                            key={`${point.bucketStart}:${point.channel}`}
+                            className="group relative flex h-full min-w-1.5 flex-1 flex-col items-center justify-end"
+                          >
+                            <div className="pointer-events-none absolute -top-7 z-20 hidden whitespace-nowrap rounded-md border border-border bg-popover px-2 py-0.5 font-mono type-micro text-foreground shadow-md group-hover:block">
+                              {point.bucketStart.slice(0, 10)} · {point.conversationsOpened}
+                            </div>
+                            <div
+                              className="w-full rounded-t-md bg-gradient-to-t from-primary/70 to-primary transition-[opacity,filter] duration-150 group-hover:brightness-110"
+                              style={{ height: `${heightPct}%` }}
+                            />
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
               </section>
-              <section className="rounded-lg border border-border bg-card p-4">
-                <h2 className="font-medium text-sm">Customer satisfaction</h2>
-                <p className="mt-4 font-semibold text-4xl tabular-nums">
-                  {data.totals.csatAverage ?? '—'}
-                </p>
-                <p className="mt-1 text-muted-foreground text-xs">
-                  {data.totals.csatCount} post-resolution ratings
-                </p>
-                <div className="mt-5 border-border border-t pt-4">
-                  <h3 className="font-medium text-xs">Rollup status</h3>
-                  <p className="mt-2 text-muted-foreground text-xs leading-5">
-                    Metrics are served from hourly/daily rollup tables rather than raw timeline
-                    scans, keeping dashboard queries bounded as event volume grows.
+
+              <section className="flex flex-col justify-between rounded-xl border border-border/80 bg-card p-5 surface-elevated">
+                <div>
+                  <div className="flex items-center justify-between">
+                    <h2 className="text-sm font-semibold text-foreground">Customer Satisfaction</h2>
+                    <Smile className="h-4 w-4 text-primary-text" />
+                  </div>
+                  <div className="mt-4 flex items-baseline gap-2">
+                    <p className="text-4xl font-semibold tracking-tight tabular-nums text-foreground">
+                      {csatScore ?? '—'}
+                    </p>
+                    {csatScore !== null ? (
+                      <span className="font-mono text-xs text-subtle-foreground">/ 5.0</span>
+                    ) : null}
+                  </div>
+                  <p className="mt-1 text-xs text-muted-foreground">
+                    {data.totals.csatCount} post-resolution ratings
+                  </p>
+                  <div className="mt-4 h-2 overflow-hidden rounded-full bg-muted">
+                    <div
+                      className="h-full rounded-full bg-primary transition-[width] duration-300"
+                      style={{ width: `${csatPercent}%` }}
+                    />
+                  </div>
+                </div>
+
+                <div className="mt-6 rounded-xl border border-border/70 bg-background/60 p-3.5">
+                  <div className="flex items-center justify-between">
+                    <h3 className="text-xs font-semibold text-foreground">Rollup Engine</h3>
+                    <Badge dot pill tone="success">
+                      Healthy
+                    </Badge>
+                  </div>
+                  <p className="mt-2 type-caption leading-relaxed text-muted-foreground">
+                    Metrics are served from hourly and daily rollup tables rather than raw timeline
+                    scans, keeping dashboard queries bounded as volume scales.
                   </p>
                 </div>
               </section>
             </div>
           </>
         ) : null}
-      </div>
-    </div>
+      </PageContent>
+    </PageShell>
   )
 }

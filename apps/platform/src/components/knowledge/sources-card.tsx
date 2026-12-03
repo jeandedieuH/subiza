@@ -5,9 +5,13 @@ import { type FormEvent, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { EmptyState } from '@/components/ui/empty-state'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Select } from '@/components/ui/select'
+import { Skeleton } from '@/components/ui/skeleton'
 import { createKbSource, fetchKbSources, syncKbSource, uploadKbDocument } from '@/lib/api'
+import { toast } from '@/stores/toast-store'
 
 interface SourcesCardProps {
   workspaceId: string | null
@@ -49,16 +53,22 @@ export function SourcesCard({ workspaceId, collections, onArticlesChanged }: Sou
     mutationFn: (data: CreateKbSourceInput) =>
       createKbSource({ workspaceId: workspaceId ?? '', data }),
     onSuccess: async () => {
+      toast.success('Ingestion source added', name.trim())
       setName('')
       setToken('')
       setWebhookSecret('')
       await invalidateSources()
-    }
+    },
+    onError: (err) => toast.error('Source creation failed', err.message)
   })
 
   const syncMutation = useMutation({
     mutationFn: (sourceId: string) => syncKbSource({ workspaceId: workspaceId ?? '', sourceId }),
-    onSuccess: invalidateSources
+    onSuccess: async () => {
+      toast.success('Source sync triggered')
+      await invalidateSources()
+    },
+    onError: (err) => toast.error('Sync failed', err.message)
   })
 
   const uploadMutation = useMutation({
@@ -69,9 +79,11 @@ export function SourcesCard({ workspaceId, collections, onArticlesChanged }: Sou
         ...(pdfCollectionId ? { collectionId: pdfCollectionId } : {})
       }),
     onSuccess: async () => {
+      toast.success('PDF uploaded for ingestion')
       setPdfFile(null)
       await Promise.all([invalidateSources(), onArticlesChanged()])
-    }
+    },
+    onError: (err) => toast.error('PDF upload failed', err.message)
   })
 
   function buildSourceInput(): CreateKbSourceInput | null {
@@ -116,22 +128,23 @@ export function SourcesCard({ workspaceId, collections, onArticlesChanged }: Sou
     <Card>
       <CardHeader>
         <CardTitle>Ingestion Sources</CardTitle>
-        <CardDescription>Sync GitHub docs, crawl public pages, or upload PDFs.</CardDescription>
+        <CardDescription>
+          Sync GitHub Markdown repositories, crawl public documentation URLs, or upload PDFs.
+        </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-5">
         <form className="space-y-3" onSubmit={handleCreateSource}>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <Label htmlFor="kb-source-type">Type</Label>
-              <select
+              <Label htmlFor="kb-source-type">Source Type</Label>
+              <Select
                 id="kb-source-type"
                 value={sourceType}
                 onChange={(event) => setSourceType(event.target.value as SourceType)}
-                className="h-9 w-full rounded-md border border-border bg-background px-2 text-xs"
               >
                 <option value="github">GitHub Markdown</option>
                 <option value="url_crawler">URL Crawler</option>
-              </select>
+              </Select>
             </div>
             <div>
               <Label htmlFor="kb-source-name">Name</Label>
@@ -145,8 +158,8 @@ export function SourcesCard({ workspaceId, collections, onArticlesChanged }: Sou
           </div>
 
           {sourceType === 'github' ? (
-            <div className="space-y-2">
-              <div className="grid grid-cols-2 gap-2">
+            <div className="space-y-2.5">
+              <div className="grid gap-2.5 sm:grid-cols-2">
                 <Input
                   value={owner}
                   onChange={(event) => setOwner(event.target.value)}
@@ -172,7 +185,7 @@ export function SourcesCard({ workspaceId, collections, onArticlesChanged }: Sou
                   aria-label="Docs path"
                 />
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid gap-2.5 sm:grid-cols-2">
                 <Input
                   type="password"
                   value={token}
@@ -190,14 +203,14 @@ export function SourcesCard({ workspaceId, collections, onArticlesChanged }: Sou
               </div>
             </div>
           ) : (
-            <div className="space-y-2">
+            <div className="space-y-2.5">
               <Input
                 value={startUrl}
                 onChange={(event) => setStartUrl(event.target.value)}
                 placeholder="https://docs.example.com"
                 aria-label="Crawler start URL"
               />
-              <div className="grid grid-cols-3 gap-2">
+              <div className="grid grid-cols-3 gap-2.5">
                 <Input
                   value={includePathPrefix}
                   onChange={(event) => setIncludePathPrefix(event.target.value)}
@@ -240,76 +253,83 @@ export function SourcesCard({ workspaceId, collections, onArticlesChanged }: Sou
           </Button>
         </form>
 
-        <div className="space-y-2 border-t border-border pt-3">
-          <div className="flex items-center justify-between">
-            <p className="text-xs font-medium">Configured sources</p>
-            {sourcesQuery.isLoading ? (
-              <span className="type-caption text-subtle-foreground">Loading...</span>
-            ) : null}
-          </div>
-          {sources.map((source) => (
-            <div
-              key={source.id}
-              className="space-y-1 rounded-md border border-border px-3 py-2 text-xs"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="min-w-0 truncate font-medium">
-                  <Plug className="mr-2 inline h-3.5 w-3.5" />
-                  {source.name}
-                </span>
-                <span className="flex items-center gap-1">
-                  <Badge
-                    tone={
-                      source.syncStatus === 'error'
-                        ? 'destructive'
-                        : source.syncStatus === 'ready'
-                          ? 'success'
-                          : 'neutral'
-                    }
-                  >
-                    {source.syncStatus}
-                  </Badge>
-                  {source.type === 'github' || source.type === 'url_crawler' ? (
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="sm"
-                      className="h-7 w-7 p-0"
-                      disabled={syncMutation.isPending}
-                      onClick={() => syncMutation.mutate(source.id)}
-                      aria-label={`Sync ${source.name}`}
-                    >
-                      <RefreshCw className="h-3.5 w-3.5" />
-                    </Button>
-                  ) : null}
-                </span>
-              </div>
-              {source.lastError ? <p className="text-destructive">{source.lastError}</p> : null}
-              {source.type === 'github' && workspaceId ? (
-                <code className="block truncate font-mono type-micro text-subtle-foreground">
-                  {window.location.origin}/api/v1/webhooks/github/{workspaceId}/{source.id}
-                </code>
-              ) : null}
+        <div className="space-y-2.5 border-t border-border/70 pt-4">
+          <p className="text-xs font-semibold text-foreground">Configured sources</p>
+          {sourcesQuery.isLoading ? (
+            <div className="space-y-2">
+              <Skeleton className="h-14 w-full rounded-lg" />
+              <Skeleton className="h-14 w-full rounded-lg" />
             </div>
-          ))}
-          {sources.length === 0 && !sourcesQuery.isLoading ? (
-            <p className="text-xs text-subtle-foreground">No external sources configured yet.</p>
-          ) : null}
+          ) : sources.length === 0 ? (
+            <EmptyState
+              icon={<Plug className="h-4 w-4" />}
+              title="No external sources configured"
+              description="Connect a GitHub repository or URL crawler above to ingest documentation."
+              className="py-6"
+            />
+          ) : (
+            sources.map((source) => (
+              <div
+                key={source.id}
+                className="space-y-1.5 rounded-xl border border-border/80 bg-background/60 px-3.5 py-2.5 text-xs"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex min-w-0 items-center gap-2 truncate font-medium text-foreground">
+                    <Plug className="h-3.5 w-3.5 shrink-0 text-primary-text" />
+                    <span className="truncate">{source.name}</span>
+                  </span>
+                  <span className="flex items-center gap-1.5">
+                    <Badge
+                      dot
+                      pill
+                      tone={
+                        source.syncStatus === 'error'
+                          ? 'destructive'
+                          : source.syncStatus === 'ready'
+                            ? 'success'
+                            : 'neutral'
+                      }
+                    >
+                      {source.syncStatus}
+                    </Badge>
+                    {source.type === 'github' || source.type === 'url_crawler' ? (
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="h-7 w-7"
+                        disabled={syncMutation.isPending}
+                        onClick={() => syncMutation.mutate(source.id)}
+                        aria-label={`Sync ${source.name}`}
+                      >
+                        <RefreshCw className="h-3.5 w-3.5" />
+                      </Button>
+                    ) : null}
+                  </span>
+                </div>
+                {source.lastError ? <p className="text-destructive">{source.lastError}</p> : null}
+                {source.type === 'github' && workspaceId ? (
+                  <code className="block truncate rounded bg-muted px-2 py-1 font-mono type-micro text-subtle-foreground">
+                    {window.location.origin}/api/v1/webhooks/github/{workspaceId}/{source.id}
+                  </code>
+                ) : null}
+              </div>
+            ))
+          )}
         </div>
 
-        <div className="space-y-2 border-t border-border pt-3">
-          <Label htmlFor="kb-pdf-upload">PDF ingestion</Label>
-          <div className="grid grid-cols-[1fr_150px] gap-2">
+        <div className="space-y-2.5 border-t border-border/70 pt-4">
+          <Label htmlFor="kb-pdf-upload">PDF document ingestion</Label>
+          <div className="grid gap-2.5 sm:grid-cols-[1fr_180px]">
             <Input
               id="kb-pdf-upload"
               type="file"
               accept="application/pdf"
               onChange={(event) => setPdfFile(event.target.files?.[0] ?? null)}
             />
-            <select
+            <Select
               value={pdfCollectionId}
               onChange={(event) => setPdfCollectionId(event.target.value)}
-              className="h-9 rounded-md border border-border bg-background px-2 text-xs"
               aria-label="PDF target collection"
             >
               <option value="">Auto collection</option>
@@ -318,7 +338,7 @@ export function SourcesCard({ workspaceId, collections, onArticlesChanged }: Sou
                   {collection.title}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
           {uploadMutation.error ? (
             <p className="text-xs text-destructive">{uploadMutation.error.message}</p>

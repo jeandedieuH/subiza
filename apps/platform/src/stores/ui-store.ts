@@ -10,6 +10,7 @@ interface UiState {
   toggleTheme: () => void
   setActiveWorkspaceId: (workspaceId: string | null) => void
   toggleSidebar: () => void
+  setSidebarCollapsed: (collapsed: boolean) => void
 }
 
 export const useUiStore = create<UiState>()(
@@ -26,7 +27,8 @@ export const useUiStore = create<UiState>()(
       toggleSidebar: () =>
         set((state) => ({
           isSidebarCollapsed: !state.isSidebarCollapsed
-        }))
+        })),
+      setSidebarCollapsed: (isSidebarCollapsed) => set({ isSidebarCollapsed })
     }),
     {
       name: 'subiza-ui-state'

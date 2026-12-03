@@ -112,9 +112,11 @@ export function InboxPage({
     setSnoozeMenuOpen(false)
   }, [conversationId, setAssignMenuOpen, setSnoozeMenuOpen])
 
-  // Selecting a conversation updates the URL, so deep links and browser history work naturally.
+  // Auto-select the top thread on desktop split-view so the timeline is immediately useful;
+  // skip on narrow screens so mobile users can browse the list and tap back cleanly.
   useEffect(() => {
     if (conversationId || !conversations[0]) return
+    if (typeof window !== 'undefined' && window.innerWidth < 768) return
 
     void navigate({
       to: '/inbox/$view/{-$conversationId}',
@@ -124,7 +126,7 @@ export function InboxPage({
   }, [conversationId, conversations, navigate, view])
 
   return (
-    <>
+    <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
       <ConversationList
         conversations={conversations}
         isLoading={conversationsQuery.isLoading}
@@ -133,6 +135,7 @@ export function InboxPage({
       />
       <TimelinePane
         workspaceId={workspaceId ?? ''}
+        activeView={view}
         conversation={activeConversation}
         events={detailQuery.data?.events ?? []}
         members={membersQuery.data?.members ?? []}
@@ -168,6 +171,6 @@ export function InboxPage({
           }}
         />
       ) : null}
-    </>
+    </div>
   )
 }

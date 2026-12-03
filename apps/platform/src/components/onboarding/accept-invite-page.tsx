@@ -1,15 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { type InvitationSignupInput, invitationSignupSchema } from '@subiza/shared'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import {
-  ArrowRight,
-  CheckCircle2,
-  Loader2,
-  LogOut,
-  MailWarning,
-  User,
-  UserCheck
-} from 'lucide-react'
+import { ArrowRight, CheckCircle2, Loader2, LogOut, MailWarning, UserCheck } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { AuthAlert } from '@/components/auth/auth-alert'
 import { AuthShell } from '@/components/auth/auth-shell'
@@ -20,6 +12,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { acceptInvitation, fetchInvitationPreview, signupWithInvitation } from '@/lib/api'
 import { authClient } from '@/lib/auth-client'
+import { toast } from '@/stores/toast-store'
 import { useUiStore } from '@/stores/ui-store'
 
 export interface AcceptInvitePageProps {
@@ -52,7 +45,11 @@ export function AcceptInvitePage({
     mutationFn: () => acceptInvitation(token),
     onSuccess: ({ workspace }) => {
       setActiveWorkspaceId(workspace.id)
+      toast.success(`Joined ${workspace.name}`, 'Opening your workspace inbox...')
       onJoined()
+    },
+    onError: (err: Error) => {
+      toast.error('Could not join workspace', err.message)
     }
   })
 
@@ -60,26 +57,36 @@ export function AcceptInvitePage({
     mutationFn: (data: InvitationSignupInput) => signupWithInvitation({ token, data }),
     onSuccess: ({ workspace }) => {
       setActiveWorkspaceId(workspace.id)
+      toast.success(`Welcome to ${workspace.name}`, 'Your account is ready. Opening your inbox...')
       onJoined()
+    },
+    onError: (err: Error) => {
+      toast.error('Could not create account', err.message)
     }
   })
-
-  async function handleSignOutToSwitch() {
-    await authClient.signOut()
-    onJoined()
-  }
 
   const preview = previewQuery.data
   const passwordValue = form.watch('password')
 
+  async function handleSignOutToSwitch() {
+    await authClient.signOut()
+    toast.info(
+      'Signed out',
+      preview
+        ? `Now sign in with ${preview.email} to accept the invitation.`
+        : 'Sign in with the invited email address.'
+    )
+    onJoined()
+  }
+
   if (previewQuery.isLoading) {
     return (
       <AuthShell
-        variant="invite"
+        align="center"
         title="Loading invitation"
         description="Verifying workspace access and invitation status."
       >
-        <div className="flex flex-col items-center justify-center gap-3 py-8 text-xs text-muted-foreground">
+        <div className="flex flex-col items-center justify-center gap-3 py-6 text-xs text-muted-foreground">
           <Loader2 className="h-6 w-6 animate-spin text-primary-text" aria-hidden="true" />
           <span>Fetching workspace details...</span>
         </div>
@@ -90,13 +97,14 @@ export function AcceptInvitePage({
   if (previewQuery.error || !preview) {
     return (
       <AuthShell
-        variant="invite"
+        align="center"
         title="Invitation unavailable"
         description={
           previewQuery.error instanceof Error
             ? previewQuery.error.message
             : 'This invitation link is invalid or has expired.'
         }
+        nextStepHint="Ask a workspace administrator to send you a fresh invitation link, or sign in to an existing workspace."
         headerIcon={
           <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-destructive/30 bg-destructive-subtle text-destructive">
             <MailWarning className="h-5 w-5" aria-hidden="true" />
@@ -106,7 +114,7 @@ export function AcceptInvitePage({
         <Button
           type="button"
           variant="secondary"
-          className="h-10 w-full rounded-lg"
+          className="h-10 w-full rounded-lg bg-card/80"
           onClick={onNavigateToLogin}
         >
           Go to Sign In
@@ -118,15 +126,16 @@ export function AcceptInvitePage({
   if (preview.status !== 'pending') {
     return (
       <AuthShell
-        variant="invite"
+        align="center"
         title={`Invitation ${preview.status}`}
         description={
           <>
             The invitation to{' '}
             <span className="font-medium text-foreground">{preview.workspaceName}</span> is{' '}
-            {preview.status}. Ask a workspace admin for a new link if needed.
+            {preview.status}.
           </>
         }
+        nextStepHint="Ask a workspace admin for a new invitation link if you still need access."
         headerIcon={
           <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-muted text-muted-foreground">
             <MailWarning className="h-5 w-5" aria-hidden="true" />
@@ -136,7 +145,7 @@ export function AcceptInvitePage({
         <Button
           type="button"
           variant="secondary"
-          className="h-10 w-full rounded-lg"
+          className="h-10 w-full rounded-lg bg-card/80"
           onClick={onNavigateToLogin}
         >
           Go to Sign In
@@ -149,7 +158,7 @@ export function AcceptInvitePage({
     if (sessionUser.email.toLowerCase() === preview.email.toLowerCase()) {
       return (
         <AuthShell
-          variant="invite"
+          align="center"
           title={`Join ${preview.workspaceName}`}
           headerBadge={<Badge tone="accent">{preview.role}</Badge>}
           description={
@@ -157,6 +166,7 @@ export function AcceptInvitePage({
               Signed in as <span className="font-medium text-foreground">{sessionUser.email}</span>.
             </>
           }
+          nextStepHint={`Next: Accepting adds you as ${preview.role} and opens the ${preview.workspaceName} inbox.`}
           headerIcon={
             <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-primary/30 bg-primary-subtle text-primary-text">
               <UserCheck className="h-5 w-5" aria-hidden="true" />
@@ -193,7 +203,7 @@ export function AcceptInvitePage({
 
     return (
       <AuthShell
-        variant="invite"
+        align="center"
         title="Wrong account signed in"
         description={
           <>
@@ -202,6 +212,7 @@ export function AcceptInvitePage({
             in as <span className="font-medium text-foreground">{sessionUser.email}</span>.
           </>
         }
+        nextStepHint={`Sign out first, then sign in as ${preview.email} to join ${preview.workspaceName}.`}
         headerIcon={
           <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-warning/30 bg-warning-subtle text-warning">
             <MailWarning className="h-5 w-5" aria-hidden="true" />
@@ -211,7 +222,7 @@ export function AcceptInvitePage({
         <Button
           type="button"
           variant="secondary"
-          className="h-10 w-full rounded-lg"
+          className="h-10 w-full rounded-lg bg-card/80"
           onClick={() => void handleSignOutToSwitch()}
         >
           <LogOut className="h-4 w-4" aria-hidden="true" />
@@ -224,16 +235,16 @@ export function AcceptInvitePage({
   if (preview.accountExists) {
     return (
       <AuthShell
-        variant="invite"
+        align="center"
         title={`Join ${preview.workspaceName}`}
         headerBadge={<Badge tone="accent">{preview.role}</Badge>}
         description={
           <>
             An account already exists for{' '}
-            <span className="font-medium text-foreground">{preview.email}</span>. Sign in to accept
-            your invitation.
+            <span className="font-medium text-foreground">{preview.email}</span>.
           </>
         }
+        nextStepHint="Next: Sign in with your password and we'll bring you right back here to accept."
       >
         <Button
           type="button"
@@ -250,15 +261,19 @@ export function AcceptInvitePage({
 
   return (
     <AuthShell
-      variant="invite"
       title={`Join ${preview.workspaceName}`}
       headerBadge={<Badge tone="accent">{preview.role}</Badge>}
+      steps={[
+        { label: 'Create account', status: 'current' },
+        { label: `Join ${preview.workspaceName}`, status: 'upcoming' }
+      ]}
       description={
         <>
           Finish setting up your account for{' '}
           <span className="font-medium text-foreground">{preview.email}</span>.
         </>
       }
+      nextStepHint={`Next: You'll be signed in and taken directly to the ${preview.workspaceName} inbox.`}
     >
       <form
         onSubmit={form.handleSubmit((values) => signupMutation.mutate(values))}
@@ -266,20 +281,14 @@ export function AcceptInvitePage({
       >
         <div className="space-y-1.5">
           <Label htmlFor="invite-name">Your Name</Label>
-          <div className="relative">
-            <User
-              className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle-foreground"
-              aria-hidden="true"
-            />
-            <Input
-              id="invite-name"
-              autoComplete="name"
-              autoFocus
-              placeholder="Grace Hopper"
-              className="h-10 rounded-lg pl-9"
-              {...form.register('name')}
-            />
-          </div>
+          <Input
+            id="invite-name"
+            autoComplete="name"
+            autoFocus
+            placeholder="Grace Hopper"
+            className="h-10 rounded-lg bg-card/80 px-3.5"
+            {...form.register('name')}
+          />
           {form.formState.errors.name && (
             <p className="text-xs text-destructive">{form.formState.errors.name.message}</p>
           )}
@@ -291,7 +300,6 @@ export function AcceptInvitePage({
             id="invite-password"
             autoComplete="new-password"
             placeholder="••••••••••••"
-            className="h-10 rounded-lg"
             showStrength
             strengthValue={passwordValue}
             {...form.register('password')}

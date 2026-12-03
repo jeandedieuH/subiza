@@ -1,12 +1,16 @@
 import type { ProactiveTriggerDto } from '@subiza/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Megaphone, Plus } from 'lucide-react'
+import { Clock, Globe, Megaphone, Plus, Zap } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { EmptyState } from '@/components/ui/empty-state'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { PageContent, PageHeader, PageShell } from '@/components/ui/page-shell'
+import { Textarea } from '@/components/ui/textarea'
+import { toast } from '@/stores/toast-store'
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, { credentials: 'include', ...init })
@@ -60,8 +64,10 @@ export function ProactiveTriggersPanel({ workspaceId }: { workspaceId: string | 
         })
       }),
     onSuccess: async () => {
+      toast.success('Proactive trigger created', name)
       await queryClient.invalidateQueries({ queryKey: ['proactive-triggers', workspaceId] })
-    }
+    },
+    onError: (err) => toast.error('Failed to create trigger', err.message)
   })
 
   function submit(event: FormEvent) {
@@ -69,27 +75,28 @@ export function ProactiveTriggersPanel({ workspaceId }: { workspaceId: string | 
     createMutation.mutate()
   }
 
+  const triggers = triggersQuery.data?.triggers ?? []
+
   return (
-    <div className="h-full overflow-y-auto p-6">
-      <div className="mx-auto max-w-4xl space-y-5">
-        <div>
-          <h1 className="font-semibold text-2xl">Proactive Widget Triggers</h1>
-          <p className="mt-1 text-muted-foreground text-sm">
-            Server-evaluated URL, dwell-time, event, and attribute rules that open the widget with a
-            targeted message.
-          </p>
-        </div>
+    <PageShell>
+      <PageHeader
+        title="Proactive Widget Triggers"
+        description="Server-evaluated URL, dwell-time, event, and attribute rules that engage visitors inside the web widget."
+        badge={<Badge pill>Visitor Engagement</Badge>}
+      />
+
+      <PageContent maxWidth="lg">
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              <Megaphone className="h-4 w-4" /> New trigger
+              <Megaphone className="h-4 w-4 text-primary-text" /> New Trigger Rule
             </CardTitle>
             <CardDescription>
               Rules are additive: every configured predicate must match before the widget opens.
             </CardDescription>
           </CardHeader>
           <CardContent>
-            <form className="grid gap-3 md:grid-cols-2" onSubmit={submit}>
+            <form className="grid gap-3.5 md:grid-cols-2" onSubmit={submit}>
               <div>
                 <Label>Name</Label>
                 <Input value={name} onChange={(e) => setName(e.target.value)} required />
@@ -120,8 +127,13 @@ export function ProactiveTriggersPanel({ workspaceId }: { workspaceId: string | 
                 />
               </div>
               <div className="md:col-span-2">
-                <Label>Message</Label>
-                <Input value={message} onChange={(e) => setMessage(e.target.value)} required />
+                <Label>Greeting message</Label>
+                <Textarea
+                  value={message}
+                  onChange={(e) => setMessage(e.target.value)}
+                  className="min-h-20"
+                  required
+                />
               </div>
               <div>
                 <Label>Additional delay seconds</Label>
@@ -134,33 +146,73 @@ export function ProactiveTriggersPanel({ workspaceId }: { workspaceId: string | 
               </div>
               <div className="flex items-end">
                 <Button type="submit" disabled={createMutation.isPending}>
-                  <Plus className="h-4 w-4" /> Create trigger
+                  <Plus className="h-3.5 w-3.5" />
+                  {createMutation.isPending ? 'Creating...' : 'Create trigger'}
                 </Button>
               </div>
             </form>
             {createMutation.error ? (
-              <p className="mt-3 text-destructive text-sm">{createMutation.error.message}</p>
+              <p className="mt-3 text-xs text-destructive">{createMutation.error.message}</p>
             ) : null}
           </CardContent>
         </Card>
+
         <div className="space-y-3">
-          {(triggersQuery.data?.triggers ?? []).map((trigger) => (
-            <Card key={trigger.id}>
-              <CardContent className="p-4">
-                <div className="flex items-center gap-2">
-                  <p className="font-medium">{trigger.name}</p>
-                  <Badge>{trigger.enabled ? 'enabled' : 'disabled'}</Badge>
-                </div>
-                <p className="mt-2 text-sm">{trigger.messageMarkdown}</p>
-                <p className="mt-2 text-muted-foreground text-xs">
-                  URLs: {trigger.rules.urlIncludes.join(', ') || 'any'} ·{' '}
-                  {trigger.rules.minTimeOnPageSeconds}s dwell · priority {trigger.priority}
-                </p>
-              </CardContent>
-            </Card>
-          ))}
+          <div className="flex items-center justify-between">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-subtle-foreground">
+              Active Triggers
+            </h2>
+            <Badge pill>{triggers.length}</Badge>
+          </div>
+
+          {triggers.length === 0 ? (
+            <EmptyState
+              icon={<Megaphone className="h-4 w-4" />}
+              title="No proactive triggers yet"
+              description="Create a rule above to greet visitors automatically on high-intent pages."
+            />
+          ) : (
+            triggers.map((trigger) => (
+              <Card key={trigger.id}>
+                <CardContent className="p-4 space-y-2.5">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2">
+                      <p className="text-xs font-semibold text-foreground">{trigger.name}</p>
+                      <Badge dot pill tone={trigger.enabled ? 'success' : 'neutral'}>
+                        {trigger.enabled ? 'Enabled' : 'Disabled'}
+                      </Badge>
+                    </div>
+                    <span className="font-mono type-micro text-subtle-foreground">
+                      Priority {trigger.priority}
+                    </span>
+                  </div>
+
+                  <p className="rounded-lg border border-border/70 bg-background/60 px-3 py-2 text-xs text-foreground/90">
+                    {trigger.messageMarkdown}
+                  </p>
+
+                  <div className="flex flex-wrap items-center gap-2 type-caption text-muted-foreground">
+                    <Badge>
+                      <Globe className="h-3 w-3" />
+                      URLs: {trigger.rules.urlIncludes.join(', ') || 'any'}
+                    </Badge>
+                    <Badge>
+                      <Clock className="h-3 w-3" />
+                      {trigger.rules.minTimeOnPageSeconds}s dwell
+                    </Badge>
+                    {trigger.rules.events.length > 0 ? (
+                      <Badge tone="accent">
+                        <Zap className="h-3 w-3" />
+                        {trigger.rules.events.join(', ')}
+                      </Badge>
+                    ) : null}
+                  </div>
+                </CardContent>
+              </Card>
+            ))
+          )}
         </div>
-      </div>
-    </div>
+      </PageContent>
+    </PageShell>
   )
 }

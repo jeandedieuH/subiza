@@ -6,14 +6,16 @@ import {
   invitationFormSchema
 } from '@subiza/shared'
 import { useMutation } from '@tanstack/react-query'
-import { ArrowRight, MailPlus } from 'lucide-react'
+import { ArrowRight, Loader2, MailPlus } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
+import { AuthAlert } from '@/components/auth/auth-alert'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { createWorkspaceInvitation } from '@/lib/api'
+import { toast } from '@/stores/toast-store'
 
 export interface InviteTeammatesStepProps {
   workspaceId: string
@@ -38,12 +40,16 @@ export function InviteTeammatesStep({
     onSuccess: ({ invitation }) => {
       setSentInvites((prev) => [invitation, ...prev])
       form.reset({ email: '', role: 'agent' })
+      toast.success(`Invitation sent to ${invitation.email}`, `Invited as ${invitation.role}.`)
+    },
+    onError: (err: Error) => {
+      toast.error('Could not send invitation', err.message)
     }
   })
 
   return (
     <div className="space-y-4">
-      <p className="text-xs text-muted-foreground">
+      <p className="text-xs leading-relaxed text-muted-foreground">
         Invite teammates to <span className="font-medium text-foreground">{workspaceName}</span> or
         skip this step and add them later from Workspace Teams.
       </p>
@@ -56,11 +62,12 @@ export function InviteTeammatesStep({
               id="onboarding-invite-email"
               type="email"
               placeholder="teammate@acme.dev"
+              className="h-10 rounded-lg bg-card/80 px-3.5"
               {...form.register('email')}
             />
             <select
               aria-label="Invitation role"
-              className="h-9 rounded-md border border-border bg-input px-2.5 text-xs text-foreground"
+              className="h-10 rounded-lg border border-input bg-card/80 px-3 text-xs text-foreground"
               {...form.register('role')}
             >
               {INVITABLE_ROLE_VALUES.map((role) => (
@@ -75,22 +82,35 @@ export function InviteTeammatesStep({
           )}
         </div>
 
-        {mutation.error && (
-          <div className="rounded-md border border-destructive/30 bg-destructive-subtle px-3 py-2 text-xs text-destructive">
-            {mutation.error.message}
-          </div>
-        )}
+        {mutation.error && <AuthAlert tone="error" message={mutation.error.message} />}
 
-        <Button type="submit" variant="secondary" className="w-full" disabled={mutation.isPending}>
-          <MailPlus className="h-4 w-4" />
-          {mutation.isPending ? 'Sending invite...' : 'Send Invitation'}
+        <Button
+          type="submit"
+          variant="secondary"
+          className="h-10 w-full rounded-lg bg-card/80"
+          disabled={mutation.isPending}
+        >
+          {mutation.isPending ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              <span>Sending invite...</span>
+            </>
+          ) : (
+            <>
+              <MailPlus className="h-4 w-4" aria-hidden="true" />
+              <span>Send Invitation</span>
+            </>
+          )}
         </Button>
       </form>
 
       {sentInvites.length > 0 && (
-        <div className="divide-y divide-border rounded-md border border-border">
+        <div className="divide-y divide-border rounded-lg border border-border bg-card/60">
           {sentInvites.map((invite) => (
-            <div key={invite.id} className="flex items-center justify-between px-3 py-2 text-xs">
+            <div
+              key={invite.id}
+              className="flex items-center justify-between px-3.5 py-2.5 text-xs"
+            >
               <span className="truncate font-medium">{invite.email}</span>
               <Badge tone="accent">{invite.role}</Badge>
             </div>
@@ -98,9 +118,9 @@ export function InviteTeammatesStep({
         </div>
       )}
 
-      <Button type="button" className="w-full" onClick={onDone}>
-        {sentInvites.length > 0 ? 'Continue to Inbox' : 'Skip for now'}
-        <ArrowRight className="h-4 w-4" />
+      <Button type="button" size="lg" className="h-10 w-full rounded-lg" onClick={onDone}>
+        <span>{sentInvites.length > 0 ? 'Continue to Inbox' : 'Skip for now'}</span>
+        <ArrowRight className="h-4 w-4" aria-hidden="true" />
       </Button>
     </div>
   )

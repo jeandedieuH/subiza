@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { useInboxStore } from '@/stores/inbox-store'
+import { useUiStore } from '@/stores/ui-store'
 
 function isEditableElement(target: EventTarget | null): boolean {
   if (!(target instanceof HTMLElement)) return false
@@ -13,6 +14,7 @@ export function useGlobalShortcuts() {
   const setCommandPaletteOpen = useInboxStore((s) => s.setCommandPaletteOpen)
   const setShortcutsModalOpen = useInboxStore((s) => s.setShortcutsModalOpen)
   const toggleInspector = useInboxStore((s) => s.toggleInspector)
+  const toggleSidebar = useUiStore((s) => s.toggleSidebar)
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
@@ -21,6 +23,12 @@ export function useGlobalShortcuts() {
       if (mod && e.key.toLowerCase() === 'k') {
         e.preventDefault()
         setCommandPaletteOpen(!useInboxStore.getState().isCommandPaletteOpen)
+        return
+      }
+
+      if (mod && e.key.toLowerCase() === 'b') {
+        e.preventDefault()
+        toggleSidebar()
         return
       }
 
@@ -42,5 +50,5 @@ export function useGlobalShortcuts() {
 
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [setCommandPaletteOpen, setShortcutsModalOpen, toggleInspector])
+  }, [setCommandPaletteOpen, setShortcutsModalOpen, toggleInspector, toggleSidebar])
 }

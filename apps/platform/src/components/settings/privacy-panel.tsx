@@ -1,10 +1,14 @@
 import { useMutation } from '@tanstack/react-query'
-import { Download, ShieldAlert, Trash2 } from 'lucide-react'
+import { Download, Shield, ShieldAlert, Trash2 } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { ConfirmDialog } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { PageContent, PageHeader, PageShell } from '@/components/ui/page-shell'
+import { toast } from '@/stores/toast-store'
 
 async function api(path: string, init?: RequestInit) {
   const response = await fetch(path, { credentials: 'include', ...init })
@@ -19,6 +23,7 @@ export function PrivacyPanel({ workspaceId }: { workspaceId: string }) {
   const [contactId, setContactId] = useState('')
   const [retentionDays, setRetentionDays] = useState('365')
   const [message, setMessage] = useState<string | null>(null)
+  const [eraseConfirmOpen, setEraseConfirmOpen] = useState(false)
 
   const saveRetention = useMutation({
     mutationFn: () =>
@@ -27,8 +32,14 @@ export function PrivacyPanel({ workspaceId }: { workspaceId: string }) {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ retentionDays: Number(retentionDays) })
       }),
-    onSuccess: () => setMessage('Retention policy saved.'),
-    onError: (error) => setMessage(error.message)
+    onSuccess: () => {
+      setMessage('Retention policy saved.')
+      toast.success('Retention policy saved', `${retentionDays} days`)
+    },
+    onError: (error) => {
+      setMessage(error.message)
+      toast.error('Failed to save policy', error.message)
+    }
   })
 
   const exportContact = useMutation({
@@ -45,8 +56,14 @@ export function PrivacyPanel({ workspaceId }: { workspaceId: string }) {
       anchor.click()
       URL.revokeObjectURL(url)
     },
-    onSuccess: () => setMessage('Signed contact export archive downloaded.'),
-    onError: (error) => setMessage(error.message)
+    onSuccess: () => {
+      setMessage('Signed contact export archive downloaded.')
+      toast.success('Contact export downloaded')
+    },
+    onError: (error) => {
+      setMessage(error.message)
+      toast.error('Export failed', error.message)
+    }
   })
 
   const eraseContact = useMutation({
@@ -55,9 +72,15 @@ export function PrivacyPanel({ workspaceId }: { workspaceId: string }) {
         `/api/v1/workspaces/${workspaceId}/contacts/${encodeURIComponent(contactId)}/gdpr/erasure`,
         { method: 'POST' }
       ),
-    onSuccess: () =>
-      setMessage('Contact PII was cryptographically erased. Aggregate analytics were preserved.'),
-    onError: (error) => setMessage(error.message)
+    onSuccess: () => {
+      const msg = 'Contact PII was cryptographically erased. Aggregate analytics were preserved.'
+      setMessage(msg)
+      toast.success('Contact PII erased')
+    },
+    onError: (error) => {
+      setMessage(error.message)
+      toast.error('Erasure failed', error.message)
+    }
   })
 
   function submitRetention(event: FormEvent) {
@@ -65,33 +88,27 @@ export function PrivacyPanel({ workspaceId }: { workspaceId: string }) {
     saveRetention.mutate()
   }
 
-  function runErase() {
-    if (!contactId) return
-    // This is intentionally an explicit second step because transcript and attachment erasure is irreversible.
-    if (
-      window.confirm(
-        "Permanently erase this contact's PII, transcripts, identities, devices, and attachments?"
-      )
-    )
-      eraseContact.mutate()
-  }
-
   return (
-    <div className="h-full overflow-y-auto p-6">
-      <div className="mx-auto max-w-4xl space-y-5">
-        <div>
-          <h1 className="font-semibold text-2xl">Privacy & Retention</h1>
-          <p className="mt-1 text-muted-foreground text-sm">
-            Configure lifecycle retention and perform one-click GDPR export or erasure for a
-            contact.
-          </p>
-        </div>
+    <PageShell>
+      <PageHeader
+        title="Privacy & Retention"
+        description="Configure automated lifecycle retention and perform one-click GDPR export or cryptographic erasure."
+        badge={
+          <Badge dot pill tone="success">
+            GDPR Ready
+          </Badge>
+        }
+      />
+
+      <PageContent maxWidth="md">
         <Card>
           <CardHeader>
-            <CardTitle>Automated retention</CardTitle>
+            <CardTitle className="flex items-center gap-2">
+              <Shield className="h-4 w-4 text-primary-text" /> Automated Retention
+            </CardTitle>
             <CardDescription>
-              Closed conversations older than this period are purged by the pg-boss retention
-              worker, including attachment objects.
+              Closed conversations older than this period are purged by the retention worker,
+              including stored attachment objects.
             </CardDescription>
           </CardHeader>
           <CardContent>
@@ -107,19 +124,20 @@ export function PrivacyPanel({ workspaceId }: { workspaceId: string }) {
                 />
               </div>
               <Button type="submit" disabled={saveRetention.isPending}>
-                Save
+                {saveRetention.isPending ? 'Saving...' : 'Save Policy'}
               </Button>
             </form>
           </CardContent>
         </Card>
-        <Card>
+
+        <Card className="border-destructive/30">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              <ShieldAlert className="h-4 w-4" /> GDPR contact actions
+            <CardTitle className="flex items-center gap-2 text-destructive">
+              <ShieldAlert className="h-4 w-4" /> GDPR Contact Actions
             </CardTitle>
             <CardDescription>
               Enter a contact UUID or public contact ID. Export includes contact, conversation,
-              timeline, CSAT, and attachment metadata.
+              timeline, CSAT, and attachment metadata. Erasure is irreversible.
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -129,6 +147,7 @@ export function PrivacyPanel({ workspaceId }: { workspaceId: string }) {
                 value={contactId}
                 onChange={(event) => setContactId(event.target.value)}
                 placeholder="ctt_… or UUID"
+                className="font-mono"
               />
             </div>
             <div className="flex flex-wrap gap-3">
@@ -138,21 +157,38 @@ export function PrivacyPanel({ workspaceId }: { workspaceId: string }) {
                 disabled={!contactId || exportContact.isPending}
                 onClick={() => exportContact.mutate()}
               >
-                <Download className="h-4 w-4" /> Export contact
+                <Download className="h-3.5 w-3.5" />
+                Export Contact Archive
               </Button>
               <Button
                 type="button"
-                variant="primary"
+                variant="destructive"
                 disabled={!contactId || eraseContact.isPending}
-                onClick={runErase}
+                onClick={() => setEraseConfirmOpen(true)}
               >
-                <Trash2 className="h-4 w-4" /> Erase contact
+                <Trash2 className="h-3.5 w-3.5" />
+                Erase Contact PII
               </Button>
             </div>
-            {message ? <p className="text-muted-foreground text-sm">{message}</p> : null}
+            {message ? (
+              <p className="rounded-lg border border-border/80 bg-muted/60 px-3 py-2 text-xs text-muted-foreground">
+                {message}
+              </p>
+            ) : null}
           </CardContent>
         </Card>
-      </div>
-    </div>
+
+        <ConfirmDialog
+          open={eraseConfirmOpen}
+          onClose={() => setEraseConfirmOpen(false)}
+          onConfirm={() => eraseContact.mutate()}
+          title="Erase contact PII permanently?"
+          description="This will permanently purge this contact's PII, transcripts, identities, devices, and attachments. Aggregate analytics will be preserved."
+          confirmLabel="Erase permanently"
+          tone="destructive"
+          isPending={eraseContact.isPending}
+        />
+      </PageContent>
+    </PageShell>
   )
 }

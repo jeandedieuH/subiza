@@ -1,10 +1,24 @@
 import type { ContactDetailDto, ConversationSummaryDto } from '@subiza/shared'
-import { Check, Copy, Globe, Mail, Tag, User } from 'lucide-react'
+import {
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  Copy,
+  Globe,
+  Mail,
+  Plus,
+  Tag,
+  User,
+  X
+} from 'lucide-react'
 import { useState } from 'react'
 import { LiveCustomerCards } from '@/components/sidebar/live-customer-cards'
+import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { toast } from '@/stores/toast-store'
 
 interface ContactInspectorProps {
   workspaceId: string
@@ -20,14 +34,16 @@ export function ContactInspector({
   onUpdateTags
 }: ContactInspectorProps) {
   const [newTag, setNewTag] = useState('')
-  const [copiedSnippet, setCopiedSnippet] = useState(false)
+  const [copiedKey, setCopiedKey] = useState<'snippet' | 'id' | 'email' | null>(null)
+  const [isEmbedOpen, setIsEmbedOpen] = useState(false)
 
   const widgetSnippet = `<script type="module" src="${window.location.origin}/widget/loader.js" data-workspace-id="${workspaceId}" data-api-url="${window.location.origin}"></script>`
 
-  function handleCopySnippet() {
-    void navigator.clipboard.writeText(widgetSnippet)
-    setCopiedSnippet(true)
-    window.setTimeout(() => setCopiedSnippet(false), 1800)
+  function copyValue(key: 'snippet' | 'id' | 'email', text: string, label: string) {
+    void navigator.clipboard.writeText(text)
+    setCopiedKey(key)
+    toast.success(`${label} copied`)
+    window.setTimeout(() => setCopiedKey(null), 1600)
   }
 
   function handleAddTag(e: React.FormEvent) {
@@ -43,57 +59,122 @@ export function ContactInspector({
   }
 
   return (
-    <aside className="flex w-80 shrink-0 flex-col overflow-y-auto border-l border-border bg-card">
-      <div className="flex h-12 items-center justify-between border-b border-border px-4">
-        <span className="text-xs font-semibold">Context Inspector</span>
+    <aside
+      aria-label="Contact details"
+      className="hidden xl:flex w-[312px] shrink-0 flex-col border-l border-border/80 bg-card/55"
+    >
+      <div className="flex h-14 shrink-0 items-center justify-between border-b border-border/80 px-4">
+        <span className="text-xs font-semibold tracking-tight text-foreground">
+          Contact Details
+        </span>
         {conversation ? (
-          <span className="font-mono type-micro text-subtle-foreground">{conversation.id}</span>
+          <button
+            type="button"
+            onClick={() => copyValue('id', conversation.id, 'Conversation ID')}
+            title="Copy conversation ID"
+            className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-border/70 bg-background/70 px-2 py-0.5 font-mono type-micro text-subtle-foreground transition-colors hover:text-foreground"
+          >
+            {copiedKey === 'id' ? (
+              <Check className="h-2.5 w-2.5 text-success" />
+            ) : (
+              <Copy className="h-2.5 w-2.5" />
+            )}
+            <span className="max-w-[100px] truncate">{conversation.id}</span>
+          </button>
         ) : null}
       </div>
 
-      <div className="space-y-5 p-4">
+      <div className="flex-1 space-y-5 overflow-y-auto p-4">
         {contact ? (
           <>
-            <section className="space-y-2">
-              <p className="type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
-                Contact
-              </p>
-              <div className="rounded-md border border-border bg-muted p-3 space-y-1.5">
-                <div className="flex items-center gap-2">
-                  <User className="h-3.5 w-3.5 text-primary-text" />
-                  <span className="text-xs font-medium">{contact.name ?? 'Anonymous Visitor'}</span>
+            {/* Contact Hero Card */}
+            <section className="rounded-xl border border-border/80 bg-card p-3.5 surface-elevated space-y-3">
+              <div className="flex items-center gap-3">
+                <Avatar name={contact.name ?? contact.primaryEmail ?? 'Visitor'} size="lg" />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs font-semibold text-foreground">
+                    {contact.name ?? 'Anonymous Visitor'}
+                  </p>
+                  <p className="truncate font-mono type-micro text-subtle-foreground">
+                    {contact.id}
+                  </p>
                 </div>
+              </div>
+
+              <div className="space-y-1.5 border-t border-border/60 pt-2.5 text-xs">
                 {contact.primaryEmail ? (
-                  <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                    <Mail className="h-3.5 w-3.5 text-subtle-foreground" />
-                    <span className="truncate">{contact.primaryEmail}</span>
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => copyValue('email', contact.primaryEmail ?? '', 'Contact email')}
+                    className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-1.5 py-1 text-left text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
+                    title="Click to copy email"
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      <Mail className="h-3.5 w-3.5 shrink-0 text-subtle-foreground" />
+                      <span className="truncate">{contact.primaryEmail}</span>
+                    </span>
+                    {copiedKey === 'email' ? (
+                      <Check className="h-3 w-3 shrink-0 text-success" />
+                    ) : (
+                      <Copy className="h-3 w-3 shrink-0 opacity-50" />
+                    )}
+                  </button>
                 ) : null}
-                <div className="flex items-center gap-2 text-xs text-muted-foreground">
-                  <Globe className="h-3.5 w-3.5 text-subtle-foreground" />
+                <div className="flex items-center gap-2 px-1.5 py-0.5 text-muted-foreground">
+                  <Globe className="h-3.5 w-3.5 shrink-0 text-subtle-foreground" />
                   <span>Locale: {contact.locale}</span>
                 </div>
-                <p className="font-mono type-micro text-subtle-foreground">{contact.id}</p>
               </div>
             </section>
 
+            {/* Thread Metadata */}
+            {conversation ? (
+              <section className="space-y-2">
+                <p className="type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
+                  Thread Summary
+                </p>
+                <div className="grid grid-cols-2 gap-2">
+                  <div className="rounded-lg border border-border/70 bg-background/60 px-2.5 py-2">
+                    <p className="type-micro text-subtle-foreground">Channel</p>
+                    <p className="mt-0.5 font-mono text-xs font-medium text-foreground">
+                      {conversation.channel}
+                    </p>
+                  </div>
+                  <div className="rounded-lg border border-border/70 bg-background/60 px-2.5 py-2">
+                    <p className="type-micro text-subtle-foreground">Assignee</p>
+                    <p className="mt-0.5 truncate text-xs font-medium text-foreground">
+                      {conversation.assigneeName ?? 'Unassigned'}
+                    </p>
+                  </div>
+                </div>
+              </section>
+            ) : null}
+
+            {/* Verified & Linked Identities */}
             <section className="space-y-2">
               <p className="type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
-                Verified & Linked Identities
+                Linked Identities
               </p>
               <div className="space-y-1.5">
                 {contact.identities.map((identity) => (
                   <div
                     key={identity.id}
-                    className="flex items-center justify-between gap-2 rounded border border-border bg-background px-2.5 py-1.5"
+                    className="flex items-center justify-between gap-2 rounded-lg border border-border/75 bg-background/70 px-3 py-2"
                   >
                     <div className="min-w-0">
-                      <p className="type-micro font-medium uppercase text-subtle-foreground">
+                      <p className="type-micro font-semibold uppercase text-subtle-foreground">
                         {identity.provider}
                       </p>
-                      <p className="truncate font-mono type-caption">{identity.identifier}</p>
+                      <p className="truncate font-mono type-caption text-foreground/90">
+                        {identity.identifier}
+                      </p>
                     </div>
-                    <Badge tone={identity.verifiedAt ? 'success' : 'neutral'}>
+                    <Badge pill tone={identity.verifiedAt ? 'success' : 'neutral'}>
+                      {identity.verifiedAt ? (
+                        <CheckCircle2 className="h-2.5 w-2.5" />
+                      ) : (
+                        <User className="h-2.5 w-2.5" />
+                      )}
                       {identity.verifiedAt ? 'Verified' : 'Anon'}
                     </Badge>
                   </div>
@@ -102,9 +183,9 @@ export function ContactInspector({
             </section>
           </>
         ) : (
-          <p className="text-xs text-subtle-foreground">
+          <div className="rounded-xl border border-dashed border-border/80 bg-background/40 p-4 text-center text-xs text-subtle-foreground">
             Select a conversation to inspect contact details.
-          </p>
+          </div>
         )}
 
         {conversation ? (
@@ -112,57 +193,80 @@ export function ContactInspector({
         ) : null}
 
         {conversation ? (
-          <section className="space-y-2">
+          <section className="space-y-2.5">
             <p className="type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
               Tags
             </p>
-            <div className="flex flex-wrap gap-1.5">
-              {conversation.tags.map((tag) => (
-                <button
-                  key={tag}
-                  type="button"
-                  onClick={() => onUpdateTags(conversation.tags.filter((t) => t !== tag))}
-                  className="inline-flex items-center gap-1 rounded border border-border bg-muted px-2 py-0.5 type-caption text-muted-foreground hover:text-destructive"
-                  title="Click to remove tag"
-                >
-                  <Tag className="h-2.5 w-2.5" />
-                  {tag}
-                </button>
-              ))}
-            </div>
+            {conversation.tags.length > 0 ? (
+              <div className="flex flex-wrap gap-1.5">
+                {conversation.tags.map((tag) => (
+                  <button
+                    key={tag}
+                    type="button"
+                    onClick={() => onUpdateTags(conversation.tags.filter((t) => t !== tag))}
+                    className="group inline-flex cursor-pointer items-center gap-1 rounded-md border border-border/80 bg-background/80 px-2 py-0.5 type-caption text-foreground/90 transition-colors hover:border-destructive/40 hover:bg-destructive-subtle hover:text-destructive"
+                    title="Click to remove tag"
+                  >
+                    <Tag className="h-2.5 w-2.5 text-primary-text group-hover:text-destructive" />
+                    <span>{tag}</span>
+                    <X className="h-2.5 w-2.5 opacity-60" />
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <p className="type-caption text-subtle-foreground">No tags applied yet.</p>
+            )}
             <form onSubmit={handleAddTag} className="flex gap-1.5">
               <Input
                 value={newTag}
                 onChange={(e) => setNewTag(e.target.value)}
                 placeholder="Add label..."
-                className="h-7 text-xs"
+                className="h-8 text-xs"
               />
-              <Button type="submit" variant="secondary" size="sm" className="h-7 type-caption">
+              <Button type="submit" variant="secondary" size="xs" className="h-8">
+                <Plus className="h-3 w-3" />
                 Add
               </Button>
             </form>
           </section>
         ) : null}
 
-        <section className="space-y-2 border-t border-border pt-4">
-          <div className="flex items-center justify-between">
-            <p className="type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
-              Embed Widget (&lt;15 KB)
-            </p>
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              onClick={handleCopySnippet}
-              className="h-6 gap-1 px-1.5 type-micro"
-            >
-              {copiedSnippet ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
-              {copiedSnippet ? 'Copied' : 'Copy'}
-            </Button>
-          </div>
-          <pre className="overflow-x-auto rounded border border-border bg-background p-2 font-mono type-micro text-muted-foreground">
-            {widgetSnippet}
-          </pre>
+        {/* Collapsible Embed Snippet */}
+        <section className="border-t border-border/70 pt-3">
+          <button
+            type="button"
+            onClick={() => setIsEmbedOpen((prev) => !prev)}
+            className="flex w-full cursor-pointer items-center justify-between py-1 text-left type-micro font-semibold uppercase tracking-wider text-subtle-foreground hover:text-foreground"
+          >
+            <span>Embed Web Widget (&lt;15 KB)</span>
+            {isEmbedOpen ? (
+              <ChevronDown className="h-3.5 w-3.5" />
+            ) : (
+              <ChevronRight className="h-3.5 w-3.5" />
+            )}
+          </button>
+
+          {isEmbedOpen ? (
+            <div className="mt-2 space-y-2">
+              <pre className="overflow-x-auto rounded-lg border border-border/80 bg-background p-2.5 font-mono type-micro text-muted-foreground">
+                {widgetSnippet}
+              </pre>
+              <Button
+                type="button"
+                variant="secondary"
+                size="xs"
+                onClick={() => copyValue('snippet', widgetSnippet, 'Widget embed snippet')}
+                className="w-full"
+              >
+                {copiedKey === 'snippet' ? (
+                  <Check className="h-3 w-3 text-success" />
+                ) : (
+                  <Copy className="h-3 w-3" />
+                )}
+                {copiedKey === 'snippet' ? 'Copied snippet' : 'Copy script tag'}
+              </Button>
+            </div>
+          ) : null}
         </section>
       </div>
     </aside>

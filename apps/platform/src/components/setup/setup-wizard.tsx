@@ -5,7 +5,7 @@ import {
   slugifyWorkspaceName
 } from '@subiza/shared'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { Building2, Loader2, Mail, ShieldCheck, User } from 'lucide-react'
+import { Loader2, ShieldCheck } from 'lucide-react'
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
 import { AuthAlert } from '@/components/auth/auth-alert'
@@ -16,6 +16,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { initializeInstance } from '@/lib/api'
+import { toast } from '@/stores/toast-store'
 import { useUiStore } from '@/stores/ui-store'
 
 export function SetupWizard({ onComplete }: { onComplete: () => void }) {
@@ -52,7 +53,14 @@ export function SetupWizard({ onComplete }: { onComplete: () => void }) {
       await queryClient.invalidateQueries({ queryKey: ['setup-status'] })
       await queryClient.invalidateQueries({ queryKey: ['instance-info'] })
       await queryClient.invalidateQueries({ queryKey: ['workspaces'] })
+      toast.success(
+        `${data.workspace.name} initialized`,
+        'Owner account ready. Opening your workspace...'
+      )
       onComplete()
+    },
+    onError: (err: Error) => {
+      toast.error('Initialization failed', err.message)
     }
   })
 
@@ -62,12 +70,15 @@ export function SetupWizard({ onComplete }: { onComplete: () => void }) {
 
   return (
     <AuthShell
-      variant="setup"
-      deploymentMode="self-hosted"
       maxWidth="md"
       title="Initialize Subiza"
       headerBadge={<Badge tone="accent">First-run</Badge>}
+      steps={[
+        { label: 'Owner & Workspace', status: 'current' },
+        { label: 'Open Inbox', status: 'upcoming' }
+      ]}
       description="Create the primary owner account and provision your first RLS-isolated workspace."
+      nextStepHint="Next: Your owner account and first RLS-isolated workspace will be provisioned and opened automatically."
     >
       <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-5">
         <div className="space-y-3.5">
@@ -78,20 +89,14 @@ export function SetupWizard({ onComplete }: { onComplete: () => void }) {
 
           <div className="space-y-1.5">
             <Label htmlFor="ownerName">Your Name</Label>
-            <div className="relative">
-              <User
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle-foreground"
-                aria-hidden="true"
-              />
-              <Input
-                id="ownerName"
-                autoComplete="name"
-                autoFocus
-                placeholder="Ada Lovelace"
-                className="h-10 rounded-lg pl-9"
-                {...form.register('ownerName')}
-              />
-            </div>
+            <Input
+              id="ownerName"
+              autoComplete="name"
+              autoFocus
+              placeholder="Ada Lovelace"
+              className="h-10 rounded-lg bg-card/80 px-3.5"
+              {...form.register('ownerName')}
+            />
             {form.formState.errors.ownerName && (
               <p className="text-xs text-destructive">{form.formState.errors.ownerName.message}</p>
             )}
@@ -99,20 +104,14 @@ export function SetupWizard({ onComplete }: { onComplete: () => void }) {
 
           <div className="space-y-1.5">
             <Label htmlFor="ownerEmail">Work Email</Label>
-            <div className="relative">
-              <Mail
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle-foreground"
-                aria-hidden="true"
-              />
-              <Input
-                id="ownerEmail"
-                type="email"
-                autoComplete="email"
-                placeholder="ada@acme.dev"
-                className="h-10 rounded-lg pl-9"
-                {...form.register('ownerEmail')}
-              />
-            </div>
+            <Input
+              id="ownerEmail"
+              type="email"
+              autoComplete="email"
+              placeholder="ada@acme.dev"
+              className="h-10 rounded-lg bg-card/80 px-3.5"
+              {...form.register('ownerEmail')}
+            />
             {form.formState.errors.ownerEmail && (
               <p className="text-xs text-destructive">{form.formState.errors.ownerEmail.message}</p>
             )}
@@ -124,7 +123,6 @@ export function SetupWizard({ onComplete }: { onComplete: () => void }) {
               id="ownerPassword"
               autoComplete="new-password"
               placeholder="••••••••••••"
-              className="h-10 rounded-lg"
               showStrength
               strengthValue={ownerPassword}
               {...form.register('ownerPassword')}
@@ -146,18 +144,12 @@ export function SetupWizard({ onComplete }: { onComplete: () => void }) {
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
               <Label htmlFor="workspaceName">Workspace Name</Label>
-              <div className="relative">
-                <Building2
-                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle-foreground"
-                  aria-hidden="true"
-                />
-                <Input
-                  id="workspaceName"
-                  placeholder="Acme Support"
-                  className="h-10 rounded-lg pl-9"
-                  {...form.register('workspaceName')}
-                />
-              </div>
+              <Input
+                id="workspaceName"
+                placeholder="Acme Support"
+                className="h-10 rounded-lg bg-card/80 px-3.5"
+                {...form.register('workspaceName')}
+              />
               {form.formState.errors.workspaceName && (
                 <p className="text-xs text-destructive">
                   {form.formState.errors.workspaceName.message}
@@ -170,7 +162,7 @@ export function SetupWizard({ onComplete }: { onComplete: () => void }) {
               <Input
                 id="workspaceSlug"
                 placeholder="acme-support"
-                className="h-10 rounded-lg font-mono text-xs"
+                className="h-10 rounded-lg bg-card/80 px-3.5 font-mono text-xs"
                 {...form.register('workspaceSlug')}
               />
               {form.formState.errors.workspaceSlug && (

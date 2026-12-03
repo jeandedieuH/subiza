@@ -5,9 +5,14 @@ import { useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { EmptyState } from '@/components/ui/empty-state'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Select } from '@/components/ui/select'
+import { Skeleton } from '@/components/ui/skeleton'
 import { createKbCollection } from '@/lib/api'
+import { cn } from '@/lib/utils'
+import { toast } from '@/stores/toast-store'
 
 interface CollectionsCardProps {
   workspaceId: string | null
@@ -39,9 +44,13 @@ export function CollectionsCard({
         visibility
       }),
     onSuccess: async () => {
+      toast.success('Collection created', title.trim())
       setTitle('')
       setVisibility('public')
       await onChanged()
+    },
+    onError: (err) => {
+      toast.error('Failed to create collection', err.message)
     }
   })
 
@@ -52,13 +61,13 @@ export function CollectionsCard({
   }
 
   return (
-    <Card>
+    <Card className="h-fit">
       <CardHeader>
         <CardTitle>Collections</CardTitle>
-        <CardDescription>Public and private help-center sections.</CardDescription>
+        <CardDescription>Public help-center and private internal sections.</CardDescription>
       </CardHeader>
-      <CardContent className="space-y-3">
-        <form className="space-y-2" onSubmit={handleSubmit}>
+      <CardContent className="space-y-4">
+        <form className="space-y-2.5" onSubmit={handleSubmit}>
           <div>
             <Label htmlFor="kb-collection-title">New collection</Label>
             <Input
@@ -69,17 +78,19 @@ export function CollectionsCard({
             />
           </div>
           <div className="flex gap-2">
-            <select
-              aria-label="Collection visibility"
-              value={visibility}
-              onChange={(event) => setVisibility(event.target.value as 'public' | 'private')}
-              className="h-9 flex-1 rounded-md border border-border bg-background px-2 text-xs"
-            >
-              <option value="public">Public</option>
-              <option value="private">Private</option>
-            </select>
+            <div className="flex-1">
+              <Select
+                aria-label="Collection visibility"
+                value={visibility}
+                onChange={(event) => setVisibility(event.target.value as 'public' | 'private')}
+              >
+                <option value="public">Public</option>
+                <option value="private">Private</option>
+              </Select>
+            </div>
             <Button
               type="submit"
+              size="md"
               disabled={!workspaceId || !title.trim() || createMutation.isPending}
             >
               <Plus className="h-3.5 w-3.5" />
@@ -93,40 +104,50 @@ export function CollectionsCard({
         ) : null}
         {error ? <p className="text-xs text-destructive">{error.message}</p> : null}
 
-        <div
-          className="divide-y divide-border rounded-md border border-border"
-          aria-busy={isLoading}
-        >
-          {collections.map((collection) => (
-            <button
-              key={collection.id}
-              type="button"
-              onClick={() => onSelectCollection(collection.id)}
-              className={`flex w-full items-center justify-between px-3 py-2 text-left text-xs transition-colors ${
-                selectedCollectionId === collection.id
-                  ? 'bg-accent font-medium text-accent-foreground'
-                  : 'hover:bg-accent/60'
-              }`}
-            >
-              <span className="min-w-0 truncate">
-                <BookOpen className="mr-2 inline h-3.5 w-3.5" />
-                {collection.title}
-              </span>
-              <Badge tone={collection.visibility === 'public' ? 'success' : 'warning'}>
-                {collection.visibility}
-              </Badge>
-            </button>
-          ))}
-          {collections.length === 0 && !isLoading ? (
-            <p className="px-3 py-4 text-center text-xs text-subtle-foreground">
-              No collections yet. Create one to publish your first article.
-            </p>
-          ) : null}
+        <div className="space-y-1.5" aria-busy={isLoading}>
           {isLoading ? (
-            <p className="px-3 py-4 text-center text-xs text-subtle-foreground">
-              Loading collections...
-            </p>
-          ) : null}
+            <div className="space-y-2">
+              <Skeleton className="h-10 w-full rounded-lg" />
+              <Skeleton className="h-10 w-full rounded-lg" />
+            </div>
+          ) : collections.length === 0 ? (
+            <EmptyState
+              icon={<BookOpen className="h-4 w-4" />}
+              title="No collections yet"
+              description="Create a collection above to organize articles."
+              className="py-6"
+            />
+          ) : (
+            collections.map((collection) => {
+              const isSelected = selectedCollectionId === collection.id
+              return (
+                <button
+                  key={collection.id}
+                  type="button"
+                  onClick={() => onSelectCollection(collection.id)}
+                  className={cn(
+                    'flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border px-3 py-2.5 text-left text-xs transition-colors',
+                    isSelected
+                      ? 'border-primary/40 bg-accent font-medium text-foreground'
+                      : 'border-border/70 bg-background/60 text-muted-foreground hover:bg-accent/50 hover:text-foreground'
+                  )}
+                >
+                  <span className="flex min-w-0 items-center gap-2 truncate">
+                    <BookOpen
+                      className={cn(
+                        'h-3.5 w-3.5 shrink-0',
+                        isSelected ? 'text-primary-text' : 'text-subtle-foreground'
+                      )}
+                    />
+                    <span className="truncate">{collection.title}</span>
+                  </span>
+                  <Badge pill tone={collection.visibility === 'public' ? 'success' : 'warning'}>
+                    {collection.visibility}
+                  </Badge>
+                </button>
+              )
+            })
+          )}
         </div>
       </CardContent>
     </Card>

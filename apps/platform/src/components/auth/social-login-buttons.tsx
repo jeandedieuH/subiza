@@ -4,6 +4,12 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { authClient } from '@/lib/auth-client'
 import { cn } from '@/lib/utils'
+import { toast, useToastStore } from '@/stores/toast-store'
+
+const PROVIDER_NAMES: Record<SocialProvider, string> = {
+  google: 'Google',
+  github: 'GitHub'
+}
 
 const COMPACT_LABELS: Record<SocialProvider, string> = {
   google: 'Google',
@@ -67,17 +73,27 @@ export function SocialLoginButtons({ providers, callbackURL, onError }: SocialLo
 
   async function handleProviderClick(provider: SocialProvider) {
     setActiveProvider(provider)
+    const toastId = toast.info(
+      `Redirecting to ${PROVIDER_NAMES[provider]}...`,
+      'Continue sign-in with your provider.'
+    )
     try {
       const result = await authClient.signIn.social({
         provider,
         callbackURL: callbackURL ?? window.location.origin
       })
       if (result.error) {
-        onError?.(result.error.message ?? `Unable to continue with ${provider}`)
+        const message = result.error.message ?? `Unable to continue with ${provider}`
+        useToastStore.getState().dismissToast(toastId)
+        toast.error('Social sign-in failed', message)
+        onError?.(message)
         setActiveProvider(null)
       }
     } catch {
-      onError?.(`Unable to start ${provider} sign-in.`)
+      const message = `Unable to start ${provider} sign-in.`
+      useToastStore.getState().dismissToast(toastId)
+      toast.error('Social sign-in failed', message)
+      onError?.(message)
       setActiveProvider(null)
     }
   }
@@ -95,7 +111,7 @@ export function SocialLoginButtons({ providers, callbackURL, onError }: SocialLo
             key={provider}
             type="button"
             variant="secondary"
-            className="h-10 w-full rounded-lg border border-border bg-background/80 text-foreground shadow-sm transition-all hover:border-subtle-foreground/40 hover:bg-accent/80"
+            className="h-10 w-full rounded-lg border-border bg-card/80 text-foreground hover:bg-accent"
             disabled={activeProvider !== null}
             onClick={() => void handleProviderClick(provider)}
           >

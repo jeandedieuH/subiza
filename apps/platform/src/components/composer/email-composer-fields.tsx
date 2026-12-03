@@ -46,19 +46,19 @@ function EmailChipInput({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-1 border-b border-border px-3 py-1">
-      <span className="w-8 shrink-0 type-caption font-medium text-subtle-foreground">{label}</span>
+    <div className="flex flex-wrap items-center gap-1.5 border-b border-border/70 px-3.5 py-1.5">
+      <span className="w-9 shrink-0 type-caption font-medium text-subtle-foreground">{label}</span>
       {values.map((email) => (
         <span
           key={email}
-          className="inline-flex items-center gap-1 rounded bg-muted px-1.5 py-0.5 type-caption text-muted-foreground"
+          className="inline-flex items-center gap-1 rounded-md border border-border/80 bg-muted px-2 py-0.5 type-caption text-foreground/90"
         >
           {email}
           <button
             type="button"
             onClick={() => onChange(values.filter((item) => item !== email))}
             aria-label={`Remove ${email}`}
-            className="text-subtle-foreground hover:text-foreground"
+            className="cursor-pointer text-subtle-foreground hover:text-foreground"
           >
             <X className="h-2.5 w-2.5" />
           </button>
@@ -88,8 +88,8 @@ export function EmailComposerFields({
   const [showCcBcc, setShowCcBcc] = useState(cc.length > 0 || bcc.length > 0)
 
   return (
-    <div className="border-b border-border bg-card/60">
-      <div className="flex items-center gap-2 border-b border-border px-3 py-1.5">
+    <div className="border-b border-border/70 bg-background/40">
+      <div className="flex items-center gap-2 border-b border-border/70 px-3.5 py-2">
         <span className="w-12 shrink-0 type-caption font-medium text-subtle-foreground">
           Subject
         </span>
@@ -103,7 +103,7 @@ export function EmailComposerFields({
         <button
           type="button"
           onClick={() => setShowCcBcc((prev) => !prev)}
-          className="inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 type-micro font-medium text-subtle-foreground hover:bg-accent hover:text-foreground"
+          className="inline-flex cursor-pointer items-center gap-0.5 rounded-md px-1.5 py-0.5 type-micro font-medium text-subtle-foreground transition-colors hover:bg-accent hover:text-foreground"
         >
           {showCcBcc ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
           CC/BCC

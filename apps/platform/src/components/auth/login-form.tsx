@@ -1,13 +1,14 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import type { InstanceInfo } from '@subiza/shared'
-import { ArrowRight, Loader2, Mail } from 'lucide-react'
-import { useState } from 'react'
+import { ArrowRight, Info, Loader2 } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { authClient } from '@/lib/auth-client'
+import { toast } from '@/stores/toast-store'
 import { AuthAlert } from './auth-alert'
 import { AuthShell } from './auth-shell'
 import { PasswordInput } from './password-input'
@@ -22,20 +23,39 @@ type LoginValues = z.infer<typeof loginSchema>
 
 export interface LoginFormProps {
   instanceInfo?: InstanceInfo | undefined
+  notice?: string | undefined
   onSuccess: () => void
   onSwitchToSignup?: (() => void) | undefined
 }
 
-export function LoginForm({ instanceInfo, onSuccess, onSwitchToSignup }: LoginFormProps) {
+export function LoginForm({ instanceInfo, notice, onSuccess, onSwitchToSignup }: LoginFormProps) {
   const [serverError, setServerError] = useState<string | null>(null)
   const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null)
   const [resendMessage, setResendMessage] = useState<string | null>(null)
+  const [resendCooldown, setResendCooldown] = useState(0)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const form = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),
     defaultValues: { email: '', password: '' }
   })
+
+  // Clear stale server errors as soon as the user edits either field.
+  useEffect(() => {
+    const subscription = form.watch(() => {
+      setServerError(null)
+    })
+    return () => subscription.unsubscribe()
+  }, [form])
+
+  // Countdown prevents repeated clicks against the auth email rate limit.
+  useEffect(() => {
+    if (resendCooldown <= 0) return
+    const timer = window.setTimeout(() => {
+      setResendCooldown((prev) => prev - 1)
+    }, 1000)
+    return () => window.clearTimeout(timer)
+  }, [resendCooldown])
 
   async function handleSubmit(values: LoginValues) {
     setServerError(null)
@@ -52,39 +72,54 @@ export function LoginForm({ instanceInfo, onSuccess, onSwitchToSignup }: LoginFo
         setServerError(message)
         if (result.error.status === 403 || message.toLowerCase().includes('verif')) {
           setUnverifiedEmail(values.email)
+          toast.warning('Verify your email first', 'Check your inbox or resend the link below.')
+        } else {
+          toast.error('Could not sign in', message)
         }
         return
       }
+      toast.success('Welcome back', 'Opening your workspace...')
       onSuccess()
     } catch {
-      setServerError('Unable to sign in. Check server connectivity.')
+      const message = 'Unable to sign in. Check server connectivity.'
+      setServerError(message)
+      toast.error('Connection failed', message)
     } finally {
       setIsSubmitting(false)
     }
   }
 
   async function handleResendVerification() {
-    if (!unverifiedEmail) return
+    if (!unverifiedEmail || resendCooldown > 0) return
     setResendMessage(null)
     const res = await authClient.sendVerificationEmail({
       email: unverifiedEmail,
       callbackURL: window.location.origin
     })
     if (res.error) {
-      setServerError(res.error.message ?? 'Could not resend verification email')
+      const msg = res.error.message ?? 'Could not resend verification email'
+      setServerError(msg)
+      toast.error('Could not resend email', msg)
       return
     }
-    setResendMessage('Verification email sent. Check your inbox.')
+    setResendCooldown(30)
+    setResendMessage('Verification email sent. Open the link in your inbox, then sign in.')
+    toast.success('Verification email sent', 'Open the link in your inbox, then sign in.')
   }
 
   const socialProviders = instanceInfo?.socialProviders ?? []
 
   return (
     <AuthShell
-      variant="login"
-      deploymentMode={instanceInfo?.mode}
-      title="Welcome back"
-      description="Sign in to access your support queues and team workspace."
+      title="Sign in to Subiza"
+      description="Enter your credentials to open your workspace."
+      topAction={
+        instanceInfo?.signupEnabled && onSwitchToSignup ? (
+          <Button type="button" variant="ghost" size="sm" onClick={onSwitchToSignup}>
+            Create account
+          </Button>
+        ) : undefined
+      }
       footer={
         instanceInfo?.signupEnabled && onSwitchToSignup ? (
           <p>
@@ -101,6 +136,13 @@ export function LoginForm({ instanceInfo, onSuccess, onSwitchToSignup }: LoginFo
       }
     >
       <div className="space-y-5">
+        {notice && (
+          <div className="flex items-start gap-2.5 rounded-lg border border-primary/25 bg-primary-subtle px-3 py-2.5 text-xs leading-relaxed text-primary-text">
+            <Info className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+            <span>{notice}</span>
+          </div>
+        )}
+
         {socialProviders.length > 0 && (
           <>
             <SocialLoginButtons
@@ -110,7 +152,7 @@ export function LoginForm({ instanceInfo, onSuccess, onSwitchToSignup }: LoginFo
             <div className="relative flex items-center py-0.5">
               <div className="flex-grow border-t border-border/80" />
               <span className="mx-3 shrink font-mono type-caption uppercase tracking-wider text-subtle-foreground">
-                or continue with email
+                or
               </span>
               <div className="flex-grow border-t border-border/80" />
             </div>
@@ -120,21 +162,15 @@ export function LoginForm({ instanceInfo, onSuccess, onSwitchToSignup }: LoginFo
         <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="login-email">Email</Label>
-            <div className="relative">
-              <Mail
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle-foreground"
-                aria-hidden="true"
-              />
-              <Input
-                id="login-email"
-                type="email"
-                autoComplete="email"
-                autoFocus
-                placeholder="ada@acme.dev"
-                className="h-10 rounded-lg pl-9"
-                {...form.register('email')}
-              />
-            </div>
+            <Input
+              id="login-email"
+              type="email"
+              autoComplete="email"
+              autoFocus
+              placeholder="ada@acme.dev"
+              className="h-10 rounded-lg bg-card/80 px-3.5"
+              {...form.register('email')}
+            />
             {form.formState.errors.email && (
               <p className="text-xs text-destructive">{form.formState.errors.email.message}</p>
             )}
@@ -146,7 +182,6 @@ export function LoginForm({ instanceInfo, onSuccess, onSwitchToSignup }: LoginFo
               id="login-password"
               autoComplete="current-password"
               placeholder="••••••••••••"
-              className="h-10 rounded-lg"
               {...form.register('password')}
             />
             {form.formState.errors.password && (
@@ -162,10 +197,13 @@ export function LoginForm({ instanceInfo, onSuccess, onSwitchToSignup }: LoginFo
                 unverifiedEmail ? (
                   <button
                     type="button"
+                    disabled={resendCooldown > 0}
                     onClick={() => void handleResendVerification()}
-                    className="font-medium underline underline-offset-2 cursor-pointer"
+                    className="font-medium underline underline-offset-2 disabled:opacity-60 cursor-pointer"
                   >
-                    Resend verification email
+                    {resendCooldown > 0
+                      ? `Resend available in ${resendCooldown}s`
+                      : 'Resend verification email'}
                   </button>
                 ) : undefined
               }
@@ -187,7 +225,7 @@ export function LoginForm({ instanceInfo, onSuccess, onSwitchToSignup }: LoginFo
               </>
             ) : (
               <>
-                <span>Sign In</span>
+                <span>Continue</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </>
             )}

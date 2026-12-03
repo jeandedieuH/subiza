@@ -1,8 +1,8 @@
 import type { WorkspaceSummary } from '@subiza/shared'
+import { Building2, LogOut, MailWarning } from 'lucide-react'
 import { useState } from 'react'
-import { BrandIcon } from '@/components/brand/brand-logo'
+import { AuthShell } from '@/components/auth/auth-shell'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { CreateWorkspaceForm } from './create-workspace-form'
 import { InviteTeammatesStep } from './invite-teammates-step'
 
@@ -23,69 +23,97 @@ export function WorkspaceOnboardingFlow({
 }: WorkspaceOnboardingFlowProps) {
   const [createdWorkspace, setCreatedWorkspace] = useState<WorkspaceSummary | null>(null)
 
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4 py-12">
-      <div className="w-full max-w-md space-y-6">
-        <div className="space-y-2 text-center">
-          <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-card">
-            <BrandIcon className="h-6 w-6" />
-          </div>
-          <h1 className="text-xl font-semibold tracking-tight">
-            {createdWorkspace ? 'Invite your team' : 'Create your workspace'}
-          </h1>
-          <p className="text-xs text-muted-foreground">Signed in as {userEmail}</p>
-        </div>
+  const signOutButton = (
+    <Button type="button" variant="ghost" size="sm" onClick={onSignOut}>
+      <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
+      <span>Sign out</span>
+    </Button>
+  )
 
-        <Card>
-          {createdWorkspace ? (
-            <>
-              <CardHeader>
-                <CardTitle>Step 2 of 2 — Teammates</CardTitle>
-                <CardDescription>
-                  Bring support agents and admins into your workspace.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <InviteTeammatesStep
-                  workspaceId={createdWorkspace.id}
-                  workspaceName={createdWorkspace.name}
-                  onDone={onComplete}
-                />
-              </CardContent>
-            </>
-          ) : canCreate ? (
-            <>
-              <CardHeader>
-                <CardTitle>Step 1 of 2 — Workspace</CardTitle>
-                <CardDescription>
-                  Workspaces isolate your inbox, knowledge base, and channels.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <CreateWorkspaceForm
-                  submitLabel="Create & Continue"
-                  onCreated={(ws) => setCreatedWorkspace(ws)}
-                />
-              </CardContent>
-            </>
-          ) : (
-            <>
-              <CardHeader>
-                <CardTitle>No workspace yet</CardTitle>
-                <CardDescription>
-                  {ineligibleReason ??
-                    'Ask a workspace administrator to send you an invitation link.'}
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <Button type="button" variant="secondary" className="w-full" onClick={onSignOut}>
-                  Sign out
-                </Button>
-              </CardContent>
-            </>
-          )}
-        </Card>
-      </div>
-    </div>
+  if (!createdWorkspace && !canCreate) {
+    return (
+      <AuthShell
+        align="center"
+        title="No workspace yet"
+        description={
+          ineligibleReason ?? 'Ask a workspace administrator to send you an invitation link.'
+        }
+        nextStepHint="Once you open an invitation link from your email, you'll join that workspace automatically."
+        topAction={signOutButton}
+        headerIcon={
+          <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-muted text-muted-foreground">
+            <MailWarning className="h-5 w-5" aria-hidden="true" />
+          </div>
+        }
+      >
+        <Button
+          type="button"
+          variant="secondary"
+          className="h-10 w-full rounded-lg bg-card/80"
+          onClick={onSignOut}
+        >
+          <LogOut className="h-4 w-4" aria-hidden="true" />
+          <span>Sign out</span>
+        </Button>
+      </AuthShell>
+    )
+  }
+
+  if (createdWorkspace) {
+    return (
+      <AuthShell
+        maxWidth="md"
+        title="Invite your team"
+        description={
+          <>
+            Bring support agents and admins into{' '}
+            <span className="font-medium text-foreground">{createdWorkspace.name}</span>.
+          </>
+        }
+        steps={[
+          { label: 'Account', status: 'complete' },
+          { label: 'Workspace', status: 'complete' },
+          { label: 'Invite team', status: 'current' }
+        ]}
+        nextStepHint="Invitations expire in 7 days. You can always add or manage teammates later in Teams."
+        topAction={signOutButton}
+      >
+        <InviteTeammatesStep
+          workspaceId={createdWorkspace.id}
+          workspaceName={createdWorkspace.name}
+          onDone={onComplete}
+        />
+      </AuthShell>
+    )
+  }
+
+  return (
+    <AuthShell
+      maxWidth="md"
+      title="Create your workspace"
+      description={
+        <>
+          Signed in as <span className="font-medium text-foreground">{userEmail}</span>. Workspaces
+          isolate your inbox, knowledge base, and channels.
+        </>
+      }
+      steps={[
+        { label: 'Account', status: 'complete' },
+        { label: 'Workspace', status: 'current' },
+        { label: 'Invite team', status: 'upcoming' }
+      ]}
+      nextStepHint="Next: You can invite teammates or jump straight into your inbox."
+      topAction={signOutButton}
+      headerIcon={
+        <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-primary/30 bg-primary-subtle text-primary-text">
+          <Building2 className="h-5 w-5" aria-hidden="true" />
+        </div>
+      }
+    >
+      <CreateWorkspaceForm
+        submitLabel="Create & Continue"
+        onCreated={(ws) => setCreatedWorkspace(ws)}
+      />
+    </AuthShell>
   )
 }

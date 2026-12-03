@@ -1,3 +1,4 @@
+/// <reference path="../types/emailit-node.d.ts" />
 import { Emailit } from '@emailit/node'
 import { sendSystemResendEmail, sendSystemSmtpEmail } from '@subiza/channels'
 import type { AppEnv } from '@subiza/env/server'

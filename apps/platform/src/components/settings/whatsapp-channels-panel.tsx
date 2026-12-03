@@ -1,12 +1,14 @@
 import type { WhatsappConnectionSummaryDto } from '@subiza/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Copy, MessageCircle, Plus } from 'lucide-react'
+import { Check, Copy, MessageCircle, Plus } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { EmptyState } from '@/components/ui/empty-state'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { toast } from '@/stores/toast-store'
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(path, { credentials: 'include', ...init })
@@ -55,11 +57,13 @@ export function WhatsappChannelsPanel({ workspaceId }: { workspaceId: string | n
         })
       }),
     onSuccess: async () => {
+      toast.success('WhatsApp channel connected', name)
       setAccessToken('')
       setAppSecret('')
       setVerifyToken('')
       await queryClient.invalidateQueries({ queryKey: ['whatsapp-connections', workspaceId] })
-    }
+    },
+    onError: (err) => toast.error('WhatsApp setup failed', err.message)
   })
 
   function submit(event: FormEvent) {
@@ -67,20 +71,22 @@ export function WhatsappChannelsPanel({ workspaceId }: { workspaceId: string | n
     createMutation.mutate()
   }
 
+  const connections = connectionsQuery.data?.connections ?? []
+
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
-            <MessageCircle className="h-4 w-4" /> WhatsApp Cloud API
+            <MessageCircle className="h-4 w-4 text-success" /> WhatsApp Cloud API
           </CardTitle>
           <CardDescription>
-            Connect Meta webhook ingestion, media sync, 24-hour windows, and approved template
-            fallback.
+            Connect Meta webhook ingestion, media sync, 24-hour messaging windows, and approved
+            template fallback.
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form className="grid gap-3 md:grid-cols-2" onSubmit={submit}>
+          <form className="grid gap-3.5 md:grid-cols-2" onSubmit={submit}>
             <div>
               <Label>Name</Label>
               <Input value={name} onChange={(e) => setName(e.target.value)} required />
@@ -138,46 +144,77 @@ export function WhatsappChannelsPanel({ workspaceId }: { workspaceId: string | n
             </div>
             <div className="md:col-span-2">
               <Button type="submit" disabled={createMutation.isPending}>
-                <Plus className="h-4 w-4" /> Connect WhatsApp
+                <Plus className="h-3.5 w-3.5" />
+                {createMutation.isPending ? 'Connecting...' : 'Connect WhatsApp'}
               </Button>
             </div>
           </form>
           {createMutation.error ? (
-            <p className="mt-3 text-destructive text-sm">{createMutation.error.message}</p>
+            <p className="mt-3 text-xs text-destructive">{createMutation.error.message}</p>
           ) : null}
         </CardContent>
       </Card>
-      <div className="space-y-3">
-        {(connectionsQuery.data?.connections ?? []).map((connection) => (
-          <Card key={connection.id}>
-            <CardContent className="flex flex-col gap-3 p-4 md:flex-row md:items-center md:justify-between">
-              <div>
-                <div className="flex items-center gap-2">
-                  <p className="font-medium">{connection.name}</p>
-                  <Badge>{connection.status}</Badge>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Connected WhatsApp Numbers</CardTitle>
+          <CardDescription>
+            Paste the webhook URL below into your Meta App Dashboard configuration.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {connections.length === 0 ? (
+            <EmptyState
+              icon={<MessageCircle className="h-4 w-4" />}
+              title="No WhatsApp channels connected"
+              description="Add your Meta Cloud API credentials above to receive WhatsApp conversations in the unified inbox."
+            />
+          ) : (
+            <div className="space-y-3">
+              {connections.map((connection) => (
+                <div
+                  key={connection.id}
+                  className="flex flex-col gap-3 rounded-xl border border-border/80 bg-background/60 p-4 md:flex-row md:items-center md:justify-between"
+                >
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2">
+                      <p className="text-xs font-semibold text-foreground">{connection.name}</p>
+                      <Badge dot pill tone="success">
+                        {connection.status}
+                      </Badge>
+                    </div>
+                    <p className="mt-1 text-xs text-muted-foreground">
+                      Phone <span className="font-mono">{connection.phoneNumberId}</span> · Business{' '}
+                      <span className="font-mono">{connection.businessAccountId}</span>
+                    </p>
+                    <p className="mt-1 truncate font-mono type-micro text-subtle-foreground">
+                      {connection.webhookUrl}
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="xs"
+                    onClick={() => {
+                      void navigator.clipboard.writeText(connection.webhookUrl)
+                      setCopiedId(connection.id)
+                      toast.success('WhatsApp webhook URL copied')
+                      window.setTimeout(() => setCopiedId(null), 1600)
+                    }}
+                  >
+                    {copiedId === connection.id ? (
+                      <Check className="h-3.5 w-3.5 text-success" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
+                    {copiedId === connection.id ? 'Copied' : 'Copy webhook'}
+                  </Button>
                 </div>
-                <p className="mt-1 text-muted-foreground text-xs">
-                  Phone {connection.phoneNumberId} · Business {connection.businessAccountId}
-                </p>
-                <p className="mt-1 font-mono text-xs text-subtle-foreground">
-                  {connection.webhookUrl}
-                </p>
-              </div>
-              <Button
-                type="button"
-                variant="secondary"
-                onClick={() => {
-                  void navigator.clipboard.writeText(connection.webhookUrl)
-                  setCopiedId(connection.id)
-                }}
-              >
-                <Copy className="h-4 w-4" />{' '}
-                {copiedId === connection.id ? 'Copied' : 'Copy webhook'}
-              </Button>
-            </CardContent>
-          </Card>
-        ))}
-      </div>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
     </div>
   )
 }

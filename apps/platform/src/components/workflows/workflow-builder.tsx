@@ -6,13 +6,18 @@ import {
   WORKFLOW_TRIGGER_VALUES,
   workflowDefinitionSchema
 } from '@subiza/shared'
-import { GitBranch, Play, Plus, Trash2 } from 'lucide-react'
+import { Code2, GitBranch, Play, Plus, Trash2, Workflow } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Select } from '@/components/ui/select'
+import { Switch } from '@/components/ui/switch'
+import { Textarea } from '@/components/ui/textarea'
 import { saveWorkflow, updateWorkflow, validateWorkflow } from '@/lib/api'
+import { cn } from '@/lib/utils'
+import { toast } from '@/stores/toast-store'
 
 const triggerLabels: Record<WorkflowTrigger, string> = {
   'conversation.created': 'Conversation created',
@@ -128,21 +133,23 @@ function NodeCard({
   onDelete?: (() => void) | undefined
 }) {
   const toneClass = {
-    trigger: 'border-primary/50 bg-primary/5',
-    condition: 'border-warning/50 bg-warning/5',
-    action: 'border-border bg-card',
-    branch: 'border-accent bg-accent/30'
+    trigger: 'border-primary/45 bg-primary-subtle/35',
+    condition: 'border-warning/45 bg-warning-subtle/35',
+    action: 'border-border/80 bg-card',
+    branch: 'border-info/35 bg-info-subtle/25'
   }[tone]
   return (
-    <div className={`rounded-lg border p-3 shadow-sm ${toneClass}`}>
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <p className="text-xs font-semibold">{title}</p>
+    <div className={cn('rounded-xl border p-3.5 shadow-sm surface-elevated', toneClass)}>
+      <div className="mb-2.5 flex items-center justify-between gap-2">
+        <p className="type-caption font-semibold uppercase tracking-wider text-foreground/90">
+          {title}
+        </p>
         {onDelete ? (
           <Button
             type="button"
             variant="ghost"
-            size="sm"
-            className="h-6 w-6 p-0"
+            size="icon"
+            className="h-6 w-6 text-subtle-foreground hover:text-destructive"
             onClick={onDelete}
           >
             <Trash2 className="h-3 w-3" />
@@ -156,10 +163,10 @@ function NodeCard({
 
 function Connector({ label }: { label?: string }) {
   return (
-    <div className="flex h-8 items-center justify-center">
+    <div className="relative flex h-8 items-center justify-center">
       <div className="h-full w-px bg-border" />
       {label ? (
-        <span className="absolute rounded bg-background px-1 font-mono text-[10px] text-subtle-foreground">
+        <span className="absolute rounded-full border border-border/80 bg-background px-2 py-0.5 font-mono text-[10px] text-subtle-foreground">
           {label}
         </span>
       ) : null}
@@ -178,17 +185,17 @@ function ActionEditor({
     onChange({ ...action, ...patch } as WorkflowAction)
   return (
     <div className="space-y-2">
-      <select
+      <Select
         value={action.type}
         onChange={(e) => onChange(createAction(e.target.value as never))}
-        className="h-8 w-full rounded-md border border-border bg-background px-2 text-xs"
+        className="h-8"
       >
         {actionTypes.map((type) => (
           <option key={type} value={type}>
             {type.replaceAll('_', ' ')}
           </option>
         ))}
-      </select>
+      </Select>
       {(action.type === 'add_tags' || action.type === 'remove_tags') && (
         <Input
           value={action.tags.join(', ')}
@@ -214,36 +221,36 @@ function ActionEditor({
         />
       )}
       {action.type === 'set_priority' && (
-        <select
+        <Select
           value={action.priority}
           onChange={(e) => update({ priority: e.target.value })}
-          className="h-8 w-full rounded-md border border-border bg-background px-2 text-xs"
+          className="h-8"
         >
           {CONVERSATION_PRIORITY_VALUES.map((priority) => (
             <option key={priority} value={priority}>
               {priority}
             </option>
           ))}
-        </select>
+        </Select>
       )}
       {action.type === 'set_status' && (
-        <select
+        <Select
           value={action.status}
           onChange={(e) => update({ status: e.target.value })}
-          className="h-8 w-full rounded-md border border-border bg-background px-2 text-xs"
+          className="h-8"
         >
           {CONVERSATION_STATUS_VALUES.map((status) => (
             <option key={status} value={status}>
               {status}
             </option>
           ))}
-        </select>
+        </Select>
       )}
       {action.type === 'reply_template' && (
-        <textarea
+        <Textarea
           value={action.bodyMarkdown}
           onChange={(e) => update({ bodyMarkdown: e.target.value })}
-          className="min-h-20 w-full rounded-md border border-border bg-background p-2 text-xs"
+          className="min-h-20"
         />
       )}
       {action.type === 'send_webhook' && (
@@ -270,23 +277,23 @@ function ActionEditor({
             placeholder="#engineering"
             className="h-8 text-xs"
           />
-          <textarea
+          <Textarea
             value={action.text}
             onChange={(e) => update({ text: e.target.value })}
-            className="min-h-16 w-full rounded-md border border-border bg-background p-2 text-xs"
+            className="min-h-16"
           />
         </>
       )}
       {action.type === 'create_issue' && (
         <>
-          <select
+          <Select
             value={action.provider}
             onChange={(e) => update({ provider: e.target.value })}
-            className="h-8 w-full rounded-md border border-border bg-background px-2 text-xs"
+            className="h-8"
           >
             <option value="github">GitHub</option>
             <option value="linear">Linear</option>
-          </select>
+          </Select>
           <Input
             value={action.title}
             onChange={(e) => update({ title: e.target.value })}
@@ -376,8 +383,11 @@ export function WorkflowBuilder({
       const parsed = workflowDefinitionSchema.parse(parseYaml(yamlDraft))
       setDefinition(parsed)
       setNotice('YAML imported into the visual builder')
+      toast.success('YAML imported into builder')
     } catch (error) {
-      setNotice(error instanceof Error ? error.message : String(error))
+      const msg = error instanceof Error ? error.message : String(error)
+      setNotice(msg)
+      toast.error('Invalid YAML', msg)
     }
   }
 
@@ -388,13 +398,18 @@ export function WorkflowBuilder({
   }
 
   async function save() {
-    if (!(await validate())) return
+    if (!(await validate())) {
+      toast.error('Workflow validation failed')
+      return
+    }
     const result = editingWorkflowId
       ? await updateWorkflow(workspaceId, editingWorkflowId, yamlSource)
       : await saveWorkflow(workspaceId, yamlSource)
     // Keep subsequent saves versioned updates instead of accidentally creating duplicates.
     if (!editingWorkflowId && result.workflow?.id) setEditingWorkflowId(result.workflow.id)
-    setNotice(editingWorkflowId ? 'Workflow updated' : 'Workflow saved')
+    const label = editingWorkflowId ? 'Workflow updated' : 'Workflow saved'
+    setNotice(label)
+    toast.success(label, definition.name)
     onSaved()
   }
 
@@ -403,71 +418,80 @@ export function WorkflowBuilder({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center gap-2">
-        <select
-          value={editingWorkflowId ?? ''}
-          onChange={(e) => (e.target.value ? loadWorkflow(e.target.value) : resetBuilder())}
-          className="h-8 min-w-56 rounded-md border border-border bg-background px-2 text-xs"
-        >
-          <option value="">New workflow</option>
-          {workflows?.map((workflow) => (
-            <option key={workflow.id} value={workflow.id}>
-              Edit: {workflow.name}
-            </option>
-          ))}
-        </select>
-        {editingWorkflowId ? <Badge tone="neutral">Versioned update</Badge> : null}
-      </div>
-      <div className="flex flex-wrap items-end gap-2">
-        <label className="flex-1 text-xs" htmlFor="workflow-name">
-          <span className="mb-1 block text-subtle-foreground">Workflow name</span>
-          <Input
-            id="workflow-name"
-            value={definition.name}
-            onChange={(e) => updateDefinition({ name: e.target.value })}
-            className="h-8"
-          />
-        </label>
-        <label className="flex items-center gap-2 text-xs">
-          <input
-            type="checkbox"
-            checked={definition.enabled}
-            onChange={(e) => updateDefinition({ enabled: e.target.checked })}
-          />
-          Enabled
-        </label>
-        <Button type="button" variant="secondary" size="sm" onClick={syncYamlEditor}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2">
+          <div className="w-56">
+            <Select
+              value={editingWorkflowId ?? ''}
+              onChange={(e) => (e.target.value ? loadWorkflow(e.target.value) : resetBuilder())}
+              className="h-8"
+            >
+              <option value="">New workflow</option>
+              {workflows?.map((workflow) => (
+                <option key={workflow.id} value={workflow.id}>
+                  Edit: {workflow.name}
+                </option>
+              ))}
+            </Select>
+          </div>
+          {editingWorkflowId ? <Badge pill>Versioned update</Badge> : null}
+        </div>
+
+        <Button type="button" variant="secondary" size="xs" onClick={syncYamlEditor}>
+          {yamlMode ? <Workflow className="h-3 w-3" /> : <Code2 className="h-3 w-3" />}
           {yamlMode ? 'Visual editor' : 'YAML editor'}
         </Button>
       </div>
 
+      <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border/80 bg-background/60 p-3">
+        <div className="min-w-[200px] flex-1">
+          <Input
+            id="workflow-name"
+            aria-label="Workflow name"
+            value={definition.name}
+            onChange={(e) => updateDefinition({ name: e.target.value })}
+            placeholder="Workflow name"
+            className="h-8"
+          />
+        </div>
+        <div className="flex items-center gap-2">
+          <Switch
+            aria-label="Workflow enabled"
+            checked={definition.enabled}
+            onCheckedChange={(checked) => updateDefinition({ enabled: checked })}
+          />
+          <span className="text-xs text-muted-foreground">Enabled</span>
+        </div>
+      </div>
+
       {yamlMode ? (
-        <div className="space-y-2">
-          <textarea
+        <div className="space-y-3">
+          <Textarea
+            mono
             value={yamlDraft}
             onChange={(e) => setYamlDraft(e.target.value)}
-            className="min-h-96 w-full rounded-lg border border-border bg-background p-3 font-mono text-xs"
+            className="min-h-80"
           />
           <Button type="button" variant="secondary" size="sm" onClick={applyYamlDraft}>
             Import YAML into visual builder
           </Button>
         </div>
       ) : (
-        <div className="overflow-x-auto rounded-xl border border-border bg-muted/30 p-4">
-          <div className="mx-auto flex min-w-[720px] max-w-4xl flex-col items-center">
+        <div className="surface-grid overflow-x-auto rounded-xl border border-border/80 bg-muted/25 p-5">
+          <div className="mx-auto flex min-w-[680px] max-w-4xl flex-col items-center">
             <div className="w-80">
               <NodeCard tone="trigger" title="Trigger">
-                <select
+                <Select
                   value={definition.trigger}
                   onChange={(e) => updateDefinition({ trigger: e.target.value as WorkflowTrigger })}
-                  className="h-8 w-full rounded-md border border-border bg-background px-2 text-xs"
+                  className="h-8"
                 >
                   {WORKFLOW_TRIGGER_VALUES.map((trigger) => (
                     <option key={trigger} value={trigger}>
                       {triggerLabels[trigger]}
                     </option>
                   ))}
-                </select>
+                </Select>
               </NodeCard>
             </div>
             <Connector label="when" />
@@ -480,7 +504,7 @@ export function WorkflowBuilder({
                 }
               >
                 {conditionLeaf ? (
-                  <div className="grid grid-cols-3 gap-1">
+                  <div className="grid grid-cols-3 gap-1.5">
                     <Input
                       value={conditionLeaf.field}
                       onChange={(e) =>
@@ -490,14 +514,14 @@ export function WorkflowBuilder({
                       }
                       className="h-8 font-mono text-xs"
                     />
-                    <select
+                    <Select
                       value={conditionLeaf.op}
                       onChange={(e) =>
                         updateDefinition({
                           conditions: { ...conditionLeaf, op: e.target.value as never }
                         })
                       }
-                      className="h-8 rounded-md border border-border bg-background px-1 text-xs"
+                      className="h-8 px-1.5"
                     >
                       {[
                         'equals',
@@ -518,7 +542,7 @@ export function WorkflowBuilder({
                           {op}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                     <Input
                       value={String(conditionLeaf.value ?? '')}
                       onChange={(e) =>
@@ -533,7 +557,7 @@ export function WorkflowBuilder({
                   <Button
                     type="button"
                     variant="secondary"
-                    size="sm"
+                    size="xs"
                     onClick={() =>
                       updateDefinition({
                         conditions: {
@@ -544,7 +568,7 @@ export function WorkflowBuilder({
                       })
                     }
                   >
-                    <Plus className="mr-1 h-3 w-3" />
+                    <Plus className="h-3 w-3" />
                     Add condition
                   </Button>
                 )}
@@ -552,14 +576,14 @@ export function WorkflowBuilder({
             </div>
             <Connector label="then" />
 
-            <div className="grid w-full grid-cols-1 gap-4 lg:grid-cols-[1fr_1fr]">
-              <div className="space-y-2">
+            <div className="grid w-full grid-cols-1 gap-4 lg:grid-cols-2">
+              <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <p className="text-xs font-semibold">Default path</p>
+                  <p className="text-xs font-semibold text-foreground">Default path</p>
                   <Button
                     type="button"
                     variant="secondary"
-                    size="sm"
+                    size="xs"
                     onClick={() =>
                       setDefinition((current) => ({
                         ...current,
@@ -585,23 +609,23 @@ export function WorkflowBuilder({
                     }
                   >
                     <ActionEditor action={action} onChange={(next) => updateAction(index, next)} />
-                    <p className="mt-2 truncate text-[10px] text-subtle-foreground">
+                    <p className="mt-2 truncate font-mono type-micro text-subtle-foreground">
                       {actionSummary(action)}
                     </p>
                   </NodeCard>
                 ))}
               </div>
 
-              <div className="space-y-2">
+              <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <p className="flex items-center gap-1 text-xs font-semibold">
-                    <GitBranch className="h-3 w-3" />
+                  <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
+                    <GitBranch className="h-3.5 w-3.5 text-primary-text" />
                     Branches
                   </p>
                   <Button
                     type="button"
                     variant="secondary"
-                    size="sm"
+                    size="xs"
                     onClick={() =>
                       setDefinition((current) => ({
                         ...current,
@@ -700,7 +724,7 @@ export function WorkflowBuilder({
                       <div
                         // biome-ignore lint/suspicious/noArrayIndexKey: Branch draft actions are append/delete-only and have no stable server id before persistence.
                         key={`${action.type}-${actionIndex}`}
-                        className="mb-2 rounded border border-border bg-background p-2"
+                        className="mb-2 rounded-lg border border-border/80 bg-background/70 p-2"
                       >
                         <ActionEditor
                           action={action}
@@ -711,7 +735,7 @@ export function WorkflowBuilder({
                     <Button
                       type="button"
                       variant="secondary"
-                      size="sm"
+                      size="xs"
                       onClick={() =>
                         setDefinition((current) => ({
                           ...current,
@@ -737,26 +761,26 @@ export function WorkflowBuilder({
         </div>
       )}
 
-      <div className="flex items-center gap-2">
+      <div className="flex flex-wrap items-center gap-2.5">
         <Button type="button" variant="secondary" size="sm" onClick={() => void validate()}>
           Validate
         </Button>
         <Button type="button" size="sm" onClick={() => void save()}>
-          <Play className="mr-1 h-3 w-3" />
+          <Play className="h-3 w-3" />
           Save workflow
         </Button>
         {validation ? (
-          <Badge tone={validation.valid ? 'success' : 'destructive'}>
+          <Badge dot pill tone={validation.valid ? 'success' : 'destructive'}>
             {validation.valid ? 'Valid' : 'Invalid'}
           </Badge>
         ) : null}
+        {notice ? <span className="text-xs text-subtle-foreground">{notice}</span> : null}
       </div>
       {validation?.errors.length ? (
-        <pre className="rounded bg-destructive/10 p-2 text-xs text-destructive">
+        <pre className="rounded-lg border border-destructive/30 bg-destructive-subtle/40 p-3 font-mono text-xs text-destructive">
           {validation.errors.join('\n')}
         </pre>
       ) : null}
-      {notice ? <p className="text-xs text-subtle-foreground">{notice}</p> : null}
     </div>
   )
 }

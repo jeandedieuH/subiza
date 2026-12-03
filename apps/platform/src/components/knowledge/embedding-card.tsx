@@ -7,7 +7,9 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Select } from '@/components/ui/select'
 import { fetchKbEmbedding, fetchKbReindexJobs, saveKbEmbedding } from '@/lib/api'
+import { toast } from '@/stores/toast-store'
 
 type EmbeddingProvider = EmbeddingConfig['provider']
 
@@ -61,12 +63,14 @@ export function EmbeddingCard({ workspaceId }: EmbeddingCardProps) {
     mutationFn: (data: EmbeddingConfig) =>
       saveKbEmbedding({ workspaceId: workspaceId ?? '', data }),
     onSuccess: async () => {
+      toast.success('Embedding config saved', 'Zero-downtime reindex started')
       setApiKey('')
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['kb-embedding', workspaceId] }),
         queryClient.invalidateQueries({ queryKey: ['kb-reindex-jobs', workspaceId] })
       ])
-    }
+    },
+    onError: (err) => toast.error('Failed to save embedding config', err.message)
   })
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -98,23 +102,22 @@ export function EmbeddingCard({ workspaceId }: EmbeddingCardProps) {
           reindex.
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4">
+      <CardContent className="space-y-5">
         <form className="space-y-3" onSubmit={handleSubmit}>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid gap-3 sm:grid-cols-2">
             <div>
               <Label htmlFor="kb-embedding-provider">Provider</Label>
-              <select
+              <Select
                 id="kb-embedding-provider"
                 value={provider}
                 onChange={(event) => setProvider(event.target.value as EmbeddingProvider)}
-                className="h-9 w-full rounded-md border border-border bg-background px-2 text-xs"
               >
                 {Object.entries(PROVIDER_LABELS).map(([value, label]) => (
                   <option key={value} value={value}>
                     {label}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
             <div>
               <Label htmlFor="kb-embedding-model">Model</Label>
@@ -126,20 +129,19 @@ export function EmbeddingCard({ workspaceId }: EmbeddingCardProps) {
             </div>
             <div>
               <Label htmlFor="kb-embedding-dimensions">Dimensions</Label>
-              <select
+              <Select
                 id="kb-embedding-dimensions"
                 value={dimensions}
                 onChange={(event) =>
                   setDimensions(Number(event.target.value) as EmbeddingConfig['dimensions'])
                 }
-                className="h-9 w-full rounded-md border border-border bg-background px-2 text-xs"
               >
                 {[768, 1024, 1536, 3072].map((value) => (
                   <option key={value} value={value}>
                     {value}
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
             <div>
               <Label htmlFor="kb-embedding-key">API key</Label>
@@ -168,33 +170,37 @@ export function EmbeddingCard({ workspaceId }: EmbeddingCardProps) {
           {saveMutation.error ? (
             <p className="text-xs text-destructive">{saveMutation.error.message}</p>
           ) : null}
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2.5">
             <Button type="submit" disabled={!canSubmit}>
               <KeyRound className="h-3.5 w-3.5" />
               {saveMutation.isPending ? 'Saving...' : 'Save & Reindex'}
             </Button>
             {current ? (
-              <Badge tone="success">
+              <Badge dot pill tone="success">
                 {current.provider}:{current.model}
               </Badge>
             ) : (
-              <Badge>No embedding model</Badge>
+              <Badge pill>No embedding model</Badge>
             )}
           </div>
         </form>
 
-        <div className="space-y-2 border-t border-border pt-3">
-          <div className="flex items-center gap-2 text-xs font-medium">
-            <RefreshCw className="h-3.5 w-3.5" /> Reindex jobs
+        <div className="space-y-2.5 border-t border-border/70 pt-4">
+          <div className="flex items-center gap-2 text-xs font-semibold text-foreground">
+            <RefreshCw className="h-3.5 w-3.5 text-primary-text" /> Reindex jobs
           </div>
           {(jobsQuery.data?.jobs ?? []).slice(0, 4).map((job) => {
             const progress =
               job.totalChunks > 0 ? Math.round((job.processedChunks / job.totalChunks) * 100) : 0
             return (
-              <div key={job.id} className="rounded-md border border-border px-3 py-2 text-xs">
+              <div
+                key={job.id}
+                className="rounded-xl border border-border/80 bg-background/60 px-3.5 py-2.5 text-xs"
+              >
                 <div className="flex items-center justify-between gap-2">
-                  <span className="truncate font-mono">{job.targetModelId}</span>
+                  <span className="truncate font-mono text-foreground/90">{job.targetModelId}</span>
                   <Badge
+                    pill
                     tone={
                       job.status === 'failed'
                         ? 'destructive'
@@ -206,11 +212,14 @@ export function EmbeddingCard({ workspaceId }: EmbeddingCardProps) {
                     {job.status}
                   </Badge>
                 </div>
-                <div className="mt-2 h-1.5 overflow-hidden rounded bg-muted">
-                  <div className="h-full bg-primary" style={{ width: `${progress}%` }} />
+                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted">
+                  <div
+                    className="h-full rounded-full bg-primary"
+                    style={{ width: `${progress}%` }}
+                  />
                 </div>
-                <p className="mt-1 type-caption text-subtle-foreground">
-                  {job.processedChunks}/{job.totalChunks} chunks
+                <p className="mt-1.5 font-mono type-micro text-subtle-foreground">
+                  {job.processedChunks}/{job.totalChunks} chunks ({progress}%)
                 </p>
               </div>
             )

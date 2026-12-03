@@ -1,14 +1,16 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { type InstanceInfo, type SignupInput, signupSchema } from '@subiza/shared'
-import { ArrowRight, Loader2, Mail, User } from 'lucide-react'
-import { useState } from 'react'
+import { ArrowRight, Loader2 } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { authClient } from '@/lib/auth-client'
+import { toast } from '@/stores/toast-store'
 import { AuthAlert } from './auth-alert'
 import { AuthShell } from './auth-shell'
+import type { AuthStep } from './auth-step-indicator'
 import { PasswordInput } from './password-input'
 import { SocialLoginButtons } from './social-login-buttons'
 import { VerifyEmailNotice } from './verify-email-notice'
@@ -29,6 +31,13 @@ export function SignupForm({ instanceInfo, onSignedUp, onSwitchToLogin }: Signup
     defaultValues: { name: '', email: '', password: '' }
   })
 
+  useEffect(() => {
+    const subscription = form.watch(() => {
+      setServerError(null)
+    })
+    return () => subscription.unsubscribe()
+  }, [form])
+
   if (pendingVerifyEmail) {
     return <VerifyEmailNotice email={pendingVerifyEmail} onBackToLogin={onSwitchToLogin} />
   }
@@ -44,31 +53,56 @@ export function SignupForm({ instanceInfo, onSignedUp, onSwitchToLogin }: Signup
         callbackURL: window.location.origin
       })
       if (result.error) {
-        setServerError(result.error.message ?? 'Could not create account')
+        const message = result.error.message ?? 'Could not create account'
+        setServerError(message)
+        toast.error('Could not create account', message)
         return
       }
 
       if (instanceInfo.emailVerificationRequired) {
+        toast.success('Account created', `We sent a verification link to ${values.email}.`)
         setPendingVerifyEmail(values.email)
         return
       }
 
+      toast.success('Account created', 'Next: name your workspace.')
       onSignedUp()
     } catch {
-      setServerError('Unable to create account. Check server connectivity.')
+      const message = 'Unable to create account. Check server connectivity.'
+      setServerError(message)
+      toast.error('Connection failed', message)
     } finally {
       setIsSubmitting(false)
     }
   }
 
   const passwordValue = form.watch('password')
+  const steps: AuthStep[] = instanceInfo.emailVerificationRequired
+    ? [
+        { label: 'Account', status: 'current' },
+        { label: 'Verify email', status: 'upcoming' },
+        { label: 'Workspace', status: 'upcoming' }
+      ]
+    : [
+        { label: 'Account', status: 'current' },
+        { label: 'Workspace', status: 'upcoming' }
+      ]
+
+  const nextStepHint = instanceInfo.emailVerificationRequired
+    ? "Next: We'll send a verification link to your email before creating your workspace."
+    : "Next: You'll create your workspace and optionally invite teammates."
 
   return (
     <AuthShell
-      variant="signup"
-      deploymentMode={instanceInfo.mode}
       title="Create your account"
-      description="Launch your Subiza Cloud support workspace in seconds."
+      description="Start your Subiza support workspace in seconds."
+      steps={steps}
+      nextStepHint={nextStepHint}
+      topAction={
+        <Button type="button" variant="ghost" size="sm" onClick={onSwitchToLogin}>
+          Sign in
+        </Button>
+      }
       footer={
         <p>
           Already have an account?{' '}
@@ -92,7 +126,7 @@ export function SignupForm({ instanceInfo, onSignedUp, onSwitchToLogin }: Signup
             <div className="relative flex items-center py-0.5">
               <div className="flex-grow border-t border-border/80" />
               <span className="mx-3 shrink font-mono type-caption uppercase tracking-wider text-subtle-foreground">
-                or sign up with email
+                or
               </span>
               <div className="flex-grow border-t border-border/80" />
             </div>
@@ -102,20 +136,14 @@ export function SignupForm({ instanceInfo, onSignedUp, onSwitchToLogin }: Signup
         <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="signup-name">Full Name</Label>
-            <div className="relative">
-              <User
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle-foreground"
-                aria-hidden="true"
-              />
-              <Input
-                id="signup-name"
-                autoComplete="name"
-                autoFocus
-                placeholder="Ada Lovelace"
-                className="h-10 rounded-lg pl-9"
-                {...form.register('name')}
-              />
-            </div>
+            <Input
+              id="signup-name"
+              autoComplete="name"
+              autoFocus
+              placeholder="Ada Lovelace"
+              className="h-10 rounded-lg bg-card/80 px-3.5"
+              {...form.register('name')}
+            />
             {form.formState.errors.name && (
               <p className="text-xs text-destructive">{form.formState.errors.name.message}</p>
             )}
@@ -123,20 +151,14 @@ export function SignupForm({ instanceInfo, onSignedUp, onSwitchToLogin }: Signup
 
           <div className="space-y-1.5">
             <Label htmlFor="signup-email">Work Email</Label>
-            <div className="relative">
-              <Mail
-                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle-foreground"
-                aria-hidden="true"
-              />
-              <Input
-                id="signup-email"
-                type="email"
-                autoComplete="email"
-                placeholder="ada@acme.dev"
-                className="h-10 rounded-lg pl-9"
-                {...form.register('email')}
-              />
-            </div>
+            <Input
+              id="signup-email"
+              type="email"
+              autoComplete="email"
+              placeholder="ada@acme.dev"
+              className="h-10 rounded-lg bg-card/80 px-3.5"
+              {...form.register('email')}
+            />
             {form.formState.errors.email && (
               <p className="text-xs text-destructive">{form.formState.errors.email.message}</p>
             )}
@@ -148,7 +170,6 @@ export function SignupForm({ instanceInfo, onSignedUp, onSwitchToLogin }: Signup
               id="signup-password"
               autoComplete="new-password"
               placeholder="••••••••••••"
-              className="h-10 rounded-lg"
               showStrength
               strengthValue={passwordValue}
               {...form.register('password')}

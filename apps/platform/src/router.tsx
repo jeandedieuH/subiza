@@ -11,12 +11,11 @@ import { KnowledgePanel } from '@/components/knowledge/knowledge-panel'
 import { AppShell } from '@/components/layout/app-shell'
 import { AiSettingsPanel } from '@/components/settings/ai-settings-panel'
 import { AnalyticsDashboard } from '@/components/settings/analytics-dashboard'
-import { EmailChannelsPanel } from '@/components/settings/email-channels-panel'
+import { ChannelsPage } from '@/components/settings/channels-page'
 import { DeveloperPanel, IntegrationsPanel, WorkflowsPanel } from '@/components/settings/m5-panels'
 import { McpSettingsPanel } from '@/components/settings/mcp-settings-panel'
 import { PrivacyPanel } from '@/components/settings/privacy-panel'
 import { ProactiveTriggersPanel } from '@/components/settings/proactive-triggers-panel'
-import { WhatsappChannelsPanel } from '@/components/settings/whatsapp-channels-panel'
 import { DEFAULT_INBOX_VIEW, isInboxView } from '@/lib/inbox-views'
 import { useWorkspace } from '@/lib/workspace-context'
 
@@ -92,14 +91,7 @@ const teamsRoute = createRoute({
 
 function ChannelsRouteComponent() {
   const { workspaceId } = useWorkspace()
-  return (
-    <div className="h-full overflow-y-auto p-6">
-      <div className="mx-auto max-w-6xl space-y-8">
-        <EmailChannelsPanel workspaceId={workspaceId} />
-        <WhatsappChannelsPanel workspaceId={workspaceId} />
-      </div>
-    </div>
-  )
+  return <ChannelsPage workspaceId={workspaceId} />
 }
 
 function KnowledgeRouteComponent() {

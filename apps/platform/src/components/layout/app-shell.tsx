@@ -3,11 +3,14 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Outlet, useMatchRoute } from '@tanstack/react-router'
 import { useEffect, useMemo, useState } from 'react'
 import { CommandPalette } from '@/components/command-palette/command-palette'
-import { LeftRail } from '@/components/inbox/left-rail'
 import { ShortcutsModal } from '@/components/inbox/shortcuts-modal'
+import { MobileNavBar } from '@/components/layout/mobile-nav-bar'
+import { type NavDomainId, PRIMARY_DOMAINS } from '@/components/layout/navigation-config'
+import { PrimaryRail } from '@/components/layout/primary-rail'
+import { SecondarySidebar } from '@/components/layout/secondary-sidebar'
 import { CreateWorkspaceForm } from '@/components/onboarding/create-workspace-form'
 import { WorkspaceOnboardingFlow } from '@/components/onboarding/workspace-onboarding-flow'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Dialog } from '@/components/ui/dialog'
 import { useUpdateConversationMutation } from '@/hooks/use-conversation-mutations'
 import { useConversationsQuery } from '@/hooks/use-conversations-query'
 import { useGlobalShortcuts } from '@/hooks/use-global-shortcuts'
@@ -40,6 +43,7 @@ export function AppShell() {
   const { userName, userEmail, onSignedOut } = useAppAuth()
   const { activeWorkspaceId, setActiveWorkspaceId } = useUiStore()
   const searchQuery = useInboxStore((state) => state.searchQuery)
+  const wsStatus = useInboxStore((state) => state.wsStatus)
   const [isCreateWorkspaceOpen, setIsCreateWorkspaceOpen] = useState(false)
   const matchRoute = useMatchRoute()
   useGlobalShortcuts()
@@ -51,6 +55,17 @@ export function AppShell() {
   const inboxView =
     inboxMatch && isInboxView(inboxMatch.view) ? inboxMatch.view : DEFAULT_INBOX_VIEW
   const selectedConversationId = inboxMatch ? (inboxMatch.conversationId ?? null) : null
+
+  let activeDomain: NavDomainId = 'inbox'
+  for (const domain of PRIMARY_DOMAINS) {
+    if (domain.matchPaths.some((path) => Boolean(matchRoute({ to: path, fuzzy: true })))) {
+      activeDomain = domain.id
+      break
+    }
+  }
+  const activeDomainConfig = PRIMARY_DOMAINS.find((d) => d.id === activeDomain)
+  const hasSecondarySidebar =
+    activeDomain === 'inbox' || Boolean(activeDomainConfig?.subItems?.length)
 
   const workspacesQuery = useQuery({
     queryKey: ['workspaces'],
@@ -137,23 +152,51 @@ export function AppShell() {
     )
   }
 
+  const counts = inboxCountsQuery.data?.counts ?? EMPTY_COUNTS
+
   return (
     <WorkspaceProvider value={workspaceContextValue}>
-      <div className="flex h-screen w-full overflow-hidden bg-background text-foreground">
-        <LeftRail
+      <div className="flex h-screen w-full flex-col overflow-hidden bg-background text-foreground lg:flex-row">
+        <MobileNavBar
+          activeInboxView={inboxMatch ? inboxView : null}
           workspaces={workspaces}
           currentWorkspace={currentWorkspace}
-          counts={inboxCountsQuery.data?.counts ?? EMPTY_COUNTS}
-          teamsCount={teamsQuery.data?.teams.length ?? 0}
+          counts={counts}
           userName={userName}
           userEmail={userEmail}
           canCreateWorkspace={eligibilityQuery.data?.canCreate ?? false}
           onCreateWorkspaceClick={() => setIsCreateWorkspaceOpen(true)}
           onSignedOut={handleSignOut}
         />
+
+        <PrimaryRail
+          activeDomain={activeDomain}
+          hasSecondarySidebar={hasSecondarySidebar}
+          openInboxCount={counts.my_inbox + counts.unassigned}
+          workspaces={workspaces}
+          currentWorkspace={currentWorkspace}
+          wsStatus={wsStatus}
+          userName={userName}
+          userEmail={userEmail}
+          canCreateWorkspace={eligibilityQuery.data?.canCreate ?? false}
+          onCreateWorkspaceClick={() => setIsCreateWorkspaceOpen(true)}
+          onSignedOut={handleSignOut}
+        />
+
+        <SecondarySidebar
+          activeDomain={activeDomain}
+          activeInboxView={inboxMatch ? inboxView : null}
+          currentWorkspace={currentWorkspace}
+          counts={counts}
+          teamsCount={teamsQuery.data?.teams.length ?? 0}
+        />
+
         <RealtimeProvider value={realtimeContextValue}>
-          <Outlet />
+          <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
+            <Outlet />
+          </div>
         </RealtimeProvider>
+
         <CommandPalette
           activeView={inboxView}
           conversations={conversations}
@@ -165,25 +208,21 @@ export function AppShell() {
             })
           }
         />
+
         <ShortcutsModal />
-        {isCreateWorkspaceOpen && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-background/80 p-4 backdrop-blur-xs">
-            <Card className="w-full max-w-md shadow-lg">
-              <CardHeader>
-                <CardTitle>New Workspace</CardTitle>
-                <CardDescription>
-                  Create an isolated support workspace with its own channels and knowledge base.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <CreateWorkspaceForm
-                  onCreated={() => setIsCreateWorkspaceOpen(false)}
-                  onCancel={() => setIsCreateWorkspaceOpen(false)}
-                />
-              </CardContent>
-            </Card>
-          </div>
-        )}
+
+        <Dialog
+          open={isCreateWorkspaceOpen}
+          onClose={() => setIsCreateWorkspaceOpen(false)}
+          title="New Workspace"
+          description="Create an isolated support workspace with its own channels, AI settings, and knowledge base."
+          maxWidth="md"
+        >
+          <CreateWorkspaceForm
+            onCreated={() => setIsCreateWorkspaceOpen(false)}
+            onCancel={() => setIsCreateWorkspaceOpen(false)}
+          />
+        </Dialog>
       </div>
     </WorkspaceProvider>
   )

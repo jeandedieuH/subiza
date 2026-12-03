@@ -1,15 +1,44 @@
 import type { AiProvider, UpsertAiAgentInput } from '@subiza/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Bot, Save, Sparkles } from 'lucide-react'
+import { Activity, Bot, Cpu, KeyRound, Save, ShieldCheck, Sparkles } from 'lucide-react'
 import { type FormEvent, useEffect, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { EmptyState } from '@/components/ui/empty-state'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { PageContent, PageHeader, PageShell } from '@/components/ui/page-shell'
+import { Switch } from '@/components/ui/switch'
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { Textarea } from '@/components/ui/textarea'
 import { fetchAiConfig, fetchAiUsage, saveAiAgent, saveAiProviderConfig } from '@/lib/api'
+import { cn } from '@/lib/utils'
+import { toast } from '@/stores/toast-store'
 
 const PROVIDERS: AiProvider[] = ['openai', 'anthropic', 'gemini', 'openrouter', 'ollama', 'vllm']
+
+const AUTONOMY_MODES: ReadonlyArray<{
+  value: UpsertAiAgentInput['autonomyMode']
+  label: string
+  description: string
+}> = [
+  {
+    value: 'off',
+    label: 'Off',
+    description: 'AI routing and automated replies are paused for this workspace.'
+  },
+  {
+    value: 'copilot_only',
+    label: 'Copilot Only',
+    description: 'Draft suggested replies on demand inside the agent composer.'
+  },
+  {
+    value: 'autonomous',
+    label: 'Autonomous',
+    description: 'Auto-respond when grounded confidence meets your threshold.'
+  }
+]
 
 interface ProviderFormState {
   apiKey: string
@@ -96,8 +125,10 @@ export function AiSettingsPanel({ workspaceId }: { workspaceId: string | null })
       return saveAiProviderConfig({ workspaceId, data: { providers: payload as never } })
     },
     onSuccess: async () => {
+      toast.success('AI provider credentials saved')
       await queryClient.invalidateQueries({ queryKey: ['ai-config', workspaceId] })
-    }
+    },
+    onError: (err) => toast.error('Failed to save providers', err.message)
   })
 
   const saveAgentMutation = useMutation({
@@ -106,8 +137,10 @@ export function AiSettingsPanel({ workspaceId }: { workspaceId: string | null })
       return saveAiAgent({ workspaceId, data: agentForm })
     },
     onSuccess: async () => {
+      toast.success('AI agent settings updated')
       await queryClient.invalidateQueries({ queryKey: ['ai-config', workspaceId] })
-    }
+    },
+    onError: (err) => toast.error('Failed to save AI agent', err.message)
   })
 
   function updateProvider(provider: AiProvider, patch: Partial<ProviderFormState>) {
@@ -127,241 +160,348 @@ export function AiSettingsPanel({ workspaceId }: { workspaceId: string | null })
   if (!workspaceId) return null
 
   return (
-    <div className="flex-1 overflow-y-auto p-6">
-      <div className="mx-auto max-w-5xl space-y-6">
-        <div>
-          <h1 className="flex items-center gap-2 text-lg font-semibold">
-            <Bot className="h-5 w-5 text-primary-text" /> AI Engine
-          </h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Configure workspace-owned BYOK providers, autonomy, citations, PII redaction, and
-            inspect model spend.
-          </p>
-        </div>
+    <PageShell>
+      <PageHeader
+        title="AI Engine"
+        description="Configure workspace-owned BYOK providers, autonomy rules, PII redaction, and inspect token spend."
+        badge={
+          <Badge dot pill tone="accent">
+            $0 BYOK Markup
+          </Badge>
+        }
+      />
 
-        <Card>
-          <CardHeader>
-            <CardTitle>BYOK providers</CardTitle>
-            <CardDescription>
-              Keys are encrypted with the workspace as AES-GCM additional authenticated data. Blank
-              key fields preserve existing secrets.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={submitProviders} className="space-y-4">
-              <div className="grid gap-3 md:grid-cols-2">
-                {PROVIDERS.map((provider) => {
-                  const publicState = configQuery.data?.config.providers[provider]
-                  const state = providers[provider]
-                  return (
-                    <div key={provider} className="rounded-lg border border-border p-3">
-                      <div className="mb-3 flex items-center justify-between">
-                        <Label className="capitalize">{provider}</Label>
-                        <div className="flex items-center gap-2">
-                          {publicState?.configured ? (
-                            <Badge tone="success">configured</Badge>
-                          ) : (
-                            <Badge>not configured</Badge>
-                          )}
-                          <label className="flex items-center gap-1 type-caption text-muted-foreground">
-                            <input
-                              type="checkbox"
-                              checked={state.enabled}
-                              onChange={(event) =>
-                                updateProvider(provider, { enabled: event.target.checked })
-                              }
-                            />
-                            enabled
-                          </label>
-                        </div>
+      <PageContent maxWidth="lg">
+        <Tabs defaultValue="agent">
+          <TabsList>
+            <TabsTrigger value="agent" icon={<Bot className="h-3.5 w-3.5" />}>
+              Agent &amp; Autonomy
+            </TabsTrigger>
+            <TabsTrigger value="providers" icon={<KeyRound className="h-3.5 w-3.5" />}>
+              BYOK Providers
+            </TabsTrigger>
+            <TabsTrigger value="usage" icon={<Activity className="h-3.5 w-3.5" />}>
+              Usage &amp; Spend
+            </TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="agent">
+            <Card>
+              <CardHeader>
+                <CardTitle>Routing &amp; Autonomy</CardTitle>
+                <CardDescription>
+                  Router and support-agent outputs use Zod structured contracts. Low confidence
+                  automatically escalates to a human agent.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <form onSubmit={submitAgent} className="space-y-5">
+                  <div>
+                    <Label>Autonomy mode</Label>
+                    <div className="grid gap-2.5 sm:grid-cols-3">
+                      {AUTONOMY_MODES.map((mode) => {
+                        const isSelected = agentForm.autonomyMode === mode.value
+                        return (
+                          <button
+                            key={mode.value}
+                            type="button"
+                            onClick={() =>
+                              setAgentForm((current) => ({
+                                ...current,
+                                autonomyMode: mode.value
+                              }))
+                            }
+                            className={cn(
+                              'cursor-pointer rounded-xl border p-3.5 text-left transition-colors',
+                              isSelected
+                                ? 'border-primary/50 bg-primary-subtle/50'
+                                : 'border-border/80 bg-background/60 hover:bg-accent/50'
+                            )}
+                          >
+                            <div className="flex items-center justify-between">
+                              <span className="text-xs font-semibold text-foreground">
+                                {mode.label}
+                              </span>
+                              <span
+                                className={cn(
+                                  'h-2 w-2 rounded-full',
+                                  isSelected ? 'bg-primary' : 'bg-border'
+                                )}
+                              />
+                            </div>
+                            <p className="mt-1 type-caption leading-relaxed text-muted-foreground">
+                              {mode.description}
+                            </p>
+                          </button>
+                        )
+                      })}
+                    </div>
+                  </div>
+
+                  <div className="grid gap-4 md:grid-cols-2">
+                    <div>
+                      <div className="mb-1.5 flex items-center justify-between">
+                        <Label className="mb-0">Confidence threshold</Label>
+                        <span className="font-mono type-caption font-semibold text-primary-text tabular-nums">
+                          {Math.round(agentForm.confidenceThreshold * 100)}%
+                        </span>
                       </div>
-                      <div className="space-y-2">
-                        <Input
-                          type="password"
-                          value={state.apiKey}
+                      <div className="flex items-center gap-3 rounded-lg border border-border/80 bg-background/60 px-3 py-2">
+                        <input
+                          type="range"
+                          min="0"
+                          max="1"
+                          step="0.01"
+                          value={agentForm.confidenceThreshold}
                           onChange={(event) =>
-                            updateProvider(provider, { apiKey: event.target.value })
+                            setAgentForm((current) => ({
+                              ...current,
+                              confidenceThreshold: Number(event.target.value)
+                            }))
                           }
-                          placeholder={
-                            publicState?.configured
-                              ? 'API key saved — enter to rotate'
-                              : 'API key (optional for local providers)'
-                          }
+                          className="w-full accent-[var(--primary)] cursor-pointer"
+                          aria-label="Confidence threshold slider"
                         />
                         <Input
-                          value={state.baseUrl}
+                          type="number"
+                          min="0"
+                          max="1"
+                          step="0.01"
+                          value={agentForm.confidenceThreshold}
                           onChange={(event) =>
-                            updateProvider(provider, { baseUrl: event.target.value })
+                            setAgentForm((current) => ({
+                              ...current,
+                              confidenceThreshold: Number(event.target.value)
+                            }))
                           }
-                          placeholder="Custom base URL (optional)"
+                          className="h-7 w-20 font-mono text-xs"
                         />
                       </div>
                     </div>
-                  )
-                })}
-              </div>
-              {saveProvidersMutation.error ? (
-                <p className="text-sm text-destructive">{saveProvidersMutation.error.message}</p>
-              ) : null}
-              <Button type="submit" disabled={saveProvidersMutation.isPending} className="gap-2">
-                <Save className="h-4 w-4" />
-                {saveProvidersMutation.isPending ? 'Saving...' : 'Save provider configuration'}
-              </Button>
-            </form>
-          </CardContent>
-        </Card>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Routing and autonomy</CardTitle>
-            <CardDescription>
-              Router and support-agent output use Zod structured contracts. Low confidence
-              automatically escalates to a human.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <form onSubmit={submitAgent} className="grid gap-4 md:grid-cols-2">
-              <div className="space-y-2">
-                <Label>Autonomy mode</Label>
-                <select
-                  value={agentForm.autonomyMode}
-                  onChange={(event) =>
-                    setAgentForm((current) => ({
-                      ...current,
-                      autonomyMode: event.target.value as UpsertAiAgentInput['autonomyMode']
-                    }))
-                  }
-                  className="h-9 w-full rounded-md border border-border bg-background px-3 text-sm"
-                >
-                  <option value="off">Off</option>
-                  <option value="copilot_only">Copilot only</option>
-                  <option value="autonomous">Autonomous replies</option>
-                </select>
-              </div>
-              <div className="space-y-2">
-                <Label>Confidence threshold</Label>
-                <Input
-                  type="number"
-                  min="0"
-                  max="1"
-                  step="0.01"
-                  value={agentForm.confidenceThreshold}
-                  onChange={(event) =>
-                    setAgentForm((current) => ({
-                      ...current,
-                      confidenceThreshold: Number(event.target.value)
-                    }))
-                  }
-                />
-              </div>
-              {(
-                [
-                  ['routerModel', 'Router model'],
-                  ['agentModel', 'Support agent model'],
-                  ['copilotModel', 'Copilot model']
-                ] as const
-              ).map(([key, label]) => (
-                <div key={key} className="space-y-2">
-                  <Label>{label}</Label>
-                  <Input
-                    value={agentForm[key]}
-                    onChange={(event) =>
-                      setAgentForm((current) => ({ ...current, [key]: event.target.value }))
-                    }
-                    placeholder="openai:gpt-4o-mini"
-                  />
-                </div>
-              ))}
-              <div className="flex items-end pb-2">
-                <label className="flex items-center gap-2 text-sm text-muted-foreground">
-                  <input
-                    type="checkbox"
-                    checked={agentForm.piiRedactionEnabled}
-                    onChange={(event) =>
-                      setAgentForm((current) => ({
-                        ...current,
-                        piiRedactionEnabled: event.target.checked
-                      }))
-                    }
-                  />
-                  Redact PII before external LLM calls
-                </label>
-              </div>
-              <div className="space-y-2 md:col-span-2">
-                <Label>Workspace system prompt</Label>
-                <textarea
-                  value={agentForm.systemPrompt}
-                  onChange={(event) =>
-                    setAgentForm((current) => ({ ...current, systemPrompt: event.target.value }))
-                  }
-                  className="min-h-28 w-full rounded-md border border-border bg-background p-3 text-sm"
-                  placeholder="Tone, escalation topics, prohibited claims, locale guidance..."
-                />
-              </div>
-              {saveAgentMutation.error ? (
-                <p className="text-sm text-destructive md:col-span-2">
-                  {saveAgentMutation.error.message}
-                </p>
-              ) : null}
-              <div className="md:col-span-2">
-                <Button type="submit" disabled={saveAgentMutation.isPending} className="gap-2">
-                  <Sparkles className="h-4 w-4" />
-                  {saveAgentMutation.isPending ? 'Saving...' : 'Save AI agent'}
-                </Button>
-              </div>
-            </form>
-          </CardContent>
-        </Card>
+                    <div className="flex items-center justify-between rounded-xl border border-border/80 bg-background/60 px-4 py-3">
+                      <div className="pr-3">
+                        <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
+                          <ShieldCheck className="h-3.5 w-3.5 text-success" />
+                          PII Redaction
+                        </div>
+                        <p className="mt-0.5 type-caption text-muted-foreground">
+                          Scrub emails, phones &amp; tokens before external LLM calls.
+                        </p>
+                      </div>
+                      <Switch
+                        aria-label="Redact PII before external LLM calls"
+                        checked={agentForm.piiRedactionEnabled}
+                        onCheckedChange={(checked) =>
+                          setAgentForm((current) => ({
+                            ...current,
+                            piiRedactionEnabled: checked
+                          }))
+                        }
+                      />
+                    </div>
+                  </div>
 
-        <Card>
-          <CardHeader>
-            <CardTitle>Usage ledger</CardTitle>
-            <CardDescription>
-              Latest provider/model/token/cost telemetry for this workspace.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {usageQuery.data?.entries.length ? (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left text-xs">
-                  <thead className="text-subtle-foreground">
-                    <tr>
-                      <th className="py-2 pr-3">Tier</th>
-                      <th className="py-2 pr-3">Model</th>
-                      <th className="py-2 pr-3">Tokens</th>
-                      <th className="py-2 pr-3">Cost</th>
-                      <th className="py-2 pr-3">Latency</th>
-                      <th className="py-2 pr-3">Time</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {usageQuery.data.entries.slice(0, 30).map((entry) => (
-                      <tr key={entry.id} className="border-t border-border">
-                        <td className="py-2 pr-3">{entry.tier}</td>
-                        <td className="py-2 pr-3 font-mono">
-                          {entry.provider}/{entry.model}
-                        </td>
-                        <td className="py-2 pr-3 font-mono">
-                          {entry.inputTokens}+{entry.outputTokens}
-                        </td>
-                        <td className="py-2 pr-3 font-mono">
-                          {entry.estimatedCostUsd === null
-                            ? '—'
-                            : `$${entry.estimatedCostUsd.toFixed(6)}`}
-                        </td>
-                        <td className="py-2 pr-3 font-mono">{entry.latencyMs}ms</td>
-                        <td className="py-2 pr-3">{new Date(entry.createdAt).toLocaleString()}</td>
-                      </tr>
+                  <div className="grid gap-4 md:grid-cols-3">
+                    {(
+                      [
+                        ['routerModel', 'Router model'],
+                        ['agentModel', 'Support agent model'],
+                        ['copilotModel', 'Copilot model']
+                      ] as const
+                    ).map(([key, label]) => (
+                      <div key={key}>
+                        <Label>{label}</Label>
+                        <Input
+                          value={agentForm[key]}
+                          onChange={(event) =>
+                            setAgentForm((current) => ({ ...current, [key]: event.target.value }))
+                          }
+                          placeholder="openai:gpt-4o-mini"
+                          className="font-mono"
+                        />
+                      </div>
                     ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">No AI usage has been recorded yet.</p>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-    </div>
+                  </div>
+
+                  <div>
+                    <Label>Workspace system prompt</Label>
+                    <Textarea
+                      value={agentForm.systemPrompt}
+                      onChange={(event) =>
+                        setAgentForm((current) => ({
+                          ...current,
+                          systemPrompt: event.target.value
+                        }))
+                      }
+                      className="min-h-28"
+                      placeholder="Tone, escalation topics, prohibited claims, locale guidance..."
+                    />
+                  </div>
+
+                  {saveAgentMutation.error ? (
+                    <p className="text-xs text-destructive">{saveAgentMutation.error.message}</p>
+                  ) : null}
+
+                  <Button type="submit" disabled={saveAgentMutation.isPending}>
+                    <Sparkles className="h-3.5 w-3.5" />
+                    {saveAgentMutation.isPending ? 'Saving...' : 'Save AI Agent'}
+                  </Button>
+                </form>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="providers">
+            <Card>
+              <CardHeader>
+                <CardTitle>BYOK Providers</CardTitle>
+                <CardDescription>
+                  Keys are encrypted with AES-GCM and workspace AAD binding. Leave key fields blank
+                  to preserve existing credentials.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                <form onSubmit={submitProviders} className="space-y-4">
+                  <div className="grid gap-3.5 md:grid-cols-2">
+                    {PROVIDERS.map((provider) => {
+                      const publicState = configQuery.data?.config.providers[provider]
+                      const state = providers[provider]
+                      return (
+                        <div
+                          key={provider}
+                          className={cn(
+                            'rounded-xl border p-4 transition-colors',
+                            state.enabled
+                              ? 'border-primary/40 bg-background/80'
+                              : 'border-border/80 bg-background/40'
+                          )}
+                        >
+                          <div className="mb-3 flex items-center justify-between gap-2">
+                            <div className="flex items-center gap-2">
+                              <Cpu className="h-3.5 w-3.5 text-primary-text" />
+                              <span className="text-xs font-semibold capitalize text-foreground">
+                                {provider}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2.5">
+                              {publicState?.configured ? (
+                                <Badge dot pill tone="success">
+                                  Configured
+                                </Badge>
+                              ) : (
+                                <Badge pill>Unconfigured</Badge>
+                              )}
+                              <Switch
+                                aria-label={`Enable ${provider}`}
+                                checked={state.enabled}
+                                onCheckedChange={(checked) =>
+                                  updateProvider(provider, { enabled: checked })
+                                }
+                              />
+                            </div>
+                          </div>
+                          <div className="space-y-2">
+                            <Input
+                              type="password"
+                              value={state.apiKey}
+                              onChange={(event) =>
+                                updateProvider(provider, { apiKey: event.target.value })
+                              }
+                              placeholder={
+                                publicState?.configured
+                                  ? 'API key saved — enter to rotate'
+                                  : 'API key (optional for local providers)'
+                              }
+                            />
+                            <Input
+                              value={state.baseUrl}
+                              onChange={(event) =>
+                                updateProvider(provider, { baseUrl: event.target.value })
+                              }
+                              placeholder="Custom base URL (optional)"
+                            />
+                          </div>
+                        </div>
+                      )
+                    })}
+                  </div>
+                  {saveProvidersMutation.error ? (
+                    <p className="text-xs text-destructive">
+                      {saveProvidersMutation.error.message}
+                    </p>
+                  ) : null}
+                  <Button type="submit" disabled={saveProvidersMutation.isPending}>
+                    <Save className="h-3.5 w-3.5" />
+                    {saveProvidersMutation.isPending ? 'Saving...' : 'Save Provider Configuration'}
+                  </Button>
+                </form>
+              </CardContent>
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="usage">
+            <Card>
+              <CardHeader>
+                <CardTitle>Usage Ledger</CardTitle>
+                <CardDescription>
+                  Latest provider, model, token, cost, and latency telemetry for this workspace.
+                </CardDescription>
+              </CardHeader>
+              <CardContent>
+                {usageQuery.data?.entries.length ? (
+                  <div className="overflow-x-auto rounded-xl border border-border/80">
+                    <table className="w-full text-left text-xs">
+                      <thead className="border-b border-border/80 bg-muted/60 text-subtle-foreground">
+                        <tr>
+                          <th className="px-3.5 py-2.5 font-medium">Tier</th>
+                          <th className="px-3.5 py-2.5 font-medium">Model</th>
+                          <th className="px-3.5 py-2.5 font-medium">Tokens</th>
+                          <th className="px-3.5 py-2.5 font-medium">Cost</th>
+                          <th className="px-3.5 py-2.5 font-medium">Latency</th>
+                          <th className="px-3.5 py-2.5 font-medium">Time</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-border/70 bg-background/50">
+                        {usageQuery.data.entries.slice(0, 30).map((entry) => (
+                          <tr key={entry.id} className="hover:bg-accent/40">
+                            <td className="px-3.5 py-2.5">
+                              <Badge pill>{entry.tier}</Badge>
+                            </td>
+                            <td className="px-3.5 py-2.5 font-mono text-foreground/90">
+                              {entry.provider}/{entry.model}
+                            </td>
+                            <td className="px-3.5 py-2.5 font-mono tabular-nums text-muted-foreground">
+                              {entry.inputTokens}+{entry.outputTokens}
+                            </td>
+                            <td className="px-3.5 py-2.5 font-mono tabular-nums text-foreground/90">
+                              {entry.estimatedCostUsd === null
+                                ? '—'
+                                : `$${entry.estimatedCostUsd.toFixed(6)}`}
+                            </td>
+                            <td className="px-3.5 py-2.5 font-mono tabular-nums text-muted-foreground">
+                              {entry.latencyMs}ms
+                            </td>
+                            <td className="px-3.5 py-2.5 text-muted-foreground">
+                              {new Date(entry.createdAt).toLocaleString()}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : (
+                  <EmptyState
+                    icon={<Activity className="h-4 w-4" />}
+                    title="No AI usage recorded yet"
+                    description="Token and latency telemetry will appear here once Copilot or autonomous turns run."
+                  />
+                )}
+              </CardContent>
+            </Card>
+          </TabsContent>
+        </Tabs>
+      </PageContent>
+    </PageShell>
   )
 }

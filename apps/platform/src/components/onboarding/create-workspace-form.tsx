@@ -10,10 +10,12 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Building2, Check, Loader2, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
+import { AuthAlert } from '@/components/auth/auth-alert'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { checkWorkspaceSlugAvailability, createWorkspace } from '@/lib/api'
+import { toast } from '@/stores/toast-store'
 import { useUiStore } from '@/stores/ui-store'
 
 export interface CreateWorkspaceFormProps {
@@ -82,7 +84,14 @@ export function CreateWorkspaceForm({
       setActiveWorkspaceId(workspace.id)
       await queryClient.invalidateQueries({ queryKey: ['workspaces'] })
       await queryClient.invalidateQueries({ queryKey: ['workspace-creation-eligibility'] })
+      toast.success(
+        `Workspace "${workspace.name}" created`,
+        'Next: invite your team or open your inbox.'
+      )
       onCreated(workspace)
+    },
+    onError: (err: Error) => {
+      toast.error('Could not create workspace', err.message)
     }
   })
 
@@ -95,7 +104,13 @@ export function CreateWorkspaceForm({
     <form onSubmit={form.handleSubmit((values) => mutation.mutate(values))} className="space-y-4">
       <div className="space-y-1.5">
         <Label htmlFor="workspace-name">Workspace Name</Label>
-        <Input id="workspace-name" placeholder="Acme Support" {...form.register('name')} />
+        <Input
+          id="workspace-name"
+          autoFocus
+          placeholder="Acme Support"
+          className="h-10 rounded-lg bg-card/80 px-3.5"
+          {...form.register('name')}
+        />
         {form.formState.errors.name && (
           <p className="text-xs text-destructive">{form.formState.errors.name.message}</p>
         )}
@@ -107,10 +122,10 @@ export function CreateWorkspaceForm({
           <Input
             id="workspace-slug"
             placeholder="acme-support"
-            className="pr-8 font-mono text-xs"
+            className="h-10 rounded-lg bg-card/80 px-3.5 pr-9 font-mono text-xs"
             {...form.register('slug')}
           />
-          <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2">
+          <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2">
             {slugCheck.checking ? (
               <Loader2 className="h-3.5 w-3.5 animate-spin text-subtle-foreground" />
             ) : slugCheck.result?.slug === workspaceSlug.trim().toLowerCase() ? (
@@ -129,21 +144,35 @@ export function CreateWorkspaceForm({
         ) : null}
       </div>
 
-      {mutation.error && (
-        <div className="rounded-md border border-destructive/30 bg-destructive-subtle px-3 py-2 text-xs text-destructive">
-          {mutation.error.message}
-        </div>
-      )}
+      {mutation.error && <AuthAlert tone="error" message={mutation.error.message} />}
 
-      <div className="flex items-center gap-2">
+      <div className="flex items-center gap-2 pt-1">
         {onCancel && (
-          <Button type="button" variant="secondary" className="flex-1" onClick={onCancel}>
+          <Button
+            type="button"
+            variant="secondary"
+            className="h-10 flex-1 rounded-lg"
+            onClick={onCancel}
+          >
             Cancel
           </Button>
         )}
-        <Button type="submit" className="flex-1" disabled={mutation.isPending || slugUnavailable}>
-          <Building2 className="h-4 w-4" />
-          {mutation.isPending ? 'Creating...' : submitLabel}
+        <Button
+          type="submit"
+          className="h-10 flex-1 rounded-lg"
+          disabled={mutation.isPending || slugUnavailable}
+        >
+          {mutation.isPending ? (
+            <>
+              <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+              <span>Creating...</span>
+            </>
+          ) : (
+            <>
+              <Building2 className="h-4 w-4" aria-hidden="true" />
+              <span>{submitLabel}</span>
+            </>
+          )}
         </Button>
       </div>
     </form>

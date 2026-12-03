@@ -6,6 +6,7 @@ import { SignupForm } from '@/components/auth/signup-form'
 import { BrandIcon } from '@/components/brand/brand-logo'
 import { AcceptInvitePage } from '@/components/onboarding/accept-invite-page'
 import { SetupWizard } from '@/components/setup/setup-wizard'
+import { Toaster } from '@/components/ui/toast'
 import { fetchInstanceInfo } from '@/lib/api'
 import { AppAuthProvider } from '@/lib/app-auth-context'
 import { authClient } from '@/lib/auth-client'
@@ -29,6 +30,8 @@ function extractInviteToken(pathname: string): string | null {
 function SubizaRoot() {
   const theme = useUiStore((state) => state.theme)
   const [pathname, setPathname] = useState(() => window.location.pathname)
+  // Remember an invite path across login so invited users return to accept immediately.
+  const [postLoginPath, setPostLoginPath] = useState<string | null>(null)
 
   useEffect(() => {
     const root = document.documentElement
@@ -65,20 +68,15 @@ function SubizaRoot() {
 
   if (instanceQuery.isLoading || sessionQuery.isPending) {
     return (
-      <div className="relative flex min-h-screen flex-col items-center justify-center gap-4 overflow-hidden bg-background px-4">
+      <div className="relative flex min-h-screen flex-col items-center justify-center gap-3 overflow-hidden bg-background px-4">
         <div
           aria-hidden="true"
-          className="surface-grid pointer-events-none absolute inset-0 opacity-45 [mask-image:radial-gradient(ellipse_60%_50%_at_50%_50%,#000_25%,transparent_100%)]"
+          className="gold-aura pointer-events-none absolute inset-x-0 top-0 h-80 opacity-65"
         />
-        <div aria-hidden="true" className="gold-aura pointer-events-none absolute inset-0" />
-        <div className="relative z-10 flex flex-col items-center gap-4">
-          <div className="flex h-14 w-14 items-center justify-center rounded-2xl border border-primary/30 bg-card/90 shadow-lg backdrop-blur-sm">
-            <BrandIcon className="h-8 w-8 animate-pulse" />
-          </div>
-          <p className="font-mono type-caption tracking-wider text-muted-foreground">
-            Connecting to Subiza...
-          </p>
-        </div>
+        <BrandIcon className="relative z-10 h-9 w-9 animate-pulse" />
+        <p className="relative z-10 font-mono type-caption tracking-wider text-muted-foreground">
+          Connecting to Subiza...
+        </p>
       </div>
     )
   }
@@ -106,7 +104,10 @@ function SubizaRoot() {
           navigatePath('/')
           refreshView()
         }}
-        onNavigateToLogin={() => navigatePath('/login')}
+        onNavigateToLogin={() => {
+          setPostLoginPath(pathname)
+          navigatePath('/login')
+        }}
       />
     )
   }
@@ -124,7 +125,15 @@ function SubizaRoot() {
     return (
       <LoginForm
         instanceInfo={instanceInfo}
-        onSuccess={refreshView}
+        notice={postLoginPath ? 'Sign in to accept your workspace invitation.' : undefined}
+        onSuccess={() => {
+          if (postLoginPath) {
+            const target = postLoginPath
+            setPostLoginPath(null)
+            navigatePath(target)
+          }
+          refreshView()
+        }}
         onSwitchToSignup={() => navigatePath('/signup')}
       />
     )
@@ -148,6 +157,7 @@ export function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <SubizaRoot />
+      <Toaster />
     </QueryClientProvider>
   )
 }

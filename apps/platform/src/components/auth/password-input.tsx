@@ -1,4 +1,4 @@
-import { Eye, EyeOff, Lock } from 'lucide-react'
+import { Check, Eye, EyeOff, Lock } from 'lucide-react'
 import { type ComponentPropsWithRef, useState } from 'react'
 import { Input } from '@/components/ui/input'
 import { cn } from '@/lib/utils'
@@ -63,11 +63,12 @@ export function PasswordInput({
   className,
   showStrength = false,
   strengthValue = '',
-  leadingIcon = true,
+  leadingIcon = false,
   ...props
 }: PasswordInputProps) {
   const [isVisible, setIsVisible] = useState(false)
   const strength = showStrength && strengthValue.length > 0 ? evaluateStrength(strengthValue) : null
+  const meetsMinLength = strengthValue.length >= 10
 
   return (
     <div className="space-y-2">
@@ -80,14 +81,17 @@ export function PasswordInput({
         )}
         <Input
           type={isVisible ? 'text' : 'password'}
-          className={cn(leadingIcon ? 'pl-9' : '', 'pr-10', className)}
+          className={cn(
+            'h-10 rounded-lg bg-card/80 pr-10',
+            leadingIcon ? 'pl-9' : 'px-3.5',
+            className
+          )}
           {...props}
         />
         <button
           type="button"
           onClick={() => setIsVisible((prev) => !prev)}
           aria-label={isVisible ? 'Hide password' : 'Show password'}
-          tabIndex={-1}
           className="absolute right-2 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-subtle-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
         >
           {isVisible ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
@@ -109,7 +113,15 @@ export function PasswordInput({
           </div>
           <div className="flex items-center justify-between font-mono type-caption">
             <span className={strength.textClass}>{strength.label}</span>
-            <span className="text-subtle-foreground">10+ chars</span>
+            <span
+              className={cn(
+                'inline-flex items-center gap-1',
+                meetsMinLength ? 'text-success' : 'text-subtle-foreground'
+              )}
+            >
+              {meetsMinLength && <Check className="h-3 w-3" aria-hidden="true" />}
+              <span>10+ chars</span>
+            </span>
           </div>
         </div>
       )}
