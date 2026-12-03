@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-quer
 import { RouterProvider } from '@tanstack/react-router'
 import { useEffect } from 'react'
 import { LoginForm } from '@/components/auth/login-form'
+import { BrandIcon } from '@/components/brand/brand-logo'
 import { SetupWizard } from '@/components/setup/setup-wizard'
 import { fetchSetupStatus } from '@/lib/api'
 import { AppAuthProvider } from '@/lib/app-auth-context'
@@ -40,7 +41,8 @@ function SubizaRoot() {
 
   if (setupQuery.isLoading || sessionQuery.isPending) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-background text-xs text-subtle-foreground">
+      <div className="flex min-h-screen flex-col items-center justify-center gap-4 bg-background text-xs text-subtle-foreground">
+        <BrandIcon className="h-10 w-10 animate-pulse" />
         Connecting to Subiza...
       </div>
     )

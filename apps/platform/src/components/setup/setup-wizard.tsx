@@ -1,9 +1,10 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { type InitializeSetupInput, initializeSetupSchema } from '@subiza/shared'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ShieldCheck, Sparkles } from 'lucide-react'
+import { ShieldCheck } from 'lucide-react'
 import { useEffect } from 'react'
 import { useForm } from 'react-hook-form'
+import { BrandIcon } from '@/components/brand/brand-logo'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -64,7 +65,7 @@ export function SetupWizard({ onComplete }: { onComplete: () => void }) {
       <div className="w-full max-w-md space-y-6">
         <div className="space-y-2 text-center">
           <div className="mx-auto flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-card">
-            <Sparkles className="h-5 w-5 text-primary-text" />
+            <BrandIcon className="h-6 w-6" />
           </div>
           <div className="flex items-center justify-center gap-2">
             <h1 className="text-xl font-semibold tracking-tight">Initialize Subiza</h1>
