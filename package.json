@@ -8,7 +8,7 @@
     "packages/*"
   ],
   "scripts": {
-    "dev": "turbo run dev --filter=@subiza/server --filter=@subiza/platform",
+    "dev": "turbo run dev --filter=@subiza/server --filter=@subiza/platform --filter=@subiza/marketing",
     "dev:server": "turbo run dev --filter=@subiza/server",
     "dev:platform": "turbo run dev --filter=@subiza/platform",
     "dev:marketing": "turbo run dev --filter=@subiza/marketing",
