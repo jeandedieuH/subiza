@@ -36,7 +36,7 @@ Every architectural and product decision in Subiza is anchored to five measurabl
 -   **Storage Adapter:** Pluggable driver supporting **Local Disk** (default for quick self-hosting) and **S3-Compatible Storage** (Cloudflare R2, AWS S3, MinIO).
 -   **Optional Horizontal Scale-Out Layer:** **Valkey / Redis** pub/sub adapter swapped in via an environment variable (`PUBSUB_DRIVER=valkey`) when running multiple Subiza app containers behind a load balancer.
 
-### 2.2 Monorepo Structure (Bun Workspaces)
+### 2.2 Monorepo Structure (Bun Workspaces + Turborepo)
 
 ```text
 subiza/
@@ -55,6 +55,7 @@ subiza/
 │   ├── docker-compose.yml      # Production 2-container stack (Subiza + Postgres 17)
 │   ├── coolify/                # 1-click Coolify template
 │   └── dokploy/                # 1-click Dokploy template
+├── turbo.json                  # Workspace task graph, build cache orchestration, and strict env wiring
 └── package.json
 ```
 

@@ -1,0 +1,28 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "env": [
+        "VITE_SITE_URL",
+        "VITE_PLATFORM_URL",
+        "VITE_DOCS_URL",
+        "VITE_GITHUB_URL",
+        "VITE_WIDGET_WORKSPACE_ID",
+        "VITE_WIDGET_HOST",
+        "VITE_CONTACT_WEBHOOK_URL"
+      ]
+    },
+    "dev": {
+      "passThroughEnv": [
+        "VITE_SITE_URL",
+        "VITE_PLATFORM_URL",
+        "VITE_DOCS_URL",
+        "VITE_GITHUB_URL",
+        "VITE_WIDGET_WORKSPACE_ID",
+        "VITE_WIDGET_HOST",
+        "VITE_CONTACT_WEBHOOK_URL"
+      ]
+    }
+  }
+}

@@ -17,10 +17,10 @@ describe('React Native SDK client', () => {
       pushToken: 'ExponentPushToken[abc]'
     })
     expect(calls[0]?.url).toBe('https://api.example/api/v1/widget/mobile/devices')
-    expect((((calls[0]?.init ?? {}).headers ?? {}) as Record<string, string>).authorization).toBe(
-      'Bearer token'
-    )
-    expect(JSON.parse(String((calls[0]?.init ?? {}).body)).pushToken).toBe('ExponentPushToken[abc]')
+    const requestInit = calls[0]?.init
+    const headers = (requestInit?.headers ?? {}) as Record<string, string>
+    expect(headers.authorization).toBe('Bearer token')
+    expect(JSON.parse(String(requestInit?.body)).pushToken).toBe('ExponentPushToken[abc]')
   })
 
   it('evaluates proactive triggers and submits CSAT', async () => {

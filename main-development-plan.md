@@ -64,7 +64,7 @@ Subiza follows a **Dual-Track** strategy:
 | **Storage & PubSub**     | Pluggable Drivers                | Local Disk (default) / S3-compatible (R2/S3/MinIO); Postgres `LISTEN/NOTIFY` / Valkey                |
 | **Observability & CI**   | Pino + Prometheus + OTel + Biome | Structured JSON logs, `/metrics`, optional OTLP, `bun test`, Playwright, `k6`                        |
 
-### 2.2 Monorepo Structure (Bun Workspaces)
+### 2.2 Monorepo Structure (Bun Workspaces + Turborepo)
 
 ```text
 subiza/
@@ -96,6 +96,7 @@ subiza/
 │   └── load/                     # k6 scripts (10k idle WS + 200 msg/s soak tests)
 ├── biome.json
 ├── tsconfig.base.json
+├── turbo.json                    # Workspace task graph, cache inputs/outputs, and design-token codegen orchestration
 └── package.json
 ```
 

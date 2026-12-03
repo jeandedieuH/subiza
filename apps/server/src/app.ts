@@ -40,6 +40,7 @@ import { createDeveloperModule } from './modules/developer'
 import { developerJobNames } from './modules/developer/jobs'
 import { createDeveloperPublicApiModule } from './modules/developer/public-api'
 import { processWebhookDelivery, queueStandardWebhookEvent } from './modules/developer/service'
+import { createEngagementModule, privacyJobNames, sweepRetention } from './modules/engagement'
 import { createHealthModule } from './modules/health'
 import { createHelpCenterModule } from './modules/help-center'
 import { renderHelpCenter } from './modules/help-center/service'
@@ -57,7 +58,6 @@ import {
   processKbReindexJob,
   syncKbSource
 } from './modules/knowledge/service'
-import { createEngagementModule, privacyJobNames, sweepRetention } from './modules/engagement'
 import { createMcpModule } from './modules/mcp'
 import { createRealtimeModule } from './modules/realtime'
 import { createSetupModule } from './modules/setup'

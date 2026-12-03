@@ -16,13 +16,11 @@ COPY packages/sdk-react/package.json ./packages/sdk-react/
 RUN bun install --frozen-lockfile
 
 FROM deps AS build
-COPY tsconfig.base.json ./
+COPY tsconfig.base.json turbo.json ./
 COPY packages ./packages
 COPY apps ./apps
-RUN bun --filter @subiza/widget build
-RUN bun --filter @subiza/widget check:size
-RUN bun --filter @subiza/platform build
-RUN bun build --target bun --minify-whitespace --minify-syntax --outfile /app/apps/server/dist/index.js /app/apps/server/src/index.ts
+RUN bunx turbo run build --filter=@subiza/widget --filter=@subiza/platform --filter=@subiza/server
+RUN bunx turbo run check:size --filter=@subiza/widget
 
 FROM oven/bun:1.4.5-alpine AS runtime
 WORKDIR /app

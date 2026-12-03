@@ -212,10 +212,10 @@ apps/marketing/
 
 Update root `package.json`:
 
-- `dev:marketing`: `"bun run generate:tokens && bun --filter @subiza/marketing dev"`
-- `build:marketing`: `"bun run generate:tokens && bun --filter @subiza/marketing build"`
+- `dev:marketing`: `"turbo run dev --filter=@subiza/marketing"` (the `dev` task depends on cacheable design-token generation)
+- `build:marketing`: `"turbo run build --filter=@subiza/marketing"` (the `build` task also depends on design-token generation)
 - `preview:marketing`: `"bun --filter @subiza/marketing preview"`
-- Ensure `bun run lint` and `bun run typecheck` cover `apps/marketing` automatically via Biome and workspace filters.
+- Ensure `bun run lint` and `bun run typecheck` cover `apps/marketing` automatically through the root Turborepo tasks.
 
 **Deployment Options for `example.com` + `platform.example.com`:**
 

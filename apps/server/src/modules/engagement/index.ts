@@ -507,7 +507,10 @@ export function createEngagementModule({
   storageDriver: StorageDriver
   env: AppEnv
 }) {
-  const admin = new Elysia({ name: 'module:engagement-admin', prefix: '/api/v1/workspaces/:workspaceId' })
+  const admin = new Elysia({
+    name: 'module:engagement-admin',
+    prefix: '/api/v1/workspaces/:workspaceId'
+  })
     .use(authPlugin)
     .guard({ requireAuth: true, params: z.object({ workspaceId: flexibleIdSchema('workspace') }) })
     .get(

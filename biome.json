@@ -47,6 +47,14 @@
         "noNonNullAssertion": "warn",
         "useImportType": "error"
       },
+      "suspicious": {
+        "noUndeclaredEnvVars": {
+          "level": "warn",
+          "options": {
+            "allowedEnvVars": ["E2E_.*", "MARKETING_E2E_URL"]
+          }
+        }
+      },
       "correctness": {
         "noUnusedImports": "error",
         "noUnusedVariables": "error"

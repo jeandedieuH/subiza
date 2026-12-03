@@ -1,0 +1,96 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "envMode": "strict",
+  "globalEnv": ["CI", "NODE_ENV"],
+  "tasks": {
+    "build": {
+      "dependsOn": ["^build", "//#generate:tokens"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/tsconfig.base.json"],
+      "outputs": ["dist/**", ".output/**"]
+    },
+    "typecheck": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/tsconfig.base.json"],
+      "outputs": []
+    },
+    "test": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/tsconfig.base.json"],
+      "outputs": [],
+      "cache": false,
+      "passThroughEnv": [
+        "DATABASE_URL",
+        "DATABASE_ADMIN_URL",
+        "SUBIZA_MIGRATIONS_DIR",
+        "SUBIZA_SSRF_ALLOWLIST"
+      ]
+    },
+    "dev": {
+      "dependsOn": ["//#generate:tokens"],
+      "cache": false,
+      "persistent": true,
+      "passThroughEnv": [
+        "PORT",
+        "HOST",
+        "APP_URL",
+        "WEB_URL",
+        "LOG_LEVEL",
+        "DATABASE_URL",
+        "DATABASE_ADMIN_URL",
+        "AUTO_MIGRATE",
+        "SUBIZA_ENCRYPTION_KEY",
+        "SUBIZA_ENCRYPTION_KEYS_PREVIOUS",
+        "SUBIZA_MIGRATIONS_DIR",
+        "BETTER_AUTH_SECRET",
+        "SUBIZA_ROLE",
+        "PUBSUB_DRIVER",
+        "STORAGE_DRIVER",
+        "STORAGE_LOCAL_DIR",
+        "S3_ENDPOINT",
+        "S3_BUCKET",
+        "S3_REGION",
+        "S3_ACCESS_KEY",
+        "S3_SECRET_KEY",
+        "UPLOAD_MAX_BYTES",
+        "SUBIZA_SSRF_ALLOWLIST",
+        "SUBIZA_LICENSE_KEY",
+        "SMTP_HOST",
+        "SMTP_PORT",
+        "SMTP_SECURE",
+        "SMTP_USER",
+        "SMTP_PASSWORD",
+        "MAIL_FROM"
+      ]
+    },
+    "check:size": {
+      "dependsOn": ["build"],
+      "cache": false
+    },
+    "//#generate:tokens": {
+      "inputs": [
+        "packages/shared/scripts/generate-design-tokens.ts",
+        "packages/shared/src/design-tokens.ts",
+        "packages/shared/src/brand-contrast.ts",
+        "packages/shared/src/foundation-tokens.ts",
+        "packages/shared/src/widget-tokens.ts"
+      ],
+      "outputs": [
+        "apps/platform/src/styles/tokens.generated.css",
+        "apps/marketing/src/styles/tokens.generated.css"
+      ]
+    },
+    "//#check:tokens": {
+      "inputs": [
+        "packages/shared/scripts/generate-design-tokens.ts",
+        "packages/shared/src/design-tokens.ts",
+        "packages/shared/src/brand-contrast.ts",
+        "packages/shared/src/foundation-tokens.ts",
+        "packages/shared/src/widget-tokens.ts",
+        "apps/platform/src/styles/tokens.generated.css",
+        "apps/marketing/src/styles/tokens.generated.css"
+      ],
+      "outputs": []
+    },
+    "//#lint:repo": {
+      "outputs": []
+    }
+  }
+}

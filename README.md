@@ -13,7 +13,7 @@ docker compose -f deploy/docker-compose.yml up -d --build
 
 Open `http://localhost:3000` to run the First-Run Setup Wizard.
 
-## Local Development (Bun Workspaces)
+## Local Development (Bun + Turborepo)
 
 ```bash
 bun install
@@ -22,18 +22,24 @@ cp .env.example .env
 # Start Postgres 17 (pgvector) if running DB in Docker:
 docker compose -f deploy/docker-compose.yml up -d subiza-db
 
-# Run migrations and launch API + platform dev servers
+# Run migrations, then launch the API + platform dev servers together
 bun run db:migrate
+bun run dev
+
+# Or launch individual apps:
 bun run dev:server
 bun run dev:platform
+bun run dev:marketing
 ```
+
+Turborepo orchestrates workspace tasks and caches build, lint, typecheck, and codegen results in `.turbo`. Tests always execute because some suites depend on external database state. Use the scoped scripts (`build:widget`, `build:marketing`, and `check:widget-size`) when working on a single surface. Turborepo runs in strict environment-variable mode, so new environment variables that affect a task must be declared in `turbo.json` or the relevant package-level `turbo.json`.
 
 ## Verification Commands
 
 ```bash
 bun run lint
 bun run typecheck
-bun test
+bun run test
 bun run test:rls
 bun run build
 ```
