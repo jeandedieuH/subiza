@@ -7,8 +7,11 @@ import {
 } from '@tanstack/react-router'
 import { InboxPage } from '@/components/inbox/inbox-page'
 import { TeamsPanel } from '@/components/inbox/teams-panel'
+import { KnowledgePanel } from '@/components/knowledge/knowledge-panel'
 import { AppShell } from '@/components/layout/app-shell'
+import { AiSettingsPanel } from '@/components/settings/ai-settings-panel'
 import { EmailChannelsPanel } from '@/components/settings/email-channels-panel'
+import { McpSettingsPanel } from '@/components/settings/mcp-settings-panel'
 import { DEFAULT_INBOX_VIEW, isInboxView } from '@/lib/inbox-views'
 import { useWorkspace } from '@/lib/workspace-context'
 
@@ -81,6 +84,39 @@ function ChannelsRouteComponent() {
   return <EmailChannelsPanel workspaceId={workspaceId} />
 }
 
+function KnowledgeRouteComponent() {
+  const { workspaceId, currentWorkspace } = useWorkspace()
+  return <KnowledgePanel workspaceId={workspaceId} workspaceSlug={currentWorkspace?.slug ?? null} />
+}
+
+const knowledgeRoute = createRoute({
+  getParentRoute: () => appShellRoute,
+  path: 'knowledge',
+  component: KnowledgeRouteComponent
+})
+
+function AiRouteComponent() {
+  const { workspaceId } = useWorkspace()
+  return <AiSettingsPanel workspaceId={workspaceId} />
+}
+
+function McpRouteComponent() {
+  const { workspaceId } = useWorkspace()
+  return <McpSettingsPanel workspaceId={workspaceId} />
+}
+
+const aiRoute = createRoute({
+  getParentRoute: () => appShellRoute,
+  path: 'ai',
+  component: AiRouteComponent
+})
+
+const mcpRoute = createRoute({
+  getParentRoute: () => appShellRoute,
+  path: 'mcp',
+  component: McpRouteComponent
+})
+
 const channelsRoute = createRoute({
   getParentRoute: () => appShellRoute,
   path: 'channels',
@@ -104,6 +140,9 @@ const routeTree = rootRoute.addChildren([
     inboxRedirectRoute,
     inboxRoute,
     teamsRoute,
+    knowledgeRoute,
+    aiRoute,
+    mcpRoute,
     channelsRoute,
     catchAllRoute
   ])

@@ -2,12 +2,12 @@ import type { AttachmentDto, ConversationChannel } from '@subiza/shared'
 import { Placeholder } from '@tiptap/extensions'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
-import { Eye, Paperclip, Pencil, Send, StickyNote, X } from 'lucide-react'
+import { Eye, Paperclip, Pencil, Send, Sparkles, StickyNote, X } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { EmailComposerFields } from '@/components/composer/email-composer-fields'
 import { EmailPreviewPane } from '@/components/composer/email-preview-pane'
 import { Button } from '@/components/ui/button'
-import { uploadAttachment } from '@/lib/api'
+import { createCopilotDraft, uploadAttachment } from '@/lib/api'
 import { type ComposerMode, useInboxStore } from '@/stores/inbox-store'
 
 interface TiptapComposerProps {
@@ -59,6 +59,8 @@ export function TiptapComposer({
   const [pendingAttachments, setPendingAttachments] = useState<AttachmentDto[]>([])
   const [uploadError, setUploadError] = useState<string | null>(null)
   const [isUploading, setIsUploading] = useState(false)
+  const [isGeneratingCopilot, setIsGeneratingCopilot] = useState(false)
+  const [copilotError, setCopilotError] = useState<string | null>(null)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const typingTimeoutRef = useRef<number | null>(null)
   const submitRef = useRef<(resolveAfterSend?: boolean) => void>(() => {})
@@ -148,6 +150,31 @@ export function TiptapComposer({
 
   submitRef.current = (resolveAfterSend = false) => {
     void handleSubmit(resolveAfterSend)
+  }
+
+  function markdownToEditorHtml(markdown: string): string {
+    const escapeHtml = (value: string) =>
+      value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+    return markdown
+      .split(/\n{2,}/)
+      .map((paragraph) => `<p>${escapeHtml(paragraph).replaceAll('\n', '<br>')}</p>`)
+      .join('')
+  }
+
+  async function handleCopilotDraft() {
+    if (!editor || isGeneratingCopilot) return
+    setCopilotError(null)
+    setIsGeneratingCopilot(true)
+    try {
+      const result = await createCopilotDraft({ workspaceId, conversationId })
+      editor.commands.setContent(markdownToEditorHtml(result.draft.draftMarkdown))
+      setDraft(conversationId, composerMode, editor.getHTML())
+      editor.commands.focus('end')
+    } catch (error) {
+      setCopilotError(error instanceof Error ? error.message : 'Copilot draft failed')
+    } finally {
+      setIsGeneratingCopilot(false)
+    }
   }
 
   async function handleFileSelect(file: File) {
@@ -302,6 +329,20 @@ export function TiptapComposer({
                 e.target.value = ''
               }}
             />
+            {!isNote ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                disabled={isGeneratingCopilot}
+                onClick={() => void handleCopilotDraft()}
+                className="h-7 gap-1 px-2 type-caption"
+                data-testid="copilot-draft-button"
+              >
+                <Sparkles className="h-3 w-3" />
+                {isGeneratingCopilot ? 'Drafting...' : 'Copilot'}
+              </Button>
+            ) : null}
             <Button
               type="button"
               variant="ghost"
@@ -315,6 +356,9 @@ export function TiptapComposer({
             </Button>
             {uploadError ? (
               <span className="type-caption text-destructive">{uploadError}</span>
+            ) : null}
+            {copilotError ? (
+              <span className="type-caption text-destructive">{copilotError}</span>
             ) : null}
           </div>
 

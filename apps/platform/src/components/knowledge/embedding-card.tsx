@@ -1,0 +1,225 @@
+import type { EmbeddingConfig } from '@subiza/shared'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { KeyRound, RefreshCw } from 'lucide-react'
+import { type FormEvent, useEffect, useState } from 'react'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
+import { fetchKbEmbedding, fetchKbReindexJobs, saveKbEmbedding } from '@/lib/api'
+
+type EmbeddingProvider = EmbeddingConfig['provider']
+
+interface EmbeddingCardProps {
+  workspaceId: string | null
+}
+
+const PROVIDER_LABELS: Record<EmbeddingProvider, string> = {
+  openai: 'OpenAI',
+  openai_compatible: 'OpenAI-compatible',
+  gemini: 'Gemini',
+  ollama: 'Ollama'
+}
+
+export function EmbeddingCard({ workspaceId }: EmbeddingCardProps) {
+  const queryClient = useQueryClient()
+  const [provider, setProvider] = useState<EmbeddingProvider>('openai')
+  const [model, setModel] = useState('text-embedding-3-small')
+  const [dimensions, setDimensions] = useState<EmbeddingConfig['dimensions']>(1536)
+  const [apiKey, setApiKey] = useState('')
+  const [baseUrl, setBaseUrl] = useState('')
+  const [didHydrate, setDidHydrate] = useState(false)
+  const enabled = Boolean(workspaceId)
+
+  const embeddingQuery = useQuery({
+    queryKey: ['kb-embedding', workspaceId],
+    queryFn: () => fetchKbEmbedding(workspaceId ?? ''),
+    enabled
+  })
+  const jobsQuery = useQuery({
+    queryKey: ['kb-reindex-jobs', workspaceId],
+    queryFn: () => fetchKbReindexJobs(workspaceId ?? ''),
+    enabled,
+    refetchInterval: (query) =>
+      query.state.data?.jobs.some((job) => job.status === 'queued' || job.status === 'running')
+        ? 3000
+        : false
+  })
+
+  useEffect(() => {
+    const config = embeddingQuery.data?.embedding
+    if (!config || didHydrate) return
+    setProvider(config.provider)
+    setModel(config.model)
+    setDimensions(config.dimensions)
+    setBaseUrl(config.baseUrl ?? '')
+    setDidHydrate(true)
+  }, [embeddingQuery.data?.embedding, didHydrate])
+
+  const saveMutation = useMutation({
+    mutationFn: (data: EmbeddingConfig) =>
+      saveKbEmbedding({ workspaceId: workspaceId ?? '', data }),
+    onSuccess: async () => {
+      setApiKey('')
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['kb-embedding', workspaceId] }),
+        queryClient.invalidateQueries({ queryKey: ['kb-reindex-jobs', workspaceId] })
+      ])
+    }
+  })
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const data: EmbeddingConfig = {
+      provider,
+      model: model.trim(),
+      dimensions,
+      ...(apiKey.trim() ? { apiKey: apiKey.trim() } : {}),
+      ...(baseUrl.trim() ? { baseUrl: baseUrl.trim() } : {})
+    }
+    saveMutation.mutate(data)
+  }
+
+  const current = embeddingQuery.data?.embedding ?? null
+  const requiresKey = provider === 'openai' || provider === 'gemini'
+  const canSubmit =
+    enabled &&
+    model.trim().length > 0 &&
+    (!requiresKey || apiKey.trim().length > 0 || Boolean(current?.hasApiKey)) &&
+    !saveMutation.isPending
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Embeddings</CardTitle>
+        <CardDescription>
+          Workspace-owned BYOK embedding configuration. Saving a model change starts a zero-downtime
+          reindex.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="space-y-4">
+        <form className="space-y-3" onSubmit={handleSubmit}>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <Label htmlFor="kb-embedding-provider">Provider</Label>
+              <select
+                id="kb-embedding-provider"
+                value={provider}
+                onChange={(event) => setProvider(event.target.value as EmbeddingProvider)}
+                className="h-9 w-full rounded-md border border-border bg-background px-2 text-xs"
+              >
+                {Object.entries(PROVIDER_LABELS).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <Label htmlFor="kb-embedding-model">Model</Label>
+              <Input
+                id="kb-embedding-model"
+                value={model}
+                onChange={(event) => setModel(event.target.value)}
+              />
+            </div>
+            <div>
+              <Label htmlFor="kb-embedding-dimensions">Dimensions</Label>
+              <select
+                id="kb-embedding-dimensions"
+                value={dimensions}
+                onChange={(event) =>
+                  setDimensions(Number(event.target.value) as EmbeddingConfig['dimensions'])
+                }
+                className="h-9 w-full rounded-md border border-border bg-background px-2 text-xs"
+              >
+                {[768, 1024, 1536, 3072].map((value) => (
+                  <option key={value} value={value}>
+                    {value}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <Label htmlFor="kb-embedding-key">API key</Label>
+              <Input
+                id="kb-embedding-key"
+                type="password"
+                value={apiKey}
+                onChange={(event) => setApiKey(event.target.value)}
+                placeholder={
+                  current?.hasApiKey ? 'Leave blank to keep existing key' : 'Provider API key'
+                }
+              />
+            </div>
+          </div>
+          <div>
+            <Label htmlFor="kb-embedding-base-url">Base URL</Label>
+            <Input
+              id="kb-embedding-base-url"
+              value={baseUrl}
+              onChange={(event) => setBaseUrl(event.target.value)}
+              placeholder={
+                provider === 'ollama' ? 'http://localhost:11434' : 'https://api.openai.com/v1'
+              }
+            />
+          </div>
+          {saveMutation.error ? (
+            <p className="text-xs text-destructive">{saveMutation.error.message}</p>
+          ) : null}
+          <div className="flex items-center gap-2">
+            <Button type="submit" disabled={!canSubmit}>
+              <KeyRound className="h-3.5 w-3.5" />
+              {saveMutation.isPending ? 'Saving...' : 'Save & Reindex'}
+            </Button>
+            {current ? (
+              <Badge tone="success">
+                {current.provider}:{current.model}
+              </Badge>
+            ) : (
+              <Badge>No embedding model</Badge>
+            )}
+          </div>
+        </form>
+
+        <div className="space-y-2 border-t border-border pt-3">
+          <div className="flex items-center gap-2 text-xs font-medium">
+            <RefreshCw className="h-3.5 w-3.5" /> Reindex jobs
+          </div>
+          {(jobsQuery.data?.jobs ?? []).slice(0, 4).map((job) => {
+            const progress =
+              job.totalChunks > 0 ? Math.round((job.processedChunks / job.totalChunks) * 100) : 0
+            return (
+              <div key={job.id} className="rounded-md border border-border px-3 py-2 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="truncate font-mono">{job.targetModelId}</span>
+                  <Badge
+                    tone={
+                      job.status === 'failed'
+                        ? 'destructive'
+                        : job.status === 'completed'
+                          ? 'success'
+                          : 'warning'
+                    }
+                  >
+                    {job.status}
+                  </Badge>
+                </div>
+                <div className="mt-2 h-1.5 overflow-hidden rounded bg-muted">
+                  <div className="h-full bg-primary" style={{ width: `${progress}%` }} />
+                </div>
+                <p className="mt-1 type-caption text-subtle-foreground">
+                  {job.processedChunks}/{job.totalChunks} chunks
+                </p>
+              </div>
+            )
+          })}
+          {(jobsQuery.data?.jobs.length ?? 0) === 0 ? (
+            <p className="text-xs text-subtle-foreground">No reindex jobs yet.</p>
+          ) : null}
+        </div>
+      </CardContent>
+    </Card>
+  )
+}

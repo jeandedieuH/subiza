@@ -1,6 +1,7 @@
 import type { InboxView, InboxViewCountsDto, WorkspaceSummary } from '@subiza/shared'
 import { Link, useMatchRoute } from '@tanstack/react-router'
 import {
+  BookOpen,
   Bot,
   CheckCircle2,
   Clock,
@@ -10,12 +11,14 @@ import {
   LogOut,
   Mail,
   Moon,
+  Plug,
   Search,
   Shield,
   Sun,
   UserCheck,
   Users
 } from 'lucide-react'
+import { BrandLogo } from '@/components/brand/brand-logo'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { isInboxView } from '@/lib/inbox-views'
@@ -64,13 +67,15 @@ export function LeftRail({
   const activeView = inboxMatch && isInboxView(inboxMatch.view) ? inboxMatch.view : null
   const isTeamsActive = Boolean(matchRoute({ to: '/teams', fuzzy: true }))
   const isChannelsActive = Boolean(matchRoute({ to: '/channels', fuzzy: true }))
+  const isKnowledgeActive = Boolean(matchRoute({ to: '/knowledge', fuzzy: true }))
+  const isAiActive = Boolean(matchRoute({ to: '/ai', fuzzy: true }))
+  const isMcpActive = Boolean(matchRoute({ to: '/mcp', fuzzy: true }))
 
   return (
     <aside className="flex w-60 shrink-0 flex-col border-r border-border bg-card">
       <div className="flex h-12 items-center justify-between border-b border-border px-3">
         <div className="flex items-center gap-2">
-          <span className="h-2.5 w-2.5 rounded-sm bg-primary" />
-          <span className="text-sm font-semibold tracking-tight">Subiza</span>
+          <BrandLogo className="h-6" />
           <Badge tone="accent">M2</Badge>
         </div>
         <div className="flex items-center gap-1">
@@ -211,6 +216,39 @@ export function LeftRail({
             >
               <Mail className="h-3.5 w-3.5 text-subtle-foreground" />
               <span>Email Channels</span>
+            </Link>
+            <Link
+              to="/knowledge"
+              className={`flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-xs transition-colors ${
+                isKnowledgeActive
+                  ? 'bg-accent font-medium text-accent-foreground'
+                  : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'
+              }`}
+            >
+              <BookOpen className="h-3.5 w-3.5 text-subtle-foreground" />
+              <span>Knowledge Base</span>
+            </Link>
+            <Link
+              to="/ai"
+              className={`flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-xs transition-colors ${
+                isAiActive
+                  ? 'bg-accent font-medium text-accent-foreground'
+                  : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'
+              }`}
+            >
+              <Bot className="h-3.5 w-3.5 text-subtle-foreground" />
+              <span>AI Engine</span>
+            </Link>
+            <Link
+              to="/mcp"
+              className={`flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-xs transition-colors ${
+                isMcpActive
+                  ? 'bg-accent font-medium text-accent-foreground'
+                  : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'
+              }`}
+            >
+              <Plug className="h-3.5 w-3.5 text-subtle-foreground" />
+              <span>MCP Tools</span>
             </Link>
             <div className="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-xs text-subtle-foreground">
               <Shield className="h-3.5 w-3.5" />

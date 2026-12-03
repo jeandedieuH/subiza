@@ -19,6 +19,11 @@ import {
 } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { TiptapComposer } from '@/components/composer/tiptap-composer'
+import {
+  AiTraceDetails,
+  CitationList,
+  ToolApprovalCard
+} from '@/components/inbox/ai-timeline-items'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { useInboxStore } from '@/stores/inbox-store'
@@ -105,6 +110,12 @@ export function TimelinePane({
   const presence = presenceByConversation[conversation.id]
   const otherViewers = (presence?.viewers ?? []).filter((v) => v.userId !== currentUserId)
   const typers = (presence?.typers ?? []).filter((t) => t.userId !== currentUserId)
+  const resolvedApprovalIds = new Set(
+    events
+      .filter((event) => event.eventType === 'tool_approval_resolution')
+      .map((event) => event.channelMeta?.approvalId)
+      .filter((value): value is string => typeof value === 'string')
+  )
 
   function snoozeForHours(hours: number) {
     const until = new Date(Date.now() + hours * 60 * 60 * 1000).toISOString()
@@ -294,6 +305,40 @@ export function TimelinePane({
           <p className="text-center text-xs text-subtle-foreground">No timeline events yet.</p>
         ) : (
           events.map((evt) => {
+            if (evt.eventType === 'ai_trace') {
+              return <AiTraceDetails key={evt.id} event={evt} />
+            }
+
+            if (evt.eventType === 'tool_approval_request') {
+              const approvalId =
+                typeof evt.channelMeta?.approvalId === 'string' ? evt.channelMeta.approvalId : ''
+              return (
+                <ToolApprovalCard
+                  key={evt.id}
+                  workspaceId={workspaceId}
+                  event={evt}
+                  isResolved={resolvedApprovalIds.has(approvalId)}
+                />
+              )
+            }
+
+            if (evt.eventType === 'tool_approval_resolution') {
+              return (
+                <div
+                  key={evt.id}
+                  className="flex items-center justify-center gap-2 py-1 type-caption text-subtle-foreground"
+                  data-testid="mcp-approval-resolution"
+                >
+                  <span className="h-px flex-1 bg-border" />
+                  <span>
+                    {evt.bodyMarkdown} ·{' '}
+                    <span className="font-mono">{formatTimestamp(evt.createdAt)}</span>
+                  </span>
+                  <span className="h-px flex-1 bg-border" />
+                </div>
+              )
+            }
+
             if (evt.eventType === 'status_change' || evt.eventType === 'assignment') {
               return (
                 <div
@@ -348,6 +393,10 @@ export function TimelinePane({
                   ) : null}
 
                   <p className="whitespace-pre-wrap wrap-break-word">{evt.bodyMarkdown}</p>
+
+                  {evt.actorType === 'ai_agent' && Array.isArray(evt.channelMeta?.citations) ? (
+                    <CitationList citations={evt.channelMeta.citations as never} />
+                  ) : null}
 
                   {evt.attachments.length > 0 ? (
                     <div className="mt-2 flex flex-wrap gap-1.5">
