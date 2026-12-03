@@ -1,4 +1,5 @@
 import { generateUuidV7 } from '@subiza/shared'
+import { sql } from 'drizzle-orm'
 import {
   index,
   integer,
@@ -113,4 +114,39 @@ export const auditLogs = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
   },
   (table) => [index('audit_logs_workspace_created_idx').on(table.workspaceId, table.createdAt)]
+)
+
+/**
+ * Pending/accepted invitations to join a workspace. Only the SHA-256 hash of the
+ * invite token is stored; the raw token lives exclusively in the emailed link.
+ * Invitees have no workspace context yet, so token lookups go through the
+ * `subiza_find_invitation` SECURITY DEFINER function instead of direct selects.
+ */
+export const workspaceInvitations = pgTable(
+  'workspace_invitations',
+  {
+    id: uuid('id').primaryKey().$defaultFn(generateUuidV7),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    email: text('email').notNull(),
+    role: text('role').notNull().default('agent'),
+    tokenHash: text('token_hash').notNull().unique(),
+    invitedByUserId: uuid('invited_by_user_id').references(() => users.id, {
+      onDelete: 'set null'
+    }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    acceptedAt: timestamp('accepted_at', { withTimezone: true }),
+    acceptedByUserId: uuid('accepted_by_user_id').references(() => users.id, {
+      onDelete: 'set null'
+    }),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (table) => [
+    uniqueIndex('workspace_invitations_pending_email_uidx')
+      .on(table.workspaceId, table.email)
+      .where(sql`accepted_at IS NULL AND revoked_at IS NULL`),
+    index('workspace_invitations_email_idx').on(table.email)
+  ]
 )

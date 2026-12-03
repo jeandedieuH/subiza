@@ -2,6 +2,11 @@ import { createEnv } from '@t3-oss/env-core'
 import { z } from 'zod'
 import { readProcessEnvVar, type ViteImportMetaEnv } from '../vite-env'
 
+const booleanFlagSchema = z.union([z.boolean(), z.string()]).transform((value) => {
+  if (typeof value === 'boolean') return value
+  return value.trim().toLowerCase() === 'true' || value.trim() === '1'
+})
+
 /**
  * Client-safe environment for apps/marketing (TanStack Start + Vite).
  * Only VITE_-prefixed variables are exposed to the browser bundle.
@@ -20,7 +25,8 @@ export const marketingEnv = createEnv({
     VITE_GITHUB_URL: z.url().default('https://github.com/subiza/subiza'),
     VITE_WIDGET_WORKSPACE_ID: z.string().min(1).optional(),
     VITE_WIDGET_HOST: z.url().default('https://platform.example.com'),
-    VITE_CONTACT_WEBHOOK_URL: z.url().optional()
+    VITE_CONTACT_WEBHOOK_URL: z.url().optional(),
+    VITE_SIGNUP_ENABLED: booleanFlagSchema.default(true)
   },
   runtimeEnvStrict: {
     VITE_SITE_URL:
@@ -43,7 +49,10 @@ export const marketingEnv = createEnv({
       readProcessEnvVar('VITE_WIDGET_HOST'),
     VITE_CONTACT_WEBHOOK_URL:
       (import.meta as unknown as ViteImportMetaEnv).env.VITE_CONTACT_WEBHOOK_URL ??
-      readProcessEnvVar('VITE_CONTACT_WEBHOOK_URL')
+      readProcessEnvVar('VITE_CONTACT_WEBHOOK_URL'),
+    VITE_SIGNUP_ENABLED:
+      (import.meta as unknown as ViteImportMetaEnv).env.VITE_SIGNUP_ENABLED ??
+      readProcessEnvVar('VITE_SIGNUP_ENABLED')
   },
   emptyStringAsUndefined: true
 })

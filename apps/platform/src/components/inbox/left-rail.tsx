@@ -14,6 +14,7 @@ import {
   Mail,
   Moon,
   Plug,
+  Plus,
   Search,
   Shield,
   Sun,
@@ -35,6 +36,8 @@ interface LeftRailProps {
   teamsCount: number
   userName: string
   userEmail: string
+  canCreateWorkspace: boolean
+  onCreateWorkspaceClick: () => void
   onSignedOut: () => void
 }
 
@@ -58,6 +61,8 @@ export function LeftRail({
   teamsCount,
   userName,
   userEmail,
+  canCreateWorkspace,
+  onCreateWorkspaceClick,
   onSignedOut
 }: LeftRailProps) {
   const { theme, toggleTheme, setActiveWorkspaceId } = useUiStore()
@@ -159,6 +164,19 @@ export function LeftRail({
           )
         ) : (
           <p className="mt-1 text-xs text-subtle-foreground">Loading workspace...</p>
+        )}
+
+        {canCreateWorkspace && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="mt-1.5 h-7 w-full justify-start px-2 text-xs"
+            onClick={onCreateWorkspaceClick}
+          >
+            <Plus className="h-3.5 w-3.5" />
+            New Workspace
+          </Button>
         )}
       </div>
 

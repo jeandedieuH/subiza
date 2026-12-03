@@ -74,8 +74,14 @@ const inboxRoute = createRoute({
 })
 
 function TeamsRouteComponent() {
-  const { workspaceId, teams } = useWorkspace()
-  return <TeamsPanel workspaceId={workspaceId} teams={teams} />
+  const { workspaceId, currentWorkspace, teams } = useWorkspace()
+  return (
+    <TeamsPanel
+      workspaceId={workspaceId}
+      currentRole={currentWorkspace?.role ?? null}
+      teams={teams}
+    />
+  )
 }
 
 const teamsRoute = createRoute({

@@ -1,15 +1,17 @@
-import { randomBytes } from 'node:crypto'
-import { encryptSecret, type KeyRingConfig, type SubizaAuth } from '@subiza/auth'
+import { getEnabledSocialProviders, type KeyRingConfig, type SubizaAuth } from '@subiza/auth'
+import { type DbClients, eq, sql, users } from '@subiza/db'
+import type { AppEnv } from '@subiza/env/server'
+import { type InstanceInfo, toPublicId } from '@subiza/shared'
+import type { AppLogger } from '../../libs/logger'
+import { runWithTrustedSignup } from '../../libs/signup-context'
 import {
-  auditLogs,
-  type DbClients,
-  sql,
-  withWorkspace,
-  workspaceMembers,
-  workspaces
-} from '@subiza/db'
-import { generateUuidV7, toPublicId } from '@subiza/shared'
+  isPgUniqueViolation,
+  isWorkspaceSlugAvailable,
+  provisionWorkspace
+} from '../workspaces/provisioning'
 import type { InitializeSetupBody, InitializeSetupDto, SetupStatusDto } from './model'
+
+const SETUP_ADVISORY_LOCK_ID = 782492002
 
 export async function getSetupStatus({
   dbClients
@@ -22,104 +24,186 @@ export async function getSetupStatus({
   return { initialized: Boolean(result.rows[0]?.initialized) }
 }
 
+export async function getInstanceInfo({
+  dbClients,
+  env
+}: {
+  dbClients: DbClients
+  env: AppEnv
+}): Promise<InstanceInfo> {
+  const isCloud = env.SUBIZA_DEPLOYMENT_MODE === 'cloud'
+  let setupRequired = false
+  if (!isCloud) {
+    const status = await getSetupStatus({ dbClients })
+    setupRequired = !status.initialized
+  }
+
+  return {
+    mode: env.SUBIZA_DEPLOYMENT_MODE,
+    setupRequired,
+    signupEnabled: isCloud,
+    emailVerificationRequired: isCloud,
+    socialProviders: getEnabledSocialProviders(env)
+  }
+}
+
 export type InitializeSetupResult =
   | { ok: true; data: InitializeSetupDto; setCookieHeader: string | null }
-  | { ok: false; statusCode: 400 | 409; error: string }
+  | { ok: false; statusCode: 400 | 404 | 409 | 500; error: string }
 
 export interface InitializeSetupServiceInput {
   dbClients: DbClients
   auth: SubizaAuth
   keyConfig: KeyRingConfig
+  env: AppEnv
+  logger: AppLogger
   input: InitializeSetupBody
   headers: Headers
+}
+
+async function withSetupAdvisoryLock<T>(
+  dbClients: DbClients,
+  fn: () => Promise<T>
+): Promise<{ locked: true; value: T } | { locked: false }> {
+  const pool = dbClients.appPool as { connect?: typeof dbClients.appPool.connect } | undefined
+  if (!pool || typeof pool.connect !== 'function') {
+    // Fake DB test environments have no underlying pg Pool; fall through without locking.
+    return { locked: true, value: await fn() }
+  }
+
+  const client = await pool.connect()
+  let acquired = false
+  try {
+    const lockRes = await client.query<{ acquired: boolean }>(
+      'SELECT pg_try_advisory_lock($1) AS acquired',
+      [SETUP_ADVISORY_LOCK_ID]
+    )
+    acquired = Boolean(lockRes.rows[0]?.acquired)
+    if (!acquired) {
+      return { locked: false }
+    }
+    return { locked: true, value: await fn() }
+  } finally {
+    if (acquired) {
+      await client.query('SELECT pg_advisory_unlock($1)', [SETUP_ADVISORY_LOCK_ID]).catch(() => {})
+    }
+    client.release()
+  }
 }
 
 export async function initializeSetup({
   dbClients,
   auth,
   keyConfig,
+  env,
+  logger,
   input,
   headers
 }: InitializeSetupServiceInput): Promise<InitializeSetupResult> {
-  const status = await getSetupStatus({ dbClients })
-  if (status.initialized) {
-    return { ok: false, statusCode: 409, error: 'Subiza instance is already initialized' }
+  if (env.SUBIZA_DEPLOYMENT_MODE === 'cloud') {
+    return { ok: false, statusCode: 404, error: 'First-run setup is disabled in cloud mode' }
   }
 
-  const signUpResponse = await auth.api.signUpEmail({
-    body: {
-      name: input.ownerName,
-      email: input.ownerEmail,
-      password: input.ownerPassword
-    },
-    headers,
-    asResponse: true
-  })
+  const lockResult = await withSetupAdvisoryLock(
+    dbClients,
+    async (): Promise<InitializeSetupResult> => {
+      const status = await getSetupStatus({ dbClients })
+      if (status.initialized) {
+        return { ok: false, statusCode: 409, error: 'Subiza instance is already initialized' }
+      }
 
-  if (!signUpResponse.ok) {
-    const errPayload = (await signUpResponse.json().catch(() => null)) as {
-      message?: string
-    } | null
-    return {
-      ok: false,
-      statusCode: 400,
-      error: errPayload?.message ?? 'Failed to create initial owner account'
-    }
-  }
+      const slugAvailable = await isWorkspaceSlugAvailable({
+        dbClients,
+        slug: input.workspaceSlug
+      })
+      if (!slugAvailable) {
+        return { ok: false, statusCode: 409, error: 'This workspace slug is already taken' }
+      }
 
-  const signUpData = (await signUpResponse.json()) as {
-    user: { id: string; email: string; name: string }
-  }
+      const signUpResponse = await runWithTrustedSignup(
+        { reason: 'setup', email: input.ownerEmail },
+        () =>
+          auth.api.signUpEmail({
+            body: {
+              name: input.ownerName,
+              email: input.ownerEmail,
+              password: input.ownerPassword
+            },
+            headers,
+            asResponse: true
+          })
+      )
 
-  const workspaceId = generateUuidV7()
-  const rawHmacSecret = randomBytes(32).toString('hex')
-  const hmacSecretEncrypted = encryptSecret({
-    plaintext: rawHmacSecret,
-    workspaceId,
-    keyConfig
-  })
+      if (!signUpResponse.ok) {
+        const errPayload = (await signUpResponse.json().catch(() => null)) as {
+          message?: string
+        } | null
+        return {
+          ok: false,
+          statusCode: 400,
+          error: errPayload?.message ?? 'Failed to create initial owner account'
+        }
+      }
 
-  await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
-    await tx.insert(workspaces).values({
-      id: workspaceId,
-      slug: input.workspaceSlug,
-      name: input.workspaceName,
-      hmacSecretEncrypted
-    })
+      const signUpData = (await signUpResponse.json()) as {
+        user: { id: string; email: string; name: string }
+      }
 
-    await tx.insert(workspaceMembers).values({
-      id: generateUuidV7(),
-      workspaceId,
-      userId: signUpData.user.id,
-      role: 'owner',
-      presenceStatus: 'online'
-    })
+      try {
+        const workspace = await provisionWorkspace({
+          dbClients,
+          keyConfig,
+          ownerUserId: signUpData.user.id,
+          name: input.workspaceName,
+          slug: input.workspaceSlug,
+          auditAction: 'workspace.initialized'
+        })
 
-    await tx.insert(auditLogs).values({
-      id: generateUuidV7(),
-      workspaceId,
-      actorUserId: signUpData.user.id,
-      action: 'workspace.initialized',
-      targetType: 'workspace',
-      targetId: workspaceId,
-      metadataJson: { slug: input.workspaceSlug }
-    })
-  })
+        return {
+          ok: true,
+          setCookieHeader: signUpResponse.headers.get('set-cookie'),
+          data: {
+            workspace: {
+              id: workspace.id,
+              slug: workspace.slug,
+              name: workspace.name
+            },
+            user: {
+              id: toPublicId('user', signUpData.user.id),
+              email: signUpData.user.email,
+              name: signUpData.user.name
+            }
+          }
+        }
+      } catch (error) {
+        // Compensation: remove the newly created owner if workspace provisioning fails
+        // so the instance does not get stranded with an uninitialized DB and taken email.
+        await dbClients.appDb
+          .delete(users)
+          .where(eq(users.id, signUpData.user.id))
+          .catch((cleanupErr) => {
+            logger.error(
+              { err: cleanupErr instanceof Error ? cleanupErr.message : String(cleanupErr) },
+              'Failed to clean up owner account after setup failure'
+            )
+          })
 
-  return {
-    ok: true,
-    setCookieHeader: signUpResponse.headers.get('set-cookie'),
-    data: {
-      workspace: {
-        id: toPublicId('workspace', workspaceId),
-        slug: input.workspaceSlug,
-        name: input.workspaceName
-      },
-      user: {
-        id: toPublicId('user', signUpData.user.id),
-        email: signUpData.user.email,
-        name: signUpData.user.name
+        if (isPgUniqueViolation(error)) {
+          return { ok: false, statusCode: 409, error: 'This workspace slug is already taken' }
+        }
+
+        logger.error(
+          { err: error instanceof Error ? error.message : String(error) },
+          'Setup workspace provisioning failed'
+        )
+        return { ok: false, statusCode: 500, error: 'Failed to provision workspace' }
       }
     }
+  )
+
+  if (!lockResult.locked) {
+    return { ok: false, statusCode: 409, error: 'Setup is already in progress' }
   }
+
+  return lockResult.value
 }

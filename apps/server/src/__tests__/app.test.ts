@@ -26,19 +26,28 @@ describe('@subiza/server modules & services', () => {
 
   test('serves /health/live, protects /api/v1/workspaces, and validates setup input', async () => {
     const env = createTestEnv()
-    const fakeDb = {} as DbClients['appDb']
+    const fakeDb = {
+      execute: async () => ({ rows: [{ initialized: true }] })
+    } as unknown as DbClients['appDb']
     const fakeClients = {
       appDb: fakeDb,
       adminDb: fakeDb
     } as DbClients
 
-    const auth = createAuth({ db: fakeDb, env })
+    const auth = createAuth({
+      db: fakeDb,
+      env,
+      signupPolicy: () => ({ allowed: true })
+    })
     const app = await createApp({
       env,
       dbClients: fakeClients,
       auth,
       logger: createLogger('silent')
     })
+    // Async plugins (notably static assets) register routes only after modules settle;
+    // waiting here exercises the same route table that `.listen()` serves.
+    await app.modules
 
     const liveRes = await app.handle(new Request('http://localhost/health/live'))
     expect(liveRes.status).toBe(200)
@@ -46,8 +55,30 @@ describe('@subiza/server modules & services', () => {
     expect(liveJson.status).toBe('ok')
     expect(liveJson.service).toBe('subiza-server')
 
+    const instanceRes = await app.handle(new Request('http://localhost/api/v1/instance'))
+    expect(instanceRes.status).toBe(200)
+    const instanceJson = (await instanceRes.json()) as {
+      mode: string
+      signupEnabled: boolean
+      emailVerificationRequired: boolean
+      socialProviders: string[]
+    }
+    expect(instanceJson.mode).toBe('self-hosted')
+    expect(instanceJson.signupEnabled).toBe(false)
+    expect(instanceJson.emailVerificationRequired).toBe(false)
+    expect(instanceJson.socialProviders).toEqual([])
+
     const unauthRes = await app.handle(new Request('http://localhost/api/v1/workspaces'))
     expect(unauthRes.status).toBe(401)
+
+    const createWsUnauthRes = await app.handle(
+      new Request('http://localhost/api/v1/workspaces', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'Acme', slug: 'acme' })
+      })
+    )
+    expect(createWsUnauthRes.status).toBe(401)
 
     const badSetupRes = await app.handle(
       new Request('http://localhost/api/v1/setup/initialize', {
@@ -61,6 +92,8 @@ describe('@subiza/server modules & services', () => {
     // Verify Better Auth is mounted at root /api/auth/* (not prefixed under /api/v1/workspaces)
     const authOkRes = await app.handle(new Request('http://localhost/api/auth/ok'))
     expect(authOkRes.status).toBe(200)
+    const sessionRes = await app.handle(new Request('http://localhost/api/auth/get-session'))
+    expect(sessionRes.status).toBe(200)
 
     // Verify SPA root responds cleanly when built assets exist
     const rootRes = await app.handle(new Request('http://localhost/'))

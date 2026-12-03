@@ -51,6 +51,10 @@ import {
   pollAllDiscordConnections
 } from './modules/integrations/sync'
 import { createIntegrationWebhooksModule } from './modules/integrations/webhooks'
+import {
+  createPublicInvitationsModule,
+  createWorkspaceInvitationsModule
+} from './modules/invitations'
 import { createKnowledgeModule } from './modules/knowledge'
 import {
   ingestKbArticle,
@@ -60,7 +64,7 @@ import {
 } from './modules/knowledge/service'
 import { createMcpModule } from './modules/mcp'
 import { createRealtimeModule } from './modules/realtime'
-import { createSetupModule } from './modules/setup'
+import { createInstanceModule, createSetupModule } from './modules/setup'
 import { createWidgetModule } from './modules/widget'
 import { createWorkspacesModule } from './modules/workspaces'
 import { createAuthPlugin } from './plugins/auth'
@@ -308,8 +312,11 @@ export async function createApp({
     })
     .mount(auth.handler)
     .use(createHealthModule({ dbClients }))
-    .use(createSetupModule({ dbClients, auth, keyConfig }))
-    .use(createWorkspacesModule({ dbClients, authPlugin }))
+    .use(createInstanceModule({ dbClients, env }))
+    .use(createSetupModule({ dbClients, auth, keyConfig, env, logger }))
+    .use(createWorkspacesModule({ dbClients, authPlugin, env, keyConfig }))
+    .use(createWorkspaceInvitationsModule({ dbClients, authPlugin, env, logger }))
+    .use(createPublicInvitationsModule({ dbClients, auth, authPlugin, logger }))
     .use(createContactsModule({ dbClients, authPlugin }))
     .use(
       createConversationsModule({
@@ -377,7 +384,10 @@ export async function createApp({
     app.use(
       staticPlugin({
         assets: platformDistDir,
-        prefix: '/'
+        prefix: '/',
+        // Dynamic mode registers GET /* in non-production, which shadows Better Auth's
+        // GET endpoints. SPA history fallback is already handled by onError above.
+        alwaysStatic: true
       })
     )
   }

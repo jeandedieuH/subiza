@@ -11,10 +11,12 @@ import type {
   ConversationSummaryDto,
   CopilotDraftOutput,
   CreateEmailConnectionInput,
+  CreateInvitationInput,
   CreateKbSourceInput,
   CreateMcpServerInput,
   CreateMessageInput,
   CreateTeamInput,
+  CreateWorkspaceInput,
   EmailConnectionSummaryDto,
   EmailPreviewInput,
   EmailPreviewResponseDto,
@@ -22,6 +24,11 @@ import type {
   InboxView,
   InboxViewCountsDto,
   InitializeSetupInput,
+  InstanceInfo,
+  InvitableRole,
+  InvitationPreview,
+  InvitationSignupInput,
+  InvitationSummary,
   KbArticleDetailDto,
   KbArticleSummaryDto,
   KbCollectionDto,
@@ -33,6 +40,7 @@ import type {
   PublicEmbeddingConfig,
   PublicWorkspaceAiConfig,
   SetupStatusResponse,
+  SlugAvailabilityResponse,
   TeamSummary,
   TimelineEventDto,
   UpdateConversationInput,
@@ -40,6 +48,7 @@ import type {
   UpdateWorkspaceInput,
   UpsertAiAgentInput,
   UpsertWorkspaceAiConfigInput,
+  WorkspaceCreationEligibility,
   WorkspaceMemberSummaryDto,
   WorkspaceSummary
 } from '@subiza/shared'
@@ -100,6 +109,11 @@ function unwrapEden<T>(result: EdenResult<T>): T {
   return result.data
 }
 
+export async function fetchInstanceInfo(): Promise<InstanceInfo> {
+  const res = await server.instance.get()
+  return unwrapEden(res)
+}
+
 export async function fetchSetupStatus(): Promise<SetupStatusResponse> {
   const res = await server.setup.status.get()
   return unwrapEden(res)
@@ -114,6 +128,78 @@ export async function initializeInstance(
 
 export async function fetchWorkspaces(): Promise<{ workspaces: WorkspaceSummary[] }> {
   const res = await server.workspaces.get()
+  return unwrapEden(res)
+}
+
+export async function checkWorkspaceSlugAvailability(
+  slug: string
+): Promise<SlugAvailabilityResponse> {
+  const res = await server.workspaces['slug-availability'].get({ query: { slug } })
+  return unwrapEden(res)
+}
+
+export async function fetchWorkspaceCreationEligibility(): Promise<WorkspaceCreationEligibility> {
+  const res = await server.workspaces['creation-eligibility'].get()
+  return unwrapEden(res)
+}
+
+export async function createWorkspace(
+  input: CreateWorkspaceInput
+): Promise<{ workspace: WorkspaceSummary }> {
+  const res = await server.workspaces.post(input)
+  return unwrapEden(res)
+}
+
+export async function fetchWorkspaceInvitations(
+  workspaceId: string
+): Promise<{ invitations: InvitationSummary[] }> {
+  const res = await server.workspaces({ workspaceId }).invitations.get()
+  return unwrapEden(res)
+}
+
+export async function createWorkspaceInvitation(input: {
+  workspaceId: string
+  data: CreateInvitationInput
+}): Promise<{ invitation: InvitationSummary }> {
+  const res = await server
+    .workspaces({ workspaceId: input.workspaceId })
+    .invitations.post(input.data)
+  return unwrapEden(res)
+}
+
+export async function revokeWorkspaceInvitation(input: {
+  workspaceId: string
+  invitationId: string
+}): Promise<{ ok: true }> {
+  const res = await server
+    .workspaces({ workspaceId: input.workspaceId })
+    .invitations({ invitationId: input.invitationId })
+    .delete()
+  return unwrapEden(res)
+}
+
+export async function fetchInvitationPreview(token: string): Promise<InvitationPreview> {
+  const res = await server.invitations({ token }).get()
+  return unwrapEden(res)
+}
+
+export async function acceptInvitation(token: string): Promise<{
+  workspace: { id: string; slug: string; name: string }
+  role: InvitableRole
+}> {
+  const res = await server.invitations({ token }).accept.post()
+  return unwrapEden(res)
+}
+
+export async function signupWithInvitation(input: {
+  token: string
+  data: InvitationSignupInput
+}): Promise<{
+  workspace: { id: string; slug: string; name: string }
+  role: InvitableRole
+  user: { id: string; email: string; name: string }
+}> {
+  const res = await server.invitations({ token: input.token }).signup.post(input.data)
   return unwrapEden(res)
 }
 

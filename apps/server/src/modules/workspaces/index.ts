@@ -1,9 +1,14 @@
+import type { KeyRingConfig } from '@subiza/auth'
 import type { DbClients } from '@subiza/db'
+import type { AppEnv } from '@subiza/env/server'
 import { Elysia } from 'elysia'
 import type { createAuthPlugin } from '../../plugins/auth'
 import { WorkspaceModel } from './model'
 import {
+  checkWorkspaceSlugAvailability,
+  createUserWorkspace,
   createWorkspaceTeam,
+  getWorkspaceCreationEligibility,
   getWorkspaceDetail,
   listUserWorkspaces,
   listWorkspaceMembers,
@@ -14,9 +19,16 @@ import {
 export interface CreateWorkspacesModuleInput {
   dbClients: DbClients
   authPlugin: ReturnType<typeof createAuthPlugin>
+  env: AppEnv
+  keyConfig: KeyRingConfig
 }
 
-export function createWorkspacesModule({ dbClients, authPlugin }: CreateWorkspacesModuleInput) {
+export function createWorkspacesModule({
+  dbClients,
+  authPlugin,
+  env,
+  keyConfig
+}: CreateWorkspacesModuleInput) {
   return new Elysia({ name: 'module:workspaces', prefix: '/api/v1/workspaces' })
     .use(authPlugin)
     .get(
@@ -29,6 +41,60 @@ export function createWorkspacesModule({ dbClients, authPlugin }: CreateWorkspac
         }
       },
       ({ user }) => listUserWorkspaces({ dbClients, userId: user.id })
+    )
+    .get(
+      '/slug-availability',
+      {
+        requireAuth: true,
+        query: WorkspaceModel.slugAvailabilityQuery,
+        response: {
+          200: WorkspaceModel.slugAvailabilityResponse,
+          401: WorkspaceModel.errorResponse
+        }
+      },
+      ({ query }) => checkWorkspaceSlugAvailability({ dbClients, slug: query.slug })
+    )
+    .get(
+      '/creation-eligibility',
+      {
+        requireAuth: true,
+        response: {
+          200: WorkspaceModel.creationEligibilityResponse,
+          401: WorkspaceModel.errorResponse
+        }
+      },
+      ({ user }) =>
+        getWorkspaceCreationEligibility({
+          dbClients,
+          env,
+          userId: user.id,
+          emailVerified: Boolean(user.emailVerified)
+        })
+    )
+    .post(
+      '/',
+      {
+        requireAuth: true,
+        body: WorkspaceModel.createWorkspaceBody,
+        response: {
+          201: WorkspaceModel.createWorkspaceResponse,
+          401: WorkspaceModel.errorResponse,
+          403: WorkspaceModel.errorResponse,
+          409: WorkspaceModel.errorResponse
+        }
+      },
+      async ({ body, user, status }) => {
+        const result = await createUserWorkspace({
+          dbClients,
+          env,
+          keyConfig,
+          userId: user.id,
+          emailVerified: Boolean(user.emailVerified),
+          input: body
+        })
+        if (!result.ok) return status(result.statusCode, { error: result.error })
+        return status(201, result.data)
+      }
     )
     .get(
       '/:workspaceId',

@@ -1,0 +1,118 @@
+import { Eye, EyeOff, Lock } from 'lucide-react'
+import { type ComponentPropsWithRef, useState } from 'react'
+import { Input } from '@/components/ui/input'
+import { cn } from '@/lib/utils'
+
+export interface PasswordInputProps extends Omit<ComponentPropsWithRef<'input'>, 'type'> {
+  showStrength?: boolean | undefined
+  strengthValue?: string | undefined
+  leadingIcon?: boolean | undefined
+}
+
+interface StrengthMeta {
+  score: 1 | 2 | 3 | 4
+  label: string
+  textClass: string
+  barClass: string
+}
+
+/**
+ * Evaluates password complexity across minimum length (10 chars), mixed case,
+ * digits, and special characters or extended length (14+ chars).
+ */
+function evaluateStrength(value: string): StrengthMeta {
+  if (value.length < 10) {
+    return {
+      score: 1,
+      label: 'Too short',
+      textClass: 'text-destructive',
+      barClass: 'bg-destructive'
+    }
+  }
+
+  let checks = 1
+  if (/[a-z]/.test(value) && /[A-Z]/.test(value)) checks += 1
+  if (/\d/.test(value)) checks += 1
+  if (/[^a-zA-Z0-9]/.test(value) || value.length >= 14) checks += 1
+
+  if (checks <= 2) {
+    return {
+      score: 2,
+      label: 'Fair',
+      textClass: 'text-warning',
+      barClass: 'bg-warning'
+    }
+  }
+  if (checks === 3) {
+    return {
+      score: 3,
+      label: 'Good',
+      textClass: 'text-primary-text',
+      barClass: 'bg-primary'
+    }
+  }
+  return {
+    score: 4,
+    label: 'Strong',
+    textClass: 'text-success',
+    barClass: 'bg-success'
+  }
+}
+
+export function PasswordInput({
+  className,
+  showStrength = false,
+  strengthValue = '',
+  leadingIcon = true,
+  ...props
+}: PasswordInputProps) {
+  const [isVisible, setIsVisible] = useState(false)
+  const strength = showStrength && strengthValue.length > 0 ? evaluateStrength(strengthValue) : null
+
+  return (
+    <div className="space-y-2">
+      <div className="relative">
+        {leadingIcon && (
+          <Lock
+            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle-foreground"
+            aria-hidden="true"
+          />
+        )}
+        <Input
+          type={isVisible ? 'text' : 'password'}
+          className={cn(leadingIcon ? 'pl-9' : '', 'pr-10', className)}
+          {...props}
+        />
+        <button
+          type="button"
+          onClick={() => setIsVisible((prev) => !prev)}
+          aria-label={isVisible ? 'Hide password' : 'Show password'}
+          tabIndex={-1}
+          className="absolute right-2 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-subtle-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+        >
+          {isVisible ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+        </button>
+      </div>
+
+      {strength && (
+        <div className="space-y-1">
+          <div className="grid grid-cols-4 gap-1.5" aria-hidden="true">
+            {([1, 2, 3, 4] as const).map((segment) => (
+              <span
+                key={segment}
+                className={cn(
+                  'h-1 rounded-full transition-colors',
+                  segment <= strength.score ? strength.barClass : 'bg-border'
+                )}
+              />
+            ))}
+          </div>
+          <div className="flex items-center justify-between font-mono type-caption">
+            <span className={strength.textClass}>{strength.label}</span>
+            <span className="text-subtle-foreground">10+ chars</span>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

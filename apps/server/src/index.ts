@@ -1,10 +1,11 @@
 import { createAuth } from '@subiza/auth'
-import { sendSystemSmtpEmail } from '@subiza/channels'
 import { createDbClients, runMigrations } from '@subiza/db'
 import { parseEnv } from '@subiza/env/server'
 import { createApp } from './app'
-import { renderMagicLinkEmail } from './emails/render'
+import { renderMagicLinkEmail, renderVerifyEmail } from './emails/render'
 import { createLogger } from './libs/logger'
+import { createServerSignupPolicy } from './libs/signup-policy'
+import { sendSystemEmail } from './libs/system-email'
 
 const env = parseEnv()
 const logger = createLogger(env.LOG_LEVEL)
@@ -22,32 +23,39 @@ if (env.AUTO_MIGRATE) {
 const auth = createAuth({
   db: dbClients.appDb,
   env,
+  signupPolicy: createServerSignupPolicy({ dbClients, env }),
+  requireEmailVerification: env.SUBIZA_DEPLOYMENT_MODE === 'cloud',
   onMagicLink: async ({ email, url }) => {
-    if (!env.SMTP_HOST || !env.MAIL_FROM) {
-      if (env.NODE_ENV !== 'production') {
-        logger.info(
-          { email, url },
-          'Magic link generated (configure SMTP_HOST & MAIL_FROM to send)'
-        )
-      }
-      return
-    }
     const { html, text } = await renderMagicLinkEmail({
       url,
       recipientEmail: email,
       appName: 'Subiza'
     })
-    await sendSystemSmtpEmail({
-      smtpHost: env.SMTP_HOST,
-      smtpPort: env.SMTP_PORT,
-      smtpSecure: env.SMTP_SECURE,
-      smtpUser: env.SMTP_USER,
-      smtpPass: env.SMTP_PASSWORD,
-      from: env.MAIL_FROM,
+    await sendSystemEmail({
+      env,
+      logger,
       to: email,
       subject: 'Sign in to Subiza',
       html,
-      text
+      text,
+      devLogContext: { email, url }
+    })
+  },
+  onVerificationEmail: async ({ email, name, url }) => {
+    const { html, text } = await renderVerifyEmail({
+      url,
+      recipientName: name,
+      recipientEmail: email,
+      appName: 'Subiza'
+    })
+    await sendSystemEmail({
+      env,
+      logger,
+      to: email,
+      subject: 'Verify your Subiza email',
+      html,
+      text,
+      devLogContext: { email, url }
     })
   }
 })

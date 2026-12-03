@@ -1,3 +1,4 @@
+import type { KeyRingConfig } from '@subiza/auth'
 import {
   and,
   asc,
@@ -12,23 +13,35 @@ import {
   workspaceMembers,
   workspaces
 } from '@subiza/db'
+import type { AppEnv } from '@subiza/env/server'
 import {
   generateUuidV7,
   hasMinimumRole,
   type PresenceStatus,
+  type SlugAvailabilityResponse,
   type TeamRoutingMode,
   toPublicId,
   type UpdateWorkspaceInput,
-  type WorkspaceRole
+  type WorkspaceCreationEligibility,
+  type WorkspaceRole,
+  workspaceSlugSchema
 } from '@subiza/shared'
 import type {
   CreateTeamBody,
   CreateTeamDto,
+  CreateWorkspaceBody,
+  CreateWorkspaceDto,
   WorkspaceDetailDto,
   WorkspaceListDto,
   WorkspaceMembersDto,
   WorkspaceTeamsDto
 } from './model'
+import {
+  isPgUniqueViolation,
+  isWorkspaceSlugAvailable,
+  provisionWorkspace,
+  resolveWorkspaceCreationEligibility
+} from './provisioning'
 
 function toSlug(name: string): string {
   return name
@@ -100,6 +113,107 @@ export async function listUserWorkspaces({
       planTier: row.planTier,
       createdAt: row.createdAt.toISOString()
     }))
+  }
+}
+
+export async function getWorkspaceCreationEligibility({
+  dbClients,
+  env,
+  userId,
+  emailVerified
+}: {
+  dbClients: DbClients
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'MAX_OWNED_WORKSPACES'>
+  userId: string
+  emailVerified: boolean
+}): Promise<WorkspaceCreationEligibility> {
+  const ownedRows = await withUser({ db: dbClients.appDb, userId }, async (tx) => {
+    return tx
+      .select({ id: workspaceMembers.id })
+      .from(workspaceMembers)
+      .where(and(eq(workspaceMembers.userId, userId), eq(workspaceMembers.role, 'owner')))
+  })
+
+  return resolveWorkspaceCreationEligibility({
+    env,
+    ownedCount: ownedRows.length,
+    emailVerified
+  })
+}
+
+export async function checkWorkspaceSlugAvailability({
+  dbClients,
+  slug
+}: {
+  dbClients: DbClients
+  slug: string
+}): Promise<SlugAvailabilityResponse> {
+  const parsed = workspaceSlugSchema.safeParse(slug)
+  if (!parsed.success) {
+    return {
+      slug: slug.trim().toLowerCase(),
+      available: false,
+      reason: parsed.error.issues[0]?.message ?? 'Invalid workspace slug'
+    }
+  }
+
+  const available = await isWorkspaceSlugAvailable({ dbClients, slug: parsed.data })
+  return {
+    slug: parsed.data,
+    available,
+    reason: available ? null : 'This workspace slug is already taken'
+  }
+}
+
+export type CreateWorkspaceResult =
+  | { ok: true; data: CreateWorkspaceDto }
+  | { ok: false; statusCode: 403 | 409; error: string }
+
+export async function createUserWorkspace({
+  dbClients,
+  env,
+  keyConfig,
+  userId,
+  emailVerified,
+  input
+}: {
+  dbClients: DbClients
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'MAX_OWNED_WORKSPACES'>
+  keyConfig: KeyRingConfig
+  userId: string
+  emailVerified: boolean
+  input: CreateWorkspaceBody
+}): Promise<CreateWorkspaceResult> {
+  const eligibility = await getWorkspaceCreationEligibility({
+    dbClients,
+    env,
+    userId,
+    emailVerified
+  })
+  if (!eligibility.canCreate) {
+    return { ok: false, statusCode: 403, error: eligibility.reason ?? 'Forbidden' }
+  }
+
+  const available = await isWorkspaceSlugAvailable({ dbClients, slug: input.slug })
+  if (!available) {
+    return { ok: false, statusCode: 409, error: 'This workspace slug is already taken' }
+  }
+
+  try {
+    const workspace = await provisionWorkspace({
+      dbClients,
+      keyConfig,
+      ownerUserId: userId,
+      name: input.name,
+      slug: input.slug,
+      auditAction: 'workspace.created'
+    })
+    return { ok: true, data: { workspace } }
+  } catch (error) {
+    if (isPgUniqueViolation(error)) {
+      return { ok: false, statusCode: 409, error: 'This workspace slug is already taken' }
+    }
+    throw error
   }
 }
 

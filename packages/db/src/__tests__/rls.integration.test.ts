@@ -28,6 +28,7 @@ import {
   whatsappMessages,
   whatsappTemplates,
   withWorkspace,
+  workspaceInvitations,
   workspaceSequences,
   workspaces
 } from '../index'
@@ -557,5 +558,38 @@ describe.skipIf(!hasDbEnv)('PostgreSQL Row-Level Security (subiza_app)', () => {
         })
       })
     ).rejects.toThrow()
+  })
+
+  test('enforces RLS isolation on workspace_invitations', async () => {
+    const tokenA = `hash-a-${wsA}`
+    const tokenB = `hash-b-${wsB}`
+    const expiresAt = new Date(Date.now() + 3600_000)
+
+    await withWorkspace({ db: clients.appDb, workspaceId: wsA }, async (tx) => {
+      await tx.insert(workspaceInvitations).values({
+        workspaceId: wsA,
+        email: 'a@example.com',
+        role: 'agent',
+        tokenHash: tokenA,
+        expiresAt
+      })
+    })
+
+    await withWorkspace({ db: clients.appDb, workspaceId: wsB }, async (tx) => {
+      await tx.insert(workspaceInvitations).values({
+        workspaceId: wsB,
+        email: 'b@example.com',
+        role: 'admin',
+        tokenHash: tokenB,
+        expiresAt
+      })
+    })
+
+    expect(await clients.appDb.select().from(workspaceInvitations)).toHaveLength(0)
+
+    const visibleToA = await withWorkspace({ db: clients.appDb, workspaceId: wsA }, async (tx) =>
+      tx.select().from(workspaceInvitations)
+    )
+    expect(visibleToA.map((row) => row.workspaceId)).toEqual([wsA])
   })
 })

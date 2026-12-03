@@ -30,7 +30,8 @@ export const ID_PREFIXES = {
   proactiveTrigger: 'ptr',
   mobileDevice: 'mdv',
   csatRating: 'csr',
-  gdprRequest: 'gdr'
+  gdprRequest: 'gdr',
+  invitation: 'inv'
 } as const
 
 export type IdEntity = keyof typeof ID_PREFIXES

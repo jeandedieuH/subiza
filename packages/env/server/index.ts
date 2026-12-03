@@ -29,6 +29,16 @@ const serverSchema = {
     ),
   SUBIZA_ENCRYPTION_KEYS_PREVIOUS: z.string().optional().default(''),
   BETTER_AUTH_SECRET: z.string().min(32, 'BETTER_AUTH_SECRET must be at least 32 characters'),
+  // `self-hosted`: single-owner first-run wizard, public sign-up closed (invite-only).
+  // `cloud`: open self-serve sign-up with mandatory email verification.
+  SUBIZA_DEPLOYMENT_MODE: z.enum(['self-hosted', 'cloud']).default('self-hosted'),
+  // Cloud only: how many workspaces a single user may own. Billing tiers can override later.
+  MAX_OWNED_WORKSPACES: z.coerce.number().int().min(1).max(100).default(3),
+  // Social sign-in providers are enabled only when both id and secret are present.
+  GOOGLE_CLIENT_ID: z.string().min(1).optional(),
+  GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
+  GITHUB_CLIENT_ID: z.string().min(1).optional(),
+  GITHUB_CLIENT_SECRET: z.string().min(1).optional(),
   SUBIZA_ROLE: z.string().default('all'),
   PUBSUB_DRIVER: z.enum(['postgres', 'valkey']).default('postgres'),
   STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),

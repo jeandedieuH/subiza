@@ -1,10 +1,11 @@
-import { initializeSetupSchema } from '@subiza/shared'
+import { initializeSetupSchema, instanceInfoSchema } from '@subiza/shared'
 import { z } from 'zod'
 
 export const SetupModel = {
   statusResponse: z.object({
     initialized: z.boolean()
   }),
+  instanceResponse: instanceInfoSchema,
   initializeBody: initializeSetupSchema,
   initializeResponse: z.object({
     workspace: z.object({

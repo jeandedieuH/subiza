@@ -1,14 +1,17 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Lock } from 'lucide-react'
+import type { InstanceInfo } from '@subiza/shared'
+import { ArrowRight, Loader2, Mail } from 'lucide-react'
 import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
-import { BrandLogo } from '@/components/brand/brand-logo'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { authClient } from '@/lib/auth-client'
+import { AuthAlert } from './auth-alert'
+import { AuthShell } from './auth-shell'
+import { PasswordInput } from './password-input'
+import { SocialLoginButtons } from './social-login-buttons'
 
 const loginSchema = z.object({
   email: z.string().trim().email('Enter a valid email address'),
@@ -17,8 +20,16 @@ const loginSchema = z.object({
 
 type LoginValues = z.infer<typeof loginSchema>
 
-export function LoginForm({ onSuccess }: { onSuccess: () => void }) {
+export interface LoginFormProps {
+  instanceInfo?: InstanceInfo | undefined
+  onSuccess: () => void
+  onSwitchToSignup?: (() => void) | undefined
+}
+
+export function LoginForm({ instanceInfo, onSuccess, onSwitchToSignup }: LoginFormProps) {
   const [serverError, setServerError] = useState<string | null>(null)
+  const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null)
+  const [resendMessage, setResendMessage] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
 
   const form = useForm<LoginValues>({
@@ -28,6 +39,8 @@ export function LoginForm({ onSuccess }: { onSuccess: () => void }) {
 
   async function handleSubmit(values: LoginValues) {
     setServerError(null)
+    setUnverifiedEmail(null)
+    setResendMessage(null)
     setIsSubmitting(true)
     try {
       const result = await authClient.signIn.email({
@@ -35,7 +48,11 @@ export function LoginForm({ onSuccess }: { onSuccess: () => void }) {
         password: values.password
       })
       if (result.error) {
-        setServerError(result.error.message ?? 'Invalid credentials')
+        const message = result.error.message ?? 'Invalid credentials'
+        setServerError(message)
+        if (result.error.status === 403 || message.toLowerCase().includes('verif')) {
+          setUnverifiedEmail(values.email)
+        }
         return
       }
       onSuccess()
@@ -46,57 +63,137 @@ export function LoginForm({ onSuccess }: { onSuccess: () => void }) {
     }
   }
 
+  async function handleResendVerification() {
+    if (!unverifiedEmail) return
+    setResendMessage(null)
+    const res = await authClient.sendVerificationEmail({
+      email: unverifiedEmail,
+      callbackURL: window.location.origin
+    })
+    if (res.error) {
+      setServerError(res.error.message ?? 'Could not resend verification email')
+      return
+    }
+    setResendMessage('Verification email sent. Check your inbox.')
+  }
+
+  const socialProviders = instanceInfo?.socialProviders ?? []
+
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center gap-8 bg-background px-4">
-      <BrandLogo className="h-10" />
-      <Card className="w-full max-w-sm">
-        <CardHeader>
-          <div className="mb-1 flex items-center gap-2">
-            <Lock className="h-4 w-4 text-primary-text" />
-            <CardTitle>Sign in to Subiza</CardTitle>
-          </div>
-          <CardDescription>Access your support queues and team workspace.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
-            <div className="space-y-1.5">
-              <Label htmlFor="login-email">Email</Label>
+    <AuthShell
+      variant="login"
+      deploymentMode={instanceInfo?.mode}
+      title="Welcome back"
+      description="Sign in to access your support queues and team workspace."
+      footer={
+        instanceInfo?.signupEnabled && onSwitchToSignup ? (
+          <p>
+            New to Subiza?{' '}
+            <button
+              type="button"
+              onClick={onSwitchToSignup}
+              className="font-medium text-primary-text transition-colors hover:underline cursor-pointer"
+            >
+              Create an account
+            </button>
+          </p>
+        ) : undefined
+      }
+    >
+      <div className="space-y-5">
+        {socialProviders.length > 0 && (
+          <>
+            <SocialLoginButtons
+              providers={socialProviders}
+              onError={(msg) => setServerError(msg)}
+            />
+            <div className="relative flex items-center py-0.5">
+              <div className="flex-grow border-t border-border/80" />
+              <span className="mx-3 shrink font-mono type-caption uppercase tracking-wider text-subtle-foreground">
+                or continue with email
+              </span>
+              <div className="flex-grow border-t border-border/80" />
+            </div>
+          </>
+        )}
+
+        <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="login-email">Email</Label>
+            <div className="relative">
+              <Mail
+                className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle-foreground"
+                aria-hidden="true"
+              />
               <Input
                 id="login-email"
                 type="email"
+                autoComplete="email"
+                autoFocus
                 placeholder="ada@acme.dev"
+                className="h-10 rounded-lg pl-9"
                 {...form.register('email')}
               />
-              {form.formState.errors.email && (
-                <p className="text-xs text-destructive">{form.formState.errors.email.message}</p>
-              )}
             </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="login-password">Password</Label>
-              <Input
-                id="login-password"
-                type="password"
-                placeholder="••••••••••••"
-                {...form.register('password')}
-              />
-              {form.formState.errors.password && (
-                <p className="text-xs text-destructive">{form.formState.errors.password.message}</p>
-              )}
-            </div>
-
-            {serverError && (
-              <div className="rounded-md border border-destructive/30 bg-destructive-subtle px-3 py-2 text-xs text-destructive">
-                {serverError}
-              </div>
+            {form.formState.errors.email && (
+              <p className="text-xs text-destructive">{form.formState.errors.email.message}</p>
             )}
+          </div>
 
-            <Button type="submit" className="w-full" disabled={isSubmitting}>
-              {isSubmitting ? 'Signing in...' : 'Sign In'}
-            </Button>
-          </form>
-        </CardContent>
-      </Card>
-    </div>
+          <div className="space-y-1.5">
+            <Label htmlFor="login-password">Password</Label>
+            <PasswordInput
+              id="login-password"
+              autoComplete="current-password"
+              placeholder="••••••••••••"
+              className="h-10 rounded-lg"
+              {...form.register('password')}
+            />
+            {form.formState.errors.password && (
+              <p className="text-xs text-destructive">{form.formState.errors.password.message}</p>
+            )}
+          </div>
+
+          {serverError && (
+            <AuthAlert
+              tone="error"
+              message={serverError}
+              action={
+                unverifiedEmail ? (
+                  <button
+                    type="button"
+                    onClick={() => void handleResendVerification()}
+                    className="font-medium underline underline-offset-2 cursor-pointer"
+                  >
+                    Resend verification email
+                  </button>
+                ) : undefined
+              }
+            />
+          )}
+
+          {resendMessage && <AuthAlert tone="success" message={resendMessage} />}
+
+          <Button
+            type="submit"
+            size="lg"
+            className="h-10 w-full rounded-lg"
+            disabled={isSubmitting}
+          >
+            {isSubmitting ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                <span>Signing in...</span>
+              </>
+            ) : (
+              <>
+                <span>Sign In</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </>
+            )}
+          </Button>
+        </form>
+      </div>
+    </AuthShell>
   )
 }

@@ -57,6 +57,13 @@
       "when": 1796121555000,
       "tag": "0007_m6_omnichannel_analytics_privacy",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1796121565000,
+      "tag": "0008_signup_invitations",
+      "breakpoints": true
     }
   ]
 }

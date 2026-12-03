@@ -62,7 +62,11 @@ describe('@subiza/server React Email & M2 channels routes', () => {
       adminDb: fakeDb
     } as DbClients
 
-    const auth = createAuth({ db: fakeDb, env })
+    const auth = createAuth({
+      db: fakeDb,
+      env,
+      signupPolicy: () => ({ allowed: true })
+    })
     const app = await createApp({
       env,
       dbClients: fakeClients,

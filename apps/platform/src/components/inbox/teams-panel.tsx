@@ -1,9 +1,15 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import { type CreateTeamInput, TEAM_ROUTING_MODE_VALUES, type TeamSummary } from '@subiza/shared'
+import {
+  type CreateTeamInput,
+  TEAM_ROUTING_MODE_VALUES,
+  type TeamSummary,
+  type WorkspaceRole
+} from '@subiza/shared'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Plus } from 'lucide-react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
+import { MembersInvitationsPanel } from '@/components/settings/members-invitations-panel'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -19,9 +25,11 @@ type TeamFormValues = z.infer<typeof teamFormSchema>
 
 export function TeamsPanel({
   workspaceId,
+  currentRole,
   teams
 }: {
   workspaceId: string | null
+  currentRole: WorkspaceRole | null
   teams: TeamSummary[]
 }) {
   const queryClient = useQueryClient()
@@ -99,6 +107,8 @@ export function TeamsPanel({
             </div>
           </CardContent>
         </Card>
+
+        <MembersInvitationsPanel workspaceId={workspaceId} currentRole={currentRole} />
       </div>
     </main>
   )

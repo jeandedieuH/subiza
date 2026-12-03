@@ -1,6 +1,6 @@
 import { z } from 'zod'
 import { TEAM_ROUTING_MODE_VALUES, WORKSPACE_ROLE_VALUES } from '../constants'
-import { workspaceSlugSchema } from './setup'
+import { slugSchema } from './setup'
 
 const hostnamePattern =
   /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/
@@ -17,7 +17,7 @@ export type UpdateWorkspaceInput = z.infer<typeof updateWorkspaceSchema>
 
 export const createTeamSchema = z.object({
   name: z.string().trim().min(2, 'Team name must be at least 2 characters').max(64),
-  slug: workspaceSlugSchema.optional(),
+  slug: slugSchema.optional(),
   routingMode: z.enum(TEAM_ROUTING_MODE_VALUES).default('manual')
 })
 
