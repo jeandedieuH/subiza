@@ -11,10 +11,10 @@ import {
   TYPOGRAPHY_TOKENS
 } from '../src/design-tokens'
 
-const outputPath = resolve(
-  import.meta.dir,
-  '../../../apps/platform/src/styles/tokens.generated.css'
-)
+const outputPaths = [
+  resolve(import.meta.dir, '../../../apps/platform/src/styles/tokens.generated.css'),
+  resolve(import.meta.dir, '../../../apps/marketing/src/styles/tokens.generated.css')
+]
 const isCheckMode = process.argv.includes('--check')
 
 function toKebabCase(key: string): string {
@@ -100,20 +100,24 @@ async function main(): Promise<void> {
   const generated = renderGeneratedCss()
 
   if (isCheckMode) {
-    const current = await readFile(outputPath, 'utf8').catch(() => null)
-    if (current !== generated) {
-      console.error(
-        'Design token CSS is stale. Run `bun run generate:tokens` and commit the generated file.'
-      )
-      process.exit(1)
+    for (const outputPath of outputPaths) {
+      const current = await readFile(outputPath, 'utf8').catch(() => null)
+      if (current !== generated) {
+        console.error(
+          `Design token CSS is stale at ${outputPath}. Run \`bun run generate:tokens\` and commit the generated files.`
+        )
+        process.exit(1)
+      }
     }
     console.log('Design token CSS is up to date.')
     return
   }
 
-  await mkdir(dirname(outputPath), { recursive: true })
-  await writeFile(outputPath, generated, 'utf8')
-  console.log(`Generated ${outputPath}`)
+  for (const outputPath of outputPaths) {
+    await mkdir(dirname(outputPath), { recursive: true })
+    await writeFile(outputPath, generated, 'utf8')
+    console.log(`Generated ${outputPath}`)
+  }
 }
 
 await main()

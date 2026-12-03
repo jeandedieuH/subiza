@@ -1,0 +1,31 @@
+# Subiza
+
+> High-performance, ultra-lightweight, AI-native, and self-hostable customer support platform.
+
+## Overview
+
+Subiza (Kinyarwanda: "answer" / "reply") delivers Linear-grade inbox speed, a `< 15 KB` gzipped Shadow DOM embeddable widget, zero-markup BYOK + MCP agentic AI, Hybrid RAG (`pgvector halfvec` + `tsvector` RRF), and a two-container (`< 350 MB` idle RAM) self-hosted footprint built on Bun, ElysiaJS, React 19, and PostgreSQL 17.
+
+## Primary Pages
+
+- [Home](https://example.com/): Overview, interactive 3-pane Agent Inbox & MCP demo, engineering benchmarks, AI economics, and developer architecture.
+- [Features](https://example.com/features): Deep dive into the keyboard-first inbox, `< 15 KB` Shadow DOM widget & mobile SDKs, BYOK AI & MCP guardrails, omnichannel connectors (Email, Slack Connect, Discord, WhatsApp, GitHub, Linear), Bun-native SSR Help Center (`/llms.txt` & `.md`), YAML GitOps workflows, Live Customer Cards, and scale-out topology.
+- [Pricing](https://example.com/pricing): Flat workspace pricing with unlimited seats and `$0` AI token markup across Self-Hosted (Apache-2.0 Free) and Subiza Cloud (`Starter $0`, `Growth $39/mo`, `Scale $129/mo`, `Enterprise /ee`), plus interactive BYOK vs per-seat savings calculator.
+- [Privacy Policy](https://example.com/privacy): Data processing, GDPR export/erasure, and privacy commitments.
+- [Terms of Service](https://example.com/terms): Cloud service terms and Apache-2.0 open-core licensing notes.
+
+## Key Engineering Budgets
+
+- Web Widget: `< 15 KB` gzipped total (`loader.js < 3 KB` + lazy `chat.js < 12 KB`)
+- Self-Hosted Footprint: `< 350 MB` idle RAM across 2 containers (`subiza-app` + `pgvector:pg17`)
+- API & Inbox Latency: `< 50 ms` p95 ingestion (`0 ms` perceived optimistic UI triage)
+- Hybrid RAG Retrieval: `< 20 ms` p95 `halfvec` HNSW + `tsvector` RRF query
+- Help Center TTFB: `< 15 ms` cached SSR response + `/llms.txt` and `/articles/:slug.md`
+- Concurrency: `10,000` idle WebSockets + `200 msg/s` on 2 vCPU / 2 GB RAM
+- AI Cost Transparency: `$0` platform markup on BYOK keys (OpenAI, Anthropic, Gemini, OpenRouter, Ollama/vLLM)
+
+## Links
+
+- Subiza Cloud: https://platform.example.com
+- Documentation: https://docs.example.com
+- GitHub Repository: https://github.com/subiza/subiza
