@@ -1,15 +1,6 @@
-import {
-  Body,
-  Container,
-  Head,
-  Hr,
-  Html,
-  Preview,
-  Section,
-  Tailwind,
-  Text
-} from '@react-email/components'
 import { EMAIL_TOKENS } from '@subiza/shared/design-tokens'
+import { Body, Container, Head, Hr, Html, Preview, Section, Tailwind, Text } from 'react-email'
+import { emailTailwindConfig } from './tailwind-config'
 
 export interface SupportReplyEmailProps {
   workspaceName: string
@@ -38,7 +29,7 @@ export function SupportReplyEmail({
     <Html lang="en">
       <Head />
       <Preview>{preview}</Preview>
-      <Tailwind>
+      <Tailwind config={emailTailwindConfig}>
         <Body className="mx-auto my-0" style={styles.body}>
           <Container
             className="mx-auto my-8 max-w-xl rounded-xl border px-6 py-6"

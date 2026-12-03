@@ -1,4 +1,4 @@
-import { render } from '@react-email/render'
+import { render } from 'react-email'
 import { MagicLinkEmail, type MagicLinkEmailProps } from './magic-link'
 import { SupportReplyEmail, type SupportReplyEmailProps } from './support-reply'
 

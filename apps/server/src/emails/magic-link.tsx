@@ -1,3 +1,4 @@
+import { EMAIL_TOKENS } from '@subiza/shared/design-tokens'
 import {
   Body,
   Button,
@@ -9,8 +10,8 @@ import {
   Section,
   Tailwind,
   Text
-} from '@react-email/components'
-import { EMAIL_TOKENS } from '@subiza/shared/design-tokens'
+} from 'react-email'
+import { emailTailwindConfig } from './tailwind-config'
 
 export interface MagicLinkEmailProps {
   url: string
@@ -27,7 +28,7 @@ export function MagicLinkEmail({ url, recipientEmail, appName = 'Subiza' }: Magi
     <Html lang="en">
       <Head />
       <Preview>Sign in to {appName}</Preview>
-      <Tailwind>
+      <Tailwind config={emailTailwindConfig}>
         <Body className="mx-auto my-0" style={styles.body}>
           <Container
             className="mx-auto my-8 max-w-md rounded-xl border px-6 py-7"
