@@ -37,3 +37,9 @@ bun test
 bun run test:rls
 bun run build
 ```
+
+## Live E2E Smoke Tests
+
+With Postgres running and `.env` present, `bun run test:e2e` starts an isolated API server on port `3100` and runs Playwright against it. The runner explicitly allows loopback MCP endpoints only in that disposable server because the spec's mock MCP server listens on `127.0.0.1`.
+
+To target an already-running server instead, set `E2E_BASE_URL` before running the command. That server must include `127.0.0.1` in `SUBIZA_SSRF_ALLOWLIST` for the MCP approval test.

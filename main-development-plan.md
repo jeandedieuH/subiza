@@ -276,7 +276,7 @@ Activated by setting:
   - Every `timeline_event` carries a workspace-monotonic `seq_num`. On reconnect, the client sends `{ type: "sync", lastSeq }` and receives missed deltas in one batch (falling back to HTTP query invalidation if gap exceeds 500 events).
 - **Backpressure & Slow-Consumer Protection:**
   - Heartbeat ping/pong every 25 s; outbound per-socket send buffer cap drops stale ephemeral typing/presence frames first and closes dead sockets cleanly to preserve memory under 10k concurrent connections.
-- **Frontend State (`apps/web`):**
+- **Frontend State (`apps/platform`):**
   - **TanStack Query:** Owns conversation lists, timelines, KB, and optimistic mutations (instant UI update on Resolve/Snooze/Assign/Reply with automatic rollback on server error).
   - **Zustand:** Owns ephemeral UI state (`selectedConversationId`, split-pane widths, `Cmd+K` palette open state, unsent composer drafts per conversation, active presence map).
 
