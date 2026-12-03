@@ -11,6 +11,7 @@ import { KnowledgePanel } from '@/components/knowledge/knowledge-panel'
 import { AppShell } from '@/components/layout/app-shell'
 import { AiSettingsPanel } from '@/components/settings/ai-settings-panel'
 import { EmailChannelsPanel } from '@/components/settings/email-channels-panel'
+import { DeveloperPanel, IntegrationsPanel, WorkflowsPanel } from '@/components/settings/m5-panels'
 import { McpSettingsPanel } from '@/components/settings/mcp-settings-panel'
 import { DEFAULT_INBOX_VIEW, isInboxView } from '@/lib/inbox-views'
 import { useWorkspace } from '@/lib/workspace-context'
@@ -117,6 +118,39 @@ const mcpRoute = createRoute({
   component: McpRouteComponent
 })
 
+function DeveloperRouteComponent() {
+  const { workspaceId } = useWorkspace()
+  return <DeveloperPanel workspaceId={workspaceId ?? ''} />
+}
+
+function WorkflowsRouteComponent() {
+  const { workspaceId } = useWorkspace()
+  return <WorkflowsPanel workspaceId={workspaceId ?? ''} />
+}
+
+function IntegrationsRouteComponent() {
+  const { workspaceId } = useWorkspace()
+  return <IntegrationsPanel workspaceId={workspaceId ?? ''} />
+}
+
+const developerRoute = createRoute({
+  getParentRoute: () => appShellRoute,
+  path: 'developer',
+  component: DeveloperRouteComponent
+})
+
+const workflowsRoute = createRoute({
+  getParentRoute: () => appShellRoute,
+  path: 'workflows',
+  component: WorkflowsRouteComponent
+})
+
+const integrationsRoute = createRoute({
+  getParentRoute: () => appShellRoute,
+  path: 'integrations',
+  component: IntegrationsRouteComponent
+})
+
 const channelsRoute = createRoute({
   getParentRoute: () => appShellRoute,
   path: 'channels',
@@ -143,6 +177,9 @@ const routeTree = rootRoute.addChildren([
     knowledgeRoute,
     aiRoute,
     mcpRoute,
+    developerRoute,
+    workflowsRoute,
+    integrationsRoute,
     channelsRoute,
     catchAllRoute
   ])

@@ -926,7 +926,11 @@ export async function processAiTurn({
       eventType: 'internal_note',
       visibility: 'internal',
       bodyMarkdown: `**AI handoff summary**\n${summary}\n\n**Escalation reason:** ${result.output.escalationReason ?? 'Human review required'}`,
-      channelMeta: { confidence: result.output.confidence, sentiment: result.output.sentiment },
+      channelMeta: {
+        confidence: result.output.confidence,
+        sentiment: result.output.sentiment,
+        aiEscalated: true
+      },
       conversationStatus: 'open'
     })
     return { status: 'escalated' }

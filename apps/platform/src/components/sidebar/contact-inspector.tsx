@@ -1,6 +1,7 @@
 import type { ContactDetailDto, ConversationSummaryDto } from '@subiza/shared'
 import { Check, Copy, Globe, Mail, Tag, User } from 'lucide-react'
 import { useState } from 'react'
+import { LiveCustomerCards } from '@/components/sidebar/live-customer-cards'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -105,6 +106,10 @@ export function ContactInspector({
             Select a conversation to inspect contact details.
           </p>
         )}
+
+        {conversation ? (
+          <LiveCustomerCards workspaceId={workspaceId} conversationId={conversation.id} />
+        ) : null}
 
         {conversation ? (
           <section className="space-y-2">

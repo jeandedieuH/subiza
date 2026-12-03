@@ -5,6 +5,8 @@ import {
   Bot,
   CheckCircle2,
   Clock,
+  Code2,
+  GitBranch,
   Inbox,
   Keyboard,
   Layers,
@@ -16,7 +18,8 @@ import {
   Shield,
   Sun,
   UserCheck,
-  Users
+  Users,
+  Workflow
 } from 'lucide-react'
 import { BrandLogo } from '@/components/brand/brand-logo'
 import { Badge } from '@/components/ui/badge'
@@ -70,6 +73,9 @@ export function LeftRail({
   const isKnowledgeActive = Boolean(matchRoute({ to: '/knowledge', fuzzy: true }))
   const isAiActive = Boolean(matchRoute({ to: '/ai', fuzzy: true }))
   const isMcpActive = Boolean(matchRoute({ to: '/mcp', fuzzy: true }))
+  const isDeveloperActive = Boolean(matchRoute({ to: '/developer', fuzzy: true }))
+  const isWorkflowsActive = Boolean(matchRoute({ to: '/workflows', fuzzy: true }))
+  const isIntegrationsActive = Boolean(matchRoute({ to: '/integrations', fuzzy: true }))
 
   return (
     <aside className="flex w-60 shrink-0 flex-col border-r border-border bg-card">
@@ -249,6 +255,27 @@ export function LeftRail({
             >
               <Plug className="h-3.5 w-3.5 text-subtle-foreground" />
               <span>MCP Tools</span>
+            </Link>
+            <Link
+              to="/workflows"
+              className={`flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-xs transition-colors ${isWorkflowsActive ? 'bg-accent font-medium text-accent-foreground' : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'}`}
+            >
+              <Workflow className="h-3.5 w-3.5 text-subtle-foreground" />
+              <span>Workflows</span>
+            </Link>
+            <Link
+              to="/integrations"
+              className={`flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-xs transition-colors ${isIntegrationsActive ? 'bg-accent font-medium text-accent-foreground' : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'}`}
+            >
+              <GitBranch className="h-3.5 w-3.5 text-subtle-foreground" />
+              <span>Integrations</span>
+            </Link>
+            <Link
+              to="/developer"
+              className={`flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-xs transition-colors ${isDeveloperActive ? 'bg-accent font-medium text-accent-foreground' : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground'}`}
+            >
+              <Code2 className="h-3.5 w-3.5 text-subtle-foreground" />
+              <span>Developer</span>
             </Link>
             <div className="flex items-center gap-2 rounded-md px-2.5 py-1.5 text-xs text-subtle-foreground">
               <Shield className="h-3.5 w-3.5" />

@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@elysia/cors": "2.0.0-rc.1",
+    "@elysia/openapi": "^2.0.0-rc.1",
     "@elysia/static": "2.0.0-rc.0",
     "@react-email/components": "^0.0.36",
     "@react-email/render": "^1.0.5",
@@ -30,7 +31,8 @@
     "pino": "^10.4.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "zod": "^4.6.7"
+    "zod": "^4.6.7",
+    "@subiza/workflows": "workspace:*"
   },
   "devDependencies": {
     "@types/bun": "^1.4.5",

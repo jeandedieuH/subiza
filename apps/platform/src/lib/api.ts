@@ -1,3 +1,4 @@
+/* biome-ignore-all lint/suspicious/noExplicitAny: Eden Treaty dynamic proxies require loose access for newly added M5 routes. */
 import { treaty } from '@elysia/eden'
 import type { App } from '@subiza/server/app'
 import type {
@@ -482,4 +483,153 @@ export async function rejectMcpApproval(input: {
     .mcp.approvals({ approvalId: input.approvalId })
     .reject.post(input.reason ? { reason: input.reason } : {})
   return unwrapEden(res)
+}
+
+function unwrapAny<T = any>(res: unknown): T {
+  return unwrapEden(res as never) as T
+}
+
+const automationApi = server as never as Record<string, any>
+
+export async function fetchDeveloperData(workspaceId: string) {
+  const ws = automationApi.workspaces({ workspaceId })
+  const [apiKeys, webhooks, deliveries, liveCards] = await Promise.all([
+    ws.developer['api-keys'].get(),
+    ws.developer.webhooks.get(),
+    ws.developer['webhook-deliveries'].get({ query: {} }),
+    ws['live-cards'].get()
+  ])
+  return {
+    apiKeys: unwrapAny(apiKeys).apiKeys,
+    webhooks: unwrapAny(webhooks).webhooks,
+    deliveries: unwrapAny(deliveries).deliveries,
+    liveCards: unwrapAny(liveCards).endpoints
+  }
+}
+
+export async function createApiKey(workspaceId: string, input: { name: string; scopes: string[] }) {
+  return unwrapAny(
+    await automationApi
+      .workspaces({ workspaceId })
+      .developer['api-keys'].post({ ...input, expiresAt: null })
+  )
+}
+
+export async function createWebhook(workspaceId: string, input: { url: string; events: string[] }) {
+  return unwrapAny(
+    await automationApi
+      .workspaces({ workspaceId })
+      .developer.webhooks.post({ ...input, enabled: true })
+  )
+}
+
+export async function replayWebhookDelivery(workspaceId: string, deliveryId: string) {
+  return unwrapAny(
+    await automationApi
+      .workspaces({ workspaceId })
+      .developer['webhook-deliveries']({ deliveryId })
+      .replay.post()
+  )
+}
+
+export async function createLiveCardEndpoint(
+  workspaceId: string,
+  input: { name: string; webhookUrl: string }
+) {
+  return unwrapAny(
+    await automationApi
+      .workspaces({ workspaceId })
+      ['live-cards'].post({ ...input, cacheTtlSeconds: 60, timeoutMs: 3000, enabled: true })
+  )
+}
+
+export async function fetchLiveCards(workspaceId: string, conversationId: string) {
+  return unwrapAny(
+    await automationApi
+      .workspaces({ workspaceId })
+      .conversations({ conversationId })
+      ['live-cards'].get()
+  )
+}
+
+export async function performLiveCardAction(
+  workspaceId: string,
+  endpointId: string,
+  conversationId: string,
+  action: string,
+  payload: Record<string, unknown>
+) {
+  return unwrapAny(
+    await automationApi
+      .workspaces({ workspaceId })
+      ['live-cards']({ liveCardId: endpointId })
+      .conversations({ conversationId })
+      .actions.post({ action, payload })
+  )
+}
+
+export async function fetchAutomationData(workspaceId: string) {
+  const ws = automationApi.workspaces({ workspaceId })
+  const [workflows, runs, macros, sla] = await Promise.all([
+    ws.workflows.get(),
+    ws['workflow-runs'].get(),
+    ws.macros.get(),
+    ws['sla-policies'].get()
+  ])
+  return {
+    workflows: unwrapAny(workflows).workflows,
+    runs: unwrapAny(runs).runs,
+    macros: unwrapAny(macros).macros,
+    slaPolicies: unwrapAny(sla).policies
+  }
+}
+
+export async function validateWorkflow(workspaceId: string, yamlSource: string) {
+  return unwrapAny(
+    await automationApi.workspaces({ workspaceId }).workflows.validate.post({ yamlSource })
+  )
+}
+
+export async function saveWorkflow(workspaceId: string, yamlSource: string) {
+  return unwrapAny(await automationApi.workspaces({ workspaceId }).workflows.post({ yamlSource }))
+}
+
+export async function updateWorkflow(workspaceId: string, workflowId: string, yamlSource: string) {
+  return unwrapAny(
+    await automationApi.workspaces({ workspaceId }).workflows({ workflowId }).patch({ yamlSource })
+  )
+}
+
+export async function createMacro(
+  workspaceId: string,
+  input: { title: string; shortcut: string | null; bodyMarkdown: string }
+) {
+  return unwrapAny(
+    await automationApi
+      .workspaces({ workspaceId })
+      .macros.post({ ...input, actions: [], visibility: 'workspace' })
+  )
+}
+
+export async function fetchIntegrations(workspaceId: string) {
+  const ws = automationApi.workspaces({ workspaceId })
+  const [connections, links] = await Promise.all([
+    ws.integrations.get(),
+    ws.integrations.links.get()
+  ])
+  return { connections: unwrapAny(connections).connections, links: unwrapAny(links).links }
+}
+
+export async function createIntegration(
+  workspaceId: string,
+  input: { provider: string; name: string; config: Record<string, string> }
+) {
+  return unwrapAny(await automationApi.workspaces({ workspaceId }).integrations.post(input))
+}
+
+export async function createIssue(
+  workspaceId: string,
+  input: { provider: 'github' | 'linear'; conversationId: string; title: string; body: string }
+) {
+  return unwrapAny(await automationApi.workspaces({ workspaceId }).integrations.issues.post(input))
 }

@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { cors } from '@elysia/cors'
+import { openapi } from '@elysia/openapi'
 import { staticPlugin } from '@elysia/static'
 import type { SubizaAuth } from '@subiza/auth'
 import { ImapPollingWorker } from '@subiza/channels'
@@ -18,6 +19,9 @@ import { createAiModule } from './modules/ai'
 import { aiJobNames } from './modules/ai/jobs'
 import { processAiTurn } from './modules/ai/service'
 import { createAttachmentsModule } from './modules/attachments'
+import { createAutomationModule } from './modules/automation'
+import { automationJobNames } from './modules/automation/jobs'
+import { executeWorkflowsForEvent, scanSlaViolations } from './modules/automation/service'
 import { createChannelsModule } from './modules/channels'
 import {
   ingestInboundEmail,
@@ -26,9 +30,20 @@ import {
 } from './modules/channels/service'
 import { createContactsModule } from './modules/contacts'
 import { createConversationsModule } from './modules/conversations'
+import { createDeveloperModule } from './modules/developer'
+import { developerJobNames } from './modules/developer/jobs'
+import { createDeveloperPublicApiModule } from './modules/developer/public-api'
+import { processWebhookDelivery, queueStandardWebhookEvent } from './modules/developer/service'
 import { createHealthModule } from './modules/health'
 import { createHelpCenterModule } from './modules/help-center'
 import { renderHelpCenter } from './modules/help-center/service'
+import { createIntegrationsModule } from './modules/integrations'
+import {
+  echoAgentMessageToExternalProviders,
+  integrationJobNames,
+  pollAllDiscordConnections
+} from './modules/integrations/sync'
+import { createIntegrationWebhooksModule } from './modules/integrations/webhooks'
 import { createKnowledgeModule } from './modules/knowledge'
 import {
   ingestKbArticle,
@@ -81,9 +96,90 @@ export async function createApp({
       : new PgBossJobQueue({ connectionString: env.DATABASE_ADMIN_URL ?? env.DATABASE_URL, logger })
   await jobQueue.start()
 
-  // Contact-authored timeline messages are the single ingestion signal for both
-  // widget and email channels. Queueing here avoids channel-specific duplication;
-  // the worker itself applies autonomy-mode and loop-prevention decisions.
+  // Timeline publication is the central fan-out point for workflow triggers, outbound
+  // webhooks, and connector echo. Channel services only persist/publish canonical events.
+  const unsubscribeAutomationTrigger = pubsub.subscribe((envelope) => {
+    const queue = (promise: Promise<unknown>, label: string) =>
+      promise.catch((error) =>
+        logger.warn({ err: error instanceof Error ? error.message : String(error) }, label)
+      )
+
+    if (envelope.kind === 'conversation.updated') {
+      queue(
+        queueStandardWebhookEvent({
+          dbClients,
+          jobQueue,
+          workspaceId: envelope.workspaceId,
+          eventType: 'conversation.updated',
+          data: { conversation: envelope.conversation }
+        }),
+        'Could not queue conversation webhook'
+      )
+      return
+    }
+
+    const event = envelope.event
+    const conversationId = safeParsePublicId('conversation', event.conversationId)
+    const timelineEventId = safeParsePublicId('event', event.id)
+    const shouldEchoToConnector =
+      conversationId &&
+      ['agent', 'ai_agent', 'system'].includes(event.actorType) &&
+      event.eventType === 'message' &&
+      event.visibility === 'public'
+    if (shouldEchoToConnector) {
+      queue(
+        jobQueue.send(integrationJobNames.echoExternalMessage, {
+          workspaceId: envelope.workspaceId,
+          conversationId,
+          actorType: event.actorType,
+          eventType: event.eventType,
+          visibility: event.visibility,
+          bodyMarkdown: event.bodyMarkdown
+        }),
+        'Could not echo message to Slack/Discord'
+      )
+    }
+    const triggers = new Set<string>(['timeline_event.created'])
+    if (event.seqNum === 1) triggers.add('conversation.created')
+    if (event.eventType === 'status_change') triggers.add('conversation.status_changed')
+    if (event.channelMeta.aiEscalated === true) triggers.add('ai.escalated')
+    if (event.eventType === 'sla_warning') triggers.add('sla.warning')
+    if (event.eventType === 'sla_breach') triggers.add('sla.breached')
+
+    for (const triggerType of triggers) {
+      queue(
+        jobQueue.send(automationJobNames.evaluateEvent, {
+          workspaceId: envelope.workspaceId,
+          triggerType,
+          conversationId,
+          timelineEventId
+        }),
+        'Could not queue workflow evaluation'
+      )
+    }
+
+    const webhookTypes = new Set<string>(['timeline_event.created'])
+    if (event.eventType === 'message') webhookTypes.add('message.created')
+    if (event.seqNum === 1) webhookTypes.add('conversation.created')
+    if (event.eventType === 'status_change') webhookTypes.add('conversation.status_changed')
+    if (event.channelMeta.aiEscalated === true) webhookTypes.add('ai.escalated')
+    if (event.eventType === 'sla_warning') webhookTypes.add('sla.warning')
+    if (event.eventType === 'sla_breach') webhookTypes.add('sla.breached')
+    if (event.eventType === 'issue_link') webhookTypes.add('issue.linked')
+    for (const eventType of webhookTypes) {
+      queue(
+        queueStandardWebhookEvent({
+          dbClients,
+          jobQueue,
+          workspaceId: envelope.workspaceId,
+          eventType: eventType as never,
+          data: { event, conversationId: event.conversationId }
+        }),
+        'Could not queue standard webhook'
+      )
+    }
+  })
+
   const unsubscribeAiIngestionTrigger = pubsub.subscribe((envelope) => {
     if (
       envelope.kind !== 'timeline.event.created' ||
@@ -116,6 +212,13 @@ export async function createApp({
   const hasWidgetDist = existsSync(widgetDistDir)
 
   const app = new Elysia({ name: 'subiza-app' })
+    .use(
+      openapi({
+        path: '/docs',
+        provider: 'scalar',
+        documentation: { info: { title: 'Subiza API', version: '1.0.0' } }
+      })
+    )
     .use(
       cors({
         origin: ({ headers }) => {
@@ -224,6 +327,11 @@ export async function createApp({
     .use(createKnowledgeModule({ dbClients, authPlugin, jobQueue, env }))
     .use(createAiModule({ dbClients, authPlugin, realtimeHub, jobQueue, keyConfig, env }))
     .use(createMcpModule({ dbClients, authPlugin, realtimeHub, jobQueue, keyConfig, env }))
+    .use(createDeveloperModule({ dbClients, authPlugin, keyConfig, jobQueue, env }))
+    .use(createAutomationModule({ dbClients, authPlugin, keyConfig, realtimeHub, jobQueue, env }))
+    .use(createIntegrationsModule({ dbClients, authPlugin, keyConfig, realtimeHub }))
+    .use(createDeveloperPublicApiModule({ dbClients, realtimeHub }))
+    .use(createIntegrationWebhooksModule({ dbClients, keyConfig, realtimeHub }))
     .use(createHelpCenterModule({ dbClients, auth }))
     .use(createWidgetModule({ dbClients, env, keyConfig, realtimeHub }))
     .use(createRealtimeModule({ dbClients, auth, env, realtimeHub }))
@@ -328,6 +436,87 @@ export async function createApp({
         continuationApprovalId: job.continuationApprovalId
       })
     })
+    await jobQueue.work(developerJobNames.webhookDeliver, async (data) => {
+      const job = data as { workspaceId: string; deliveryId: string }
+      await processWebhookDelivery({
+        dbClients,
+        jobQueue,
+        keyConfig,
+        allowlist: env.SUBIZA_SSRF_ALLOWLIST,
+        workspaceId: job.workspaceId,
+        deliveryId: job.deliveryId
+      })
+    })
+    await jobQueue.work(integrationJobNames.echoExternalMessage, async (data) => {
+      const job = data as {
+        workspaceId: string
+        conversationId: string
+        actorType: string
+        eventType: string
+        visibility: string
+        bodyMarkdown: string
+      }
+      await echoAgentMessageToExternalProviders({ dbClients, keyConfig, ...job })
+    })
+    await jobQueue.work(automationJobNames.evaluateEvent, async (data) => {
+      const job = data as {
+        workspaceId: string
+        triggerType: never
+        conversationId?: string | null
+        timelineEventId?: string | null
+        manualMacro?: string
+      }
+      await executeWorkflowsForEvent({
+        dbClients,
+        realtimeHub,
+        jobQueue,
+        keyConfig,
+        allowlist: env.SUBIZA_SSRF_ALLOWLIST,
+        workspaceId: job.workspaceId,
+        triggerType: job.triggerType,
+        conversationId: job.conversationId,
+        timelineEventId: job.timelineEventId,
+        manualMacro: job.manualMacro
+      })
+    })
+  }
+
+  const slaScanTimer = shouldRunKnowledgeWorker
+    ? setInterval(() => {
+        // Workspace scans are deliberately small and tenant-scoped; each iteration uses RLS.
+        withWorkspaceScan().catch((error) =>
+          logger.warn(
+            { err: error instanceof Error ? error.message : String(error) },
+            'SLA scan failed'
+          )
+        )
+      }, 60_000)
+    : null
+
+  const discordPollTimer = shouldRunKnowledgeWorker
+    ? setInterval(() => {
+        pollAllDiscordConnections({
+          dbClients,
+          realtimeHub,
+          keyConfig,
+          onError: (error) =>
+            logger.warn(
+              { err: error instanceof Error ? error.message : String(error) },
+              'Discord polling iteration failed'
+            )
+        }).catch((error) =>
+          logger.warn(
+            { err: error instanceof Error ? error.message : String(error) },
+            'Discord polling scheduler failed'
+          )
+        )
+      }, 30_000)
+    : null
+
+  async function withWorkspaceScan() {
+    const rows = await dbClients.adminDb.query.workspaces.findMany()
+    for (const workspace of rows)
+      await scanSlaViolations({ dbClients, realtimeHub, workspaceId: workspace.id })
   }
 
   // Expose lifecycle cleanup on app stop
@@ -335,6 +524,9 @@ export async function createApp({
   app.stop = async (closeActiveConnections?: boolean) => {
     imapWorker?.stop()
     unsubscribeAiIngestionTrigger()
+    unsubscribeAutomationTrigger()
+    if (slaScanTimer) clearInterval(slaScanTimer)
+    if (discordPollTimer) clearInterval(discordPollTimer)
     realtimeHub.close()
     await pubsub.close()
     await jobQueue.stop()

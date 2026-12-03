@@ -43,6 +43,13 @@
       "when": 1796121535000,
       "tag": "0005_ai_mcp",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796121545000,
+      "tag": "0006_m5_developer_platform",
+      "breakpoints": true
     }
   ]
 }

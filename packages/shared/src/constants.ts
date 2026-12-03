@@ -295,3 +295,96 @@ export const MCP_APPROVAL_STATUS_VALUES = [
   'executed',
   'failed'
 ] as const
+
+export const API_KEY_SCOPE_VALUES = [
+  '*',
+  'conversations:read',
+  'conversations:write',
+  'contacts:read',
+  'contacts:write',
+  'knowledge:read',
+  'webhooks:manage',
+  'workflows:manage',
+  'integrations:manage'
+] as const
+
+export type ApiKeyScope = (typeof API_KEY_SCOPE_VALUES)[number]
+
+export const STANDARD_WEBHOOK_EVENT_VALUES = [
+  'conversation.created',
+  'conversation.updated',
+  'conversation.status_changed',
+  'message.created',
+  'timeline_event.created',
+  'ai.escalated',
+  'sla.warning',
+  'sla.breached',
+  'issue.linked',
+  'issue.updated'
+] as const
+
+export type StandardWebhookEventType = (typeof STANDARD_WEBHOOK_EVENT_VALUES)[number]
+
+export const WORKFLOW_TRIGGER_VALUES = [
+  'conversation.created',
+  'timeline_event.created',
+  'conversation.status_changed',
+  'ai.escalated',
+  'sla.warning',
+  'sla.breached',
+  'manual_macro'
+] as const
+
+export type WorkflowTrigger = (typeof WORKFLOW_TRIGGER_VALUES)[number]
+
+export const WORKFLOW_CONDITION_OPERATOR_VALUES = [
+  'equals',
+  'not_equals',
+  'in',
+  'not_in',
+  'contains',
+  'not_contains',
+  'exists',
+  'not_exists',
+  'gt',
+  'gte',
+  'lt',
+  'lte',
+  'matches'
+] as const
+
+export type WorkflowConditionOperator = (typeof WORKFLOW_CONDITION_OPERATOR_VALUES)[number]
+
+export const WORKFLOW_ACTION_TYPE_VALUES = [
+  'assign_agent',
+  'assign_team',
+  'add_tags',
+  'remove_tags',
+  'set_priority',
+  'set_status',
+  'reply_template',
+  'trigger_ai_agent',
+  'send_webhook',
+  'invoke_macro',
+  'send_slack_alert',
+  'create_issue'
+] as const
+
+export type WorkflowActionType = (typeof WORKFLOW_ACTION_TYPE_VALUES)[number]
+
+export const SLA_WARNING_THRESHOLD_VALUES = [0.5, 0.75, 0.8, 0.9] as const
+
+export const ENGINEERING_PROVIDER_VALUES = ['slack', 'discord', 'github', 'linear'] as const
+
+export type EngineeringProvider = (typeof ENGINEERING_PROVIDER_VALUES)[number]
+
+export const LIVE_CARD_BLOCK_TYPE_VALUES = [
+  'header',
+  'key_value',
+  'badge',
+  'divider',
+  'link_button',
+  'action_button'
+] as const
+
+export type LiveCardBlockType = (typeof LIVE_CARD_BLOCK_TYPE_VALUES)[number]

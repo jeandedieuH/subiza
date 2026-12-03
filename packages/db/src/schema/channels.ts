@@ -7,6 +7,8 @@ export interface ChannelConnectionMetadata {
   uidValidity?: number
   lastUid?: number
   lastError?: string | null
+  lastDiscordMessageId?: string
+  discordChannelCursors?: Record<string, string>
 }
 
 export const channelConnections = pgTable(

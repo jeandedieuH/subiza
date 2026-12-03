@@ -131,7 +131,7 @@ export interface SafeOutboundFetchOptions {
   maxBytes?: number
   headers?: Record<string, string>
   timeoutMs?: number
-  method?: 'GET' | 'POST'
+  method?: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   body?: string
 }
 

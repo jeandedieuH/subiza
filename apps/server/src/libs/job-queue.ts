@@ -4,7 +4,11 @@ import type { AppLogger } from './logger'
 export interface JobQueue {
   start(): Promise<void>
   stop(): Promise<void>
-  send(name: string, data: unknown, options?: { singletonKey?: string }): Promise<void>
+  send(
+    name: string,
+    data: unknown,
+    options?: { singletonKey?: string; startAfter?: number }
+  ): Promise<void>
   work(name: string, handler: (data: never) => Promise<void>): Promise<void>
 }
 
@@ -50,13 +54,18 @@ export class PgBossJobQueue implements JobQueue {
     this.started = false
   }
 
-  async send(name: string, data: unknown, options: { singletonKey?: string } = {}): Promise<void> {
+  async send(
+    name: string,
+    data: unknown,
+    options: { singletonKey?: string; startAfter?: number } = {}
+  ): Promise<void> {
     await this.boss.send(name, data as object, {
       retryLimit: 4,
       retryDelay: 15,
       retryBackoff: true,
       expireInSeconds: 1200,
-      ...(options.singletonKey ? { singletonKey: options.singletonKey } : {})
+      ...(options.singletonKey ? { singletonKey: options.singletonKey } : {}),
+      ...(options.startAfter ? { startAfter: options.startAfter } : {})
     })
   }
 

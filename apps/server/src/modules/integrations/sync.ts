@@ -1,0 +1,583 @@
+import { createHmac, createPublicKey, verify as cryptoVerify, timingSafeEqual } from 'node:crypto'
+import { decryptSecret, type KeyRingConfig } from '@subiza/auth'
+import {
+  and,
+  channelConnections,
+  contactIdentities,
+  contacts,
+  conversations,
+  type DbClients,
+  desc,
+  eq,
+  externalThreadLinks,
+  timelineEvents,
+  withWorkspace
+} from '@subiza/db'
+import { generateUuidV7 } from '@subiza/shared'
+import type { RealtimeHub } from '../../libs/realtime-hub'
+import { allocateWorkspaceSeq } from '../conversations/sequence'
+import { loadConversationSummary, mapTimelineEventRow } from '../conversations/service'
+
+export const integrationJobNames = {
+  echoExternalMessage: 'integrations.echo-external-message'
+} as const
+
+type ConnectionRow = typeof channelConnections.$inferSelect
+
+export function decryptConnectionConfig<T>(row: ConnectionRow, keyConfig: KeyRingConfig): T {
+  return JSON.parse(
+    decryptSecret({ ciphertext: row.configEncrypted, workspaceId: row.workspaceId, keyConfig })
+  ) as T
+}
+
+function safeEqual(left: string, right: string) {
+  const a = Buffer.from(left)
+  const b = Buffer.from(right)
+  return a.length === b.length && timingSafeEqual(a, b)
+}
+
+export function verifySlackSignature({
+  signingSecret,
+  timestamp,
+  body,
+  signature
+}: {
+  signingSecret: string
+  timestamp: string | null
+  body: string
+  signature: string | null
+}) {
+  if (!timestamp || !signature) return false
+  const ageSeconds = Math.abs(Math.floor(Date.now() / 1000) - Number(timestamp))
+  if (!Number.isFinite(ageSeconds) || ageSeconds > 60 * 5) return false
+  const expected = `v0=${createHmac('sha256', signingSecret).update(`v0:${timestamp}:${body}`).digest('hex')}`
+  return safeEqual(expected, signature)
+}
+
+export function verifyDiscordSignature({
+  publicKey,
+  timestamp,
+  body,
+  signature
+}: {
+  publicKey: string
+  timestamp: string | null
+  body: string
+  signature: string | null
+}) {
+  if (
+    !timestamp ||
+    !signature ||
+    !/^[0-9a-f]{64}$/i.test(publicKey) ||
+    !/^[0-9a-f]{128}$/i.test(signature)
+  )
+    return false
+  try {
+    // Discord publishes the raw 32-byte Ed25519 key; Node needs the standard SPKI prefix around it.
+    const der = Buffer.concat([
+      Buffer.from('302a300506032b6570032100', 'hex'),
+      Buffer.from(publicKey, 'hex')
+    ])
+    const key = createPublicKey({ key: der, format: 'der', type: 'spki' })
+    return cryptoVerify(null, Buffer.from(timestamp + body), key, Buffer.from(signature, 'hex'))
+  } catch {
+    return false
+  }
+}
+
+async function findOrCreateContact({
+  dbClients,
+  workspaceId,
+  provider,
+  externalUserId,
+  displayName,
+  meta
+}: {
+  dbClients: DbClients
+  workspaceId: string
+  provider: 'slack' | 'discord'
+  externalUserId: string
+  displayName: string
+  meta: Record<string, unknown>
+}) {
+  return withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+    const [identity] = await tx
+      .select()
+      .from(contactIdentities)
+      .where(
+        and(
+          eq(contactIdentities.workspaceId, workspaceId),
+          eq(contactIdentities.provider, provider),
+          eq(contactIdentities.identifier, externalUserId)
+        )
+      )
+      .limit(1)
+    if (identity) {
+      await tx
+        .update(contacts)
+        .set({ lastSeenAt: new Date(), updatedAt: new Date() })
+        .where(eq(contacts.id, identity.contactId))
+      return identity.contactId
+    }
+    const contactId = generateUuidV7()
+    await tx.insert(contacts).values({
+      id: contactId,
+      workspaceId,
+      name: displayName,
+      attributesJson: { [provider]: meta }
+    })
+    await tx.insert(contactIdentities).values({
+      workspaceId,
+      contactId,
+      provider,
+      identifier: externalUserId,
+      verifiedAt: new Date(),
+      metaJson: meta
+    })
+    return contactId
+  })
+}
+
+function preview(body: string) {
+  return body.replace(/\s+/g, ' ').trim().slice(0, 140)
+}
+
+export function externalThreadKey(input: {
+  provider: 'slack' | 'discord'
+  channelId: string
+  threadId?: string | null | undefined
+}) {
+  return `${input.provider}:${input.channelId}:${input.threadId ?? 'channel'}`
+}
+
+export async function resolveSlackUserName(botToken: string, userId: string) {
+  try {
+    const url = new URL('https://slack.com/api/users.info')
+    url.searchParams.set('user', userId)
+    const response = await fetch(url, {
+      headers: { authorization: `Bearer ${botToken}` },
+      signal: AbortSignal.timeout(1500)
+    })
+    const payload = (await response.json()) as {
+      ok?: boolean
+      user?: { real_name?: string; profile?: { display_name?: string; real_name?: string } }
+    }
+    return (
+      payload.user?.profile?.display_name ??
+      payload.user?.profile?.real_name ??
+      payload.user?.real_name ??
+      null
+    )
+  } catch {
+    return null
+  }
+}
+
+export async function ingestExternalMessage({
+  dbClients,
+  realtimeHub,
+  workspaceId,
+  provider,
+  connectionId,
+  channelId,
+  threadId,
+  messageId,
+  authorId,
+  authorName,
+  bodyMarkdown,
+  authorMeta = {}
+}: {
+  dbClients: DbClients
+  realtimeHub: RealtimeHub | null
+  workspaceId: string
+  provider: 'slack' | 'discord'
+  connectionId: string
+  channelId: string
+  threadId?: string | null | undefined
+  messageId: string
+  authorId: string
+  authorName: string
+  bodyMarkdown: string
+  authorMeta?: Record<string, unknown>
+}) {
+  const externalId = externalThreadKey({ provider, channelId, threadId })
+  const contactId = await findOrCreateContact({
+    dbClients,
+    workspaceId,
+    provider,
+    externalUserId: authorId,
+    displayName: authorName,
+    meta: authorMeta
+  })
+
+  const txResult = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+    const [link] = await tx
+      .select()
+      .from(externalThreadLinks)
+      .where(
+        and(
+          eq(externalThreadLinks.workspaceId, workspaceId),
+          eq(externalThreadLinks.provider, provider),
+          eq(externalThreadLinks.externalId, externalId)
+        )
+      )
+      .limit(1)
+
+    let conversationId = link?.conversationId ?? null
+    if (!conversationId) {
+      conversationId = generateUuidV7()
+      await tx.insert(conversations).values({
+        id: conversationId,
+        workspaceId,
+        contactId,
+        channel: provider,
+        status: 'open',
+        priority: 'normal',
+        subject: bodyMarkdown.slice(0, 80) || `${provider} conversation`,
+        lastEventPreview: preview(bodyMarkdown),
+        lastEventAt: new Date()
+      })
+      await tx.insert(externalThreadLinks).values({
+        workspaceId,
+        conversationId,
+        provider,
+        externalId,
+        status: 'open',
+        metaJson: { connectionId, channelId, threadId: threadId ?? null }
+      })
+    }
+
+    // Webhook providers retry aggressively. A bounded scan of recent events gives us idempotent ingestion
+    // without requiring another uniqueness migration for provider message IDs.
+    const recent = await tx
+      .select({ meta: timelineEvents.channelMetaJson })
+      .from(timelineEvents)
+      .where(
+        and(
+          eq(timelineEvents.workspaceId, workspaceId),
+          eq(timelineEvents.conversationId, conversationId)
+        )
+      )
+      .orderBy(desc(timelineEvents.seqNum))
+      .limit(100)
+    if (recent.some((row) => row.meta.externalMessageId === messageId))
+      return { deduplicated: true as const }
+
+    const eventId = generateUuidV7()
+    const seqNum = await allocateWorkspaceSeq({ tx, workspaceId })
+    const now = new Date()
+    const [event] = await tx
+      .insert(timelineEvents)
+      .values({
+        id: eventId,
+        workspaceId,
+        conversationId,
+        seqNum,
+        actorType: 'contact',
+        actorId: contactId,
+        actorName: authorName,
+        eventType: 'message',
+        visibility: 'public',
+        bodyMarkdown,
+        channelMetaJson: {
+          provider,
+          connectionId,
+          externalMessageId: messageId,
+          externalChannelId: channelId,
+          externalThreadId: threadId ?? null
+        },
+        createdAt: now
+      })
+      .returning()
+    await tx
+      .update(conversations)
+      .set({
+        status: 'open',
+        resolvedAt: null,
+        lastEventId: eventId,
+        lastEventAt: now,
+        lastEventPreview: preview(bodyMarkdown),
+        updatedAt: now
+      })
+      .where(and(eq(conversations.workspaceId, workspaceId), eq(conversations.id, conversationId)))
+    const summary = await loadConversationSummary({ tx, workspaceId, conversationId })
+    return { deduplicated: false as const, event, summary, conversationId }
+  })
+
+  if (!txResult.deduplicated && txResult.event && realtimeHub) {
+    await realtimeHub.publishTimelineEvent({
+      workspaceId,
+      event: mapTimelineEventRow(txResult.event)
+    })
+    if (txResult.summary)
+      await realtimeHub.publishConversationUpdated({ workspaceId, conversation: txResult.summary })
+  }
+  return {
+    deduplicated: txResult.deduplicated,
+    conversationId: 'conversationId' in txResult ? txResult.conversationId : null
+  }
+}
+
+async function postSlackMessage({
+  token,
+  channel,
+  threadTs,
+  text
+}: {
+  token: string
+  channel: string
+  threadTs?: string | null | undefined
+  text: string
+}) {
+  const response = await fetch('https://slack.com/api/chat.postMessage', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ channel, text, ...(threadTs ? { thread_ts: threadTs } : {}) })
+  })
+  const payload = (await response.json()) as { ok?: boolean; error?: string; ts?: string }
+  if (!response.ok || !payload.ok) throw new Error(payload.error ?? `Slack HTTP ${response.status}`)
+  return payload
+}
+
+async function postDiscordMessage({
+  token,
+  channelId,
+  text
+}: {
+  token: string
+  channelId: string
+  text: string
+}) {
+  const response = await fetch(
+    `https://discord.com/api/v10/channels/${encodeURIComponent(channelId)}/messages`,
+    {
+      method: 'POST',
+      headers: { authorization: `Bot ${token}`, 'content-type': 'application/json' },
+      body: JSON.stringify({ content: text.slice(0, 2000) })
+    }
+  )
+  if (!response.ok) throw new Error(`Discord HTTP ${response.status}`)
+  return (await response.json()) as { id?: string }
+}
+
+export async function echoAgentMessageToExternalProviders({
+  dbClients,
+  keyConfig,
+  workspaceId,
+  conversationId,
+  actorType,
+  eventType,
+  visibility,
+  bodyMarkdown
+}: {
+  dbClients: DbClients
+  keyConfig: KeyRingConfig
+  workspaceId: string
+  conversationId: string
+  actorType: string
+  eventType: string
+  visibility: string
+  bodyMarkdown: string
+}) {
+  if (
+    !['agent', 'ai_agent', 'system'].includes(actorType) ||
+    eventType !== 'message' ||
+    visibility !== 'public'
+  )
+    return
+
+  const links = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) =>
+    tx
+      .select()
+      .from(externalThreadLinks)
+      .where(
+        and(
+          eq(externalThreadLinks.workspaceId, workspaceId),
+          eq(externalThreadLinks.conversationId, conversationId)
+        )
+      )
+  )
+
+  for (const link of links) {
+    if (link.provider !== 'slack' && link.provider !== 'discord') continue
+    const meta = link.metaJson as {
+      connectionId?: string
+      channelId?: string
+      threadId?: string | null
+    }
+    if (!meta.connectionId || !meta.channelId) continue
+    const connectionId = meta.connectionId
+    const [connection] = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) =>
+      tx
+        .select()
+        .from(channelConnections)
+        .where(
+          and(
+            eq(channelConnections.workspaceId, workspaceId),
+            eq(channelConnections.id, connectionId),
+            eq(channelConnections.status, 'active')
+          )
+        )
+        .limit(1)
+    )
+    if (!connection) continue
+
+    if (link.provider === 'slack') {
+      const config = decryptConnectionConfig<{ botToken: string }>(connection, keyConfig)
+      await postSlackMessage({
+        token: config.botToken,
+        channel: meta.channelId,
+        threadTs: meta.threadId,
+        text: bodyMarkdown
+      })
+    } else {
+      const config = decryptConnectionConfig<{ botToken: string }>(connection, keyConfig)
+      await postDiscordMessage({
+        token: config.botToken,
+        channelId: meta.channelId,
+        text: bodyMarkdown
+      })
+    }
+  }
+}
+
+export interface DiscordMessage {
+  id: string
+  content?: string
+  attachments?: Array<{ url?: string }>
+  author?: { id?: string; username?: string; global_name?: string; bot?: boolean }
+}
+
+export async function pollDiscordConnection({
+  dbClients,
+  realtimeHub,
+  keyConfig,
+  connection
+}: {
+  dbClients: DbClients
+  realtimeHub: RealtimeHub | null
+  keyConfig: KeyRingConfig
+  connection: ConnectionRow
+}) {
+  const config = decryptConnectionConfig<{
+    botToken: string
+    guildId?: string
+    defaultChannelId?: string
+    channelIds?: string[]
+  }>(connection, keyConfig)
+  const configuredChannelIds = config.channelIds?.length
+    ? config.channelIds
+    : config.defaultChannelId
+      ? [config.defaultChannelId]
+      : []
+  let activeThreadIds: string[] = []
+  if (config.guildId) {
+    // Discord threads are independent channels. Active-thread discovery keeps replies synchronized
+    // without requiring a privileged Gateway worker or manually configuring every thread id.
+    const threadsResponse = await fetch(
+      `https://discord.com/api/v10/guilds/${encodeURIComponent(config.guildId)}/threads/active`,
+      { headers: { authorization: `Bot ${config.botToken}` } }
+    )
+    if (threadsResponse.ok) {
+      const payload = (await threadsResponse.json()) as { threads?: Array<{ id?: string }> }
+      activeThreadIds = payload.threads?.flatMap((thread) => (thread.id ? [thread.id] : [])) ?? []
+    }
+  }
+  const channelIds = [...new Set([...configuredChannelIds, ...activeThreadIds])]
+  if (!channelIds.length) return
+
+  const metadata = connection.metadataJson as {
+    lastDiscordMessageId?: string
+    discordChannelCursors?: Record<string, string>
+  }
+  const cursors = { ...(metadata.discordChannelCursors ?? {}) }
+  let changed = false
+
+  for (const channelId of channelIds) {
+    const cursor =
+      cursors[channelId] ??
+      (channelId === config.defaultChannelId ? metadata.lastDiscordMessageId : undefined)
+    const url = new URL(
+      `https://discord.com/api/v10/channels/${encodeURIComponent(channelId)}/messages`
+    )
+    url.searchParams.set('limit', '50')
+    if (cursor) url.searchParams.set('after', cursor)
+    const response = await fetch(url, { headers: { authorization: `Bot ${config.botToken}` } })
+    if (!response.ok) throw new Error(`Discord polling failed with HTTP ${response.status}`)
+    const newestFirst = (await response.json()) as DiscordMessage[]
+    if (!newestFirst.length) continue
+
+    // First setup establishes a cursor instead of importing a large historical backlog into the inbox.
+    if (!cursor) {
+      const newestMessage = newestFirst[0]
+      if (!newestMessage) continue
+      cursors[channelId] = newestMessage.id
+      changed = true
+      continue
+    }
+
+    for (const message of newestFirst.reverse()) {
+      cursors[channelId] = message.id
+      changed = true
+      const attachmentText = (message.attachments ?? [])
+        .flatMap((attachment) => (attachment.url ? [attachment.url] : []))
+        .join('\n')
+      const content = [message.content?.trim(), attachmentText].filter(Boolean).join('\n')
+      if (!content || message.author?.bot || !message.author?.id) continue
+      await ingestExternalMessage({
+        dbClients,
+        realtimeHub,
+        workspaceId: connection.workspaceId,
+        provider: 'discord',
+        connectionId: connection.id,
+        channelId,
+        messageId: message.id,
+        authorId: message.author.id,
+        authorName: message.author.global_name ?? message.author.username ?? 'Discord user',
+        bodyMarkdown: content,
+        authorMeta: { username: message.author.username }
+      })
+    }
+  }
+
+  if (changed) {
+    await withWorkspace(
+      { db: dbClients.appDb, workspaceId: connection.workspaceId },
+      async (tx) => {
+        await tx
+          .update(channelConnections)
+          .set({
+            metadataJson: { ...connection.metadataJson, discordChannelCursors: cursors },
+            lastHealthCheckAt: new Date(),
+            updatedAt: new Date()
+          })
+          .where(eq(channelConnections.id, connection.id))
+      }
+    )
+  }
+}
+
+export async function pollAllDiscordConnections({
+  dbClients,
+  realtimeHub,
+  keyConfig,
+  onError
+}: {
+  dbClients: DbClients
+  realtimeHub: RealtimeHub | null
+  keyConfig: KeyRingConfig
+  onError: (error: unknown) => void
+}) {
+  const rows = await dbClients.adminDb
+    .select()
+    .from(channelConnections)
+    .where(and(eq(channelConnections.provider, 'discord'), eq(channelConnections.status, 'active')))
+
+  for (const connection of rows) {
+    try {
+      await pollDiscordConnection({ dbClients, realtimeHub, keyConfig, connection })
+    } catch (error) {
+      onError(error)
+    }
+  }
+}
