@@ -1,4 +1,4 @@
-import { generateUuidV7 } from '@subiza/shared'
+import { generateUuidV7, type WorkspaceAiPolicy } from '@subiza/shared'
 import { sql } from 'drizzle-orm'
 import {
   index,
@@ -24,7 +24,11 @@ export const workspaces = pgTable('workspaces', {
   name: text('name').notNull(),
   customDomain: text('custom_domain').unique(),
   planTier: text('plan_tier').notNull().default('oss'),
+  status: text('status').notNull().default('active'),
+  suspendedAt: timestamp('suspended_at', { withTimezone: true }),
+  suspendedReason: text('suspended_reason'),
   settingsJson: jsonb('settings_json').$type<WorkspaceSettings>().notNull().default({}),
+  aiPolicyJson: jsonb('ai_policy_json').$type<Partial<WorkspaceAiPolicy>>().notNull().default({}),
   aiConfigEncrypted: text('ai_config_encrypted'),
   hmacSecretEncrypted: text('hmac_secret_encrypted').notNull(),
   retentionDays: integer('retention_days').notNull().default(365),

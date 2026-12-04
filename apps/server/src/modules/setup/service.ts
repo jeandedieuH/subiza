@@ -1,7 +1,7 @@
 import { getEnabledSocialProviders, type KeyRingConfig, type SubizaAuth } from '@subiza/auth'
-import { type DbClients, eq, sql, users } from '@subiza/db'
+import { type DbClients, eq, platformSettings, sql, users } from '@subiza/db'
 import type { AppEnv } from '@subiza/env/server'
-import { type InstanceInfo, toPublicId } from '@subiza/shared'
+import { type InstanceInfo, platformFlagsSchema, toPublicId } from '@subiza/shared'
 import type { AppLogger } from '../../libs/logger'
 import { runWithTrustedSignup } from '../../libs/signup-context'
 import {
@@ -38,12 +38,31 @@ export async function getInstanceInfo({
     setupRequired = !status.initialized
   }
 
+  let flags = platformFlagsSchema.parse({})
+  try {
+    const [row] = await dbClients.adminDb
+      .select({ valueJson: platformSettings.valueJson })
+      .from(platformSettings)
+      .where(eq(platformSettings.key, 'platform.flags'))
+      .limit(1)
+    if (row?.valueJson) {
+      flags = platformFlagsSchema.parse(row.valueJson)
+    }
+  } catch {
+    // Graceful fallback in fakeDb test environments
+  }
+
+  const signupEnabled = flags.signupEnabledOverride !== null ? flags.signupEnabledOverride : isCloud
+
   return {
     mode: env.SUBIZA_DEPLOYMENT_MODE,
     setupRequired,
-    signupEnabled: isCloud,
+    signupEnabled,
     emailVerificationRequired: isCloud,
-    socialProviders: getEnabledSocialProviders(env)
+    socialProviders: getEnabledSocialProviders(env),
+    aiManaged: isCloud,
+    maintenanceMode: flags.maintenanceMode,
+    announcement: flags.announcement
   }
 }
 

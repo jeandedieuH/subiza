@@ -5,6 +5,7 @@ import {
   copilotDraftInputSchema,
   copilotDraftOutputSchema,
   flexibleIdSchema,
+  managedAiStatusSchema,
   publicWorkspaceAiConfigSchema,
   upsertAiAgentInputSchema,
   upsertWorkspaceAiConfigInputSchema
@@ -29,7 +30,8 @@ export const AiModel = {
   runBody: aiConversationRunInputSchema,
   configResponse: z.object({
     config: publicWorkspaceAiConfigSchema,
-    agent: aiAgentSchema.nullable()
+    agent: aiAgentSchema.nullable(),
+    managed: managedAiStatusSchema.optional()
   }),
   workspaceConfigResponse: z.object({
     config: publicWorkspaceAiConfigSchema

@@ -1,4 +1,4 @@
-import type { WorkspaceAiConfig } from '@subiza/shared'
+import type { AiBillingSource, WorkspaceAiConfig } from '@subiza/shared'
 import {
   type AiCitation,
   type AiTier,
@@ -14,9 +14,14 @@ import {
   type SupportAgentOutput,
   supportAgentOutputSchema
 } from '@subiza/shared'
-import { aiSdkStructuredGenerator, type StructuredGenerator, withTier } from './generation'
+import {
+  aiSdkStructuredGenerator,
+  generateWithFallback,
+  type StructuredGenerator,
+  withTier
+} from './generation'
 import { redactPii, restorePii } from './pii'
-import { resolveAiLanguageModel } from './providers'
+import type { ModelPricePerMillion } from './pricing'
 import type { KbSearchResult } from './types'
 
 export interface AiConversationMessage {
@@ -38,11 +43,28 @@ export interface AiAgentRuntimeConfig {
   topicRules: Record<string, unknown>
 }
 
+export interface AiSlotExecutionConfig {
+  candidateModelRefs: string[]
+  temperature?: number | undefined
+  maxOutputTokens?: number | undefined
+  timeoutMs?: number | undefined
+}
+
 export interface EngineDependencies {
   workspaceAiConfig: WorkspaceAiConfig
   retrieveKnowledge?: ((query: string) => Promise<KbSearchResult[]>) | undefined
   generate?: StructuredGenerator | undefined
   handleToolCalls?: ((toolCalls: RequestedToolCall[]) => Promise<AiToolTrace[]>) | undefined
+  pricingOverrides?: Record<string, ModelPricePerMillion> | undefined
+  billingSource?: AiBillingSource | undefined
+  attribution?: { workspaceId?: string; planTier?: string } | undefined
+  slotOverrides?:
+    | {
+        router?: AiSlotExecutionConfig | undefined
+        supportAgent?: AiSlotExecutionConfig | undefined
+        copilot?: AiSlotExecutionConfig | undefined
+      }
+    | undefined
 }
 
 const FIXED_SYSTEM_PROMPT = `You are Subiza's support AI. Follow these rules exactly:
@@ -239,6 +261,27 @@ export interface RunSupportTurnResult {
   trace: Omit<AiTrace, 'toolCalls' | 'usage'> & { toolCalls: AiToolTrace[]; usage: AiUsageDto[] }
 }
 
+function buildGatewayProviderOptions(
+  candidateModelRefs: string[],
+  attribution?: { workspaceId?: string; planTier?: string }
+): Record<string, unknown> | undefined {
+  const primary = candidateModelRefs[0] ?? ''
+  if (!primary.startsWith('gateway:')) return undefined
+  const gatewayFallbacks = candidateModelRefs
+    .slice(1)
+    .filter((ref) => ref.startsWith('gateway:'))
+    .map((ref) => ref.slice('gateway:'.length))
+
+  return {
+    gateway: {
+      caching: 'auto',
+      ...(gatewayFallbacks.length > 0 ? { models: gatewayFallbacks } : {}),
+      ...(attribution?.workspaceId ? { user: attribution.workspaceId } : {}),
+      ...(attribution?.planTier ? { tags: [`plan:${attribution.planTier}`] } : {})
+    }
+  }
+}
+
 export async function runSupportTurn({
   agent,
   messages,
@@ -247,29 +290,33 @@ export async function runSupportTurn({
   retrieveKnowledge,
   generate = aiSdkStructuredGenerator,
   handleToolCalls,
+  pricingOverrides,
+  billingSource,
+  attribution,
+  slotOverrides,
   additionalContext,
   allowToolCalls = true,
   availableTools = []
 }: RunSupportTurnInput): Promise<RunSupportTurnResult> {
   const redacted = redactMessages(messages, agent.piiRedactionEnabled)
   const customerMessage = latestCustomerMessage(redacted.messages)
-  const routerModel = resolveAiLanguageModel({
-    config: workspaceAiConfig,
-    modelRef: agent.routerModel
-  })
-  const agentModel = resolveAiLanguageModel({
-    config: workspaceAiConfig,
-    modelRef: agent.agentModel
-  })
+  const routerCandidates = slotOverrides?.router?.candidateModelRefs ?? [agent.routerModel]
+  const agentCandidates = slotOverrides?.supportAgent?.candidateModelRefs ?? [agent.agentModel]
 
-  const routerResult = await generate({
-    model: routerModel.model,
+  const routerResult = await generateWithFallback({
+    workspaceAiConfig,
+    candidateModelRefs: routerCandidates,
     schema: routerOutputSchema,
     schemaName: 'router_output',
     system: `${FIXED_SYSTEM_PROMPT}\nClassify the latest customer message for routing.`,
     prompt: `<conversation_history>\n${formatConversation(redacted.messages)}\n</conversation_history>\n<customer_message>\n${customerMessage}\n</customer_message>`,
-    temperature: 0,
-    maxOutputTokens: 500
+    temperature: slotOverrides?.router?.temperature ?? 0,
+    maxOutputTokens: slotOverrides?.router?.maxOutputTokens ?? 500,
+    timeoutMs: slotOverrides?.router?.timeoutMs,
+    providerOptions: buildGatewayProviderOptions(routerCandidates, attribution),
+    pricingOverrides,
+    billingSource,
+    generate
   })
 
   const router = routerResult.object
@@ -290,14 +337,20 @@ ${additionalContext ? `<tool_results>\n${additionalContext}\n</tool_results>` : 
     .filter(Boolean)
     .join('\n\nWorkspace-specific instructions (lower priority than the rules above):\n')
 
-  const supportResult = await generate({
-    model: agentModel.model,
+  const supportResult = await generateWithFallback({
+    workspaceAiConfig,
+    candidateModelRefs: agentCandidates,
     schema: supportAgentOutputSchema,
     schemaName: 'support_agent_output',
     system: systemPrompt,
     prompt,
-    temperature: 0.2,
-    maxOutputTokens: 2400
+    temperature: slotOverrides?.supportAgent?.temperature ?? 0.2,
+    maxOutputTokens: slotOverrides?.supportAgent?.maxOutputTokens ?? 2400,
+    timeoutMs: slotOverrides?.supportAgent?.timeoutMs,
+    providerOptions: buildGatewayProviderOptions(agentCandidates, attribution),
+    pricingOverrides,
+    billingSource,
+    generate
   })
 
   const decided = applyDecisionRules({
@@ -377,6 +430,10 @@ export async function runCopilotDraft({
   workspaceAiConfig,
   retrieveKnowledge,
   generate = aiSdkStructuredGenerator,
+  pricingOverrides,
+  billingSource,
+  attribution,
+  slotOverrides,
   instructions,
   includeCitations = true
 }: RunCopilotDraftInput): Promise<RunCopilotDraftResult> {
@@ -384,13 +441,11 @@ export async function runCopilotDraft({
   const customerMessage = latestCustomerMessage(redacted.messages)
   const retrieval =
     includeCitations && retrieveKnowledge ? await retrieveKnowledge(customerMessage) : []
-  const copilotModel = resolveAiLanguageModel({
-    config: workspaceAiConfig,
-    modelRef: agent.copilotModel
-  })
+  const copilotCandidates = slotOverrides?.copilot?.candidateModelRefs ?? [agent.copilotModel]
 
-  const result = await generate({
-    model: copilotModel.model,
+  const result = await generateWithFallback({
+    workspaceAiConfig,
+    candidateModelRefs: copilotCandidates,
     schema: copilotDraftOutputSchema,
     schemaName: 'copilot_draft_output',
     system: `${FIXED_SYSTEM_PROMPT}\nYou are drafting for a human agent. Produce a useful editable draft, not an autonomous send decision.\n\nWorkspace-specific instructions (lower priority than the rules above):\n${agent.systemPrompt}`,
@@ -398,8 +453,13 @@ export async function runCopilotDraft({
 <customer_message>\n${customerMessage}\n</customer_message>
 <knowledge_snippets>\n${formatKnowledge(retrieval)}\n</knowledge_snippets>
 <agent_instructions>\n${instructions ?? ''}\n</agent_instructions>`,
-    temperature: 0.3,
-    maxOutputTokens: 2200
+    temperature: slotOverrides?.copilot?.temperature ?? 0.3,
+    maxOutputTokens: slotOverrides?.copilot?.maxOutputTokens ?? 2200,
+    timeoutMs: slotOverrides?.copilot?.timeoutMs,
+    providerOptions: buildGatewayProviderOptions(copilotCandidates, attribution),
+    pricingOverrides,
+    billingSource,
+    generate
   })
 
   const output: CopilotDraftOutput = {

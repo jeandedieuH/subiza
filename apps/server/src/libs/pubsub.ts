@@ -16,6 +16,15 @@ export type RealtimePubSubEnvelope =
       workspaceId: string
       conversation: ConversationSummaryDto
     }
+  | {
+      kind: 'platform.ai.config.updated'
+      updatedAt: string
+    }
+  | {
+      kind: 'platform.settings.updated'
+      key: string
+      updatedAt: string
+    }
 
 export type PubSubListener = (envelope: RealtimePubSubEnvelope) => void
 

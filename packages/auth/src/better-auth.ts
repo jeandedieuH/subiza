@@ -41,7 +41,9 @@ type AuthEnv = Pick<
   | 'GOOGLE_CLIENT_SECRET'
   | 'GITHUB_CLIENT_ID'
   | 'GITHUB_CLIENT_SECRET'
->
+> & {
+  ADMIN_URL?: string | undefined
+}
 
 export interface CreateAuthInput {
   db: DbClient
@@ -88,7 +90,9 @@ export function createAuth({
   onMagicLink,
   onVerificationEmail
 }: CreateAuthInput) {
-  const trustedOrigins = Array.from(new Set([env.APP_URL, env.PLATFORM_URL]))
+  const trustedOrigins = Array.from(
+    new Set([env.APP_URL, env.PLATFORM_URL, ...(env.ADMIN_URL ? [env.ADMIN_URL] : [])])
+  )
 
   return betterAuth({
     appName: 'Subiza',

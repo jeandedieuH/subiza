@@ -372,11 +372,12 @@ export function createKnowledgeModule({
         const result = await getKbEmbeddingConfig({
           dbClients,
           encryptionKey: key,
+          env,
           workspaceId: params.workspaceId,
           userId: user.id
         })
         return result.ok
-          ? { embedding: result.embedding }
+          ? { embedding: result.embedding, managed: result.managed }
           : status(result.statusCode, { error: result.error })
       }
     )
@@ -451,6 +452,7 @@ export function createKnowledgeModule({
         const results = await searchKnowledgeBase({
           dbClients,
           encryptionKey: key,
+          env,
           workspaceId: params.workspaceId,
           input: body
         })

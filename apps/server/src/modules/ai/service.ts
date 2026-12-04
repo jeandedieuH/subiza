@@ -23,6 +23,7 @@ import {
   withWorkspace,
   workspaces
 } from '@subiza/db'
+import type { AppEnv } from '@subiza/env/server'
 import {
   type AiAgentDto,
   type AiTrace,
@@ -31,6 +32,7 @@ import {
   type CopilotDraftInput,
   type CopilotDraftOutput,
   generateUuidV7,
+  type ManagedAiStatusDto,
   type McpGuardrailRule,
   type PublicWorkspaceAiConfig,
   type RequestedToolCall,
@@ -50,6 +52,7 @@ import { loadConversationSummary, mapTimelineEventRow } from '../conversations/s
 import { searchKnowledgeBase } from '../knowledge/service'
 import { createMcpApprovalRequest, executeMcpTool, policyForTool } from '../mcp/service'
 import { requireWorkspaceAccess } from '../workspaces/service'
+import { resolveEffectiveWorkspaceAi } from './managed-runtime'
 
 function _iso(value: Date | null | undefined): string | null {
   return value ? value.toISOString() : null
@@ -109,6 +112,7 @@ function publicConfig(config: WorkspaceAiConfig): PublicWorkspaceAiConfig {
   })
   return {
     providers: {
+      gateway: provider(config.providers.gateway),
       openai: provider(config.providers.openai),
       anthropic: provider(config.providers.anthropic),
       gemini: provider(config.providers.gemini),
@@ -117,6 +121,31 @@ function publicConfig(config: WorkspaceAiConfig): PublicWorkspaceAiConfig {
       vllm: provider(config.providers.vllm)
     }
   }
+}
+
+async function readWorkspaceAiPayload({
+  dbClients,
+  keyConfig,
+  workspaceId
+}: {
+  dbClients: DbClients
+  keyConfig: KeyRingConfig
+  workspaceId: string
+}): Promise<Record<string, unknown>> {
+  const row = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+    const [workspace] = await tx
+      .select({ aiConfigEncrypted: workspaces.aiConfigEncrypted })
+      .from(workspaces)
+      .where(eq(workspaces.id, workspaceId))
+      .limit(1)
+    return workspace ?? null
+  })
+  if (!row?.aiConfigEncrypted) return {}
+  return decryptJson<Record<string, unknown>>({
+    ciphertext: row.aiConfigEncrypted,
+    workspaceId,
+    keyConfig
+  })
 }
 
 async function readWorkspaceAiConfig({
@@ -128,18 +157,10 @@ async function readWorkspaceAiConfig({
   keyConfig: KeyRingConfig
   workspaceId: string
 }): Promise<WorkspaceAiConfig> {
-  const row = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
-    const [workspace] = await tx
-      .select({ aiConfigEncrypted: workspaces.aiConfigEncrypted })
-      .from(workspaces)
-      .where(eq(workspaces.id, workspaceId))
-      .limit(1)
-    return workspace ?? null
+  const payload = await readWorkspaceAiPayload({ dbClients, keyConfig, workspaceId })
+  return workspaceAiConfigSchema.parse({
+    providers: (payload.providers as Record<string, unknown> | undefined) ?? {}
   })
-  if (!row?.aiConfigEncrypted) return { providers: {} }
-  return workspaceAiConfigSchema.parse(
-    decryptJson<unknown>({ ciphertext: row.aiConfigEncrypted, workspaceId, keyConfig })
-  )
 }
 
 async function firstAgent({
@@ -167,14 +188,21 @@ export type AiServiceResult<T, S extends number = 400 | 403 | 404 | 409 | 422> =
 export async function getAiConfiguration({
   dbClients,
   keyConfig,
+  env,
   workspaceId,
   userId
 }: {
   dbClients: DbClients
   keyConfig: KeyRingConfig
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'AI_GATEWAY_API_KEY'>
   workspaceId: string
   userId: string
-}): Promise<AiServiceResult<{ config: PublicWorkspaceAiConfig; agent: AiAgentDto | null }, 403>> {
+}): Promise<
+  AiServiceResult<
+    { config: PublicWorkspaceAiConfig; agent: AiAgentDto | null; managed: ManagedAiStatusDto },
+    403
+  >
+> {
   if (
     !(await requireWorkspaceAccess({
       db: dbClients.appDb,
@@ -189,18 +217,40 @@ export async function getAiConfiguration({
     readWorkspaceAiConfig({ dbClients, keyConfig, workspaceId }),
     firstAgent({ dbClients, workspaceId })
   ])
-  return { ok: true, data: { config: publicConfig(config), agent: agent ? mapAgent(agent) : null } }
+  const resolved = await resolveEffectiveWorkspaceAi({
+    dbClients,
+    keyConfig,
+    env,
+    workspaceId,
+    configuredAutonomyMode: (agent?.autonomyMode as AiAgentDto['autonomyMode']) ?? 'copilot_only',
+    configuredModels: {
+      routerModel: agent?.routerModel ?? 'gateway:google/gemini-2.5-flash',
+      agentModel: agent?.agentModel ?? 'gateway:openai/gpt-4.1-mini',
+      copilotModel: agent?.copilotModel ?? 'gateway:anthropic/claude-sonnet-4.5'
+    }
+  })
+
+  return {
+    ok: true,
+    data: {
+      config: publicConfig(config),
+      agent: agent ? mapAgent(agent) : null,
+      managed: resolved.managed
+    }
+  }
 }
 
 export async function upsertWorkspaceAiConfiguration({
   dbClients,
   keyConfig,
+  env,
   workspaceId,
   userId,
   input
 }: {
   dbClients: DbClients
   keyConfig: KeyRingConfig
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'AI_GATEWAY_API_KEY'>
   workspaceId: string
   userId: string
   input: UpsertWorkspaceAiConfigInput
@@ -215,7 +265,30 @@ export async function upsertWorkspaceAiConfiguration({
   )
     return { ok: false, statusCode: 403, error: 'Admin role required' }
 
-  const existing = await readWorkspaceAiConfig({ dbClients, keyConfig, workspaceId })
+  const resolved = await resolveEffectiveWorkspaceAi({
+    dbClients,
+    keyConfig,
+    env,
+    workspaceId,
+    configuredAutonomyMode: 'copilot_only',
+    configuredModels: {
+      routerModel: 'gateway:google/gemini-2.5-flash',
+      agentModel: 'gateway:openai/gpt-4.1-mini',
+      copilotModel: 'gateway:anthropic/claude-sonnet-4.5'
+    }
+  })
+  if (resolved.managed.enabled && !resolved.managed.allowByokOverride) {
+    return {
+      ok: false,
+      statusCode: 403,
+      error: 'BYOK provider credentials are managed by Subiza Cloud for this workspace'
+    }
+  }
+
+  const existingPayload = await readWorkspaceAiPayload({ dbClients, keyConfig, workspaceId })
+  const existing = workspaceAiConfigSchema.parse({
+    providers: (existingPayload.providers as Record<string, unknown> | undefined) ?? {}
+  })
   const mergeProvider = (
     key: keyof WorkspaceAiConfig['providers']
   ): WorkspaceAiConfig['providers'][typeof key] => {
@@ -229,6 +302,11 @@ export async function upsertWorkspaceAiConfiguration({
         : current?.baseUrl !== undefined
           ? { baseUrl: current.baseUrl }
           : {}),
+      ...(patch.teamIdOrSlug !== undefined
+        ? { teamIdOrSlug: patch.teamIdOrSlug }
+        : current?.teamIdOrSlug !== undefined
+          ? { teamIdOrSlug: current.teamIdOrSlug }
+          : {}),
       // Omitting apiKey preserves the existing secret; supplying one rotates it.
       ...(patch.apiKey !== undefined
         ? { apiKey: patch.apiKey }
@@ -240,6 +318,7 @@ export async function upsertWorkspaceAiConfiguration({
 
   const merged: WorkspaceAiConfig = {
     providers: {
+      gateway: mergeProvider('gateway'),
       openai: mergeProvider('openai'),
       anthropic: mergeProvider('anthropic'),
       gemini: mergeProvider('gemini'),
@@ -253,7 +332,11 @@ export async function upsertWorkspaceAiConfiguration({
     tx
       .update(workspaces)
       .set({
-        aiConfigEncrypted: encryptJson({ payload: merged, workspaceId, keyConfig }),
+        aiConfigEncrypted: encryptJson({
+          payload: { ...existingPayload, providers: merged.providers },
+          workspaceId,
+          keyConfig
+        }),
         updatedAt: new Date()
       })
       .where(eq(workspaces.id, workspaceId))
@@ -264,11 +347,15 @@ export async function upsertWorkspaceAiConfiguration({
 
 export async function upsertAiAgent({
   dbClients,
+  keyConfig,
+  env,
   workspaceId,
   userId,
   input
 }: {
   dbClients: DbClients
+  keyConfig: KeyRingConfig
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'AI_GATEWAY_API_KEY'>
   workspaceId: string
   userId: string
   input: UpsertAiAgentInput
@@ -283,6 +370,19 @@ export async function upsertAiAgent({
   )
     return { ok: false, statusCode: 403, error: 'Admin role required' }
 
+  const resolved = await resolveEffectiveWorkspaceAi({
+    dbClients,
+    keyConfig,
+    env,
+    workspaceId,
+    configuredAutonomyMode: input.autonomyMode,
+    configuredModels: {
+      routerModel: input.routerModel,
+      agentModel: input.agentModel,
+      copilotModel: input.copilotModel
+    }
+  })
+
   const row = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
     const [existing] = await tx
       .select()
@@ -291,12 +391,19 @@ export async function upsertAiAgent({
       .orderBy(asc(aiAgents.createdAt))
       .limit(1)
 
+    const isManagedLocked = resolved.managed.enabled && !resolved.managed.allowByokOverride
     const values = {
       name: input.name,
       autonomyMode: input.autonomyMode,
-      routerModel: input.routerModel,
-      agentModel: input.agentModel,
-      copilotModel: input.copilotModel,
+      routerModel: isManagedLocked
+        ? (existing?.routerModel ?? resolved.managed.effectiveModels.router)
+        : input.routerModel,
+      agentModel: isManagedLocked
+        ? (existing?.agentModel ?? resolved.managed.effectiveModels.supportAgent)
+        : input.agentModel,
+      copilotModel: isManagedLocked
+        ? (existing?.copilotModel ?? resolved.managed.effectiveModels.copilot)
+        : input.copilotModel,
       confidenceThreshold: input.confidenceThreshold,
       systemPrompt: input.systemPrompt,
       piiRedactionEnabled: input.piiRedactionEnabled,
@@ -339,6 +446,9 @@ function mapUsage(row: typeof aiUsageLedger.$inferSelect): AiUsageLedgerEntryDto
     cachedTokens: row.cachedTokens,
     estimatedCostUsd: row.estimatedCostUsd,
     latencyMs: row.latencyMs,
+    billingSource: (row.billingSource as AiUsageDto['billingSource']) ?? 'byok',
+    fallbackUsed: row.fallbackUsed,
+    errorCode: row.errorCode,
     createdAt: row.createdAt.toISOString()
   }
 }
@@ -390,27 +500,46 @@ export async function listAiUsage({
 async function loadRuntime({
   dbClients,
   keyConfig,
+  env,
   workspaceId
 }: {
   dbClients: DbClients
   keyConfig: KeyRingConfig
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'AI_GATEWAY_API_KEY'>
   workspaceId: string
-}): Promise<{ agent: AiAgentRuntimeConfig; workspaceAiConfig: WorkspaceAiConfig } | null> {
+}) {
   const agentRow = await firstAgent({ dbClients, workspaceId })
-  if (!agentRow) return null
-  const workspaceAiConfig = await readWorkspaceAiConfig({ dbClients, keyConfig, workspaceId })
+  const configuredAutonomyMode =
+    (agentRow?.autonomyMode as AiAgentRuntimeConfig['autonomyMode'] | undefined) ?? 'copilot_only'
+  const configuredModels = {
+    routerModel: agentRow?.routerModel ?? 'gateway:google/gemini-2.5-flash',
+    agentModel: agentRow?.agentModel ?? 'gateway:openai/gpt-4.1-mini',
+    copilotModel: agentRow?.copilotModel ?? 'gateway:anthropic/claude-sonnet-4.5'
+  }
+  const resolved = await resolveEffectiveWorkspaceAi({
+    dbClients,
+    keyConfig,
+    env,
+    workspaceId,
+    configuredAutonomyMode,
+    configuredModels
+  })
+
+  if (!agentRow && !resolved.managed.enabled) return null
+
   return {
-    workspaceAiConfig,
+    resolved,
+    workspaceAiConfig: resolved.workspaceAiConfig,
     agent: {
-      autonomyMode: agentRow.autonomyMode as AiAgentRuntimeConfig['autonomyMode'],
-      routerModel: agentRow.routerModel,
-      agentModel: agentRow.agentModel,
-      copilotModel: agentRow.copilotModel,
-      confidenceThreshold: agentRow.confidenceThreshold,
-      systemPrompt: agentRow.systemPrompt,
-      piiRedactionEnabled: agentRow.piiRedactionEnabled,
-      topicRules: agentRow.topicRulesJson
-    }
+      autonomyMode: resolved.effectiveAutonomyMode,
+      routerModel: resolved.managed.effectiveModels.router,
+      agentModel: resolved.managed.effectiveModels.supportAgent,
+      copilotModel: resolved.managed.effectiveModels.copilot,
+      confidenceThreshold: agentRow?.confidenceThreshold ?? 0.75,
+      systemPrompt: agentRow?.systemPrompt ?? '',
+      piiRedactionEnabled: agentRow?.piiRedactionEnabled ?? true,
+      topicRules: agentRow?.topicRulesJson ?? {}
+    } satisfies AiAgentRuntimeConfig
   }
 }
 
@@ -479,6 +608,9 @@ async function recordUsage({
         cachedTokens: item.cachedTokens,
         estimatedCostUsd: item.estimatedCostUsd,
         latencyMs: item.latencyMs,
+        billingSource: item.billingSource ?? 'byok',
+        fallbackUsed: Boolean(item.fallbackUsed),
+        errorCode: item.errorCode ?? null,
         createdAt: new Date()
       }))
     )
@@ -849,15 +981,22 @@ export async function processAiTurn({
   dbClients: DbClients
   realtimeHub: RealtimeHub
   keyConfig: KeyRingConfig
-  env: { SUBIZA_SSRF_ALLOWLIST: string; SUBIZA_ENCRYPTION_KEY: string }
+  env: Pick<
+    AppEnv,
+    | 'SUBIZA_SSRF_ALLOWLIST'
+    | 'SUBIZA_ENCRYPTION_KEY'
+    | 'SUBIZA_DEPLOYMENT_MODE'
+    | 'AI_GATEWAY_API_KEY'
+  >
   storageDriver?: StorageDriver | undefined
   workspaceId: string
   conversationId: string
   continuationApprovalId?: string | undefined
   force?: boolean | undefined
 }): Promise<{ status: 'skipped' | 'replied' | 'escalated' | 'awaiting_approval' }> {
-  const runtime = await loadRuntime({ dbClients, keyConfig, workspaceId })
+  const runtime = await loadRuntime({ dbClients, keyConfig, env, workspaceId })
   if (!runtime) return { status: 'skipped' }
+  if (runtime.resolved.blockedReason) return { status: 'skipped' }
   if (!force && runtime.agent.autonomyMode !== 'autonomous') return { status: 'skipped' }
 
   const messages = await loadConversationMessages({ dbClients, workspaceId, conversationId })
@@ -868,10 +1007,15 @@ export async function processAiTurn({
     messages,
     mode: 'autonomous',
     workspaceAiConfig: runtime.workspaceAiConfig,
+    pricingOverrides: runtime.resolved.pricingOverrides,
+    billingSource: runtime.resolved.billingSource,
+    attribution: { workspaceId, planTier: runtime.resolved.planTier },
+    slotOverrides: runtime.resolved.slotOverrides,
     retrieveKnowledge: async (query) =>
       searchKnowledgeBase({
         dbClients,
         encryptionKey: env.SUBIZA_ENCRYPTION_KEY,
+        env,
         workspaceId,
         input: { query, limit: 8, includePrivate: true }
       }),
@@ -983,7 +1127,7 @@ export async function createCopilotDraft({
   dbClients: DbClients
   realtimeHub: RealtimeHub
   keyConfig: KeyRingConfig
-  env: { SUBIZA_ENCRYPTION_KEY: string }
+  env: Pick<AppEnv, 'SUBIZA_ENCRYPTION_KEY' | 'SUBIZA_DEPLOYMENT_MODE' | 'AI_GATEWAY_API_KEY'>
   workspaceId: string
   conversationId: string
   userId: string
@@ -999,8 +1143,11 @@ export async function createCopilotDraft({
   )
     return { ok: false, statusCode: 403, error: 'Agent role required' }
 
-  const runtime = await loadRuntime({ dbClients, keyConfig, workspaceId })
+  const runtime = await loadRuntime({ dbClients, keyConfig, env, workspaceId })
   if (!runtime) return { ok: false, statusCode: 422, error: 'AI agent is not configured' }
+  if (runtime.resolved.blockedReason) {
+    return { ok: false, statusCode: 422, error: runtime.resolved.blockedReason }
+  }
 
   const messages = await loadConversationMessages({ dbClients, workspaceId, conversationId })
   if (messages.length === 0) return { ok: false, statusCode: 404, error: 'Conversation not found' }
@@ -1009,10 +1156,15 @@ export async function createCopilotDraft({
     agent: runtime.agent,
     messages,
     workspaceAiConfig: runtime.workspaceAiConfig,
+    pricingOverrides: runtime.resolved.pricingOverrides,
+    billingSource: runtime.resolved.billingSource,
+    attribution: { workspaceId, planTier: runtime.resolved.planTier },
+    slotOverrides: runtime.resolved.slotOverrides,
     retrieveKnowledge: async (query) =>
       searchKnowledgeBase({
         dbClients,
         encryptionKey: env.SUBIZA_ENCRYPTION_KEY,
+        env,
         workspaceId,
         input: { query, limit: 8, includePrivate: true }
       }),

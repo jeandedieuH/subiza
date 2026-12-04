@@ -1,6 +1,7 @@
 import type { SignupPolicy } from '@subiza/auth'
-import { type DbClients, sql } from '@subiza/db'
+import { type DbClients, eq, platformSettings, sql } from '@subiza/db'
 import type { AppEnv } from '@subiza/env/server'
+import { platformFlagsSchema } from '@subiza/shared'
 import { getTrustedSignup } from './signup-context'
 
 export interface CreateServerSignupPolicyInput {
@@ -28,6 +29,25 @@ export function createServerSignupPolicy({
     }
 
     if (env.SUBIZA_DEPLOYMENT_MODE === 'cloud') {
+      let signupEnabledOverride: boolean | null = null
+      try {
+        const [row] = await dbClients.adminDb
+          .select({ valueJson: platformSettings.valueJson })
+          .from(platformSettings)
+          .where(eq(platformSettings.key, 'platform.flags'))
+          .limit(1)
+        if (row?.valueJson) {
+          signupEnabledOverride = platformFlagsSchema.parse(row.valueJson).signupEnabledOverride
+        }
+      } catch {
+        // Fallback when platform_settings is unavailable
+      }
+      if (signupEnabledOverride === false) {
+        return {
+          allowed: false,
+          reason: 'Public sign-up is temporarily paused by platform administrators.'
+        }
+      }
       return { allowed: true }
     }
 

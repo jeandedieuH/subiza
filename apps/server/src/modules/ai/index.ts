@@ -48,6 +48,7 @@ export function createAiModule({
         const result = await getAiConfiguration({
           dbClients,
           keyConfig,
+          env,
           workspaceId: params.workspaceId,
           userId: user.id
         })
@@ -70,6 +71,7 @@ export function createAiModule({
         const result = await upsertWorkspaceAiConfiguration({
           dbClients,
           keyConfig,
+          env,
           workspaceId: params.workspaceId,
           userId: user.id,
           input: body
@@ -93,6 +95,8 @@ export function createAiModule({
       async ({ params, body, user, status }) => {
         const result = await upsertAiAgent({
           dbClients,
+          keyConfig,
+          env,
           workspaceId: params.workspaceId,
           userId: user.id,
           input: body

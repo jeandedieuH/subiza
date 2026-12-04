@@ -132,7 +132,7 @@ export function AnalyticsDashboard({ workspaceId }: AnalyticsDashboardProps) {
                 icon={<Bot className="h-4 w-4 text-primary-text" />}
               />
               <StatCard
-                label="BYOK Spend"
+                label="AI Spend"
                 value={`$${data.totals.aiCostUsd.toFixed(4)}`}
                 detail={`${data.totals.aiTokensTotal.toLocaleString()} tokens`}
                 icon={<Coins className="h-4 w-4" />}

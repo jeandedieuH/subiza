@@ -6,6 +6,7 @@
   "exports": {
     "./server": "./server/index.ts",
     "./platform": "./platform/index.ts",
+    "./admin": "./admin/index.ts",
     "./marketing": "./marketing/index.ts"
   },
   "scripts": {

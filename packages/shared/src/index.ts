@@ -1,6 +1,7 @@
 export * from './constants'
 export * from './design-tokens'
 export * from './ids'
+export * from './schemas/admin'
 export * from './schemas/ai'
 export * from './schemas/conversation'
 export * from './schemas/developer'

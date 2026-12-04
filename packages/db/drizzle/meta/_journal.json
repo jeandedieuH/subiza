@@ -71,6 +71,13 @@
       "when": 1796121575000,
       "tag": "0009_m7_gitops_importers",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1796121585000,
+      "tag": "0010_platform_admin_and_managed_ai",
+      "breakpoints": true
     }
   ]
 }

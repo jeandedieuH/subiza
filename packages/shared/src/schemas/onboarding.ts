@@ -14,6 +14,14 @@ export type DeploymentMode = (typeof DEPLOYMENT_MODE_VALUES)[number]
 export const SOCIAL_PROVIDER_VALUES = ['google', 'github'] as const
 export type SocialProvider = (typeof SOCIAL_PROVIDER_VALUES)[number]
 
+export const platformAnnouncementSchema = z.object({
+  id: z.string(),
+  message: z.string(),
+  tone: z.enum(['info', 'warning', 'destructive'])
+})
+
+export type PlatformAnnouncement = z.infer<typeof platformAnnouncementSchema>
+
 /** Public bootstrap info the platform needs before anyone signs in. */
 export const instanceInfoSchema = z.object({
   mode: z.enum(DEPLOYMENT_MODE_VALUES),
@@ -21,7 +29,10 @@ export const instanceInfoSchema = z.object({
   setupRequired: z.boolean(),
   signupEnabled: z.boolean(),
   emailVerificationRequired: z.boolean(),
-  socialProviders: z.array(z.enum(SOCIAL_PROVIDER_VALUES))
+  socialProviders: z.array(z.enum(SOCIAL_PROVIDER_VALUES)),
+  aiManaged: z.boolean().optional(),
+  maintenanceMode: z.boolean().optional(),
+  announcement: platformAnnouncementSchema.nullable().optional()
 })
 
 export type InstanceInfo = z.infer<typeof instanceInfoSchema>

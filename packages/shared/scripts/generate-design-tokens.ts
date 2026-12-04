@@ -13,7 +13,8 @@ import {
 
 const outputPaths = [
   resolve(import.meta.dir, '../../../apps/platform/src/styles/tokens.generated.css'),
-  resolve(import.meta.dir, '../../../apps/marketing/src/styles/tokens.generated.css')
+  resolve(import.meta.dir, '../../../apps/marketing/src/styles/tokens.generated.css'),
+  resolve(import.meta.dir, '../../../apps/admin/src/styles/tokens.generated.css')
 ]
 const isCheckMode = process.argv.includes('--check')
 

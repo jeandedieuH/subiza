@@ -14,6 +14,7 @@ export const aiProviderSchema = z.enum(AI_PROVIDER_VALUES)
 export const aiProviderConfigSchema = z.object({
   apiKey: z.string().min(1).optional(),
   baseUrl: z.string().url().optional(),
+  teamIdOrSlug: z.string().trim().min(1).max(160).optional(),
   enabled: z.boolean().default(true)
 })
 
@@ -23,6 +24,7 @@ export type AiProviderConfig = z.infer<typeof aiProviderConfigSchema>
 export const workspaceAiConfigSchema = z.object({
   providers: z
     .object({
+      gateway: aiProviderConfigSchema.optional(),
       openai: aiProviderConfigSchema.optional(),
       anthropic: aiProviderConfigSchema.optional(),
       gemini: aiProviderConfigSchema.optional(),
@@ -43,6 +45,7 @@ const publicProviderSchema = z.object({
 
 export const publicWorkspaceAiConfigSchema = z.object({
   providers: z.object({
+    gateway: publicProviderSchema.optional(),
     openai: publicProviderSchema,
     anthropic: publicProviderSchema,
     gemini: publicProviderSchema,
@@ -56,6 +59,7 @@ export type PublicWorkspaceAiConfig = z.infer<typeof publicWorkspaceAiConfigSche
 
 export const upsertWorkspaceAiConfigInputSchema = z.object({
   providers: z.object({
+    gateway: aiProviderConfigSchema.optional(),
     openai: aiProviderConfigSchema.optional(),
     anthropic: aiProviderConfigSchema.optional(),
     gemini: aiProviderConfigSchema.optional(),
@@ -73,8 +77,8 @@ export const aiModelRefSchema = z
   .min(3)
   .max(240)
   .regex(
-    /^(openai|anthropic|gemini|openrouter|ollama|vllm):[^\s:]+$/,
-    'Use "<provider>:<model>" (for example openai:gpt-4o-mini)'
+    /^(gateway|openai|anthropic|gemini|openrouter|ollama|vllm):[^\s:]+$/,
+    'Use "<provider>:<model>" (for example gateway:openai/gpt-4.1-mini or openai:gpt-4o-mini)'
   )
 
 export const aiAgentSchema = z.object({
@@ -176,7 +180,10 @@ export const aiUsageSchema = z.object({
   outputTokens: z.number().int().nonnegative(),
   cachedTokens: z.number().int().nonnegative(),
   estimatedCostUsd: z.number().nonnegative().nullable(),
-  latencyMs: z.number().int().nonnegative()
+  latencyMs: z.number().int().nonnegative(),
+  billingSource: z.enum(['managed', 'byok']).optional(),
+  fallbackUsed: z.boolean().optional(),
+  errorCode: z.string().nullable().optional()
 })
 
 export type AiUsageDto = z.infer<typeof aiUsageSchema>
@@ -188,6 +195,27 @@ export const aiUsageLedgerEntrySchema = aiUsageSchema.extend({
   timelineEventId: z.string().nullable(),
   createdAt: z.string()
 })
+
+export const managedAiStatusSchema = z.object({
+  enabled: z.boolean(),
+  allowByokOverride: z.boolean(),
+  usingByok: z.boolean(),
+  planTier: z.string(),
+  killSwitchMode: z.enum(['active', 'copilot_only', 'paused']),
+  effectiveModels: z.object({
+    router: z.string(),
+    supportAgent: z.string(),
+    copilot: z.string(),
+    embedding: z.string().nullable()
+  }),
+  monthlySpendUsd: z.number().nonnegative(),
+  monthlyBudgetUsd: z.number().nonnegative().nullable(),
+  monthlyTokensUsed: z.number().int().nonnegative(),
+  monthlyTokenLimit: z.number().int().nonnegative().nullable(),
+  quotaExceeded: z.boolean()
+})
+
+export type ManagedAiStatusDto = z.infer<typeof managedAiStatusSchema>
 
 export type AiUsageLedgerEntryDto = z.infer<typeof aiUsageLedgerEntrySchema>
 

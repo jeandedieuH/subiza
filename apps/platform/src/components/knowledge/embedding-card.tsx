@@ -18,6 +18,7 @@ interface EmbeddingCardProps {
 }
 
 const PROVIDER_LABELS: Record<EmbeddingProvider, string> = {
+  gateway: 'Vercel AI Gateway',
   openai: 'OpenAI',
   openai_compatible: 'OpenAI-compatible',
   gemini: 'Gemini',
@@ -86,9 +87,11 @@ export function EmbeddingCard({ workspaceId }: EmbeddingCardProps) {
   }
 
   const current = embeddingQuery.data?.embedding ?? null
-  const requiresKey = provider === 'openai' || provider === 'gemini'
+  const isManaged = Boolean(embeddingQuery.data?.managed)
+  const requiresKey = provider === 'openai' || provider === 'gemini' || provider === 'gateway'
   const canSubmit =
     enabled &&
+    !isManaged &&
     model.trim().length > 0 &&
     (!requiresKey || apiKey.trim().length > 0 || Boolean(current?.hasApiKey)) &&
     !saveMutation.isPending
@@ -98,92 +101,109 @@ export function EmbeddingCard({ workspaceId }: EmbeddingCardProps) {
       <CardHeader>
         <CardTitle>Embeddings</CardTitle>
         <CardDescription>
-          Workspace-owned BYOK embedding configuration. Saving a model change starts a zero-downtime
-          reindex.
+          {isManaged
+            ? 'Managed by Subiza Cloud via Vercel AI Gateway. Vector indexing runs automatically.'
+            : 'Workspace-owned BYOK embedding configuration. Saving a model change starts a zero-downtime reindex.'}
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-5">
-        <form className="space-y-3" onSubmit={handleSubmit}>
-          <div className="grid gap-3 sm:grid-cols-2">
+        {isManaged ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/80 bg-background/60 px-4 py-3 text-xs">
             <div>
-              <Label htmlFor="kb-embedding-provider">Provider</Label>
-              <Select
-                id="kb-embedding-provider"
-                value={provider}
-                onChange={(event) => setProvider(event.target.value as EmbeddingProvider)}
-              >
-                {Object.entries(PROVIDER_LABELS).map(([value, label]) => (
-                  <option key={value} value={value}>
-                    {label}
-                  </option>
-                ))}
-              </Select>
+              <p className="font-medium text-foreground">Managed Embedding Model</p>
+              <p className="mt-0.5 font-mono text-muted-foreground">
+                {current
+                  ? `${current.provider}:${current.model} (${current.dimensions}d)`
+                  : 'Configured by platform'}
+              </p>
+            </div>
+            <Badge dot pill tone="success">
+              Subiza Cloud
+            </Badge>
+          </div>
+        ) : (
+          <form className="space-y-3" onSubmit={handleSubmit}>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div>
+                <Label htmlFor="kb-embedding-provider">Provider</Label>
+                <Select
+                  id="kb-embedding-provider"
+                  value={provider}
+                  onChange={(event) => setProvider(event.target.value as EmbeddingProvider)}
+                >
+                  {Object.entries(PROVIDER_LABELS).map(([value, label]) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <div>
+                <Label htmlFor="kb-embedding-model">Model</Label>
+                <Input
+                  id="kb-embedding-model"
+                  value={model}
+                  onChange={(event) => setModel(event.target.value)}
+                />
+              </div>
+              <div>
+                <Label htmlFor="kb-embedding-dimensions">Dimensions</Label>
+                <Select
+                  id="kb-embedding-dimensions"
+                  value={dimensions}
+                  onChange={(event) =>
+                    setDimensions(Number(event.target.value) as EmbeddingConfig['dimensions'])
+                  }
+                >
+                  {[768, 1024, 1536, 3072].map((value) => (
+                    <option key={value} value={value}>
+                      {value}
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <div>
+                <Label htmlFor="kb-embedding-key">API key</Label>
+                <Input
+                  id="kb-embedding-key"
+                  type="password"
+                  value={apiKey}
+                  onChange={(event) => setApiKey(event.target.value)}
+                  placeholder={
+                    current?.hasApiKey ? 'Leave blank to keep existing key' : 'Provider API key'
+                  }
+                />
+              </div>
             </div>
             <div>
-              <Label htmlFor="kb-embedding-model">Model</Label>
+              <Label htmlFor="kb-embedding-base-url">Base URL</Label>
               <Input
-                id="kb-embedding-model"
-                value={model}
-                onChange={(event) => setModel(event.target.value)}
-              />
-            </div>
-            <div>
-              <Label htmlFor="kb-embedding-dimensions">Dimensions</Label>
-              <Select
-                id="kb-embedding-dimensions"
-                value={dimensions}
-                onChange={(event) =>
-                  setDimensions(Number(event.target.value) as EmbeddingConfig['dimensions'])
-                }
-              >
-                {[768, 1024, 1536, 3072].map((value) => (
-                  <option key={value} value={value}>
-                    {value}
-                  </option>
-                ))}
-              </Select>
-            </div>
-            <div>
-              <Label htmlFor="kb-embedding-key">API key</Label>
-              <Input
-                id="kb-embedding-key"
-                type="password"
-                value={apiKey}
-                onChange={(event) => setApiKey(event.target.value)}
+                id="kb-embedding-base-url"
+                value={baseUrl}
+                onChange={(event) => setBaseUrl(event.target.value)}
                 placeholder={
-                  current?.hasApiKey ? 'Leave blank to keep existing key' : 'Provider API key'
+                  provider === 'ollama' ? 'http://localhost:11434' : 'https://api.openai.com/v1'
                 }
               />
             </div>
-          </div>
-          <div>
-            <Label htmlFor="kb-embedding-base-url">Base URL</Label>
-            <Input
-              id="kb-embedding-base-url"
-              value={baseUrl}
-              onChange={(event) => setBaseUrl(event.target.value)}
-              placeholder={
-                provider === 'ollama' ? 'http://localhost:11434' : 'https://api.openai.com/v1'
-              }
-            />
-          </div>
-          {saveMutation.error ? (
-            <p className="text-xs text-destructive">{saveMutation.error.message}</p>
-          ) : null}
-          <div className="flex flex-wrap items-center gap-2.5">
-            <Button type="submit" disabled={!canSubmit}>
-              <KeyRound className="h-3.5 w-3.5" />
-              {saveMutation.isPending ? 'Saving...' : 'Save & Reindex'}
-            </Button>
-            {current ? (
-              <Badge dot pill tone="success">
-                {current.provider}:{current.model}
-              </Badge>
-            ) : (
-              <Badge pill>No embedding model</Badge>
-            )}
-          </div>
-        </form>
+            {saveMutation.error ? (
+              <p className="text-xs text-destructive">{saveMutation.error.message}</p>
+            ) : null}
+            <div className="flex flex-wrap items-center gap-2.5">
+              <Button type="submit" disabled={!canSubmit}>
+                <KeyRound className="h-3.5 w-3.5" />
+                {saveMutation.isPending ? 'Saving...' : 'Save & Reindex'}
+              </Button>
+              {current ? (
+                <Badge dot pill tone="success">
+                  {current.provider}:{current.model}
+                </Badge>
+              ) : (
+                <Badge pill>No embedding model</Badge>
+              )}
+            </div>
+          </form>
+        )}
 
         <div className="space-y-2.5 border-t border-border/70 pt-4">
           <div className="flex items-center gap-2 text-xs font-semibold text-foreground">

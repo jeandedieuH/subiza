@@ -16,6 +16,7 @@ import {
   withWorkspace,
   workspaces
 } from '@subiza/db'
+import type { AppEnv } from '@subiza/env/server'
 import {
   chunkMarkdown,
   crawlKbSource,
@@ -43,6 +44,7 @@ import type {
   UrlCrawlerKbSourceConfig
 } from '@subiza/shared'
 import type { JobQueue } from '../../libs/job-queue'
+import { resolveEffectiveEmbeddingConfig } from '../ai/managed-runtime'
 import { invalidateHelpCenterCache } from '../help-center/service'
 import { requireWorkspaceAccess } from '../workspaces/service'
 
@@ -580,19 +582,30 @@ async function readEmbeddingConfig(
 export async function getKbEmbeddingConfig({
   dbClients,
   encryptionKey,
+  env,
   workspaceId,
   userId
 }: {
   dbClients: DbClients
   encryptionKey: string
+  env?: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'AI_GATEWAY_API_KEY'> | undefined
   workspaceId: string
   userId: string
 }) {
   if (!(await requireKbAccess({ db: dbClients.appDb, workspaceId, userId, role: 'viewer' })))
     return { ok: false as const, statusCode: 403 as const, error: 'Forbidden' }
-  const config = await readEmbeddingConfig(dbClients, workspaceId, encryptionKey)
+  const resolved = env
+    ? await resolveEffectiveEmbeddingConfig({
+        dbClients,
+        keyConfig: { currentKeyHex: encryptionKey },
+        env,
+        workspaceId
+      })
+    : { config: await readEmbeddingConfig(dbClients, workspaceId, encryptionKey), managed: false }
+  const config = resolved.config
   return {
     ok: true as const,
+    managed: resolved.managed,
     embedding: config
       ? {
           provider: config.provider,
@@ -710,11 +723,13 @@ export async function listKbReindexJobs({
 export async function ingestKbArticle({
   dbClients,
   encryptionKey,
+  env,
   workspaceId,
   articleId
 }: {
   dbClients: DbClients
   encryptionKey: string
+  env?: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'AI_GATEWAY_API_KEY'> | undefined
   workspaceId: string
   articleId: string
 }) {
@@ -757,7 +772,15 @@ export async function ingestKbArticle({
 
   invalidateHelpCenterCache(workspaceId)
 
-  const config = await readEmbeddingConfig(dbClients, workspaceId, encryptionKey)
+  const resolved = env
+    ? await resolveEffectiveEmbeddingConfig({
+        dbClients,
+        keyConfig: { currentKeyHex: encryptionKey },
+        env,
+        workspaceId
+      })
+    : { config: await readEmbeddingConfig(dbClients, workspaceId, encryptionKey), managed: false }
+  const config = resolved.config
   if (!config || chunkRows.length === 0) return
   const client = createEmbeddingClient(config)
   const key = modelKey(config)
@@ -1041,15 +1064,25 @@ function vectorLiteral(vector: number[]): string {
 export async function searchKnowledgeBase({
   dbClients,
   encryptionKey,
+  env,
   workspaceId,
   input
 }: {
   dbClients: DbClients
   encryptionKey: string
+  env?: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'AI_GATEWAY_API_KEY'> | undefined
   workspaceId: string
   input: KbSearchInput
 }): Promise<KbSearchResultDto[]> {
-  const config = await readEmbeddingConfig(dbClients, workspaceId, encryptionKey)
+  const resolved = env
+    ? await resolveEffectiveEmbeddingConfig({
+        dbClients,
+        keyConfig: { currentKeyHex: encryptionKey },
+        env,
+        workspaceId
+      })
+    : { config: await readEmbeddingConfig(dbClients, workspaceId, encryptionKey), managed: false }
+  const config = resolved.config
   const key = config ? modelKey(config) : null
   let queryVector: string | null = null
   if (config && key) {

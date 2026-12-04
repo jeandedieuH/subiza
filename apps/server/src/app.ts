@@ -15,8 +15,10 @@ import type { AppLogger } from './libs/logger'
 import { createInMemoryPubSub, createPostgresPubSub, createValkeyPubSub } from './libs/pubsub'
 import { RealtimeHub } from './libs/realtime-hub'
 import { createStorageDriver } from './libs/storage'
+import { createAdminModule } from './modules/admin'
 import { createAiModule } from './modules/ai'
 import { aiJobNames } from './modules/ai/jobs'
+import { invalidatePlatformAiCache } from './modules/ai/managed-runtime'
 import { processAiTurn } from './modules/ai/service'
 import {
   analyticsJobNames,
@@ -88,7 +90,7 @@ export async function createApp({
   logger,
   enableWorkers = false
 }: CreateAppInput) {
-  const authPlugin = createAuthPlugin({ auth })
+  const authPlugin = createAuthPlugin({ auth, dbClients, env })
   const keyConfig = {
     currentKeyHex: env.SUBIZA_ENCRYPTION_KEY,
     previousKeysRaw: env.SUBIZA_ENCRYPTION_KEYS_PREVIOUS
@@ -113,9 +115,18 @@ export async function createApp({
       : new PgBossJobQueue({ connectionString: env.DATABASE_ADMIN_URL ?? env.DATABASE_URL, logger })
   await jobQueue.start()
 
+  const unsubscribePlatformCache = pubsub.subscribe((envelope) => {
+    if (envelope.kind === 'platform.ai.config.updated') {
+      invalidatePlatformAiCache()
+    }
+  })
+
   // Timeline publication is the central fan-out point for workflow triggers, outbound
   // webhooks, and connector echo. Channel services only persist/publish canonical events.
   const unsubscribeAutomationTrigger = pubsub.subscribe((envelope) => {
+    if (envelope.kind !== 'conversation.updated' && envelope.kind !== 'timeline.event.created') {
+      return
+    }
     const queue = (promise: Promise<unknown>, label: string) =>
       promise.catch((error) =>
         logger.warn({ err: error instanceof Error ? error.message : String(error) }, label)
@@ -242,7 +253,7 @@ export async function createApp({
         origin: ({ headers }) => {
           const origin = headers.get('origin')
           if (!origin) return true
-          return origin === env.APP_URL || origin === env.PLATFORM_URL
+          return origin === env.APP_URL || origin === env.PLATFORM_URL || origin === env.ADMIN_URL
         },
         credentials: true,
         allowedHeaders: ['Content-Type', 'Authorization', 'x-workspace-id']
@@ -361,6 +372,7 @@ export async function createApp({
     .use(createAttachmentsModule({ dbClients, authPlugin, storageDriver, env }))
     .use(createKnowledgeModule({ dbClients, authPlugin, jobQueue, env }))
     .use(createAiModule({ dbClients, authPlugin, realtimeHub, jobQueue, keyConfig, env }))
+    .use(createAdminModule({ dbClients, authPlugin, keyConfig, env, jobQueue, pubsub }))
     .use(createMcpModule({ dbClients, authPlugin, realtimeHub, jobQueue, keyConfig, env }))
     .use(createDeveloperModule({ dbClients, authPlugin, keyConfig, jobQueue, env }))
     .use(createAutomationModule({ dbClients, authPlugin, keyConfig, realtimeHub, jobQueue, env }))
@@ -449,6 +461,7 @@ export async function createApp({
       await ingestKbArticle({
         dbClients,
         encryptionKey: env.SUBIZA_ENCRYPTION_KEY,
+        env,
         workspaceId: job.workspaceId,
         articleId: job.articleId
       })
@@ -624,6 +637,7 @@ export async function createApp({
   const originalStop = app.stop.bind(app)
   app.stop = async (closeActiveConnections?: boolean) => {
     imapWorker?.stop()
+    unsubscribePlatformCache()
     unsubscribeAiIngestionTrigger()
     unsubscribeAutomationTrigger()
     if (slaScanTimer) clearInterval(slaScanTimer)

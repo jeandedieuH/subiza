@@ -15,6 +15,7 @@
       "!**/packages/db/drizzle",
       "!apps/platform/src/styles/tokens.generated.css",
       "!apps/marketing/src/styles/tokens.generated.css",
+      "!apps/admin/src/styles/tokens.generated.css",
       "!apps/marketing/src/routeTree.gen.ts",
       "!**/.tanstack",
       "!**/.output"

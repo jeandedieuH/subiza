@@ -36,6 +36,7 @@ import type {
   KbReindexJobDto,
   KbSearchResultDto,
   KbSourceDto,
+  ManagedAiStatusDto,
   McpApprovalDto,
   McpServerDto,
   PublicEmbeddingConfig,
@@ -550,7 +551,7 @@ export async function uploadKbDocument(input: {
 
 export async function fetchKbEmbedding(
   workspaceId: string
-): Promise<{ embedding: PublicEmbeddingConfig | null }> {
+): Promise<{ embedding: PublicEmbeddingConfig | null; managed?: boolean | undefined }> {
   const res = await server.workspaces({ workspaceId }).kb.embedding.get()
   return unwrapEden(res)
 }
@@ -575,6 +576,7 @@ export async function fetchKbReindexJobs(
 export async function fetchAiConfig(workspaceId: string): Promise<{
   config: PublicWorkspaceAiConfig
   agent: AiAgentDto | null
+  managed?: ManagedAiStatusDto | undefined
 }> {
   const res = await server.workspaces({ workspaceId }).ai.config.get()
   return unwrapEden(res)

@@ -1,5 +1,6 @@
 import { safeOutboundFetch } from '@subiza/auth'
 import type { EmbeddingConfig } from '@subiza/shared'
+import { createGateway, embedMany } from 'ai'
 
 export interface EmbeddingClient {
   embed(input: string[]): Promise<number[][]>
@@ -43,11 +44,27 @@ async function postEmbeddingJson<T>({
   return JSON.parse(new TextDecoder().decode(bytes)) as T
 }
 
-/** Small provider-neutral client; configured workspace keys remain server-side only. */
+/** Small provider-neutral client; configured keys remain server-side only. */
 export function createEmbeddingClient(config: EmbeddingConfig): EmbeddingClient {
   return {
     async embed(input) {
       if (input.length === 0) return []
+
+      if (config.provider === 'gateway') {
+        const apiKey = config.apiKey || process.env.AI_GATEWAY_API_KEY
+        if (!apiKey) {
+          throw new Error('Vercel AI Gateway embedding configuration requires an API key')
+        }
+        const gateway = createGateway({
+          apiKey,
+          ...(config.baseUrl ? { baseURL: config.baseUrl } : {})
+        })
+        const { embeddings } = await embedMany({
+          model: gateway.textEmbeddingModel(config.model),
+          values: input
+        })
+        return assertDimensions(embeddings, config.dimensions)
+      }
 
       if (config.provider === 'openai' || config.provider === 'openai_compatible') {
         if (!config.apiKey)

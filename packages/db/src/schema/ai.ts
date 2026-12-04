@@ -60,6 +60,9 @@ export const aiUsageLedger = pgTable(
     cachedTokens: integer('cached_tokens').notNull().default(0),
     estimatedCostUsd: doublePrecision('estimated_cost_usd'),
     latencyMs: integer('latency_ms').notNull().default(0),
+    billingSource: text('billing_source').notNull().default('byok'),
+    fallbackUsed: boolean('fallback_used').notNull().default(false),
+    errorCode: text('error_code'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
   },
   (table) => [

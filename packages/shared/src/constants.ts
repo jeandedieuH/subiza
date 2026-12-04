@@ -218,6 +218,7 @@ export const EMAIL_WEBHOOK_PROVIDER_VALUES = [
 ] as const
 
 export const AI_PROVIDERS = {
+  gateway: 'gateway',
   openai: 'openai',
   anthropic: 'anthropic',
   gemini: 'gemini',
@@ -229,6 +230,7 @@ export const AI_PROVIDERS = {
 export type AiProvider = (typeof AI_PROVIDERS)[keyof typeof AI_PROVIDERS]
 
 export const AI_PROVIDER_VALUES = [
+  'gateway',
   'openai',
   'anthropic',
   'gemini',
@@ -236,6 +238,74 @@ export const AI_PROVIDER_VALUES = [
   'ollama',
   'vllm'
 ] as const
+
+export const PLATFORM_ROLES = {
+  user: 'user',
+  supportOps: 'support_ops',
+  platformAdmin: 'platform_admin',
+  superAdmin: 'super_admin'
+} as const
+
+export type PlatformRole = (typeof PLATFORM_ROLES)[keyof typeof PLATFORM_ROLES]
+
+export const PLATFORM_ROLE_VALUES = [
+  'user',
+  'support_ops',
+  'platform_admin',
+  'super_admin'
+] as const
+
+const PLATFORM_ROLE_RANK: Record<PlatformRole, number> = {
+  user: 0,
+  support_ops: 1,
+  platform_admin: 2,
+  super_admin: 3
+}
+
+export function hasMinimumPlatformRole({
+  role,
+  required
+}: {
+  role: PlatformRole
+  required: PlatformRole
+}): boolean {
+  return PLATFORM_ROLE_RANK[role] >= PLATFORM_ROLE_RANK[required]
+}
+
+export const PLAN_TIERS = {
+  oss: 'oss',
+  free: 'free',
+  starter: 'starter',
+  pro: 'pro',
+  enterprise: 'enterprise'
+} as const
+
+export type PlanTier = (typeof PLAN_TIERS)[keyof typeof PLAN_TIERS]
+
+export const PLAN_TIER_VALUES = ['oss', 'free', 'starter', 'pro', 'enterprise'] as const
+
+export const WORKSPACE_STATUS_VALUES = ['active', 'suspended'] as const
+export type WorkspaceStatus = (typeof WORKSPACE_STATUS_VALUES)[number]
+
+export const AI_OVER_BUDGET_ACTION_VALUES = [
+  'warn_only',
+  'downgrade_model',
+  'copilot_only',
+  'pause_ai'
+] as const
+export type AiOverBudgetAction = (typeof AI_OVER_BUDGET_ACTION_VALUES)[number]
+
+export const AI_KILL_SWITCH_MODE_VALUES = ['active', 'copilot_only', 'paused'] as const
+export type AiKillSwitchMode = (typeof AI_KILL_SWITCH_MODE_VALUES)[number]
+
+export const AI_BILLING_SOURCE_VALUES = ['managed', 'byok'] as const
+export type AiBillingSource = (typeof AI_BILLING_SOURCE_VALUES)[number]
+
+export const AI_MODEL_KIND_VALUES = ['chat', 'embedding'] as const
+export type AiModelKind = (typeof AI_MODEL_KIND_VALUES)[number]
+
+export const AI_MODEL_STATUS_VALUES = ['active', 'deprecated', 'disabled'] as const
+export type AiModelStatus = (typeof AI_MODEL_STATUS_VALUES)[number]
 
 export const AI_TIERS = {
   router: 'router',

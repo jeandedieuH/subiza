@@ -17,6 +17,7 @@ import { useGlobalShortcuts } from '@/hooks/use-global-shortcuts'
 import { useRealtimeSync } from '@/hooks/use-realtime'
 import {
   fetchConversationDetail,
+  fetchInstanceInfo,
   fetchTeams,
   fetchWorkspaceCreationEligibility,
   fetchWorkspaces
@@ -45,8 +46,22 @@ export function AppShell() {
   const searchQuery = useInboxStore((state) => state.searchQuery)
   const wsStatus = useInboxStore((state) => state.wsStatus)
   const [isCreateWorkspaceOpen, setIsCreateWorkspaceOpen] = useState(false)
+  const [dismissedAnnouncementId, setDismissedAnnouncementId] = useState<string | null>(() => {
+    try {
+      return localStorage.getItem('subiza-dismissed-announcement')
+    } catch {
+      return null
+    }
+  })
   const matchRoute = useMatchRoute()
   useGlobalShortcuts()
+
+  const instanceQuery = useQuery({
+    queryKey: ['instance-info'],
+    queryFn: fetchInstanceInfo
+  })
+  const announcement = instanceQuery.data?.announcement ?? null
+  const showAnnouncement = Boolean(announcement && announcement.id !== dismissedAnnouncementId)
 
   const inboxMatch = matchRoute({
     to: '/inbox/$view/{-$conversationId}',
@@ -192,8 +207,37 @@ export function AppShell() {
         />
 
         <RealtimeProvider value={realtimeContextValue}>
-          <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
-            <Outlet />
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+            {showAnnouncement && announcement ? (
+              <div
+                className={
+                  announcement.tone === 'destructive'
+                    ? 'flex items-center justify-between gap-3 border-b border-destructive/30 bg-destructive-subtle/80 px-4 py-2 text-xs text-destructive'
+                    : announcement.tone === 'warning'
+                      ? 'flex items-center justify-between gap-3 border-b border-warning/30 bg-warning-subtle/80 px-4 py-2 text-xs text-warning'
+                      : 'flex items-center justify-between gap-3 border-b border-info/30 bg-info-subtle/80 px-4 py-2 text-xs text-info'
+                }
+              >
+                <span className="font-medium">{announcement.message}</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setDismissedAnnouncementId(announcement.id)
+                    try {
+                      localStorage.setItem('subiza-dismissed-announcement', announcement.id)
+                    } catch {
+                      // Ignore storage failures
+                    }
+                  }}
+                  className="cursor-pointer rounded px-2 py-0.5 text-xs underline opacity-80 hover:opacity-100"
+                >
+                  Dismiss
+                </button>
+              </div>
+            ) : null}
+            <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
+              <Outlet />
+            </div>
           </div>
         </RealtimeProvider>
 

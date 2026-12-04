@@ -33,6 +33,7 @@
         "HOST",
         "APP_URL",
         "PLATFORM_URL",
+        "ADMIN_URL",
         "LOG_LEVEL",
         "DATABASE_URL",
         "DATABASE_ADMIN_URL",
@@ -55,6 +56,9 @@
         "SUBIZA_SSRF_ALLOWLIST",
         "SUBIZA_LICENSE_KEY",
         "SUBIZA_DEPLOYMENT_MODE",
+        "AI_GATEWAY_API_KEY",
+        "ADMIN_ALLOWLIST_EMAILS",
+        "ADMIN_REQUIRE_2FA",
         "MAIL_DRIVER",
         "EMAILIT_API_KEY",
         "RESEND_API_KEY",
@@ -80,7 +84,8 @@
       ],
       "outputs": [
         "apps/platform/src/styles/tokens.generated.css",
-        "apps/marketing/src/styles/tokens.generated.css"
+        "apps/marketing/src/styles/tokens.generated.css",
+        "apps/admin/src/styles/tokens.generated.css"
       ]
     },
     "//#check:tokens": {
@@ -91,7 +96,8 @@
         "packages/shared/src/foundation-tokens.ts",
         "packages/shared/src/widget-tokens.ts",
         "apps/platform/src/styles/tokens.generated.css",
-        "apps/marketing/src/styles/tokens.generated.css"
+        "apps/marketing/src/styles/tokens.generated.css",
+        "apps/admin/src/styles/tokens.generated.css"
       ],
       "outputs": []
     },

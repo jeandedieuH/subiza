@@ -16,7 +16,15 @@ import { fetchAiConfig, fetchAiUsage, saveAiAgent, saveAiProviderConfig } from '
 import { cn } from '@/lib/utils'
 import { toast } from '@/stores/toast-store'
 
-const PROVIDERS: AiProvider[] = ['openai', 'anthropic', 'gemini', 'openrouter', 'ollama', 'vllm']
+const PROVIDERS: AiProvider[] = [
+  'gateway',
+  'openai',
+  'anthropic',
+  'gemini',
+  'openrouter',
+  'ollama',
+  'vllm'
+]
 
 const AUTONOMY_MODES: ReadonlyArray<{
   value: UpsertAiAgentInput['autonomyMode']
@@ -47,6 +55,7 @@ interface ProviderFormState {
 }
 
 const EMPTY_PROVIDER_STATE: Record<AiProvider, ProviderFormState> = {
+  gateway: { apiKey: '', baseUrl: '', enabled: false },
   openai: { apiKey: '', baseUrl: '', enabled: false },
   anthropic: { apiKey: '', baseUrl: '', enabled: false },
   gemini: { apiKey: '', baseUrl: '', enabled: false },
@@ -87,10 +96,11 @@ export function AiSettingsPanel({ workspaceId }: { workspaceId: string | null })
     setProviders((current) => {
       const next = { ...current }
       for (const provider of PROVIDERS) {
+        const providerCfg = data.config.providers[provider]
         next[provider] = {
           apiKey: '',
-          baseUrl: data.config.providers[provider].baseUrl ?? '',
-          enabled: data.config.providers[provider].enabled
+          baseUrl: providerCfg?.baseUrl ?? '',
+          enabled: providerCfg?.enabled ?? false
         }
       }
       return next
@@ -157,29 +167,120 @@ export function AiSettingsPanel({ workspaceId }: { workspaceId: string | null })
     saveAgentMutation.mutate()
   }
 
+  const managed = configQuery.data?.managed
+  const isManagedLocked = Boolean(managed?.enabled && !managed.allowByokOverride)
+  const budgetPct =
+    managed?.monthlyBudgetUsd && managed.monthlyBudgetUsd > 0
+      ? Math.min(100, Math.round((managed.monthlySpendUsd / managed.monthlyBudgetUsd) * 100))
+      : 0
+
   if (!workspaceId) return null
 
   return (
     <PageShell>
       <PageHeader
         title="AI Engine"
-        description="Configure workspace-owned BYOK providers, autonomy rules, PII redaction, and inspect token spend."
+        description={
+          isManagedLocked
+            ? 'Configure Subiza Cloud AI autonomy rules, confidence thresholds, PII redaction, and inspect usage.'
+            : 'Configure workspace-owned BYOK providers, autonomy rules, PII redaction, and inspect token spend.'
+        }
         badge={
           <Badge dot pill tone="accent">
-            $0 BYOK Markup
+            {isManagedLocked
+              ? 'Subiza Cloud AI'
+              : managed?.enabled
+                ? 'Enterprise BYOK Opt-in'
+                : '$0 BYOK Markup'}
           </Badge>
         }
       />
 
       <PageContent maxWidth="lg">
+        {managed?.enabled ? (
+          <Card className="mb-5">
+            <CardHeader>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <CardTitle>Managed by Subiza Cloud</CardTitle>
+                  <CardDescription>
+                    Models and routing are orchestrated via Vercel AI Gateway for your{' '}
+                    <span className="font-medium capitalize text-foreground">
+                      {managed.planTier}
+                    </span>{' '}
+                    plan.
+                  </CardDescription>
+                </div>
+                <Badge dot pill tone={managed.killSwitchMode === 'active' ? 'success' : 'warning'}>
+                  {managed.killSwitchMode === 'active'
+                    ? 'Engine Active'
+                    : managed.killSwitchMode === 'copilot_only'
+                      ? 'Copilot-Only Guard'
+                      : 'Paused'}
+                </Badge>
+              </div>
+            </CardHeader>
+            <CardContent className="space-y-4">
+              <div className="grid gap-3 sm:grid-cols-3">
+                <div className="rounded-lg border border-border/70 bg-background/60 px-3 py-2">
+                  <p className="type-micro uppercase tracking-wider text-subtle-foreground">
+                    Router
+                  </p>
+                  <p className="mt-1 truncate font-mono text-xs text-foreground">
+                    {managed.effectiveModels.router}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-border/70 bg-background/60 px-3 py-2">
+                  <p className="type-micro uppercase tracking-wider text-subtle-foreground">
+                    Support Agent
+                  </p>
+                  <p className="mt-1 truncate font-mono text-xs text-foreground">
+                    {managed.effectiveModels.supportAgent}
+                  </p>
+                </div>
+                <div className="rounded-lg border border-border/70 bg-background/60 px-3 py-2">
+                  <p className="type-micro uppercase tracking-wider text-subtle-foreground">
+                    Copilot
+                  </p>
+                  <p className="mt-1 truncate font-mono text-xs text-foreground">
+                    {managed.effectiveModels.copilot}
+                  </p>
+                </div>
+              </div>
+              {managed.monthlyBudgetUsd !== null ? (
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between text-xs">
+                    <span className="text-muted-foreground">Monthly Cloud AI budget</span>
+                    <span className="font-mono tabular-nums text-foreground">
+                      ${managed.monthlySpendUsd.toFixed(4)} / ${managed.monthlyBudgetUsd.toFixed(2)}{' '}
+                      ({budgetPct}%)
+                    </span>
+                  </div>
+                  <div className="h-1.5 overflow-hidden rounded-full bg-muted">
+                    <div
+                      className={cn(
+                        'h-full rounded-full transition-[width]',
+                        managed.quotaExceeded ? 'bg-destructive' : 'bg-primary'
+                      )}
+                      style={{ width: `${budgetPct}%` }}
+                    />
+                  </div>
+                </div>
+              ) : null}
+            </CardContent>
+          </Card>
+        ) : null}
+
         <Tabs defaultValue="agent">
           <TabsList>
             <TabsTrigger value="agent" icon={<Bot className="h-3.5 w-3.5" />}>
               Agent &amp; Autonomy
             </TabsTrigger>
-            <TabsTrigger value="providers" icon={<KeyRound className="h-3.5 w-3.5" />}>
-              BYOK Providers
-            </TabsTrigger>
+            {!isManagedLocked ? (
+              <TabsTrigger value="providers" icon={<KeyRound className="h-3.5 w-3.5" />}>
+                BYOK Providers
+              </TabsTrigger>
+            ) : null}
             <TabsTrigger value="usage" icon={<Activity className="h-3.5 w-3.5" />}>
               Usage &amp; Spend
             </TabsTrigger>
@@ -302,27 +403,29 @@ export function AiSettingsPanel({ workspaceId }: { workspaceId: string | null })
                     </div>
                   </div>
 
-                  <div className="grid gap-4 md:grid-cols-3">
-                    {(
-                      [
-                        ['routerModel', 'Router model'],
-                        ['agentModel', 'Support agent model'],
-                        ['copilotModel', 'Copilot model']
-                      ] as const
-                    ).map(([key, label]) => (
-                      <div key={key}>
-                        <Label>{label}</Label>
-                        <Input
-                          value={agentForm[key]}
-                          onChange={(event) =>
-                            setAgentForm((current) => ({ ...current, [key]: event.target.value }))
-                          }
-                          placeholder="openai:gpt-4o-mini"
-                          className="font-mono"
-                        />
-                      </div>
-                    ))}
-                  </div>
+                  {!isManagedLocked ? (
+                    <div className="grid gap-4 md:grid-cols-3">
+                      {(
+                        [
+                          ['routerModel', 'Router model'],
+                          ['agentModel', 'Support agent model'],
+                          ['copilotModel', 'Copilot model']
+                        ] as const
+                      ).map(([key, label]) => (
+                        <div key={key}>
+                          <Label>{label}</Label>
+                          <Input
+                            value={agentForm[key]}
+                            onChange={(event) =>
+                              setAgentForm((current) => ({ ...current, [key]: event.target.value }))
+                            }
+                            placeholder="openai:gpt-4o-mini"
+                            className="font-mono"
+                          />
+                        </div>
+                      ))}
+                    </div>
+                  ) : null}
 
                   <div>
                     <Label>Workspace system prompt</Label>
@@ -352,93 +455,97 @@ export function AiSettingsPanel({ workspaceId }: { workspaceId: string | null })
             </Card>
           </TabsContent>
 
-          <TabsContent value="providers">
-            <Card>
-              <CardHeader>
-                <CardTitle>BYOK Providers</CardTitle>
-                <CardDescription>
-                  Keys are encrypted with AES-GCM and workspace AAD binding. Leave key fields blank
-                  to preserve existing credentials.
-                </CardDescription>
-              </CardHeader>
-              <CardContent>
-                <form onSubmit={submitProviders} className="space-y-4">
-                  <div className="grid gap-3.5 md:grid-cols-2">
-                    {PROVIDERS.map((provider) => {
-                      const publicState = configQuery.data?.config.providers[provider]
-                      const state = providers[provider]
-                      return (
-                        <div
-                          key={provider}
-                          className={cn(
-                            'rounded-xl border p-4 transition-colors',
-                            state.enabled
-                              ? 'border-primary/40 bg-background/80'
-                              : 'border-border/80 bg-background/40'
-                          )}
-                        >
-                          <div className="mb-3 flex items-center justify-between gap-2">
-                            <div className="flex items-center gap-2">
-                              <Cpu className="h-3.5 w-3.5 text-primary-text" />
-                              <span className="text-xs font-semibold capitalize text-foreground">
-                                {provider}
-                              </span>
+          {!isManagedLocked ? (
+            <TabsContent value="providers">
+              <Card>
+                <CardHeader>
+                  <CardTitle>BYOK Providers</CardTitle>
+                  <CardDescription>
+                    Keys are encrypted with AES-GCM and workspace AAD binding. Leave key fields
+                    blank to preserve existing credentials.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent>
+                  <form onSubmit={submitProviders} className="space-y-4">
+                    <div className="grid gap-3.5 md:grid-cols-2">
+                      {PROVIDERS.map((provider) => {
+                        const publicState = configQuery.data?.config.providers[provider]
+                        const state = providers[provider]
+                        return (
+                          <div
+                            key={provider}
+                            className={cn(
+                              'rounded-xl border p-4 transition-colors',
+                              state.enabled
+                                ? 'border-primary/40 bg-background/80'
+                                : 'border-border/80 bg-background/40'
+                            )}
+                          >
+                            <div className="mb-3 flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-2">
+                                <Cpu className="h-3.5 w-3.5 text-primary-text" />
+                                <span className="text-xs font-semibold capitalize text-foreground">
+                                  {provider}
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-2.5">
+                                {publicState?.configured ? (
+                                  <Badge dot pill tone="success">
+                                    Configured
+                                  </Badge>
+                                ) : (
+                                  <Badge pill>Unconfigured</Badge>
+                                )}
+                                <Switch
+                                  aria-label={`Enable ${provider}`}
+                                  checked={state.enabled}
+                                  onCheckedChange={(checked) =>
+                                    updateProvider(provider, { enabled: checked })
+                                  }
+                                />
+                              </div>
                             </div>
-                            <div className="flex items-center gap-2.5">
-                              {publicState?.configured ? (
-                                <Badge dot pill tone="success">
-                                  Configured
-                                </Badge>
-                              ) : (
-                                <Badge pill>Unconfigured</Badge>
-                              )}
-                              <Switch
-                                aria-label={`Enable ${provider}`}
-                                checked={state.enabled}
-                                onCheckedChange={(checked) =>
-                                  updateProvider(provider, { enabled: checked })
+                            <div className="space-y-2">
+                              <Input
+                                type="password"
+                                value={state.apiKey}
+                                onChange={(event) =>
+                                  updateProvider(provider, { apiKey: event.target.value })
                                 }
+                                placeholder={
+                                  publicState?.configured
+                                    ? 'API key saved — enter to rotate'
+                                    : 'API key (optional for local providers)'
+                                }
+                              />
+                              <Input
+                                value={state.baseUrl}
+                                onChange={(event) =>
+                                  updateProvider(provider, { baseUrl: event.target.value })
+                                }
+                                placeholder="Custom base URL (optional)"
                               />
                             </div>
                           </div>
-                          <div className="space-y-2">
-                            <Input
-                              type="password"
-                              value={state.apiKey}
-                              onChange={(event) =>
-                                updateProvider(provider, { apiKey: event.target.value })
-                              }
-                              placeholder={
-                                publicState?.configured
-                                  ? 'API key saved — enter to rotate'
-                                  : 'API key (optional for local providers)'
-                              }
-                            />
-                            <Input
-                              value={state.baseUrl}
-                              onChange={(event) =>
-                                updateProvider(provider, { baseUrl: event.target.value })
-                              }
-                              placeholder="Custom base URL (optional)"
-                            />
-                          </div>
-                        </div>
-                      )
-                    })}
-                  </div>
-                  {saveProvidersMutation.error ? (
-                    <p className="text-xs text-destructive">
-                      {saveProvidersMutation.error.message}
-                    </p>
-                  ) : null}
-                  <Button type="submit" disabled={saveProvidersMutation.isPending}>
-                    <Save className="h-3.5 w-3.5" />
-                    {saveProvidersMutation.isPending ? 'Saving...' : 'Save Provider Configuration'}
-                  </Button>
-                </form>
-              </CardContent>
-            </Card>
-          </TabsContent>
+                        )
+                      })}
+                    </div>
+                    {saveProvidersMutation.error ? (
+                      <p className="text-xs text-destructive">
+                        {saveProvidersMutation.error.message}
+                      </p>
+                    ) : null}
+                    <Button type="submit" disabled={saveProvidersMutation.isPending}>
+                      <Save className="h-3.5 w-3.5" />
+                      {saveProvidersMutation.isPending
+                        ? 'Saving...'
+                        : 'Save Provider Configuration'}
+                    </Button>
+                  </form>
+                </CardContent>
+              </Card>
+            </TabsContent>
+          ) : null}
 
           <TabsContent value="usage">
             <Card>

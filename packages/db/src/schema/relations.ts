@@ -1,4 +1,5 @@
 import { relations } from 'drizzle-orm'
+import { adminImpersonationSessions, platformAuditLogs, platformSettings } from './admin'
 import { accounts, sessions, twoFactors, users } from './auth'
 import { channelConnections, emailThreadRefs } from './channels'
 import { contactIdentities, contacts } from './contacts'
@@ -247,3 +248,31 @@ export const kbReindexJobsRelations = relations(kbReindexJobs, ({ one }) => ({
     references: [workspaces.id]
   })
 }))
+
+export const platformSettingsRelations = relations(platformSettings, ({ one }) => ({
+  updatedBy: one(users, {
+    fields: [platformSettings.updatedByUserId],
+    references: [users.id]
+  })
+}))
+
+export const platformAuditLogsRelations = relations(platformAuditLogs, ({ one }) => ({
+  actor: one(users, {
+    fields: [platformAuditLogs.actorUserId],
+    references: [users.id]
+  })
+}))
+
+export const adminImpersonationSessionsRelations = relations(
+  adminImpersonationSessions,
+  ({ one }) => ({
+    adminUser: one(users, {
+      fields: [adminImpersonationSessions.adminUserId],
+      references: [users.id]
+    }),
+    workspace: one(workspaces, {
+      fields: [adminImpersonationSessions.workspaceId],
+      references: [workspaces.id]
+    })
+  })
+)

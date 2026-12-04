@@ -39,7 +39,10 @@ export const KnowledgeModel = {
   articlesResponse: z.object({ articles: z.array(kbArticleSummarySchema) }),
   sourceResponse: z.object({ source: kbSourceSchema }),
   sourcesResponse: z.object({ sources: z.array(kbSourceSchema) }),
-  embeddingResponse: z.object({ embedding: publicEmbeddingConfigSchema.nullable() }),
+  embeddingResponse: z.object({
+    embedding: publicEmbeddingConfigSchema.nullable(),
+    managed: z.boolean().optional()
+  }),
   searchResponse: z.object({ results: z.array(kbSearchResultSchema) }),
   reindexResponse: z.object({ job: kbReindexJobSchema }),
   reindexListResponse: z.object({ jobs: z.array(kbReindexJobSchema) }),

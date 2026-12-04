@@ -424,14 +424,16 @@ export class RealtimeHub {
       return
     }
 
-    this.broadcastToWorkspaceAgents(
-      envelope.workspaceId,
-      {
-        type: 'conversation.updated',
-        conversation: envelope.conversation
-      },
-      false
-    )
+    if (envelope.kind === 'conversation.updated') {
+      this.broadcastToWorkspaceAgents(
+        envelope.workspaceId,
+        {
+          type: 'conversation.updated',
+          conversation: envelope.conversation
+        },
+        false
+      )
+    }
   }
 
   async publishTimelineEvent({

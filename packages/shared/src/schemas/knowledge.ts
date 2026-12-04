@@ -12,6 +12,7 @@ export const KB_VISIBILITY_VALUES = ['public', 'private'] as const
 export const KB_ARTICLE_STATUS_VALUES = ['draft', 'published'] as const
 export const KB_SYNC_STATUS_VALUES = ['idle', 'queued', 'syncing', 'ready', 'error'] as const
 export const EMBEDDING_PROVIDER_VALUES = [
+  'gateway',
   'openai',
   'openai_compatible',
   'gemini',

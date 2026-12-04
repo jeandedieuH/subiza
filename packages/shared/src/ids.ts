@@ -32,7 +32,12 @@ export const ID_PREFIXES = {
   csatRating: 'csr',
   gdprRequest: 'gdr',
   invitation: 'inv',
-  migrationImport: 'mig'
+  migrationImport: 'mig',
+  platformAiProvider: 'aip',
+  platformAiModel: 'aim',
+  platformRoutingProfile: 'arp',
+  platformAuditLog: 'pal',
+  impersonationSession: 'imp'
 } as const
 
 export type IdEntity = keyof typeof ID_PREFIXES

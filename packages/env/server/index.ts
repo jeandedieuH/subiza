@@ -17,6 +17,7 @@ const serverSchema = {
   HOST: z.string().min(1).default('0.0.0.0'),
   APP_URL: z.url().default('http://localhost:3001'),
   PLATFORM_URL: z.url().default('http://localhost:3000'),
+  ADMIN_URL: z.url().default('http://localhost:3002'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
   DATABASE_ADMIN_URL: z.string().min(1).optional(),
@@ -56,6 +57,11 @@ const serverSchema = {
     .default(10 * 1024 * 1024),
   SUBIZA_SSRF_ALLOWLIST: z.string().optional().default(''),
   SUBIZA_LICENSE_KEY: z.string().optional(),
+  // Cloud-managed Vercel AI Gateway key fallback (DB-encrypted key takes precedence)
+  AI_GATEWAY_API_KEY: z.string().min(1).optional(),
+  // Comma-separated email allowlist for bootstrapping platform super-admins
+  ADMIN_ALLOWLIST_EMAILS: z.string().optional().default(''),
+  ADMIN_REQUIRE_2FA: booleanFlagSchema.default(false),
   // Transactional email delivery:
   // - `cloud` always uses Emailit (`EMAILIT_API_KEY`)
   // - `self-hosted` chooses between `smtp` (default) and `resend` (`RESEND_API_KEY`) via `MAIL_DRIVER`
