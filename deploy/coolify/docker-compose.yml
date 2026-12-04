@@ -1,0 +1,67 @@
+# Coolify one-click template for Subiza.
+# Import this file as a Coolify "Docker Compose" service. Coolify injects its own
+# reverse proxy + TLS, so no Caddy service is included here.
+# Required environment variables to set in the Coolify UI:
+#   SUBIZA_ENCRYPTION_KEY  (64 hex chars)   BETTER_AUTH_SECRET  (32+ random chars)
+#   APP_URL / PLATFORM_URL (https://your-domain)
+services:
+  subiza-db:
+    image: pgvector/pgvector:pg19
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: subiza
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set-in-coolify}
+      POSTGRES_DB: subiza
+    volumes:
+      - subiza_pgdata:/var/lib/postgresql
+      - ../postgres/init-roles.sql:/docker-entrypoint-initdb.d/01-init-roles.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U subiza -d subiza"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+
+  subiza-app:
+    image: ${SUBIZA_IMAGE:-subiza/subiza:latest}
+    restart: unless-stopped
+    depends_on:
+      subiza-db:
+        condition: service_healthy
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      HOST: 0.0.0.0
+      APP_URL: ${APP_URL}
+      PLATFORM_URL: ${PLATFORM_URL:-${APP_URL}}
+      AUTO_MIGRATE: "true"
+      DATABASE_URL: postgres://subiza_app:subiza_app_dev@subiza-db:5432/subiza
+      DATABASE_ADMIN_URL: postgres://subiza:${POSTGRES_PASSWORD}@subiza-db:5432/subiza
+      SUBIZA_ENCRYPTION_KEY: ${SUBIZA_ENCRYPTION_KEY}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
+      SUBIZA_ROLE: all
+      PUBSUB_DRIVER: postgres
+      STORAGE_DRIVER: local
+      STORAGE_LOCAL_DIR: /data/uploads
+      MAIL_DRIVER: ${MAIL_DRIVER:-smtp}
+      MAIL_FROM: ${MAIL_FROM:-}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+    volumes:
+      - subiza_uploads:/data/uploads
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "bun",
+          "-e",
+          "fetch('http://127.0.0.1:3000/health/live').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+
+volumes:
+  subiza_pgdata:
+  subiza_uploads:

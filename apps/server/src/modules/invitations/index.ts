@@ -10,6 +10,7 @@ import {
   createWorkspaceInvitation,
   getInvitationPreview,
   listWorkspaceInvitations,
+  resendWorkspaceInvitation,
   revokeWorkspaceInvitation,
   signupWithWorkspaceInvitation
 } from './service'
@@ -79,6 +80,32 @@ export function createWorkspaceInvitationsModule({
         })
         if (!result.ok) return status(result.statusCode, { error: result.error })
         return status(201, result.data)
+      }
+    )
+    .post(
+      '/:invitationId/resend',
+      {
+        requireAuth: true,
+        params: InvitationModel.invitationParams,
+        response: {
+          200: InvitationModel.createResponse,
+          401: InvitationModel.errorResponse,
+          403: InvitationModel.errorResponse,
+          404: InvitationModel.errorResponse
+        }
+      },
+      async ({ params, user, status }) => {
+        const result = await resendWorkspaceInvitation({
+          dbClients,
+          env,
+          logger,
+          workspaceId: params.workspaceId,
+          invitationId: params.invitationId,
+          actorUserId: user.id,
+          actorName: user.name
+        })
+        if (!result.ok) return status(result.statusCode, { error: result.error })
+        return result.data
       }
     )
     .delete(

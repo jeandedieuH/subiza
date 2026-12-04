@@ -11,11 +11,15 @@ import { KnowledgePanel } from '@/components/knowledge/knowledge-panel'
 import { AppShell } from '@/components/layout/app-shell'
 import { AiSettingsPanel } from '@/components/settings/ai-settings-panel'
 import { AnalyticsDashboard } from '@/components/settings/analytics-dashboard'
+import { AuditLogPanel } from '@/components/settings/audit-log-panel'
 import { ChannelsPage } from '@/components/settings/channels-page'
-import { DeveloperPanel, IntegrationsPanel, WorkflowsPanel } from '@/components/settings/m5-panels'
+import { DeveloperPanel } from '@/components/settings/developer-panel'
+import { IntegrationsPanel } from '@/components/settings/integrations-panel'
 import { McpSettingsPanel } from '@/components/settings/mcp-settings-panel'
 import { PrivacyPanel } from '@/components/settings/privacy-panel'
 import { ProactiveTriggersPanel } from '@/components/settings/proactive-triggers-panel'
+import { WorkflowsPanel } from '@/components/settings/workflows-panel'
+import { WorkspaceSettingsPage } from '@/components/settings/workspace/workspace-settings-page'
 import { DEFAULT_INBOX_VIEW, isInboxView } from '@/lib/inbox-views'
 import { useWorkspace } from '@/lib/workspace-context'
 
@@ -129,7 +133,7 @@ const mcpRoute = createRoute({
 
 function DeveloperRouteComponent() {
   const { workspaceId } = useWorkspace()
-  return <DeveloperPanel workspaceId={workspaceId ?? ''} />
+  return <DeveloperPanel key={workspaceId ?? 'none'} workspaceId={workspaceId ?? ''} />
 }
 
 function WorkflowsRouteComponent() {
@@ -183,14 +187,41 @@ const proactiveRoute = createRoute({
 })
 
 function PrivacyRouteComponent() {
-  const { workspaceId } = useWorkspace()
-  return <PrivacyPanel workspaceId={workspaceId ?? ''} />
+  const { workspaceId, currentWorkspace } = useWorkspace()
+  return (
+    <PrivacyPanel
+      key={workspaceId ?? 'none'}
+      workspaceId={workspaceId ?? ''}
+      currentRole={currentWorkspace?.role ?? null}
+    />
+  )
 }
 
 const privacyRoute = createRoute({
   getParentRoute: () => appShellRoute,
   path: 'privacy',
   component: PrivacyRouteComponent
+})
+
+function SettingsRouteComponent() {
+  return <WorkspaceSettingsPage />
+}
+
+const settingsRoute = createRoute({
+  getParentRoute: () => appShellRoute,
+  path: 'settings',
+  component: SettingsRouteComponent
+})
+
+function AuditLogRouteComponent() {
+  const { workspaceId, currentWorkspace } = useWorkspace()
+  return <AuditLogPanel workspaceId={workspaceId} currentRole={currentWorkspace?.role ?? null} />
+}
+
+const auditLogRoute = createRoute({
+  getParentRoute: () => appShellRoute,
+  path: 'audit-log',
+  component: AuditLogRouteComponent
 })
 
 const channelsRoute = createRoute({
@@ -224,7 +255,9 @@ const routeTree = rootRoute.addChildren([
     integrationsRoute,
     analyticsRoute,
     proactiveRoute,
+    settingsRoute,
     privacyRoute,
+    auditLogRoute,
     channelsRoute,
     catchAllRoute
   ])

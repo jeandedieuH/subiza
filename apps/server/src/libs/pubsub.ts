@@ -1,5 +1,6 @@
 import { createPgClient, type DbClients, type PgClient, sql } from '@subiza/db'
 import type { ConversationSummaryDto, TimelineEventDto } from '@subiza/shared'
+import { createClient } from 'redis'
 import type { AppLogger } from './logger'
 
 const CHANNEL_NAME = 'subiza_realtime'
@@ -43,6 +44,106 @@ export function createInMemoryPubSub(): RealtimePubSub {
     async start() {},
     async close() {
       listeners.clear()
+    }
+  }
+}
+
+/**
+ * Valkey/Redis pub/sub bridge for multi-node scale-out. The protocol is Redis-compatible,
+ * so the maintained redis client works against Valkey without pulling in a native binding.
+ */
+export function createValkeyPubSub({
+  url,
+  logger
+}: {
+  url: string
+  logger: AppLogger
+}): RealtimePubSub {
+  const listeners = new Set<PubSubListener>()
+  const publisher = createClient({ url })
+  const subscriber = publisher.duplicate()
+  let isConnected = false
+  let isClosed = false
+
+  function dispatchLocal(envelope: RealtimePubSubEnvelope): void {
+    for (const listener of listeners) {
+      try {
+        listener(envelope)
+      } catch (err) {
+        logger.warn(
+          { err: err instanceof Error ? err.message : String(err) },
+          'Realtime pub/sub listener threw an error'
+        )
+      }
+    }
+  }
+
+  publisher.on('error', (err) => logger.warn({ err: err.message }, 'Valkey publisher error'))
+  subscriber.on('error', (err) => {
+    isConnected = false
+    logger.warn({ err: err.message }, 'Valkey subscriber error')
+  })
+
+  return {
+    async start() {
+      if (isClosed || isConnected) return
+      try {
+        await publisher.connect()
+        await subscriber.connect()
+        await subscriber.subscribe(CHANNEL_NAME, (payload) => {
+          try {
+            dispatchLocal(JSON.parse(payload) as RealtimePubSubEnvelope)
+          } catch (err) {
+            logger.warn(
+              { err: err instanceof Error ? err.message : String(err) },
+              'Ignoring malformed Valkey pub/sub payload'
+            )
+          }
+        })
+        isConnected = true
+      } catch (err) {
+        logger.warn(
+          { err: err instanceof Error ? err.message : String(err) },
+          'Could not connect Valkey pub/sub; using local-only delivery'
+        )
+        isConnected = false
+      }
+    },
+
+    async publish(envelope) {
+      if (!isConnected) {
+        dispatchLocal(envelope)
+        return
+      }
+      try {
+        await publisher.publish(CHANNEL_NAME, JSON.stringify(envelope))
+      } catch (err) {
+        logger.warn(
+          { err: err instanceof Error ? err.message : String(err) },
+          'Valkey publish failed; delivering locally'
+        )
+        dispatchLocal(envelope)
+      }
+    },
+
+    subscribe(listener) {
+      listeners.add(listener)
+      return () => {
+        listeners.delete(listener)
+      }
+    },
+
+    async close() {
+      isClosed = true
+      isConnected = false
+      listeners.clear()
+      for (const client of [subscriber, publisher]) {
+        try {
+          if (client.isOpen) await client.quit()
+        } catch {
+          client.destroy()
+        }
+      }
     }
   }
 }

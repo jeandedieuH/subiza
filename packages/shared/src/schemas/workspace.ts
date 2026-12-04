@@ -1,19 +1,66 @@
 import { z } from 'zod'
+import { normalizeHexColor } from '../brand-contrast'
 import { TEAM_ROUTING_MODE_VALUES, WORKSPACE_ROLE_VALUES } from '../constants'
-import { slugSchema } from './setup'
+import { slugSchema, workspaceNameSchema, workspaceSlugSchema } from './setup'
 
 const hostnamePattern =
   /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/
 
+const localePattern = /^[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8})*$/
+
+export const workspaceSettingsSchema = z.object({
+  brandColor: z
+    .string()
+    .trim()
+    .refine((value) => normalizeHexColor(value) !== null, {
+      message: 'Brand color must be a valid 3- or 6-digit hex color'
+    })
+    .transform((value) => normalizeHexColor(value) ?? value)
+    .optional(),
+  defaultLocale: z
+    .string()
+    .trim()
+    .min(2)
+    .max(16)
+    .regex(localePattern, 'Enter a valid BCP-47 locale tag (e.g. en, en-US, fr)')
+    .optional(),
+  timezone: z.string().trim().min(2).max(64).optional()
+})
+
+export type WorkspaceSettingsInput = z.infer<typeof workspaceSettingsSchema>
+
 export const updateWorkspaceSchema = z.object({
-  name: z.string().trim().min(2).max(80).optional(),
+  name: workspaceNameSchema.optional(),
+  slug: workspaceSlugSchema.optional(),
   retentionDays: z.number().int().min(30).max(3650).optional(),
   customDomain: z
     .union([z.string().trim().toLowerCase().regex(hostnamePattern), z.null()])
-    .optional()
+    .optional(),
+  settings: workspaceSettingsSchema.optional()
 })
 
 export type UpdateWorkspaceInput = z.infer<typeof updateWorkspaceSchema>
+
+export const workspaceDetailSchema = z.object({
+  id: z.string(),
+  slug: z.string(),
+  name: z.string(),
+  role: z.enum(WORKSPACE_ROLE_VALUES),
+  planTier: z.string(),
+  retentionDays: z.number().int(),
+  customDomain: z.string().nullable(),
+  settings: z.object({
+    brandColor: z.string(),
+    defaultLocale: z.string(),
+    timezone: z.string()
+  }),
+  memberCount: z.number().int().nonnegative(),
+  teamCount: z.number().int().nonnegative(),
+  createdAt: z.string(),
+  updatedAt: z.string()
+})
+
+export type WorkspaceDetail = z.infer<typeof workspaceDetailSchema>
 
 export const createTeamSchema = z.object({
   name: z.string().trim().min(2, 'Team name must be at least 2 characters').max(64),
@@ -22,6 +69,40 @@ export const createTeamSchema = z.object({
 })
 
 export type CreateTeamInput = z.infer<typeof createTeamSchema>
+
+export const updateTeamSchema = z.object({
+  name: z.string().trim().min(2, 'Team name must be at least 2 characters').max(64).optional(),
+  routingMode: z.enum(TEAM_ROUTING_MODE_VALUES).optional()
+})
+
+export type UpdateTeamInput = z.infer<typeof updateTeamSchema>
+
+export const addTeamMemberSchema = z.object({
+  userId: z.string().trim().min(1)
+})
+
+export type AddTeamMemberInput = z.infer<typeof addTeamMemberSchema>
+
+export const updateWorkspaceMemberSchema = z.object({
+  role: z.enum(WORKSPACE_ROLE_VALUES).optional(),
+  maxConcurrentChats: z.number().int().min(1).max(100).optional()
+})
+
+export type UpdateWorkspaceMemberInput = z.infer<typeof updateWorkspaceMemberSchema>
+
+export const auditLogEntrySchema = z.object({
+  id: z.string(),
+  action: z.string(),
+  targetType: z.string(),
+  targetId: z.string(),
+  actorUserId: z.string().nullable(),
+  actorName: z.string().nullable(),
+  actorEmail: z.string().nullable(),
+  metadata: z.record(z.string(), z.unknown()),
+  createdAt: z.string()
+})
+
+export type AuditLogEntryDto = z.infer<typeof auditLogEntrySchema>
 
 export const workspaceSummarySchema = z.object({
   id: z.string(),
@@ -40,6 +121,7 @@ export const teamSummarySchema = z.object({
   slug: z.string(),
   name: z.string(),
   routingMode: z.enum(TEAM_ROUTING_MODE_VALUES),
+  memberIds: z.array(z.string()),
   createdAt: z.string()
 })
 

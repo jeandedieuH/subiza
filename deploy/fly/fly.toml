@@ -1,0 +1,47 @@
+# Fly.io deployment template for Subiza.
+# Prerequisites:
+#   fly launch --copy-config   (or use this file directly with fly deploy)
+#   fly postgres create --name subiza-db --image-ref flyio/postgres-flex:16
+#     → then enable pgvector: fly pg connect -a subiza-db → CREATE EXTENSION vector;
+#   fly secrets set SUBIZA_ENCRYPTION_KEY=<64-hex> BETTER_AUTH_SECRET=<random-32+>
+app = "subiza"
+primary_region = "ams"
+
+[build]
+  image = "subiza/subiza:latest"
+
+[env]
+  NODE_ENV = "production"
+  PORT = "3000"
+  HOST = "0.0.0.0"
+  AUTO_MIGRATE = "true"
+  SUBIZA_ROLE = "all"
+  PUBSUB_DRIVER = "postgres"
+  STORAGE_DRIVER = "s3" # Fly volumes are per-machine; use Tigris/S3 for uploads
+
+# DATABASE_URL / DATABASE_ADMIN_URL must be set as secrets pointing at the Fly Postgres
+# cluster (the runtime role must be non-superuser for RLS — see deploy/postgres/init-roles.sql).
+
+[http_service]
+  internal_port = 3000
+  force_https = true
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 1
+
+  [http_service.concurrency]
+    type = "connections"
+    hard_limit = 11000 # headroom above the 10k idle-websocket benchmark target
+    soft_limit = 10000
+
+[[http_service.checks]]
+  interval = "10s"
+  timeout = "5s"
+  grace_period = "15s"
+  method = "GET"
+  path = "/health/live"
+
+[[vm]]
+  memory = "2gb"
+  cpu_kind = "shared"
+  cpus = 2

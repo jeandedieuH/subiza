@@ -131,6 +131,51 @@ export async function listWorkspaceInvitations({
   }
 }
 
+async function dispatchInvitationEmail({
+  env,
+  logger,
+  workspaceId,
+  workspaceName,
+  actorName,
+  role,
+  email,
+  rawToken
+}: {
+  env: AppEnv
+  logger: AppLogger
+  workspaceId: string
+  workspaceName: string
+  actorName: string
+  role: string
+  email: string
+  rawToken: string
+}) {
+  const inviteUrl = `${env.PLATFORM_URL.replace(/\/$/, '')}/invite/${rawToken}`
+  const { html, text } = await renderWorkspaceInvitationEmail({
+    url: inviteUrl,
+    workspaceName,
+    inviterName: actorName,
+    role,
+    recipientEmail: email,
+    appName: 'Subiza'
+  })
+
+  await sendSystemEmail({
+    env,
+    logger,
+    to: email,
+    subject: `You're invited to ${workspaceName} on Subiza`,
+    html,
+    text,
+    devLogContext: {
+      workspaceId,
+      email,
+      role,
+      inviteUrl
+    }
+  })
+}
+
 export type CreateInvitationResult =
   | { ok: true; data: CreateInvitationDto }
   | { ok: false; statusCode: 403 | 404 | 409; error: string }
@@ -265,35 +310,113 @@ export async function createWorkspaceInvitation({
     return { ok: false, statusCode: 404, error: 'Failed to create invitation' }
   }
 
-  const inviteUrl = `${env.PLATFORM_URL.replace(/\/$/, '')}/invite/${rawToken}`
-  const { html, text } = await renderWorkspaceInvitationEmail({
-    url: inviteUrl,
-    workspaceName: txResult.workspaceName,
-    inviterName: actorName,
-    role: input.role,
-    recipientEmail: normalizedEmail,
-    appName: 'Subiza'
-  })
-
-  await sendSystemEmail({
+  await dispatchInvitationEmail({
     env,
     logger,
-    to: normalizedEmail,
-    subject: `You're invited to ${txResult.workspaceName} on Subiza`,
-    html,
-    text,
-    devLogContext: {
-      workspaceId,
-      email: normalizedEmail,
-      role: input.role,
-      inviteUrl
-    }
+    workspaceId,
+    workspaceName: txResult.workspaceName,
+    actorName,
+    role: input.role,
+    email: normalizedEmail,
+    rawToken
   })
 
   return {
     ok: true,
     data: {
       invitation: toInvitationSummary(txResult.created)
+    }
+  }
+}
+
+export type ResendInvitationResult =
+  | { ok: true; data: CreateInvitationDto }
+  | { ok: false; statusCode: 403 | 404; error: string }
+
+export async function resendWorkspaceInvitation({
+  dbClients,
+  env,
+  logger,
+  workspaceId,
+  invitationId,
+  actorUserId,
+  actorName
+}: {
+  dbClients: DbClients
+  env: AppEnv
+  logger: AppLogger
+  workspaceId: string
+  invitationId: string
+  actorUserId: string
+  actorName: string
+}): Promise<ResendInvitationResult> {
+  const access = await requireWorkspaceAccess({
+    db: dbClients.appDb,
+    workspaceId,
+    userId: actorUserId,
+    requiredRole: 'admin'
+  })
+  if (!access) return { ok: false, statusCode: 403, error: 'Admin role required' }
+
+  const rawToken = randomBytes(32).toString('base64url')
+  const tokenHash = hashInvitationToken(rawToken)
+  const expiresAt = new Date(Date.now() + INVITATION_TTL_MS)
+
+  const txResult = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+    const [workspace] = await tx
+      .select({ name: workspaces.name })
+      .from(workspaces)
+      .where(eq(workspaces.id, workspaceId))
+      .limit(1)
+    if (!workspace) return null
+
+    const [updated] = await tx
+      .update(workspaceInvitations)
+      .set({ tokenHash, expiresAt })
+      .where(
+        and(
+          eq(workspaceInvitations.id, invitationId),
+          eq(workspaceInvitations.workspaceId, workspaceId),
+          isNull(workspaceInvitations.acceptedAt),
+          isNull(workspaceInvitations.revokedAt)
+        )
+      )
+      .returning()
+
+    if (!updated) return null
+
+    await tx.insert(auditLogs).values({
+      id: generateUuidV7(),
+      workspaceId,
+      actorUserId,
+      action: 'workspace.invitation_resent',
+      targetType: 'workspace_invitation',
+      targetId: invitationId,
+      metadataJson: { email: updated.email, role: updated.role }
+    })
+
+    return { workspaceName: workspace.name, updated }
+  })
+
+  if (!txResult) {
+    return { ok: false, statusCode: 404, error: 'Pending invitation not found' }
+  }
+
+  await dispatchInvitationEmail({
+    env,
+    logger,
+    workspaceId,
+    workspaceName: txResult.workspaceName,
+    actorName,
+    role: txResult.updated.role,
+    email: txResult.updated.email,
+    rawToken
+  })
+
+  return {
+    ok: true,
+    data: {
+      invitation: toInvitationSummary(txResult.updated)
     }
   }
 }

@@ -1,5 +1,5 @@
 import type { WorkspaceSummary } from '@subiza/shared'
-import { Link } from '@tanstack/react-router'
+import { Link, useNavigate } from '@tanstack/react-router'
 import {
   Check,
   ChevronsUpDown,
@@ -9,6 +9,7 @@ import {
   PanelLeftOpen,
   Plus,
   Search,
+  Settings,
   Sun
 } from 'lucide-react'
 import { useState } from 'react'
@@ -51,6 +52,7 @@ export function PrimaryRail({
   const { theme, toggleTheme, isSidebarCollapsed, toggleSidebar, setActiveWorkspaceId } =
     useUiStore()
   const { setCommandPaletteOpen, setShortcutsModalOpen } = useInboxStore()
+  const navigate = useNavigate()
   const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false)
   const [accountMenuOpen, setAccountMenuOpen] = useState(false)
 
@@ -139,9 +141,23 @@ export function PrimaryRail({
               )
             })}
           </div>
-          {canCreateWorkspace ? (
+          {currentWorkspace ? (
             <>
               <MenuSeparator />
+              <MenuItem
+                icon={<Settings className="h-3.5 w-3.5 text-subtle-foreground" />}
+                onSelect={() => {
+                  setWorkspaceMenuOpen(false)
+                  void navigate({ to: '/settings' })
+                }}
+              >
+                Workspace Settings
+              </MenuItem>
+            </>
+          ) : null}
+          {canCreateWorkspace ? (
+            <>
+              {!currentWorkspace ? <MenuSeparator /> : null}
               <MenuItem
                 icon={<Plus className="h-3.5 w-3.5 text-primary-text" />}
                 onSelect={() => {

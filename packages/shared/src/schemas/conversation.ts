@@ -62,7 +62,9 @@ export const workspaceMemberSummarySchema = z.object({
     PRESENCE_STATUSES.online,
     PRESENCE_STATUSES.away,
     PRESENCE_STATUSES.offline
-  ])
+  ]),
+  maxConcurrentChats: z.number().int().positive(),
+  createdAt: z.string()
 })
 
 export type WorkspaceMemberSummaryDto = z.infer<typeof workspaceMemberSummarySchema>

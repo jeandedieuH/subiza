@@ -1,11 +1,16 @@
-import type { KeyRingConfig } from '@subiza/auth'
+import { randomBytes } from 'node:crypto'
+import { decryptSecret, encryptSecret, type KeyRingConfig } from '@subiza/auth'
 import {
   and,
   asc,
   auditLogs,
   type DbClient,
   type DbClients,
+  type DbTransaction,
+  desc,
   eq,
+  sql,
+  teamMembers,
   teams,
   users,
   withUser,
@@ -15,22 +20,31 @@ import {
 } from '@subiza/db'
 import type { AppEnv } from '@subiza/env/server'
 import {
+  DEFAULT_BRAND_COLOR,
   generateUuidV7,
   hasMinimumRole,
   type PresenceStatus,
   type SlugAvailabilityResponse,
   type TeamRoutingMode,
+  type TeamSummary,
   toPublicId,
   type UpdateWorkspaceInput,
   type WorkspaceCreationEligibility,
+  type WorkspaceMemberSummaryDto,
   type WorkspaceRole,
   workspaceSlugSchema
 } from '@subiza/shared'
 import type {
+  AuditLogsDto,
   CreateTeamBody,
   CreateTeamDto,
   CreateWorkspaceBody,
   CreateWorkspaceDto,
+  HmacSecretDto,
+  MemberDto,
+  TeamDto,
+  UpdateMemberBody,
+  UpdateTeamBody,
   WorkspaceDetailDto,
   WorkspaceListDto,
   WorkspaceMembersDto,
@@ -217,6 +231,174 @@ export async function createUserWorkspace({
   }
 }
 
+export interface MemberRoleChangeCheckInput {
+  actorRole: WorkspaceRole
+  actorUserId: string
+  targetRole: WorkspaceRole
+  targetUserId: string
+  nextRole: WorkspaceRole | undefined
+  ownerCount: number
+}
+
+export type MemberGuardResult = { ok: true } | { ok: false; statusCode: 403 | 409; error: string }
+
+/**
+ * Pure role-hierarchy & last-owner guard for workspace member role updates.
+ */
+export function validateMemberRoleChange({
+  actorRole,
+  targetRole,
+  nextRole,
+  ownerCount
+}: MemberRoleChangeCheckInput): MemberGuardResult {
+  if (nextRole === undefined || nextRole === targetRole) {
+    return { ok: true }
+  }
+
+  if (targetRole === 'owner' && actorRole !== 'owner') {
+    return { ok: false, statusCode: 403, error: 'Only workspace owners can change an owner role' }
+  }
+
+  if (nextRole === 'owner' && actorRole !== 'owner') {
+    return { ok: false, statusCode: 403, error: 'Only workspace owners can assign the owner role' }
+  }
+
+  if (targetRole === 'owner' && nextRole !== 'owner' && ownerCount <= 1) {
+    return { ok: false, statusCode: 409, error: 'Workspace must have at least one owner' }
+  }
+
+  return { ok: true }
+}
+
+export interface MemberRemovalCheckInput {
+  actorRole: WorkspaceRole
+  actorUserId: string
+  targetRole: WorkspaceRole
+  targetUserId: string
+  ownerCount: number
+}
+
+/**
+ * Pure permission & last-owner guard for removing a member or leaving a workspace.
+ */
+export function validateMemberRemoval({
+  actorRole,
+  actorUserId,
+  targetRole,
+  targetUserId,
+  ownerCount
+}: MemberRemovalCheckInput): MemberGuardResult {
+  const isSelf = actorUserId === targetUserId
+
+  if (!isSelf) {
+    if (!hasMinimumRole({ role: actorRole, required: 'admin' })) {
+      return { ok: false, statusCode: 403, error: 'Admin role required to remove members' }
+    }
+    if (targetRole === 'owner' && actorRole !== 'owner') {
+      return { ok: false, statusCode: 403, error: 'Only workspace owners can remove another owner' }
+    }
+  }
+
+  if (targetRole === 'owner' && ownerCount <= 1) {
+    return { ok: false, statusCode: 409, error: 'Workspace must have at least one owner' }
+  }
+
+  return { ok: true }
+}
+
+async function loadWorkspaceDetailInTx(
+  tx: DbTransaction,
+  workspaceId: string,
+  role: WorkspaceRole
+): Promise<WorkspaceDetailDto['workspace'] | null> {
+  const [row] = await tx
+    .select({
+      id: workspaces.id,
+      slug: workspaces.slug,
+      name: workspaces.name,
+      planTier: workspaces.planTier,
+      retentionDays: workspaces.retentionDays,
+      customDomain: workspaces.customDomain,
+      settingsJson: workspaces.settingsJson,
+      createdAt: workspaces.createdAt,
+      updatedAt: workspaces.updatedAt
+    })
+    .from(workspaces)
+    .where(eq(workspaces.id, workspaceId))
+    .limit(1)
+
+  if (!row) return null
+
+  const [memberCountRow] = await tx
+    .select({ total: sql<number>`count(*)::int` })
+    .from(workspaceMembers)
+    .where(eq(workspaceMembers.workspaceId, workspaceId))
+
+  const [teamCountRow] = await tx
+    .select({ total: sql<number>`count(*)::int` })
+    .from(teams)
+    .where(eq(teams.workspaceId, workspaceId))
+
+  return {
+    id: toPublicId('workspace', row.id),
+    slug: row.slug,
+    name: row.name,
+    role,
+    planTier: row.planTier,
+    retentionDays: row.retentionDays,
+    customDomain: row.customDomain,
+    settings: {
+      brandColor: row.settingsJson.brandColor ?? DEFAULT_BRAND_COLOR,
+      defaultLocale: row.settingsJson.defaultLocale ?? 'en',
+      timezone: row.settingsJson.timezone ?? 'UTC'
+    },
+    memberCount: Number(memberCountRow?.total ?? 0),
+    teamCount: Number(teamCountRow?.total ?? 0),
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString()
+  }
+}
+
+async function loadTeamSummaryInTx(
+  tx: DbTransaction,
+  workspaceId: string,
+  teamId: string
+): Promise<TeamSummary | null> {
+  const [row] = await tx
+    .select({
+      id: teams.id,
+      workspaceId: teams.workspaceId,
+      slug: teams.slug,
+      name: teams.name,
+      routingMode: teams.routingMode,
+      createdAt: teams.createdAt
+    })
+    .from(teams)
+    .where(and(eq(teams.workspaceId, workspaceId), eq(teams.id, teamId)))
+    .limit(1)
+
+  if (!row) return null
+
+  const memberRows = await tx
+    .select({ userId: teamMembers.userId })
+    .from(teamMembers)
+    .where(and(eq(teamMembers.workspaceId, workspaceId), eq(teamMembers.teamId, teamId)))
+
+  return {
+    id: toPublicId('team', row.id),
+    workspaceId: toPublicId('workspace', row.workspaceId),
+    slug: row.slug,
+    name: row.name,
+    routingMode: row.routingMode as TeamRoutingMode,
+    memberIds: memberRows.map((member) => toPublicId('user', member.userId)),
+    createdAt: row.createdAt.toISOString()
+  }
+}
+
+function escapeLikePrefix(value: string): string {
+  return value.replace(/[%_\\]/g, '\\$&')
+}
+
 export type GetWorkspaceDetailResult =
   | { ok: true; data: WorkspaceDetailDto }
   | { ok: false; statusCode: 403 | 404; error: string }
@@ -238,40 +420,13 @@ export async function getWorkspaceDetail({
   })
   if (!access) return { ok: false, statusCode: 403, error: 'Forbidden' }
 
-  const workspace = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
-    const [row] = await tx
-      .select({
-        id: workspaces.id,
-        slug: workspaces.slug,
-        name: workspaces.name,
-        planTier: workspaces.planTier,
-        retentionDays: workspaces.retentionDays,
-        customDomain: workspaces.customDomain,
-        createdAt: workspaces.createdAt
-      })
-      .from(workspaces)
-      .where(eq(workspaces.id, workspaceId))
-      .limit(1)
-    return row ?? null
-  })
+  const workspace = await withWorkspace({ db: dbClients.appDb, workspaceId }, (tx) =>
+    loadWorkspaceDetailInTx(tx, workspaceId, access.role)
+  )
 
   if (!workspace) return { ok: false, statusCode: 404, error: 'Workspace not found' }
 
-  return {
-    ok: true,
-    data: {
-      workspace: {
-        id: toPublicId('workspace', workspace.id),
-        slug: workspace.slug,
-        name: workspace.name,
-        role: access.role,
-        planTier: workspace.planTier,
-        retentionDays: workspace.retentionDays,
-        customDomain: workspace.customDomain,
-        createdAt: workspace.createdAt.toISOString()
-      }
-    }
-  }
+  return { ok: true, data: { workspace } }
 }
 
 export type UpdateWorkspaceResult =
@@ -298,50 +453,239 @@ export async function updateWorkspaceSettings({
   if (!access) return { ok: false, statusCode: 403, error: 'Admin role required' }
 
   try {
-    const updated = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
-      const [row] = await tx
+    const result = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+      const [current] = await tx
+        .select({
+          id: workspaces.id,
+          slug: workspaces.slug,
+          settingsJson: workspaces.settingsJson
+        })
+        .from(workspaces)
+        .where(eq(workspaces.id, workspaceId))
+        .limit(1)
+
+      if (!current) return { kind: 'not_found' as const }
+
+      if (input.slug !== undefined && input.slug !== current.slug) {
+        const available = await isWorkspaceSlugAvailable({ dbClients, slug: input.slug })
+        if (!available) {
+          return { kind: 'slug_conflict' as const }
+        }
+      }
+
+      const nextSettings = input.settings
+        ? {
+            ...current.settingsJson,
+            ...(input.settings.brandColor !== undefined
+              ? { brandColor: input.settings.brandColor }
+              : {}),
+            ...(input.settings.defaultLocale !== undefined
+              ? { defaultLocale: input.settings.defaultLocale }
+              : {}),
+            ...(input.settings.timezone !== undefined ? { timezone: input.settings.timezone } : {})
+          }
+        : undefined
+
+      await tx
         .update(workspaces)
         .set({
           ...(input.name !== undefined ? { name: input.name } : {}),
+          ...(input.slug !== undefined ? { slug: input.slug } : {}),
           ...(input.retentionDays !== undefined ? { retentionDays: input.retentionDays } : {}),
           ...(input.customDomain !== undefined ? { customDomain: input.customDomain } : {}),
+          ...(nextSettings !== undefined ? { settingsJson: nextSettings } : {}),
           updatedAt: new Date()
         })
         .where(eq(workspaces.id, workspaceId))
-        .returning({
-          id: workspaces.id,
-          slug: workspaces.slug,
-          name: workspaces.name,
-          planTier: workspaces.planTier,
-          retentionDays: workspaces.retentionDays,
-          customDomain: workspaces.customDomain,
-          createdAt: workspaces.createdAt
+
+      const changedFields = Object.keys(input)
+      if (changedFields.length > 0) {
+        await tx.insert(auditLogs).values({
+          id: generateUuidV7(),
+          workspaceId,
+          actorUserId: userId,
+          action: 'workspace.updated',
+          targetType: 'workspace',
+          targetId: workspaceId,
+          metadataJson: {
+            fields: changedFields,
+            ...(input.slug !== undefined ? { slug: input.slug } : {})
+          }
         })
-      return row ?? null
+      }
+
+      const detail = await loadWorkspaceDetailInTx(tx, workspaceId, access.role)
+      if (!detail) return { kind: 'not_found' as const }
+      return { kind: 'updated' as const, workspace: detail }
     })
 
-    if (!updated) return { ok: false, statusCode: 404, error: 'Workspace not found' }
-    return {
-      ok: true,
-      data: {
-        workspace: {
-          id: toPublicId('workspace', updated.id),
-          slug: updated.slug,
-          name: updated.name,
-          role: access.role,
-          planTier: updated.planTier,
-          retentionDays: updated.retentionDays,
-          customDomain: updated.customDomain,
-          createdAt: updated.createdAt.toISOString()
-        }
-      }
+    if (result.kind === 'not_found') {
+      return { ok: false, statusCode: 404, error: 'Workspace not found' }
     }
+    if (result.kind === 'slug_conflict') {
+      return { ok: false, statusCode: 409, error: 'This workspace slug is already taken' }
+    }
+
+    return { ok: true, data: { workspace: result.workspace } }
   } catch (error) {
-    if (error instanceof Error && error.message.includes('workspaces_custom_domain_unique')) {
-      return { ok: false, statusCode: 409, error: 'Custom domain is already in use' }
+    if (isPgUniqueViolation(error)) {
+      const msg = error instanceof Error ? error.message : ''
+      if (msg.includes('custom_domain')) {
+        return { ok: false, statusCode: 409, error: 'Custom domain is already in use' }
+      }
+      if (msg.includes('slug')) {
+        return { ok: false, statusCode: 409, error: 'This workspace slug is already taken' }
+      }
+      return { ok: false, statusCode: 409, error: 'Workspace value conflicts with another record' }
     }
     throw error
   }
+}
+
+export type DeleteWorkspaceResult =
+  | { ok: true }
+  | { ok: false; statusCode: 403 | 404 | 409; error: string }
+
+export async function deleteWorkspace({
+  dbClients,
+  env,
+  workspaceId,
+  userId
+}: {
+  dbClients: DbClients
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'>
+  workspaceId: string
+  userId: string
+}): Promise<DeleteWorkspaceResult> {
+  const access = await requireWorkspaceAccess({
+    db: dbClients.appDb,
+    workspaceId,
+    userId,
+    requiredRole: 'owner'
+  })
+  if (!access) {
+    return { ok: false, statusCode: 403, error: 'Owner role required to delete a workspace' }
+  }
+
+  if (env.SUBIZA_DEPLOYMENT_MODE === 'self-hosted') {
+    const [countRow] = await dbClients.adminDb
+      .select({ total: sql<number>`count(*)::int` })
+      .from(workspaces)
+    if (Number(countRow?.total ?? 0) <= 1) {
+      return {
+        ok: false,
+        statusCode: 409,
+        error: 'Cannot delete the only workspace on a self-hosted instance'
+      }
+    }
+  }
+
+  const deleted = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+    const [row] = await tx
+      .delete(workspaces)
+      .where(eq(workspaces.id, workspaceId))
+      .returning({ id: workspaces.id })
+    return row ?? null
+  })
+
+  if (!deleted) return { ok: false, statusCode: 404, error: 'Workspace not found' }
+  return { ok: true }
+}
+
+export type HmacSecretResult =
+  | { ok: true; data: HmacSecretDto }
+  | { ok: false; statusCode: 403 | 404; error: string }
+
+export async function getWorkspaceHmacSecret({
+  dbClients,
+  keyConfig,
+  workspaceId,
+  userId
+}: {
+  dbClients: DbClients
+  keyConfig: KeyRingConfig
+  workspaceId: string
+  userId: string
+}): Promise<HmacSecretResult> {
+  const access = await requireWorkspaceAccess({
+    db: dbClients.appDb,
+    workspaceId,
+    userId,
+    requiredRole: 'admin'
+  })
+  if (!access) return { ok: false, statusCode: 403, error: 'Admin role required' }
+
+  const row = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+    const [ws] = await tx
+      .select({ hmacSecretEncrypted: workspaces.hmacSecretEncrypted })
+      .from(workspaces)
+      .where(eq(workspaces.id, workspaceId))
+      .limit(1)
+    return ws ?? null
+  })
+
+  if (!row) return { ok: false, statusCode: 404, error: 'Workspace not found' }
+
+  const secret = decryptSecret({
+    ciphertext: row.hmacSecretEncrypted,
+    workspaceId,
+    keyConfig
+  })
+
+  return { ok: true, data: { secret } }
+}
+
+export async function rotateWorkspaceHmacSecret({
+  dbClients,
+  keyConfig,
+  workspaceId,
+  userId
+}: {
+  dbClients: DbClients
+  keyConfig: KeyRingConfig
+  workspaceId: string
+  userId: string
+}): Promise<HmacSecretResult> {
+  const access = await requireWorkspaceAccess({
+    db: dbClients.appDb,
+    workspaceId,
+    userId,
+    requiredRole: 'admin'
+  })
+  if (!access) return { ok: false, statusCode: 403, error: 'Admin role required' }
+
+  const nextSecret = randomBytes(32).toString('hex')
+  const hmacSecretEncrypted = encryptSecret({
+    plaintext: nextSecret,
+    workspaceId,
+    keyConfig
+  })
+
+  const updated = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+    const [ws] = await tx
+      .update(workspaces)
+      .set({ hmacSecretEncrypted, updatedAt: new Date() })
+      .where(eq(workspaces.id, workspaceId))
+      .returning({ id: workspaces.id })
+
+    if (!ws) return null
+
+    await tx.insert(auditLogs).values({
+      id: generateUuidV7(),
+      workspaceId,
+      actorUserId: userId,
+      action: 'workspace.hmac_secret_rotated',
+      targetType: 'workspace',
+      targetId: workspaceId,
+      metadataJson: {}
+    })
+
+    return ws
+  })
+
+  if (!updated) return { ok: false, statusCode: 404, error: 'Workspace not found' }
+
+  return { ok: true, data: { secret: nextSecret } }
 }
 
 export type ListTeamsResult =
@@ -365,30 +709,51 @@ export async function listWorkspaceTeams({
   })
   if (!access) return { ok: false, statusCode: 403, error: 'Forbidden' }
 
-  const rows = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
-    return tx
-      .select({
-        id: teams.id,
-        workspaceId: teams.workspaceId,
-        slug: teams.slug,
-        name: teams.name,
-        routingMode: teams.routingMode,
-        createdAt: teams.createdAt
-      })
-      .from(teams)
-      .where(eq(teams.workspaceId, workspaceId))
-      .orderBy(asc(teams.createdAt))
-  })
+  const { teamRows, membershipRows } = await withWorkspace(
+    { db: dbClients.appDb, workspaceId },
+    async (tx) => {
+      const [loadedTeams, loadedMembers] = await Promise.all([
+        tx
+          .select({
+            id: teams.id,
+            workspaceId: teams.workspaceId,
+            slug: teams.slug,
+            name: teams.name,
+            routingMode: teams.routingMode,
+            createdAt: teams.createdAt
+          })
+          .from(teams)
+          .where(eq(teams.workspaceId, workspaceId))
+          .orderBy(asc(teams.createdAt)),
+        tx
+          .select({
+            teamId: teamMembers.teamId,
+            userId: teamMembers.userId
+          })
+          .from(teamMembers)
+          .where(eq(teamMembers.workspaceId, workspaceId))
+      ])
+      return { teamRows: loadedTeams, membershipRows: loadedMembers }
+    }
+  )
+
+  const membersByTeam = new Map<string, string[]>()
+  for (const row of membershipRows) {
+    const existing = membersByTeam.get(row.teamId) ?? []
+    existing.push(toPublicId('user', row.userId))
+    membersByTeam.set(row.teamId, existing)
+  }
 
   return {
     ok: true,
     data: {
-      teams: rows.map((row) => ({
+      teams: teamRows.map((row) => ({
         id: toPublicId('team', row.id),
         workspaceId: toPublicId('workspace', row.workspaceId),
         slug: row.slug,
         name: row.name,
         routingMode: row.routingMode as TeamRoutingMode,
+        memberIds: membersByTeam.get(row.id) ?? [],
         createdAt: row.createdAt.toISOString()
       }))
     }
@@ -397,7 +762,7 @@ export async function listWorkspaceTeams({
 
 export type CreateTeamResult =
   | { ok: true; data: CreateTeamDto }
-  | { ok: false; statusCode: 403 | 422 | 500; error: string }
+  | { ok: false; statusCode: 403 | 409 | 422 | 500; error: string }
 
 export async function createWorkspaceTeam({
   dbClients,
@@ -428,53 +793,307 @@ export async function createWorkspaceTeam({
   }
 
   const teamId = generateUuidV7()
-  const created = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
-    const [team] = await tx
-      .insert(teams)
-      .values({
-        id: teamId,
+  try {
+    const created = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+      const [team] = await tx
+        .insert(teams)
+        .values({
+          id: teamId,
+          workspaceId,
+          slug,
+          name: input.name,
+          routingMode: input.routingMode
+        })
+        .returning({
+          id: teams.id,
+          workspaceId: teams.workspaceId,
+          slug: teams.slug,
+          name: teams.name,
+          routingMode: teams.routingMode,
+          createdAt: teams.createdAt
+        })
+
+      await tx.insert(auditLogs).values({
+        id: generateUuidV7(),
         workspaceId,
-        slug,
-        name: input.name,
-        routingMode: input.routingMode
+        actorUserId: userId,
+        action: 'team.created',
+        targetType: 'team',
+        targetId: teamId,
+        metadataJson: { slug, routingMode: input.routingMode }
       })
-      .returning({
-        id: teams.id,
-        workspaceId: teams.workspaceId,
-        slug: teams.slug,
-        name: teams.name,
-        routingMode: teams.routingMode,
-        createdAt: teams.createdAt
+
+      return team ?? null
+    })
+
+    if (!created) return { ok: false, statusCode: 500, error: 'Failed to create team' }
+
+    return {
+      ok: true,
+      data: {
+        team: {
+          id: toPublicId('team', created.id),
+          workspaceId: toPublicId('workspace', created.workspaceId),
+          slug: created.slug,
+          name: created.name,
+          routingMode: created.routingMode as TeamRoutingMode,
+          memberIds: [],
+          createdAt: created.createdAt.toISOString()
+        }
+      }
+    }
+  } catch (error) {
+    if (isPgUniqueViolation(error)) {
+      return { ok: false, statusCode: 409, error: 'A team with this slug already exists' }
+    }
+    throw error
+  }
+}
+
+export type TeamMutationResult =
+  | { ok: true; data: TeamDto }
+  | { ok: false; statusCode: 403 | 404; error: string }
+
+export async function updateWorkspaceTeam({
+  dbClients,
+  workspaceId,
+  teamId,
+  userId,
+  input
+}: {
+  dbClients: DbClients
+  workspaceId: string
+  teamId: string
+  userId: string
+  input: UpdateTeamBody
+}): Promise<TeamMutationResult> {
+  const access = await requireWorkspaceAccess({
+    db: dbClients.appDb,
+    workspaceId,
+    userId,
+    requiredRole: 'admin'
+  })
+  if (!access) return { ok: false, statusCode: 403, error: 'Admin role required to update teams' }
+
+  const updated = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+    const [row] = await tx
+      .update(teams)
+      .set({
+        ...(input.name !== undefined ? { name: input.name } : {}),
+        ...(input.routingMode !== undefined ? { routingMode: input.routingMode } : {}),
+        updatedAt: new Date()
       })
+      .where(and(eq(teams.workspaceId, workspaceId), eq(teams.id, teamId)))
+      .returning({ id: teams.id })
+
+    if (!row) return null
 
     await tx.insert(auditLogs).values({
       id: generateUuidV7(),
       workspaceId,
       actorUserId: userId,
-      action: 'team.created',
+      action: 'team.updated',
       targetType: 'team',
       targetId: teamId,
-      metadataJson: { slug, routingMode: input.routingMode }
+      metadataJson: { fields: Object.keys(input) }
     })
 
-    return team ?? null
+    return loadTeamSummaryInTx(tx, workspaceId, teamId)
   })
 
-  if (!created) return { ok: false, statusCode: 500, error: 'Failed to create team' }
+  if (!updated) return { ok: false, statusCode: 404, error: 'Team not found' }
+  return { ok: true, data: { team: updated } }
+}
 
-  return {
-    ok: true,
-    data: {
-      team: {
-        id: toPublicId('team', created.id),
-        workspaceId: toPublicId('workspace', created.workspaceId),
-        slug: created.slug,
-        name: created.name,
-        routingMode: created.routingMode as TeamRoutingMode,
-        createdAt: created.createdAt.toISOString()
-      }
-    }
+export type DeleteTeamResult = { ok: true } | { ok: false; statusCode: 403 | 404; error: string }
+
+export async function deleteWorkspaceTeam({
+  dbClients,
+  workspaceId,
+  teamId,
+  userId
+}: {
+  dbClients: DbClients
+  workspaceId: string
+  teamId: string
+  userId: string
+}): Promise<DeleteTeamResult> {
+  const access = await requireWorkspaceAccess({
+    db: dbClients.appDb,
+    workspaceId,
+    userId,
+    requiredRole: 'admin'
+  })
+  if (!access) return { ok: false, statusCode: 403, error: 'Admin role required to delete teams' }
+
+  const deleted = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+    const [row] = await tx
+      .delete(teams)
+      .where(and(eq(teams.workspaceId, workspaceId), eq(teams.id, teamId)))
+      .returning({ id: teams.id, name: teams.name, slug: teams.slug })
+
+    if (!row) return null
+
+    await tx.insert(auditLogs).values({
+      id: generateUuidV7(),
+      workspaceId,
+      actorUserId: userId,
+      action: 'team.deleted',
+      targetType: 'team',
+      targetId: teamId,
+      metadataJson: { name: row.name, slug: row.slug }
+    })
+
+    return row
+  })
+
+  if (!deleted) return { ok: false, statusCode: 404, error: 'Team not found' }
+  return { ok: true }
+}
+
+export async function addTeamMember({
+  dbClients,
+  workspaceId,
+  teamId,
+  memberUserId,
+  actorUserId
+}: {
+  dbClients: DbClients
+  workspaceId: string
+  teamId: string
+  memberUserId: string
+  actorUserId: string
+}): Promise<TeamMutationResult> {
+  const access = await requireWorkspaceAccess({
+    db: dbClients.appDb,
+    workspaceId,
+    userId: actorUserId,
+    requiredRole: 'admin'
+  })
+  if (!access) {
+    return { ok: false, statusCode: 403, error: 'Admin role required to manage team members' }
   }
+
+  const result = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+    const [teamRow] = await tx
+      .select({ id: teams.id })
+      .from(teams)
+      .where(and(eq(teams.workspaceId, workspaceId), eq(teams.id, teamId)))
+      .limit(1)
+    if (!teamRow) return { kind: 'team_not_found' as const }
+
+    const [membership] = await tx
+      .select({ id: workspaceMembers.id })
+      .from(workspaceMembers)
+      .where(
+        and(
+          eq(workspaceMembers.workspaceId, workspaceId),
+          eq(workspaceMembers.userId, memberUserId)
+        )
+      )
+      .limit(1)
+    if (!membership) return { kind: 'member_not_found' as const }
+
+    const inserted = await tx
+      .insert(teamMembers)
+      .values({
+        id: generateUuidV7(),
+        workspaceId,
+        teamId,
+        userId: memberUserId
+      })
+      .onConflictDoNothing({
+        target: [teamMembers.workspaceId, teamMembers.teamId, teamMembers.userId]
+      })
+      .returning({ id: teamMembers.id })
+
+    if (inserted.length > 0) {
+      await tx.insert(auditLogs).values({
+        id: generateUuidV7(),
+        workspaceId,
+        actorUserId,
+        action: 'team.member_added',
+        targetType: 'team',
+        targetId: teamId,
+        metadataJson: { userId: toPublicId('user', memberUserId) }
+      })
+    }
+
+    const summary = await loadTeamSummaryInTx(tx, workspaceId, teamId)
+    return summary ? { kind: 'ok' as const, team: summary } : { kind: 'team_not_found' as const }
+  })
+
+  if (result.kind === 'team_not_found') {
+    return { ok: false, statusCode: 404, error: 'Team not found' }
+  }
+  if (result.kind === 'member_not_found') {
+    return { ok: false, statusCode: 404, error: 'User is not a member of this workspace' }
+  }
+  return { ok: true, data: { team: result.team } }
+}
+
+export async function removeTeamMember({
+  dbClients,
+  workspaceId,
+  teamId,
+  memberUserId,
+  actorUserId
+}: {
+  dbClients: DbClients
+  workspaceId: string
+  teamId: string
+  memberUserId: string
+  actorUserId: string
+}): Promise<TeamMutationResult> {
+  const access = await requireWorkspaceAccess({
+    db: dbClients.appDb,
+    workspaceId,
+    userId: actorUserId,
+    requiredRole: 'admin'
+  })
+  if (!access) {
+    return { ok: false, statusCode: 403, error: 'Admin role required to manage team members' }
+  }
+
+  const result = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+    const [teamRow] = await tx
+      .select({ id: teams.id })
+      .from(teams)
+      .where(and(eq(teams.workspaceId, workspaceId), eq(teams.id, teamId)))
+      .limit(1)
+    if (!teamRow) return { kind: 'team_not_found' as const }
+
+    const removed = await tx
+      .delete(teamMembers)
+      .where(
+        and(
+          eq(teamMembers.workspaceId, workspaceId),
+          eq(teamMembers.teamId, teamId),
+          eq(teamMembers.userId, memberUserId)
+        )
+      )
+      .returning({ id: teamMembers.id })
+
+    if (removed.length > 0) {
+      await tx.insert(auditLogs).values({
+        id: generateUuidV7(),
+        workspaceId,
+        actorUserId,
+        action: 'team.member_removed',
+        targetType: 'team',
+        targetId: teamId,
+        metadataJson: { userId: toPublicId('user', memberUserId) }
+      })
+    }
+
+    const summary = await loadTeamSummaryInTx(tx, workspaceId, teamId)
+    return summary ? { kind: 'ok' as const, team: summary } : { kind: 'team_not_found' as const }
+  })
+
+  if (result.kind === 'team_not_found') {
+    return { ok: false, statusCode: 404, error: 'Team not found' }
+  }
+  return { ok: true, data: { team: result.team } }
 }
 
 export type ListWorkspaceMembersResult =
@@ -505,7 +1124,9 @@ export async function listWorkspaceMembers({
         name: users.name,
         email: users.email,
         role: workspaceMembers.role,
-        presenceStatus: workspaceMembers.presenceStatus
+        presenceStatus: workspaceMembers.presenceStatus,
+        maxConcurrentChats: workspaceMembers.maxConcurrentChats,
+        createdAt: workspaceMembers.createdAt
       })
       .from(workspaceMembers)
       .innerJoin(users, eq(workspaceMembers.userId, users.id))
@@ -521,7 +1142,296 @@ export async function listWorkspaceMembers({
         name: row.name,
         email: row.email,
         role: row.role as WorkspaceRole,
-        presenceStatus: row.presenceStatus as PresenceStatus
+        presenceStatus: row.presenceStatus as PresenceStatus,
+        maxConcurrentChats: row.maxConcurrentChats,
+        createdAt: row.createdAt.toISOString()
+      }))
+    }
+  }
+}
+
+export type UpdateWorkspaceMemberResult =
+  | { ok: true; data: MemberDto }
+  | { ok: false; statusCode: 403 | 404 | 409; error: string }
+
+export async function updateWorkspaceMember({
+  dbClients,
+  workspaceId,
+  memberUserId,
+  actorUserId,
+  input
+}: {
+  dbClients: DbClients
+  workspaceId: string
+  memberUserId: string
+  actorUserId: string
+  input: UpdateMemberBody
+}): Promise<UpdateWorkspaceMemberResult> {
+  const access = await requireWorkspaceAccess({
+    db: dbClients.appDb,
+    workspaceId,
+    userId: actorUserId,
+    requiredRole: 'admin'
+  })
+  if (!access) return { ok: false, statusCode: 403, error: 'Admin role required' }
+
+  const result = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+    const [target] = await tx
+      .select({
+        id: workspaceMembers.id,
+        userId: workspaceMembers.userId,
+        role: workspaceMembers.role,
+        presenceStatus: workspaceMembers.presenceStatus,
+        maxConcurrentChats: workspaceMembers.maxConcurrentChats,
+        createdAt: workspaceMembers.createdAt,
+        name: users.name,
+        email: users.email
+      })
+      .from(workspaceMembers)
+      .innerJoin(users, eq(workspaceMembers.userId, users.id))
+      .where(
+        and(
+          eq(workspaceMembers.workspaceId, workspaceId),
+          eq(workspaceMembers.userId, memberUserId)
+        )
+      )
+      .limit(1)
+
+    if (!target) return { kind: 'not_found' as const }
+
+    const [ownerCountRow] = await tx
+      .select({ total: sql<number>`count(*)::int` })
+      .from(workspaceMembers)
+      .where(and(eq(workspaceMembers.workspaceId, workspaceId), eq(workspaceMembers.role, 'owner')))
+
+    const guard = validateMemberRoleChange({
+      actorRole: access.role,
+      actorUserId,
+      targetRole: target.role as WorkspaceRole,
+      targetUserId: memberUserId,
+      nextRole: input.role,
+      ownerCount: Number(ownerCountRow?.total ?? 0)
+    })
+    if (!guard.ok) return { kind: 'guard_error' as const, guard }
+
+    const [updated] = await tx
+      .update(workspaceMembers)
+      .set({
+        ...(input.role !== undefined ? { role: input.role } : {}),
+        ...(input.maxConcurrentChats !== undefined
+          ? { maxConcurrentChats: input.maxConcurrentChats }
+          : {}),
+        updatedAt: new Date()
+      })
+      .where(
+        and(
+          eq(workspaceMembers.workspaceId, workspaceId),
+          eq(workspaceMembers.userId, memberUserId)
+        )
+      )
+      .returning({
+        role: workspaceMembers.role,
+        presenceStatus: workspaceMembers.presenceStatus,
+        maxConcurrentChats: workspaceMembers.maxConcurrentChats,
+        createdAt: workspaceMembers.createdAt
+      })
+
+    if (!updated) return { kind: 'not_found' as const }
+
+    await tx.insert(auditLogs).values({
+      id: generateUuidV7(),
+      workspaceId,
+      actorUserId,
+      action: 'workspace.member_updated',
+      targetType: 'user',
+      targetId: memberUserId,
+      metadataJson: {
+        ...(input.role !== undefined ? { role: input.role } : {}),
+        ...(input.maxConcurrentChats !== undefined
+          ? { maxConcurrentChats: input.maxConcurrentChats }
+          : {})
+      }
+    })
+
+    const member: WorkspaceMemberSummaryDto = {
+      userId: toPublicId('user', target.userId),
+      name: target.name,
+      email: target.email,
+      role: updated.role as WorkspaceRole,
+      presenceStatus: updated.presenceStatus as PresenceStatus,
+      maxConcurrentChats: updated.maxConcurrentChats,
+      createdAt: updated.createdAt.toISOString()
+    }
+    return { kind: 'ok' as const, member }
+  })
+
+  if (result.kind === 'not_found') {
+    return { ok: false, statusCode: 404, error: 'Workspace member not found' }
+  }
+  if (result.kind === 'guard_error') {
+    return result.guard
+  }
+  return { ok: true, data: { member: result.member } }
+}
+
+export type RemoveWorkspaceMemberResult =
+  | { ok: true }
+  | { ok: false; statusCode: 403 | 404 | 409; error: string }
+
+export async function removeWorkspaceMember({
+  dbClients,
+  workspaceId,
+  memberUserId,
+  actorUserId
+}: {
+  dbClients: DbClients
+  workspaceId: string
+  memberUserId: string
+  actorUserId: string
+}): Promise<RemoveWorkspaceMemberResult> {
+  const access = await requireWorkspaceAccess({
+    db: dbClients.appDb,
+    workspaceId,
+    userId: actorUserId,
+    requiredRole: 'viewer'
+  })
+  if (!access) return { ok: false, statusCode: 403, error: 'Forbidden' }
+
+  const result = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+    const [target] = await tx
+      .select({
+        userId: workspaceMembers.userId,
+        role: workspaceMembers.role,
+        email: users.email
+      })
+      .from(workspaceMembers)
+      .innerJoin(users, eq(workspaceMembers.userId, users.id))
+      .where(
+        and(
+          eq(workspaceMembers.workspaceId, workspaceId),
+          eq(workspaceMembers.userId, memberUserId)
+        )
+      )
+      .limit(1)
+
+    if (!target) return { kind: 'not_found' as const }
+
+    const [ownerCountRow] = await tx
+      .select({ total: sql<number>`count(*)::int` })
+      .from(workspaceMembers)
+      .where(and(eq(workspaceMembers.workspaceId, workspaceId), eq(workspaceMembers.role, 'owner')))
+
+    const guard = validateMemberRemoval({
+      actorRole: access.role,
+      actorUserId,
+      targetRole: target.role as WorkspaceRole,
+      targetUserId: memberUserId,
+      ownerCount: Number(ownerCountRow?.total ?? 0)
+    })
+    if (!guard.ok) return { kind: 'guard_error' as const, guard }
+
+    await tx
+      .delete(teamMembers)
+      .where(and(eq(teamMembers.workspaceId, workspaceId), eq(teamMembers.userId, memberUserId)))
+
+    await tx
+      .delete(workspaceMembers)
+      .where(
+        and(
+          eq(workspaceMembers.workspaceId, workspaceId),
+          eq(workspaceMembers.userId, memberUserId)
+        )
+      )
+
+    await tx.insert(auditLogs).values({
+      id: generateUuidV7(),
+      workspaceId,
+      actorUserId,
+      action: 'workspace.member_removed',
+      targetType: 'user',
+      targetId: memberUserId,
+      metadataJson: { email: target.email, selfLeave: actorUserId === memberUserId }
+    })
+
+    return { kind: 'ok' as const }
+  })
+
+  if (result.kind === 'not_found') {
+    return { ok: false, statusCode: 404, error: 'Workspace member not found' }
+  }
+  if (result.kind === 'guard_error') {
+    return result.guard
+  }
+  return { ok: true }
+}
+
+export type ListAuditLogsResult =
+  | { ok: true; data: AuditLogsDto }
+  | { ok: false; statusCode: 403; error: string }
+
+export async function listWorkspaceAuditLogs({
+  dbClients,
+  workspaceId,
+  userId,
+  limit,
+  actionPrefix
+}: {
+  dbClients: DbClients
+  workspaceId: string
+  userId: string
+  limit: number
+  actionPrefix?: string | undefined
+}): Promise<ListAuditLogsResult> {
+  const access = await requireWorkspaceAccess({
+    db: dbClients.appDb,
+    workspaceId,
+    userId,
+    requiredRole: 'admin'
+  })
+  if (!access) return { ok: false, statusCode: 403, error: 'Admin role required' }
+
+  const trimmedPrefix = actionPrefix?.trim()
+  const rows = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+    const baseCondition = eq(auditLogs.workspaceId, workspaceId)
+    const whereClause = trimmedPrefix
+      ? and(
+          baseCondition,
+          sql`${auditLogs.action} LIKE ${`${escapeLikePrefix(trimmedPrefix)}%`} ESCAPE '\\'`
+        )
+      : baseCondition
+
+    return tx
+      .select({
+        id: auditLogs.id,
+        action: auditLogs.action,
+        targetType: auditLogs.targetType,
+        targetId: auditLogs.targetId,
+        actorUserId: auditLogs.actorUserId,
+        actorName: users.name,
+        actorEmail: users.email,
+        metadataJson: auditLogs.metadataJson,
+        createdAt: auditLogs.createdAt
+      })
+      .from(auditLogs)
+      .leftJoin(users, eq(auditLogs.actorUserId, users.id))
+      .where(whereClause)
+      .orderBy(desc(auditLogs.createdAt))
+      .limit(limit)
+  })
+
+  return {
+    ok: true,
+    data: {
+      entries: rows.map((row) => ({
+        id: row.id,
+        action: row.action,
+        targetType: row.targetType,
+        targetId: row.targetId,
+        actorUserId: row.actorUserId ? toPublicId('user', row.actorUserId) : null,
+        actorName: row.actorName ?? null,
+        actorEmail: row.actorEmail ?? null,
+        metadata: row.metadataJson,
+        createdAt: row.createdAt.toISOString()
       }))
     }
   }

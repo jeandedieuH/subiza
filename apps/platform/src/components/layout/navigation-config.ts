@@ -3,6 +3,7 @@ import {
   BarChart3,
   BookOpen,
   Bot,
+  Building2,
   CheckCircle2,
   Clock,
   Code2,
@@ -14,6 +15,7 @@ import {
   Megaphone,
   Plug,
   Radio,
+  ScrollText,
   Settings,
   Shield,
   Sparkles,
@@ -40,9 +42,11 @@ export type StaticAppRoute =
   | '/channels'
   | '/integrations'
   | '/analytics'
+  | '/settings'
   | '/teams'
   | '/developer'
   | '/privacy'
+  | '/audit-log'
 
 export interface DomainSubItem {
   to: StaticAppRoute
@@ -162,9 +166,15 @@ export const PRIMARY_DOMAINS: ReadonlyArray<PrimaryDomainConfig> = [
     id: 'settings',
     label: 'Settings',
     icon: Settings,
-    defaultRoute: '/teams',
-    matchPaths: ['/teams', '/developer', '/privacy'],
+    defaultRoute: '/settings',
+    matchPaths: ['/settings', '/teams', '/developer', '/privacy', '/audit-log'],
     subItems: [
+      {
+        to: '/settings',
+        label: 'General',
+        description: 'Workspace info, ID & branding',
+        icon: Building2
+      },
       {
         to: '/teams',
         label: 'Teams & Members',
@@ -182,6 +192,12 @@ export const PRIMARY_DOMAINS: ReadonlyArray<PrimaryDomainConfig> = [
         label: 'Privacy & Retention',
         description: 'Data lifecycle & GDPR tools',
         icon: Shield
+      },
+      {
+        to: '/audit-log',
+        label: 'Audit Log',
+        description: 'Workspace security & admin trail',
+        icon: ScrollText
       }
     ]
   }

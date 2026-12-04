@@ -5,6 +5,7 @@ import {
   BarChart3,
   BookOpen,
   Bot,
+  Building2,
   CheckCircle2,
   Clock,
   Code2,
@@ -19,6 +20,7 @@ import {
   PanelRight,
   Plug,
   RotateCcw,
+  ScrollText,
   Search,
   Shield,
   StickyNote,
@@ -53,9 +55,11 @@ const NAV_COMMANDS = [
   { label: 'Channels & Widget', to: '/channels', kind: 'route', icon: Mail },
   { label: 'Engineering Integrations', to: '/integrations', kind: 'route', icon: GitBranch },
   { label: 'Analytics Dashboard', to: '/analytics', kind: 'route', icon: BarChart3 },
+  { label: 'Workspace Settings', to: '/settings', kind: 'route', icon: Building2 },
   { label: 'Teams & Members', to: '/teams', kind: 'route', icon: Users },
   { label: 'Developer Platform', to: '/developer', kind: 'route', icon: Code2 },
-  { label: 'Privacy & Retention', to: '/privacy', kind: 'route', icon: Shield }
+  { label: 'Privacy & Retention', to: '/privacy', kind: 'route', icon: Shield },
+  { label: 'Audit Log', to: '/audit-log', kind: 'route', icon: ScrollText }
 ] as const
 
 export function CommandPalette({

@@ -7,6 +7,7 @@ import type {
   AiUsageLedgerEntryDto,
   ApproveMcpToolInput,
   AttachmentDto,
+  AuditLogEntryDto,
   ContactDetailDto,
   ConversationSummaryDto,
   CopilotDraftOutput,
@@ -45,10 +46,13 @@ import type {
   TimelineEventDto,
   UpdateConversationInput,
   UpdateMcpServerInput,
+  UpdateTeamInput,
   UpdateWorkspaceInput,
+  UpdateWorkspaceMemberInput,
   UpsertAiAgentInput,
   UpsertWorkspaceAiConfigInput,
   WorkspaceCreationEligibility,
+  WorkspaceDetail,
   WorkspaceMemberSummaryDto,
   WorkspaceSummary
 } from '@subiza/shared'
@@ -178,6 +182,17 @@ export async function revokeWorkspaceInvitation(input: {
   return unwrapEden(res)
 }
 
+export async function resendWorkspaceInvitation(input: {
+  workspaceId: string
+  invitationId: string
+}): Promise<{ invitation: InvitationSummary }> {
+  const res = await server
+    .workspaces({ workspaceId: input.workspaceId })
+    .invitations({ invitationId: input.invitationId })
+    .resend.post()
+  return unwrapEden(res)
+}
+
 export async function fetchInvitationPreview(token: string): Promise<InvitationPreview> {
   const res = await server.invitations({ token }).get()
   return unwrapEden(res)
@@ -216,13 +231,81 @@ export async function createTeam(input: {
   return unwrapEden(res)
 }
 
-export async function fetchWorkspaceDetail(workspaceId: string) {
+export async function updateTeam(input: {
+  workspaceId: string
+  teamId: string
+  data: UpdateTeamInput
+}): Promise<{ team: TeamSummary }> {
+  const res = await server
+    .workspaces({ workspaceId: input.workspaceId })
+    .teams({ teamId: input.teamId })
+    .patch(input.data)
+  return unwrapEden(res)
+}
+
+export async function deleteTeam(input: {
+  workspaceId: string
+  teamId: string
+}): Promise<{ ok: true }> {
+  const res = await server
+    .workspaces({ workspaceId: input.workspaceId })
+    .teams({ teamId: input.teamId })
+    .delete()
+  return unwrapEden(res)
+}
+
+export async function addTeamMember(input: {
+  workspaceId: string
+  teamId: string
+  userId: string
+}): Promise<{ team: TeamSummary }> {
+  const res = await server
+    .workspaces({ workspaceId: input.workspaceId })
+    .teams({ teamId: input.teamId })
+    .members.post({ userId: input.userId })
+  return unwrapEden(res)
+}
+
+export async function removeTeamMember(input: {
+  workspaceId: string
+  teamId: string
+  memberUserId: string
+}): Promise<{ team: TeamSummary }> {
+  const res = await server
+    .workspaces({ workspaceId: input.workspaceId })
+    .teams({ teamId: input.teamId })
+    .members({ memberUserId: input.memberUserId })
+    .delete()
+  return unwrapEden(res)
+}
+
+export async function fetchWorkspaceDetail(
+  workspaceId: string
+): Promise<{ workspace: WorkspaceDetail }> {
   const res = await server.workspaces({ workspaceId }).get()
   return unwrapEden(res)
 }
 
-export async function updateWorkspace(input: { workspaceId: string; data: UpdateWorkspaceInput }) {
+export async function updateWorkspace(input: {
+  workspaceId: string
+  data: UpdateWorkspaceInput
+}): Promise<{ workspace: WorkspaceDetail }> {
   const res = await server.workspaces({ workspaceId: input.workspaceId }).patch(input.data)
+  return unwrapEden(res)
+}
+
+export async function deleteWorkspace(workspaceId: string): Promise<{ ok: true }> {
+  const res = await server.workspaces({ workspaceId }).delete()
+  return unwrapEden(res)
+}
+
+export async function fetchWorkspaceHmacSecret(workspaceId: string): Promise<{ secret: string }> {
+  const res = await server.workspaces({ workspaceId })['hmac-secret'].get()
+  return unwrapEden(res)
+}
+
+export async function rotateWorkspaceHmacSecret(workspaceId: string): Promise<{ secret: string }> {
+  const res = await server.workspaces({ workspaceId })['hmac-secret'].rotate.post()
   return unwrapEden(res)
 }
 
@@ -230,6 +313,43 @@ export async function fetchWorkspaceMembers(
   workspaceId: string
 ): Promise<{ members: WorkspaceMemberSummaryDto[] }> {
   const res = await server.workspaces({ workspaceId }).members.get()
+  return unwrapEden(res)
+}
+
+export async function updateWorkspaceMember(input: {
+  workspaceId: string
+  memberUserId: string
+  data: UpdateWorkspaceMemberInput
+}): Promise<{ member: WorkspaceMemberSummaryDto }> {
+  const res = await server
+    .workspaces({ workspaceId: input.workspaceId })
+    .members({ memberUserId: input.memberUserId })
+    .patch(input.data)
+  return unwrapEden(res)
+}
+
+export async function removeWorkspaceMember(input: {
+  workspaceId: string
+  memberUserId: string
+}): Promise<{ ok: true }> {
+  const res = await server
+    .workspaces({ workspaceId: input.workspaceId })
+    .members({ memberUserId: input.memberUserId })
+    .delete()
+  return unwrapEden(res)
+}
+
+export async function fetchWorkspaceAuditLogs(input: {
+  workspaceId: string
+  limit?: number | undefined
+  actionPrefix?: string | undefined
+}): Promise<{ entries: AuditLogEntryDto[] }> {
+  const res = await server.workspaces({ workspaceId: input.workspaceId })['audit-logs'].get({
+    query: {
+      limit: input.limit ?? 50,
+      ...(input.actionPrefix ? { actionPrefix: input.actionPrefix } : {})
+    }
+  })
   return unwrapEden(res)
 }
 
@@ -606,11 +726,36 @@ export async function createApiKey(workspaceId: string, input: { name: string; s
   )
 }
 
+export async function revokeApiKey(workspaceId: string, apiKeyId: string) {
+  return unwrapAny(
+    await automationApi
+      .workspaces({ workspaceId })
+      .developer['api-keys']({ apiKeyId })
+      .revoke.post()
+  )
+}
+
 export async function createWebhook(workspaceId: string, input: { url: string; events: string[] }) {
   return unwrapAny(
     await automationApi
       .workspaces({ workspaceId })
       .developer.webhooks.post({ ...input, enabled: true })
+  )
+}
+
+export async function updateWebhook(
+  workspaceId: string,
+  webhookId: string,
+  input: { url: string; events: string[]; enabled: boolean }
+) {
+  return unwrapAny(
+    await automationApi.workspaces({ workspaceId }).developer.webhooks({ webhookId }).patch(input)
+  )
+}
+
+export async function deleteWebhook(workspaceId: string, webhookId: string) {
+  return unwrapAny(
+    await automationApi.workspaces({ workspaceId }).developer.webhooks({ webhookId }).delete()
   )
 }
 
@@ -631,6 +776,22 @@ export async function createLiveCardEndpoint(
     await automationApi
       .workspaces({ workspaceId })
       ['live-cards'].post({ ...input, cacheTtlSeconds: 60, timeoutMs: 3000, enabled: true })
+  )
+}
+
+export async function updateLiveCardEndpoint(
+  workspaceId: string,
+  liveCardId: string,
+  input: {
+    name: string
+    webhookUrl: string
+    cacheTtlSeconds: number
+    timeoutMs: number
+    enabled: boolean
+  }
+) {
+  return unwrapAny(
+    await automationApi.workspaces({ workspaceId })['live-cards']({ liveCardId }).patch(input)
   )
 }
 

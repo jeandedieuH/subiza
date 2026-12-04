@@ -31,7 +31,8 @@ export const ID_PREFIXES = {
   mobileDevice: 'mdv',
   csatRating: 'csr',
   gdprRequest: 'gdr',
-  invitation: 'inv'
+  invitation: 'inv',
+  migrationImport: 'mig'
 } as const
 
 export type IdEntity = keyof typeof ID_PREFIXES

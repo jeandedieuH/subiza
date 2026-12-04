@@ -125,6 +125,30 @@ describe('@subiza/server modules & services', () => {
     )
     expect(widgetUnauthMsgRes.status).toBe(401)
 
+    // Workspace management endpoints require authentication
+    const wsId = '00000000-0000-7000-8000-000000000001'
+    const teamId = '00000000-0000-7000-8000-000000000002'
+    const userId = '00000000-0000-7000-8000-000000000003'
+    const protectedRequests = [
+      new Request(`http://localhost/api/v1/workspaces/${wsId}`, { method: 'DELETE' }),
+      new Request(`http://localhost/api/v1/workspaces/${wsId}/hmac-secret`),
+      new Request(`http://localhost/api/v1/workspaces/${wsId}/audit-logs`),
+      new Request(`http://localhost/api/v1/workspaces/${wsId}/teams/${teamId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: 'Support' })
+      }),
+      new Request(`http://localhost/api/v1/workspaces/${wsId}/members/${userId}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ role: 'admin' })
+      })
+    ]
+    for (const req of protectedRequests) {
+      const res = await app.handle(req)
+      expect(res.status).toBe(401)
+    }
+
     await app.stop()
   })
 })

@@ -41,6 +41,7 @@ const serverSchema = {
   GITHUB_CLIENT_SECRET: z.string().min(1).optional(),
   SUBIZA_ROLE: z.string().default('all'),
   PUBSUB_DRIVER: z.enum(['postgres', 'valkey']).default('postgres'),
+  VALKEY_URL: z.string().min(1).default('redis://localhost:6379'),
   STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
   STORAGE_LOCAL_DIR: z.string().min(1).default('./data/uploads'),
   S3_ENDPOINT: z.url().optional(),

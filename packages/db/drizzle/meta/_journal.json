@@ -64,6 +64,13 @@
       "when": 1796121565000,
       "tag": "0008_signup_invitations",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1796121575000,
+      "tag": "0009_m7_gitops_importers",
+      "breakpoints": true
     }
   ]
 }

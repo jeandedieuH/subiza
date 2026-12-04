@@ -5,15 +5,25 @@ import { Elysia } from 'elysia'
 import type { createAuthPlugin } from '../../plugins/auth'
 import { WorkspaceModel } from './model'
 import {
+  addTeamMember,
   checkWorkspaceSlugAvailability,
   createUserWorkspace,
   createWorkspaceTeam,
+  deleteWorkspace,
+  deleteWorkspaceTeam,
   getWorkspaceCreationEligibility,
   getWorkspaceDetail,
+  getWorkspaceHmacSecret,
   listUserWorkspaces,
+  listWorkspaceAuditLogs,
   listWorkspaceMembers,
   listWorkspaceTeams,
-  updateWorkspaceSettings
+  removeTeamMember,
+  removeWorkspaceMember,
+  rotateWorkspaceHmacSecret,
+  updateWorkspaceMember,
+  updateWorkspaceSettings,
+  updateWorkspaceTeam
 } from './service'
 
 export interface CreateWorkspacesModuleInput {
@@ -143,6 +153,76 @@ export function createWorkspacesModule({
         return result.data
       }
     )
+    .delete(
+      '/:workspaceId',
+      {
+        requireAuth: true,
+        params: WorkspaceModel.workspaceParams,
+        response: {
+          200: WorkspaceModel.okResponse,
+          401: WorkspaceModel.errorResponse,
+          403: WorkspaceModel.errorResponse,
+          404: WorkspaceModel.errorResponse,
+          409: WorkspaceModel.errorResponse
+        }
+      },
+      async ({ params, user, status }) => {
+        const result = await deleteWorkspace({
+          dbClients,
+          env,
+          workspaceId: params.workspaceId,
+          userId: user.id
+        })
+        if (!result.ok) return status(result.statusCode, { error: result.error })
+        return { ok: true as const }
+      }
+    )
+    .get(
+      '/:workspaceId/hmac-secret',
+      {
+        requireAuth: true,
+        params: WorkspaceModel.workspaceParams,
+        response: {
+          200: WorkspaceModel.hmacSecretResponse,
+          401: WorkspaceModel.errorResponse,
+          403: WorkspaceModel.errorResponse,
+          404: WorkspaceModel.errorResponse
+        }
+      },
+      async ({ params, user, status }) => {
+        const result = await getWorkspaceHmacSecret({
+          dbClients,
+          keyConfig,
+          workspaceId: params.workspaceId,
+          userId: user.id
+        })
+        if (!result.ok) return status(result.statusCode, { error: result.error })
+        return result.data
+      }
+    )
+    .post(
+      '/:workspaceId/hmac-secret/rotate',
+      {
+        requireAuth: true,
+        params: WorkspaceModel.workspaceParams,
+        response: {
+          200: WorkspaceModel.hmacSecretResponse,
+          401: WorkspaceModel.errorResponse,
+          403: WorkspaceModel.errorResponse,
+          404: WorkspaceModel.errorResponse
+        }
+      },
+      async ({ params, user, status }) => {
+        const result = await rotateWorkspaceHmacSecret({
+          dbClients,
+          keyConfig,
+          workspaceId: params.workspaceId,
+          userId: user.id
+        })
+        if (!result.ok) return status(result.statusCode, { error: result.error })
+        return result.data
+      }
+    )
     .get(
       '/:workspaceId/teams',
       {
@@ -159,6 +239,129 @@ export function createWorkspacesModule({
           dbClients,
           workspaceId: params.workspaceId,
           userId: user.id
+        })
+        if (!result.ok) return status(result.statusCode, { error: result.error })
+        return result.data
+      }
+    )
+    .post(
+      '/:workspaceId/teams',
+      {
+        requireAuth: true,
+        params: WorkspaceModel.workspaceParams,
+        body: WorkspaceModel.createTeamBody,
+        response: {
+          201: WorkspaceModel.createTeamResponse,
+          401: WorkspaceModel.errorResponse,
+          403: WorkspaceModel.errorResponse,
+          409: WorkspaceModel.errorResponse,
+          422: WorkspaceModel.errorResponse,
+          500: WorkspaceModel.errorResponse
+        }
+      },
+      async ({ params, body, user, status }) => {
+        const result = await createWorkspaceTeam({
+          dbClients,
+          workspaceId: params.workspaceId,
+          userId: user.id,
+          input: body
+        })
+        if (!result.ok) return status(result.statusCode, { error: result.error })
+        return status(201, result.data)
+      }
+    )
+    .patch(
+      '/:workspaceId/teams/:teamId',
+      {
+        requireAuth: true,
+        params: WorkspaceModel.teamParams,
+        body: WorkspaceModel.updateTeamBody,
+        response: {
+          200: WorkspaceModel.teamResponse,
+          401: WorkspaceModel.errorResponse,
+          403: WorkspaceModel.errorResponse,
+          404: WorkspaceModel.errorResponse
+        }
+      },
+      async ({ params, body, user, status }) => {
+        const result = await updateWorkspaceTeam({
+          dbClients,
+          workspaceId: params.workspaceId,
+          teamId: params.teamId,
+          userId: user.id,
+          input: body
+        })
+        if (!result.ok) return status(result.statusCode, { error: result.error })
+        return result.data
+      }
+    )
+    .delete(
+      '/:workspaceId/teams/:teamId',
+      {
+        requireAuth: true,
+        params: WorkspaceModel.teamParams,
+        response: {
+          200: WorkspaceModel.okResponse,
+          401: WorkspaceModel.errorResponse,
+          403: WorkspaceModel.errorResponse,
+          404: WorkspaceModel.errorResponse
+        }
+      },
+      async ({ params, user, status }) => {
+        const result = await deleteWorkspaceTeam({
+          dbClients,
+          workspaceId: params.workspaceId,
+          teamId: params.teamId,
+          userId: user.id
+        })
+        if (!result.ok) return status(result.statusCode, { error: result.error })
+        return { ok: true as const }
+      }
+    )
+    .post(
+      '/:workspaceId/teams/:teamId/members',
+      {
+        requireAuth: true,
+        params: WorkspaceModel.teamParams,
+        body: WorkspaceModel.addTeamMemberBody,
+        response: {
+          200: WorkspaceModel.teamResponse,
+          401: WorkspaceModel.errorResponse,
+          403: WorkspaceModel.errorResponse,
+          404: WorkspaceModel.errorResponse
+        }
+      },
+      async ({ params, body, user, status }) => {
+        const result = await addTeamMember({
+          dbClients,
+          workspaceId: params.workspaceId,
+          teamId: params.teamId,
+          memberUserId: body.userId,
+          actorUserId: user.id
+        })
+        if (!result.ok) return status(result.statusCode, { error: result.error })
+        return result.data
+      }
+    )
+    .delete(
+      '/:workspaceId/teams/:teamId/members/:memberUserId',
+      {
+        requireAuth: true,
+        params: WorkspaceModel.teamMemberParams,
+        response: {
+          200: WorkspaceModel.teamResponse,
+          401: WorkspaceModel.errorResponse,
+          403: WorkspaceModel.errorResponse,
+          404: WorkspaceModel.errorResponse
+        }
+      },
+      async ({ params, user, status }) => {
+        const result = await removeTeamMember({
+          dbClients,
+          workspaceId: params.workspaceId,
+          teamId: params.teamId,
+          memberUserId: params.memberUserId,
+          actorUserId: user.id
         })
         if (!result.ok) return status(result.statusCode, { error: result.error })
         return result.data
@@ -185,29 +388,78 @@ export function createWorkspacesModule({
         return result.data
       }
     )
-    .post(
-      '/:workspaceId/teams',
+    .patch(
+      '/:workspaceId/members/:memberUserId',
       {
         requireAuth: true,
-        params: WorkspaceModel.workspaceParams,
-        body: WorkspaceModel.createTeamBody,
+        params: WorkspaceModel.memberParams,
+        body: WorkspaceModel.updateMemberBody,
         response: {
-          201: WorkspaceModel.createTeamResponse,
+          200: WorkspaceModel.memberResponse,
           401: WorkspaceModel.errorResponse,
           403: WorkspaceModel.errorResponse,
-          422: WorkspaceModel.errorResponse,
-          500: WorkspaceModel.errorResponse
+          404: WorkspaceModel.errorResponse,
+          409: WorkspaceModel.errorResponse
         }
       },
       async ({ params, body, user, status }) => {
-        const result = await createWorkspaceTeam({
+        const result = await updateWorkspaceMember({
           dbClients,
           workspaceId: params.workspaceId,
-          userId: user.id,
+          memberUserId: params.memberUserId,
+          actorUserId: user.id,
           input: body
         })
         if (!result.ok) return status(result.statusCode, { error: result.error })
-        return status(201, result.data)
+        return result.data
+      }
+    )
+    .delete(
+      '/:workspaceId/members/:memberUserId',
+      {
+        requireAuth: true,
+        params: WorkspaceModel.memberParams,
+        response: {
+          200: WorkspaceModel.okResponse,
+          401: WorkspaceModel.errorResponse,
+          403: WorkspaceModel.errorResponse,
+          404: WorkspaceModel.errorResponse,
+          409: WorkspaceModel.errorResponse
+        }
+      },
+      async ({ params, user, status }) => {
+        const result = await removeWorkspaceMember({
+          dbClients,
+          workspaceId: params.workspaceId,
+          memberUserId: params.memberUserId,
+          actorUserId: user.id
+        })
+        if (!result.ok) return status(result.statusCode, { error: result.error })
+        return { ok: true as const }
+      }
+    )
+    .get(
+      '/:workspaceId/audit-logs',
+      {
+        requireAuth: true,
+        params: WorkspaceModel.workspaceParams,
+        query: WorkspaceModel.auditLogsQuery,
+        response: {
+          200: WorkspaceModel.auditLogsResponse,
+          401: WorkspaceModel.errorResponse,
+          403: WorkspaceModel.errorResponse
+        }
+      },
+      async ({ params, query, user, status }) => {
+        const result = await listWorkspaceAuditLogs({
+          dbClients,
+          workspaceId: params.workspaceId,
+          userId: user.id,
+          limit: query.limit,
+          actionPrefix: query.actionPrefix
+        })
+        if (!result.ok) return status(result.statusCode, { error: result.error })
+        return result.data
       }
     )
 }

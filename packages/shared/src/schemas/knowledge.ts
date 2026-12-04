@@ -1,6 +1,13 @@
 import { z } from 'zod'
 
-export const KB_SOURCE_TYPE_VALUES = ['native_kb', 'github', 'pdf_upload', 'url_crawler'] as const
+export const KB_SOURCE_TYPE_VALUES = [
+  'native_kb',
+  'github',
+  'pdf_upload',
+  'url_crawler',
+  'cli_gitops',
+  'migration_import'
+] as const
 export const KB_VISIBILITY_VALUES = ['public', 'private'] as const
 export const KB_ARTICLE_STATUS_VALUES = ['draft', 'published'] as const
 export const KB_SYNC_STATUS_VALUES = ['idle', 'queued', 'syncing', 'ready', 'error'] as const
@@ -109,11 +116,22 @@ export const pdfUploadKbSourceConfigSchema = z.object({
   filename: z.string().trim().min(1).max(240).optional()
 })
 
+export const cliGitopsKbSourceConfigSchema = z.object({
+  type: z.literal('cli_gitops')
+})
+
+export const migrationImportKbSourceConfigSchema = z.object({
+  type: z.literal('migration_import'),
+  provider: z.enum(['intercom', 'chatwoot']).optional()
+})
+
 export const kbSourceConfigInputSchema = z.discriminatedUnion('type', [
   nativeKbSourceConfigSchema,
   githubKbSourceConfigSchema,
   urlCrawlerKbSourceConfigSchema,
-  pdfUploadKbSourceConfigSchema
+  pdfUploadKbSourceConfigSchema,
+  cliGitopsKbSourceConfigSchema,
+  migrationImportKbSourceConfigSchema
 ])
 
 export const kbSourceSchema = z.object({

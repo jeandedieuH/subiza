@@ -1,6 +1,7 @@
-import { useMutation } from '@tanstack/react-query'
+import { hasMinimumRole, type WorkspaceRole } from '@subiza/shared'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Download, Shield, ShieldAlert, Trash2 } from 'lucide-react'
-import { type FormEvent, useState } from 'react'
+import { type FormEvent, useEffect, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -8,6 +9,7 @@ import { ConfirmDialog } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { PageContent, PageHeader, PageShell } from '@/components/ui/page-shell'
+import { fetchWorkspaceDetail, updateWorkspace } from '@/lib/api'
 import { toast } from '@/stores/toast-store'
 
 async function api(path: string, init?: RequestInit) {
@@ -19,22 +21,46 @@ async function api(path: string, init?: RequestInit) {
   return response.json()
 }
 
-export function PrivacyPanel({ workspaceId }: { workspaceId: string }) {
+export function PrivacyPanel({
+  workspaceId,
+  currentRole = null
+}: {
+  workspaceId: string
+  currentRole?: WorkspaceRole | null
+}) {
+  const queryClient = useQueryClient()
   const [contactId, setContactId] = useState('')
   const [retentionDays, setRetentionDays] = useState('365')
   const [message, setMessage] = useState<string | null>(null)
   const [eraseConfirmOpen, setEraseConfirmOpen] = useState(false)
 
+  const detailQuery = useQuery({
+    queryKey: ['workspace-detail', workspaceId],
+    queryFn: () => fetchWorkspaceDetail(workspaceId),
+    enabled: Boolean(workspaceId)
+  })
+
+  // Sync retention days from the live workspace record when loaded or saved.
+  useEffect(() => {
+    const serverDays = detailQuery.data?.workspace.retentionDays
+    if (serverDays !== undefined) {
+      setRetentionDays(String(serverDays))
+    }
+  }, [detailQuery.data?.workspace.retentionDays])
+
+  const effectiveRole = detailQuery.data?.workspace.role ?? currentRole
+  const isAdmin = effectiveRole ? hasMinimumRole({ role: effectiveRole, required: 'admin' }) : false
+
   const saveRetention = useMutation({
     mutationFn: () =>
-      api(`/api/v1/workspaces/${workspaceId}`, {
-        method: 'PATCH',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ retentionDays: Number(retentionDays) })
+      updateWorkspace({
+        workspaceId,
+        data: { retentionDays: Number(retentionDays) }
       }),
-    onSuccess: () => {
+    onSuccess: async () => {
       setMessage('Retention policy saved.')
       toast.success('Retention policy saved', `${retentionDays} days`)
+      await queryClient.invalidateQueries({ queryKey: ['workspace-detail', workspaceId] })
     },
     onError: (error) => {
       setMessage(error.message)
@@ -111,7 +137,7 @@ export function PrivacyPanel({ workspaceId }: { workspaceId: string }) {
               including stored attachment objects.
             </CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-2">
             <form className="flex max-w-sm items-end gap-3" onSubmit={submitRetention}>
               <div className="flex-1">
                 <Label>Retention days</Label>
@@ -119,14 +145,25 @@ export function PrivacyPanel({ workspaceId }: { workspaceId: string }) {
                   type="number"
                   min="30"
                   max="3650"
+                  disabled={!isAdmin || detailQuery.isLoading || saveRetention.isPending}
                   value={retentionDays}
                   onChange={(event) => setRetentionDays(event.target.value)}
                 />
               </div>
-              <Button type="submit" disabled={saveRetention.isPending}>
-                {saveRetention.isPending ? 'Saving...' : 'Save Policy'}
-              </Button>
+              {isAdmin ? (
+                <Button
+                  type="submit"
+                  disabled={!workspaceId || detailQuery.isLoading || saveRetention.isPending}
+                >
+                  {saveRetention.isPending ? 'Saving...' : 'Save Policy'}
+                </Button>
+              ) : null}
             </form>
+            {!isAdmin ? (
+              <p className="text-xs text-subtle-foreground">
+                Only workspace admins or owners can modify the retention period.
+              </p>
+            ) : null}
           </CardContent>
         </Card>
 

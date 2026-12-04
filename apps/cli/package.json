@@ -1,0 +1,27 @@
+{
+  "name": "@subiza/cli",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "subiza": "./src/index.ts"
+  },
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "bun test"
+  },
+  "dependencies": {
+    "@subiza/env": "workspace:*",
+    "@subiza/shared": "workspace:*",
+    "pg": "^8.23.1",
+    "yaml": "^2.6.1"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.4.5",
+    "@types/pg": "^8.15.5",
+    "typescript": "^7.0.2"
+  }
+}

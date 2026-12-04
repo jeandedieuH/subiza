@@ -43,6 +43,7 @@
         "BETTER_AUTH_SECRET",
         "SUBIZA_ROLE",
         "PUBSUB_DRIVER",
+        "VALKEY_URL",
         "STORAGE_DRIVER",
         "STORAGE_LOCAL_DIR",
         "S3_ENDPOINT",
@@ -97,5 +98,13 @@
     "//#lint:repo": {
       "outputs": []
     }
-  }
+  },
+  "globalPassThroughEnv": [
+    "SUBIZA_API_URL",
+    "SUBIZA_WORKSPACE_ID",
+    "SUBIZA_API_KEY",
+    "INTERCOM_ACCESS_TOKEN",
+    "CHATWOOT_ACCESS_TOKEN",
+    "VALKEY_URL"
+  ]
 }

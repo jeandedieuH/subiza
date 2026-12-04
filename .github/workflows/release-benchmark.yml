@@ -1,0 +1,73 @@
+name: Release Benchmark
+
+# M7 release gate: on v1.x tags (and manually), boot the full stack and run the
+# k6 soak at reduced scale as a smoke gate. The full 10k/200msg benchmark is meant
+# to run against a provisioned 2vCPU/2GB VPS using the same script.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      wsConnections:
+        description: "Concurrent idle WebSocket connections"
+        default: "200"
+      messageRate:
+        description: "Widget messages per second"
+        default: "20"
+
+jobs:
+  k6-soak:
+    name: k6 widget soak (smoke gate)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:pg19
+        env:
+          POSTGRES_USER: subiza
+          POSTGRES_PASSWORD: subiza_admin_ci
+          POSTGRES_DB: subiza
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U subiza -d subiza"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      DATABASE_ADMIN_URL: postgres://subiza:subiza_admin_ci@localhost:5432/subiza
+      DATABASE_URL: postgres://subiza_app:subiza_app_dev@localhost:5432/subiza
+      SUBIZA_ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+      BETTER_AUTH_SECRET: ci-benchmark-secret-at-least-32-characters
+      APP_URL: http://localhost:3000
+      PLATFORM_URL: http://localhost:3000
+      AUTO_MIGRATE: "true"
+      NODE_ENV: production
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - run: bun install --frozen-lockfile
+      - run: bun run build
+      - name: Start server
+        run: |
+          bun run ./apps/server/dist/index.js &
+          echo $! > server.pid
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:3000/health/ready && exit 0 || sleep 1
+          done
+          echo "server did not become ready" && exit 1
+      - uses: grafana/setup-k6-action@v1
+      - name: Seed benchmark fixture
+        id: seed
+        run: bun ./tests/load/seed-fixture.ts
+      - name: Run k6 soak
+        run: |
+          k6 run tests/load/widget-soak.js \
+            -e BASE_URL=http://localhost:3000 \
+            -e WIDGET_TOKEN="$WIDGET_TOKEN" \
+            -e WS_CONNECTIONS="${{ inputs.wsConnections || '200' }}" \
+            -e MESSAGE_RATE="${{ inputs.messageRate || '20' }}" \
+            -e SOAK_DURATION=2m
+        env:
+          WIDGET_TOKEN: ${{ steps.seed.outputs.widget_token }}

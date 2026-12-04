@@ -12,7 +12,7 @@ import { Elysia, NotFound, ValidationError } from 'elysia'
 import { loadEnterprisePlugins } from './libs/ee-loader'
 import { createMemoryJobQueue, PgBossJobQueue } from './libs/job-queue'
 import type { AppLogger } from './libs/logger'
-import { createInMemoryPubSub, createPostgresPubSub } from './libs/pubsub'
+import { createInMemoryPubSub, createPostgresPubSub, createValkeyPubSub } from './libs/pubsub'
 import { RealtimeHub } from './libs/realtime-hub'
 import { createStorageDriver } from './libs/storage'
 import { createAiModule } from './modules/ai'
@@ -41,9 +41,13 @@ import { developerJobNames } from './modules/developer/jobs'
 import { createDeveloperPublicApiModule } from './modules/developer/public-api'
 import { processWebhookDelivery, queueStandardWebhookEvent } from './modules/developer/service'
 import { createEngagementModule, privacyJobNames, sweepRetention } from './modules/engagement'
+import { createGitopsModule } from './modules/gitops'
 import { createHealthModule } from './modules/health'
 import { createHelpCenterModule } from './modules/help-center'
 import { renderHelpCenter } from './modules/help-center/service'
+import { createImportersModule } from './modules/importers'
+import { migrationJobNames } from './modules/importers/jobs'
+import { processMigrationImport } from './modules/importers/service'
 import { createIntegrationsModule } from './modules/integrations'
 import {
   echoAgentMessageToExternalProviders,
@@ -94,11 +98,13 @@ export async function createApp({
   const pubsub =
     env.NODE_ENV === 'test'
       ? createInMemoryPubSub()
-      : createPostgresPubSub({
-          connectionString: env.DATABASE_URL,
-          dbClients,
-          logger
-        })
+      : env.PUBSUB_DRIVER === 'valkey'
+        ? createValkeyPubSub({ url: env.VALKEY_URL, logger })
+        : createPostgresPubSub({
+            connectionString: env.DATABASE_URL,
+            dbClients,
+            logger
+          })
   await pubsub.start()
   const realtimeHub = new RealtimeHub(pubsub)
   const jobQueue =
@@ -360,6 +366,8 @@ export async function createApp({
     .use(createAutomationModule({ dbClients, authPlugin, keyConfig, realtimeHub, jobQueue, env }))
     .use(createIntegrationsModule({ dbClients, authPlugin, keyConfig, realtimeHub }))
     .use(createDeveloperPublicApiModule({ dbClients, realtimeHub }))
+    .use(createGitopsModule({ dbClients, keyConfig, jobQueue }))
+    .use(createImportersModule({ dbClients, keyConfig, jobQueue }))
     .use(createIntegrationWebhooksModule({ dbClients, keyConfig, realtimeHub }))
     .use(createHelpCenterModule({ dbClients, auth }))
     .use(createWidgetModule({ dbClients, env, keyConfig, realtimeHub }))
@@ -423,6 +431,19 @@ export async function createApp({
   const shouldRunKnowledgeWorker =
     enableWorkers && (roles.includes('all') || roles.includes('worker'))
   if (shouldRunKnowledgeWorker) {
+    // Migration imports are resumable pg-boss jobs: every entity upserts by external ID,
+    // so a retried job continues instead of duplicating contacts or messages.
+    await jobQueue.work(migrationJobNames.processImport, async (data) => {
+      const job = data as { workspaceId: string; importId: string }
+      await processMigrationImport({
+        dbClients,
+        keyConfig,
+        jobQueue,
+        workspaceId: job.workspaceId,
+        importId: job.importId,
+        allowlist: env.SUBIZA_SSRF_ALLOWLIST || undefined
+      })
+    })
     await jobQueue.work(knowledgeJobNames.articleIngest, async (data) => {
       const job = data as { workspaceId: string; articleId: string }
       await ingestKbArticle({
