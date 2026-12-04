@@ -1,9 +1,10 @@
-import type {
-  ConversationSummaryDto,
-  PresenceUserDto,
-  TimelineEventDto,
-  WidgetMessageDto,
-  WsServerMessage
+import {
+  type ConversationSummaryDto,
+  type PresenceUserDto,
+  safeParsePublicId,
+  type TimelineEventDto,
+  type WidgetMessageDto,
+  type WsServerMessage
 } from '@subiza/shared'
 import type { RealtimePubSub, RealtimePubSubEnvelope } from './pubsub'
 
@@ -39,6 +40,12 @@ interface PresenceRecord {
   updatedAt: number
 }
 
+interface TypingConversationEntry {
+  workspaceId: string
+  contactId?: string | undefined
+  typers: Map<string, PresenceRecord>
+}
+
 const VIEWING_TTL_MS = 35_000
 const TYPING_TTL_MS = 6_000
 const SOFT_BACKPRESSURE_BYTES = 128 * 1024
@@ -66,9 +73,10 @@ export class RealtimeHub {
   private readonly agentSockets = new Map<string, AgentSocketEntry>()
   private readonly workspaceAgents = new Map<string, Set<string>>()
   private readonly widgetSockets = new Map<string, WidgetSocketEntry>()
+  private readonly workspaceWidgets = new Map<string, Set<string>>()
   private readonly contactWidgets = new Map<string, Set<string>>()
   private readonly viewingByConv = new Map<string, Map<string, PresenceRecord>>()
-  private readonly typingByConv = new Map<string, Map<string, PresenceRecord>>()
+  private readonly typingByConv = new Map<string, TypingConversationEntry>()
   private readonly unsubscribePubSub: () => void
   private readonly pubsub: RealtimePubSub
   private readonly cleanupTimer: ReturnType<typeof setInterval>
@@ -116,6 +124,34 @@ export class RealtimeHub {
     }
   }
 
+  getOnlineAgentCount(workspaceId: string): number {
+    const socketIds = this.workspaceAgents.get(workspaceId)
+    if (!socketIds || socketIds.size === 0) return 0
+    const userIds = new Set<string>()
+    for (const socketId of socketIds) {
+      const entry = this.agentSockets.get(socketId)
+      if (entry) userIds.add(entry.userId)
+    }
+    return userIds.size
+  }
+
+  isSupportOnline(workspaceId: string): boolean {
+    return this.getOnlineAgentCount(workspaceId) > 0
+  }
+
+  private broadcastSupportPresence(workspaceId: string): void {
+    const onlineAgents = this.getOnlineAgentCount(workspaceId)
+    this.broadcastToWorkspaceWidgets(
+      workspaceId,
+      {
+        type: 'presence.support',
+        online: onlineAgents > 0,
+        onlineAgents
+      },
+      true
+    )
+  }
+
   registerAgent({
     socket,
     workspaceId,
@@ -127,6 +163,7 @@ export class RealtimeHub {
     userId: string
     userName: string
   }): void {
+    const wasOnline = this.isSupportOnline(workspaceId)
     this.agentSockets.set(socket.id, {
       socket,
       workspaceId,
@@ -143,6 +180,10 @@ export class RealtimeHub {
       this.workspaceAgents.set(workspaceId, set)
     }
     set.add(socket.id)
+
+    if (!wasOnline) {
+      this.broadcastSupportPresence(workspaceId)
+    }
   }
 
   unregisterAgent(socketId: string): void {
@@ -162,6 +203,31 @@ export class RealtimeHub {
         conversationId: entry.viewingConversationId,
         userId: entry.userId
       })
+    }
+
+    // Clear active typing entries only when the agent has no remaining socket in this workspace
+    const hasAnotherAgentTab = Array.from(this.agentSockets.values()).some(
+      (s) => s.workspaceId === entry.workspaceId && s.userId === entry.userId
+    )
+    if (!hasAnotherAgentTab) {
+      const typerKey = `agent:${entry.userId}`
+      for (const [convId, convEntry] of this.typingByConv.entries()) {
+        if (convEntry.workspaceId !== entry.workspaceId) continue
+        if (!convEntry.typers.delete(typerKey)) continue
+        const typers = this.getActiveTypers(convId)
+        if (convEntry.typers.size === 0) this.typingByConv.delete(convId)
+        this.broadcastTypingUpdate({
+          workspaceId: convEntry.workspaceId,
+          conversationId: convId,
+          contactId: convEntry.contactId,
+          typers,
+          notifyWidget: true
+        })
+      }
+    }
+
+    if (!this.isSupportOnline(entry.workspaceId)) {
+      this.broadcastSupportPresence(entry.workspaceId)
     }
   }
 
@@ -184,6 +250,13 @@ export class RealtimeHub {
       lastSeenAt: Date.now()
     })
 
+    let wsSet = this.workspaceWidgets.get(workspaceId)
+    if (!wsSet) {
+      wsSet = new Set()
+      this.workspaceWidgets.set(workspaceId, wsSet)
+    }
+    wsSet.add(socket.id)
+
     const key = this.contactKey(workspaceId, contactId)
     let set = this.contactWidgets.get(key)
     if (!set) {
@@ -191,6 +264,17 @@ export class RealtimeHub {
       this.contactWidgets.set(key, set)
     }
     set.add(socket.id)
+
+    const onlineAgents = this.getOnlineAgentCount(workspaceId)
+    this.safeSend({
+      socket,
+      payload: JSON.stringify({
+        type: 'presence.support',
+        online: onlineAgents > 0,
+        onlineAgents
+      } satisfies WsServerMessage),
+      isEphemeral: true
+    })
   }
 
   unregisterWidget(socketId: string): void {
@@ -198,6 +282,12 @@ export class RealtimeHub {
     if (!entry) return
 
     this.widgetSockets.delete(socketId)
+    const wsSet = this.workspaceWidgets.get(entry.workspaceId)
+    if (wsSet) {
+      wsSet.delete(socketId)
+      if (wsSet.size === 0) this.workspaceWidgets.delete(entry.workspaceId)
+    }
+
     const key = this.contactKey(entry.workspaceId, entry.contactId)
     const set = this.contactWidgets.get(key)
     if (set) {
@@ -283,6 +373,44 @@ export class RealtimeHub {
     }
   }
 
+  private broadcastTypingUpdate({
+    workspaceId,
+    conversationId,
+    contactId,
+    typers,
+    notifyWidget
+  }: {
+    workspaceId: string
+    conversationId: string
+    contactId?: string | undefined
+    typers: PresenceUserDto[]
+    notifyWidget: boolean
+  }): void {
+    this.broadcastToWorkspaceAgents(
+      workspaceId,
+      {
+        type: 'presence.typing',
+        conversationId,
+        typers
+      },
+      true
+    )
+
+    if (notifyWidget && contactId) {
+      // Only forward agent typing state to the customer widget; never echo contact typing back
+      this.broadcastToContactSockets(
+        workspaceId,
+        contactId,
+        {
+          type: 'presence.typing',
+          conversationId,
+          typers: typers.filter((t) => t.actorType === 'agent')
+        },
+        true
+      )
+    }
+  }
+
   setTyping({
     workspaceId,
     conversationId,
@@ -300,34 +428,40 @@ export class RealtimeHub {
     isTyping: boolean
     contactId?: string | undefined
   }): void {
-    let map = this.typingByConv.get(conversationId)
+    let convEntry = this.typingByConv.get(conversationId)
+    const effectiveContactId = contactId ?? convEntry?.contactId
+
     if (isTyping) {
-      if (!map) {
-        map = new Map()
-        this.typingByConv.set(conversationId, map)
+      if (!convEntry) {
+        convEntry = {
+          workspaceId,
+          contactId: effectiveContactId,
+          typers: new Map()
+        }
+        this.typingByConv.set(conversationId, convEntry)
+      } else if (effectiveContactId) {
+        convEntry.contactId = effectiveContactId
       }
-      map.set(`${actorType}:${userId}`, {
+      convEntry.typers.set(`${actorType}:${userId}`, {
         userId,
         name,
         actorType,
         updatedAt: Date.now()
       })
-    } else if (map) {
-      map.delete(`${actorType}:${userId}`)
-      if (map.size === 0) this.typingByConv.delete(conversationId)
+    } else if (convEntry) {
+      if (effectiveContactId) convEntry.contactId = effectiveContactId
+      convEntry.typers.delete(`${actorType}:${userId}`)
+      if (convEntry.typers.size === 0) this.typingByConv.delete(conversationId)
     }
 
     const typers = this.getActiveTypers(conversationId)
-    const msg: WsServerMessage = {
-      type: 'presence.typing',
+    this.broadcastTypingUpdate({
+      workspaceId,
       conversationId,
-      typers
-    }
-    this.broadcastToWorkspaceAgents(workspaceId, msg, true)
-
-    if (contactId) {
-      this.broadcastToContactSockets(workspaceId, contactId, msg, true)
-    }
+      contactId: effectiveContactId,
+      typers,
+      notifyWidget: actorType === 'agent'
+    })
   }
 
   getActiveViewers(conversationId: string): PresenceUserDto[] {
@@ -339,9 +473,9 @@ export class RealtimeHub {
 
   getActiveTypers(conversationId: string): PresenceUserDto[] {
     const now = Date.now()
-    const map = this.typingByConv.get(conversationId)
-    if (!map) return []
-    return Array.from(map.values()).filter((r) => now - r.updatedAt <= TYPING_TTL_MS)
+    const convEntry = this.typingByConv.get(conversationId)
+    if (!convEntry) return []
+    return Array.from(convEntry.typers.values()).filter((r) => now - r.updatedAt <= TYPING_TTL_MS)
   }
 
   private broadcastViewing(workspaceId: string, conversationId: string): void {
@@ -371,6 +505,23 @@ export class RealtimeHub {
       if (!entry) continue
       const ok = this.safeSend({ socket: entry.socket, payload: serialized, isEphemeral })
       if (!ok) this.unregisterAgent(socketId)
+    }
+  }
+
+  private broadcastToWorkspaceWidgets(
+    workspaceId: string,
+    message: WsServerMessage | Record<string, unknown>,
+    isEphemeral: boolean
+  ): void {
+    const socketIds = this.workspaceWidgets.get(workspaceId)
+    if (!socketIds || socketIds.size === 0) return
+
+    const serialized = JSON.stringify(message)
+    for (const socketId of socketIds) {
+      const entry = this.widgetSockets.get(socketId)
+      if (!entry) continue
+      const ok = this.safeSend({ socket: entry.socket, payload: serialized, isEphemeral })
+      if (!ok) this.unregisterWidget(socketId)
     }
   }
 
@@ -419,6 +570,32 @@ export class RealtimeHub {
             },
             false
           )
+        }
+
+        // Clear any leftover typing state once an agent posts a public reply
+        if (envelope.event.actorType === 'agent' && envelope.event.actorId) {
+          const convEntry = this.typingByConv.get(envelope.event.conversationId)
+          if (convEntry) {
+            const rawActorId =
+              safeParsePublicId('user', envelope.event.actorId) ?? envelope.event.actorId
+            const deleted =
+              convEntry.typers.delete(`agent:${rawActorId}`) ||
+              convEntry.typers.delete(`agent:${envelope.event.actorId}`)
+            if (deleted) {
+              const contactId = targetContactId ?? convEntry.contactId
+              const typers = this.getActiveTypers(envelope.event.conversationId)
+              if (convEntry.typers.size === 0) {
+                this.typingByConv.delete(envelope.event.conversationId)
+              }
+              this.broadcastTypingUpdate({
+                workspaceId: envelope.workspaceId,
+                conversationId: envelope.event.conversationId,
+                contactId,
+                typers,
+                notifyWidget: true
+              })
+            }
+          }
         }
       }
       return
@@ -473,28 +650,26 @@ export class RealtimeHub {
 
   private pruneExpiredPresence(): void {
     const now = Date.now()
-    for (const [convId, map] of this.typingByConv.entries()) {
+    for (const [convId, convEntry] of this.typingByConv.entries()) {
       let changed = false
-      for (const [key, rec] of map.entries()) {
+      let agentExpired = false
+      for (const [key, rec] of convEntry.typers.entries()) {
         if (now - rec.updatedAt > TYPING_TTL_MS) {
-          map.delete(key)
+          convEntry.typers.delete(key)
           changed = true
+          if (rec.actorType === 'agent') agentExpired = true
         }
       }
-      if (map.size === 0) this.typingByConv.delete(convId)
+      const typers = this.getActiveTypers(convId)
+      if (convEntry.typers.size === 0) this.typingByConv.delete(convId)
       if (changed) {
-        // Best-effort clear broadcast to any agent viewing that conversation
-        for (const wsId of this.workspaceAgents.keys()) {
-          this.broadcastToWorkspaceAgents(
-            wsId,
-            {
-              type: 'presence.typing',
-              conversationId: convId,
-              typers: this.getActiveTypers(convId)
-            },
-            true
-          )
-        }
+        this.broadcastTypingUpdate({
+          workspaceId: convEntry.workspaceId,
+          conversationId: convId,
+          contactId: convEntry.contactId,
+          typers,
+          notifyWidget: agentExpired
+        })
       }
     }
   }
@@ -519,6 +694,7 @@ export class RealtimeHub {
     this.agentSockets.clear()
     this.workspaceAgents.clear()
     this.widgetSockets.clear()
+    this.workspaceWidgets.clear()
     this.contactWidgets.clear()
     this.viewingByConv.clear()
     this.typingByConv.clear()

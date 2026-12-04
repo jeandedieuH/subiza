@@ -17,7 +17,7 @@ import {
   StickyNote,
   X
 } from 'lucide-react'
-import { type DragEvent, useEffect, useRef, useState } from 'react'
+import { type DragEvent, useCallback, useEffect, useRef, useState } from 'react'
 import { EmailComposerFields } from '@/components/composer/email-composer-fields'
 import { EmailPreviewPane } from '@/components/composer/email-preview-pane'
 import { Button } from '@/components/ui/button'
@@ -80,7 +80,28 @@ export function TiptapComposer({
   const [isDraggingFile, setIsDraggingFile] = useState(false)
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const typingTimeoutRef = useRef<number | null>(null)
+  const isTypingRef = useRef(false)
+  const onTypingChangeRef = useRef(onTypingChange)
+  onTypingChangeRef.current = onTypingChange
   const submitRef = useRef<(resolveAfterSend?: boolean) => void>(() => {})
+
+  const stopTyping = useCallback(() => {
+    if (typingTimeoutRef.current !== null) {
+      window.clearTimeout(typingTimeoutRef.current)
+      typingTimeoutRef.current = null
+    }
+    if (isTypingRef.current) {
+      isTypingRef.current = false
+      onTypingChangeRef.current(false)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (!conversationId) return
+    return () => {
+      stopTyping()
+    }
+  }, [conversationId, stopTyping])
 
   useEffect(() => {
     if (!conversationId) return
@@ -126,9 +147,20 @@ export function TiptapComposer({
         setDraft(conversationId, composerMode, html)
 
         const hasText = activeEditor.getText().trim().length > 0
-        onTypingChange(composerMode === 'reply' && hasText)
-        if (typingTimeoutRef.current !== null) window.clearTimeout(typingTimeoutRef.current)
-        typingTimeoutRef.current = window.setTimeout(() => onTypingChange(false), 3000)
+        const nextTyping = composerMode === 'reply' && hasText
+        isTypingRef.current = nextTyping
+        onTypingChangeRef.current(nextTyping)
+        if (typingTimeoutRef.current !== null) {
+          window.clearTimeout(typingTimeoutRef.current)
+          typingTimeoutRef.current = null
+        }
+        if (nextTyping) {
+          typingTimeoutRef.current = window.setTimeout(() => {
+            typingTimeoutRef.current = null
+            isTypingRef.current = false
+            onTypingChangeRef.current(false)
+          }, 3000)
+        }
       }
     },
     [conversationId, composerMode]
@@ -145,7 +177,7 @@ export function TiptapComposer({
     const text = editor.getText().trim() || htmlToPlainText(editor.getHTML())
     if (!text) return
 
-    onTypingChange(false)
+    stopTyping()
     await onSend({
       bodyMarkdown: text,
       visibility: composerMode === 'note' ? 'internal' : 'public',
@@ -220,7 +252,7 @@ export function TiptapComposer({
 
   function switchMode(mode: ComposerMode) {
     setComposerMode(mode)
-    if (mode === 'note') onTypingChange(false)
+    if (mode === 'note') stopTyping()
   }
 
   const isNote = composerMode === 'note'

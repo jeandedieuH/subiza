@@ -8,6 +8,13 @@ const MIC_PATHS = [
   'M12 19v3'
 ]
 
+const SMILE_PATHS = [
+  'M12 2a10 10 0 1 0 0 20 10 10 0 1 0 0-20Z',
+  'M8 14s1.5 2 4 2 4-2 4-2',
+  'M9 9h.01',
+  'M15 9h.01'
+]
+
 export interface ComposerState {
   pendingAttachments: AttachmentItem[]
   isSending: boolean
@@ -99,6 +106,7 @@ export function createComposer(opts: {
         }
         if (ke.key === 'Enter' && !ke.shiftKey) {
           ke.preventDefault()
+          closeEmoji()
           if (!sendBtn.disabled) void opts.onSend()
         }
       }
@@ -120,12 +128,16 @@ export function createComposer(opts: {
     on: { click: () => toggleFormat() }
   })
 
-  const emojiBtn = el('button', {
-    type: 'button',
-    class: 'sbz-icon-btn',
-    text: '☺',
-    on: { click: () => toggleEmoji() }
-  })
+  const emojiBtn = el(
+    'button',
+    {
+      type: 'button',
+      class: 'sbz-icon-btn',
+      attrs: { 'aria-expanded': 'false' },
+      on: { click: () => toggleEmoji() }
+    },
+    iconSvg(SMILE_PATHS, 15)
+  )
 
   const micBtn = el(
     'button',
@@ -146,6 +158,7 @@ export function createComposer(opts: {
       on: {
         submit: (e) => {
           e.preventDefault()
+          closeEmoji()
           if (!sendBtn.disabled) void opts.onSend()
         }
       }
@@ -237,32 +250,54 @@ export function createComposer(opts: {
     })
   }
 
+  const closeEmoji = () => {
+    if (!showEmoji && !cleanupEmoji) return
+    showEmoji = false
+    emojiBtn.classList.remove('sbz-icon-on')
+    emojiBtn.setAttribute('aria-expanded', 'false')
+    cleanupEmoji?.()
+    cleanupEmoji = undefined
+  }
+
   const toggleEmoji = () => {
-    showEmoji = !showEmoji
-    if (!showEmoji) {
-      cleanupEmoji?.()
-      cleanupEmoji = undefined
+    if (showEmoji) {
+      closeEmoji()
       return
     }
+    showEmoji = true
+    emojiBtn.classList.add('sbz-icon-on')
+    emojiBtn.setAttribute('aria-expanded', 'true')
     const label = state?.strings.emoji ?? 'Emoji'
     void loadWidgetChunk<{
       mountEmojiPopover: (
         c: HTMLElement,
         sr: ShadowRoot,
         l: string,
-        p: (em: string) => void
+        p: (em: string) => void,
+        o?: { onClose?: () => void; triggerEl?: HTMLElement }
       ) => () => void
     }>(opts.moduleBaseUrl, 'extras.js').then((mod) => {
       if (!showEmoji) return
       cleanupEmoji?.()
-      cleanupEmoji = mod.mountEmojiPopover(emojiHost, opts.shadowRoot, label, (em) => {
-        setDraft(`${draft}${em}`)
-        opts.onDraftChange(draft)
-        showEmoji = false
-        cleanupEmoji?.()
-        cleanupEmoji = undefined
-        textarea.focus()
-      })
+      cleanupEmoji = mod.mountEmojiPopover(
+        emojiHost,
+        opts.shadowRoot,
+        label,
+        (em) => {
+          const start = textarea.selectionStart ?? draft.length
+          const end = textarea.selectionEnd ?? draft.length
+          const next = `${draft.slice(0, start)}${em}${draft.slice(end)}`
+          const caret = start + em.length
+          setDraft(next)
+          opts.onDraftChange(next)
+          closeEmoji()
+          requestAnimationFrame(() => {
+            textarea.focus()
+            textarea.setSelectionRange(caret, caret)
+          })
+        },
+        { onClose: closeEmoji, triggerEl: emojiBtn }
+      )
     })
   }
 
@@ -274,6 +309,7 @@ export function createComposer(opts: {
 
   const startRecording = () => {
     if (recording || !state) return
+    closeEmoji()
     const curStrings = state.strings
     setRecordingMode(true)
     void loadWidgetChunk<{

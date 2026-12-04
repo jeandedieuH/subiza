@@ -36,10 +36,11 @@ export const EMOJI_LIST = [
   '🔒'
 ]
 
-const EXTRAS_CSS = `
-.sbz-emoji-pop{position:absolute;bottom:46px;inset-inline-end:0;width:244px;background:var(--sbz-canvas);border:1px solid var(--sbz-border);border-radius:var(--sbz-radius-xl);padding:8px;display:grid;grid-template-columns:repeat(8,1fr);gap:2px;box-shadow:var(--sbz-overlay-shadow);z-index:5}
-.sbz-emoji-btn{border:none;background:none;font-size:16px;padding:4px;border-radius:6px;cursor:pointer}
-.sbz-emoji-btn:hover{background:var(--sbz-muted-wash)}
+export const EXTRAS_CSS = `
+.sbz-emoji-pop{position:absolute;bottom:calc(100% + 8px);inset-inline-end:0;width:min(296px,100%);max-width:100%;box-sizing:border-box;background:var(--sbz-canvas);border:1px solid var(--sbz-border);border-radius:var(--sbz-radius-xl);padding:8px;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;box-shadow:var(--sbz-overlay-shadow);z-index:10;overflow:hidden}
+.sbz-emoji-btn{border:none;background:none;width:100%;min-width:0;height:32px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:17px;line-height:1;border-radius:6px;cursor:pointer;transition:background-color .12s,transform .12s}
+.sbz-emoji-btn:hover{background:var(--sbz-muted-wash);transform:scale(1.1)}
+.sbz-emoji-btn:focus-visible{outline:2px solid var(--sbz-brand);outline-offset:-1px}
 .sbz-fmt-bar{display:flex;align-items:center;gap:3px;padding:4px 0 6px;flex-wrap:wrap}
 .sbz-fmt-btn{border:1px solid var(--sbz-border);background:var(--sbz-surface);color:var(--sbz-text);border-radius:var(--sbz-radius-sm);height:24px;min-width:26px;padding:0 6px;font-size:11.5px;cursor:pointer}
 .sbz-fmt-on{border-color:var(--sbz-brand);background:var(--sbz-brand-subtle);color:var(--sbz-brand-text)}
@@ -257,7 +258,8 @@ export function mountEmojiPopover(
   container: HTMLElement,
   shadowRoot: ShadowRoot,
   label: string,
-  onPick: (emoji: string) => void
+  onPick: (emoji: string) => void,
+  opts?: { onClose?: () => void; triggerEl?: HTMLElement }
 ): () => void {
   appendSheet(shadowRoot, EXTRAS_CSS, 'extras')
   const pop = document.createElement('div')
@@ -272,8 +274,23 @@ export function mountEmojiPopover(
     btn.addEventListener('click', () => onPick(em))
     pop.appendChild(btn)
   }
+  const onPointerDown = (e: PointerEvent) => {
+    const path = e.composedPath()
+    if (!path.includes(pop) && (!opts?.triggerEl || !path.includes(opts.triggerEl))) {
+      opts?.onClose?.()
+    }
+  }
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') opts?.onClose?.()
+  }
+  document.addEventListener('pointerdown', onPointerDown)
+  window.addEventListener('keydown', onKeyDown)
   container.replaceChildren(pop)
-  return () => container.replaceChildren()
+  return () => {
+    document.removeEventListener('pointerdown', onPointerDown)
+    window.removeEventListener('keydown', onKeyDown)
+    container.replaceChildren()
+  }
 }
 
 export function mountCsatCard(

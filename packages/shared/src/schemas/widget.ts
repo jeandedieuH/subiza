@@ -46,6 +46,7 @@ export const widgetInitResponseSchema = z.object({
   merged: z.boolean(),
   conversationId: z.string().nullable(),
   csatUrl: z.string().nullable().optional(),
+  supportOnline: z.boolean().optional(),
   lastSeq: z.number().int().nonnegative(),
   branding: widgetBrandingSchema,
   messages: z.array(widgetMessageSchema)

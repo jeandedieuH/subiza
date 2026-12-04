@@ -1,12 +1,12 @@
 /** Core panel CSS for chat.js (voice, markdown, and extras CSS live in their lazy chunks). */
 export const CHAT_CSS = `
+[hidden]{display:none!important}
 @keyframes sbz-pop{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
 @keyframes sbz-bounce{0%,80%,100%{transform:translateY(0)}40%{transform:translateY(-4px)}}
 .sbz-ic-close{display:none;font-size:24px;line-height:1}
 .sbz-open .sbz-ic-chat{display:none}
 .sbz-open .sbz-ic-close{display:inline}
 .sbz-badge{position:absolute;top:-3px;inset-inline-end:-3px;min-width:18px;height:18px;padding:0 4px;background:var(--sbz-danger);color:#fff;font-size:10.5px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;border:2px solid var(--sbz-canvas)}
-.sbz-badge[hidden]{display:none}
 .sbz-wrap.sbz-left{inset-inline-end:auto;inset-inline-start:20px;align-items:flex-start}
 .sbz-wrap.sbz-dark{--sbz-canvas:#111317;--sbz-body:#0B0C0E;--sbz-surface:#181B21;--sbz-text:#F4F4F5;--sbz-text-muted:#A1A1AA;--sbz-text-faint:#71717A;--sbz-icon:#A1A1AA;--sbz-border:#232730;--sbz-input-border:#2A2F38;--sbz-muted-wash:rgb(255 255 255 / 0.08);--sbz-overlay-shadow:0 24px 60px rgb(0 0 0 / 0.55);--sbz-brand-text:var(--sbz-brand);--sbz-brand-subtle:color-mix(in srgb,var(--sbz-brand) 16%,transparent);color:var(--sbz-text)}
 .sbz-panel{position:relative;width:392px;max-width:calc(100vw - 24px);height:min(600px,calc(var(--sbz-vh,100dvh) - 96px));background:var(--sbz-canvas);color:var(--sbz-text);border:1px solid var(--sbz-border);border-radius:var(--sbz-radius-2xl);box-shadow:var(--sbz-overlay-shadow);display:flex;flex-direction:column;overflow:hidden;font-size:14px;line-height:1.45;animation:sbz-pop .18s var(--sbz-ease-out);transition:width .2s var(--sbz-ease-out),height .2s var(--sbz-ease-out)}
@@ -19,7 +19,7 @@ export const CHAT_CSS = `
 .sbz-head-left{gap:10px;min-width:0}
 .sbz-avatar{position:relative;width:34px;height:34px;background:color-mix(in srgb,var(--sbz-brand-fg) 18%,transparent);display:flex;align-items:center;justify-content:center;font-weight:700;flex-shrink:0}
 .sbz-dot{position:absolute;bottom:0;inset-inline-end:0;width:9px;height:9px;border:2px solid var(--sbz-brand)}
-.sbz-dot-on{background:#10b981}.sbz-dot-off{background:#f59e0b}
+.sbz-dot-on{background:#10b981}.sbz-dot-off{background:#94a3b8}.sbz-dot-connecting{background:#f59e0b}
 .sbz-head-meta{min-width:0}
 .sbz-head-title{font-weight:600;font-size:14.5px;margin:0}
 .sbz-head-sub{font-size:11.5px;opacity:.88;margin:1px 0 0}

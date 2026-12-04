@@ -1,8 +1,9 @@
 import { describe, expect, test } from 'bun:test'
-import { prefixLines, wrapSelection } from '../extras'
+import { EXTRAS_CSS, prefixLines, wrapSelection } from '../extras'
 import { EN_STRINGS, isRtlLocale } from '../i18n'
 import { formatFileSize, hasMarkdownSyntax, resolveWidgetAttachmentUrl } from '../lib/helpers'
 import { isSafeUrl, parseMarkdown } from '../markdown'
+import { CHAT_CSS } from '../styles/chat'
 
 describe('@subiza/widget markdown parser & XSS safety', () => {
   test('parses headings, lists, blockquotes, and fenced code blocks', () => {
@@ -99,5 +100,17 @@ describe('@subiza/widget composer & media helpers', () => {
     expect(isRtlLocale('he')).toBe(true)
     expect(isRtlLocale('en-US')).toBe(false)
     expect(EN_STRINGS.quickPrompts.length).toBeGreaterThan(0)
+    expect(EN_STRINGS.offline).toBe('Offline')
+    expect(EN_STRINGS.connecting).toBe('Connecting...')
+  })
+
+  test('enforces hidden CSS rule, presence dot classes, and responsive 8-column emoji popover layout', () => {
+    expect(CHAT_CSS).toContain('[hidden]{display:none!important}')
+    expect(CHAT_CSS).toContain('.sbz-dot-on')
+    expect(CHAT_CSS).toContain('.sbz-dot-off')
+    expect(CHAT_CSS).toContain('.sbz-dot-connecting')
+
+    expect(EXTRAS_CSS).toContain('width:min(296px,100%)')
+    expect(EXTRAS_CSS).toContain('grid-template-columns:repeat(8,minmax(0,1fr))')
   })
 })

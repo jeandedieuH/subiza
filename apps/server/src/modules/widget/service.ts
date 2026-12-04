@@ -133,11 +133,13 @@ export async function initWidgetSession({
   dbClients,
   env,
   keyConfig,
+  realtimeHub,
   input
 }: {
   dbClients: DbClients
   env: AppEnv
   keyConfig: KeyRingConfig
+  realtimeHub?: RealtimeHub | undefined
   input: WidgetInitBody
 }): Promise<WidgetInitResult> {
   const workspaceUuid = await resolveWorkspaceUuid({
@@ -427,6 +429,7 @@ export async function initWidgetSession({
                 return `${env.APP_URL.replace(/\/+$/, '')}/api/v1/csat?token=${encodeURIComponent(`${payload}.${signature}`)}`
               })()
             : null,
+        supportOnline: realtimeHub ? realtimeHub.isSupportOnline(workspaceUuid) : false,
         lastSeq: Number(seqRow?.lastSeq ?? 0),
         branding: {
           workspaceName: workspace.name,

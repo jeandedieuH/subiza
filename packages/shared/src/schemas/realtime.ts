@@ -59,6 +59,11 @@ export const wsServerMessageSchema = z.discriminatedUnion('type', [
     typers: z.array(presenceUserSchema)
   }),
   z.object({
+    type: z.literal('presence.support'),
+    online: z.boolean(),
+    onlineAgents: z.number().int().nonnegative()
+  }),
+  z.object({
     type: z.literal('sync.batch'),
     events: z.array(timelineEventSchema),
     lastSeq: z.number().int().nonnegative()

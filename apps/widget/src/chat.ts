@@ -49,6 +49,7 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
   let isUploading = false
   let isSupportTyping = false
   let wsConnected = false
+  let supportOnline = false
   let errorText: string | null = null
   let strings: WidgetStrings = EN_STRINGS
   let isExpanded = false
@@ -62,6 +63,8 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
   let ws: WebSocket | null = null
   let reconnectTimer: number | null = null
   let typingTimer: number | null = null
+  let supportTypingTimer: number | null = null
+  let pingTimer: number | null = null
   let stopPoller: (() => void) | undefined
   let cleanupCsat: (() => void) | undefined
   let activeCsatUrl: string | null = null
@@ -159,6 +162,14 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
     ws.send(JSON.stringify({ type: 'presence.typing', conversationId, isTyping: typing }))
   }
 
+  const clearSupportTyping = () => {
+    if (supportTypingTimer !== null) {
+      window.clearTimeout(supportTypingTimer)
+      supportTypingTimer = null
+    }
+    isSupportTyping = false
+  }
+
   const uploadFile = async (file: File): Promise<AttachmentItem | null> => {
     if (!sessionToken) return null
     const form = new FormData()
@@ -192,6 +203,10 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
     if ((!bodyText && attachmentIds.length === 0) || !sessionToken || isSending) return
     isSending = true
     errorText = null
+    if (typingTimer !== null) {
+      window.clearTimeout(typingTimer)
+      typingTimer = null
+    }
     sendTyping(false)
     renderFoot()
 
@@ -242,9 +257,18 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
         if (val) sessionStorage.setItem(draftKey, val)
         else sessionStorage.removeItem(draftKey)
       } catch {}
-      sendTyping(val.trim().length > 0)
-      if (typingTimer !== null) window.clearTimeout(typingTimer)
-      typingTimer = window.setTimeout(() => sendTyping(false), 3000)
+      const active = val.trim().length > 0
+      sendTyping(active)
+      if (typingTimer !== null) {
+        window.clearTimeout(typingTimer)
+        typingTimer = null
+      }
+      if (active) {
+        typingTimer = window.setTimeout(() => {
+          typingTimer = null
+          sendTyping(false)
+        }, 3000)
+      }
     },
     onUploadFile: uploadFile,
     onRemoveAttachment: (id) => {
@@ -295,6 +319,7 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
       workspaceName: branding.workspaceName,
       subtitle: settings.subtitle ?? strings.subtitle,
       wsConnected,
+      supportOnline,
       isExpanded,
       isDark,
       isMuted,
@@ -461,6 +486,10 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
   const connectWs = () => {
     ws?.close()
     if (reconnectTimer !== null) window.clearTimeout(reconnectTimer)
+    if (pingTimer !== null) {
+      window.clearInterval(pingTimer)
+      pingTimer = null
+    }
     if (!sessionToken) return
     let attempt = 0
 
@@ -476,12 +505,19 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
         wsConnected = true
         renderHeader()
         socket.send(JSON.stringify({ type: 'sync', lastSeq }))
+        pingTimer = window.setInterval(() => {
+          if (socket.readyState === WebSocket.OPEN) {
+            socket.send(JSON.stringify({ type: 'ping' }))
+          }
+        }, 25_000)
       })
 
       socket.addEventListener('message', (evt) => {
         try {
           const data = JSON.parse(String(evt.data)) as {
             type: string
+            conversationId?: string
+            online?: boolean
             message?: WidgetMessage
             events?: WidgetMessage[]
             lastSeq?: number
@@ -495,8 +531,8 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
             if (!messages.some((m) => m.id === incoming.id)) {
               messages = [...messages, incoming]
             }
-            isSupportTyping = false
             if (incoming.actorType !== 'contact') {
+              clearSupportTyping()
               if (!isMuted) {
                 void loadWidgetChunk<{ playChime: () => void }>(
                   ctx.moduleBaseUrl,
@@ -519,8 +555,27 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
               renderBody()
               renderHeader()
             }
+          } else if (data.type === 'presence.support') {
+            supportOnline = Boolean(data.online)
+            if (!supportOnline && isSupportTyping) {
+              clearSupportTyping()
+              renderBody()
+            }
+            renderHeader()
           } else if (data.type === 'presence.typing') {
-            isSupportTyping = (data.typers ?? []).some((t) => t.actorType === 'agent')
+            if (data.conversationId && conversationId && data.conversationId !== conversationId) {
+              return
+            }
+            const nextTyping = (data.typers ?? []).some((t) => t.actorType === 'agent')
+            clearSupportTyping()
+            isSupportTyping = nextTyping
+            if (nextTyping) {
+              supportTypingTimer = window.setTimeout(() => {
+                supportTypingTimer = null
+                isSupportTyping = false
+                renderBody()
+              }, 7000)
+            }
             renderBody()
           }
         } catch {
@@ -529,9 +584,15 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
       })
 
       socket.addEventListener('close', () => {
+        if (pingTimer !== null) {
+          window.clearInterval(pingTimer)
+          pingTimer = null
+        }
+        clearSupportTyping()
         wsConnected = false
         ws = null
         renderHeader()
+        renderBody()
         const delay = Math.min(15_000, 500 * 2 ** attempt) + Math.floor(Math.random() * 400)
         attempt += 1
         reconnectTimer = window.setTimeout(openSocket, delay)
@@ -607,6 +668,8 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
       sessionToken = data.sessionToken
       conversationId = data.conversationId
       csatUrl = data.csatUrl ?? null
+      supportOnline = Boolean(data.supportOnline)
+      clearSupportTyping()
       branding = data.branding
       messages = data.messages
       lastSeq = data.lastSeq

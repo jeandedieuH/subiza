@@ -1,8 +1,10 @@
 import { type SubizaAuth, verifyWidgetToken } from '@subiza/auth'
-import type { DbClients } from '@subiza/db'
+import { and, conversations, type DbClients, eq, withWorkspace } from '@subiza/db'
 import type { AppEnv } from '@subiza/env/server'
 import {
   flexibleIdSchema,
+  isValidUuid,
+  safeParsePublicId,
   toPublicId,
   type WsServerMessage,
   wsClientMessageSchema
@@ -56,6 +58,48 @@ export function createRealtimeModule({
 }: CreateRealtimeModuleInput) {
   const agentMetaBySocketId = new Map<string, AgentSocketMeta>()
   const widgetMetaBySocketId = new Map<string, WidgetSocketMeta>()
+  const conversationContactCache = new Map<string, string>()
+  const MAX_CACHE_ENTRIES = 5000
+
+  function normalizeConversationId(rawId: string): { uuid: string | null; publicId: string } {
+    const uuid =
+      safeParsePublicId('conversation', rawId) ?? (isValidUuid(rawId) ? rawId.toLowerCase() : null)
+    return {
+      uuid,
+      publicId: uuid ? toPublicId('conversation', uuid) : rawId
+    }
+  }
+
+  async function resolveConversationContact(
+    workspaceId: string,
+    rawConversationId: string
+  ): Promise<{ conversationId: string; contactId: string | null }> {
+    const { uuid, publicId } = normalizeConversationId(rawConversationId)
+    if (!uuid) return { conversationId: publicId, contactId: null }
+
+    const cacheKey = `${workspaceId}:${uuid}`
+    const cached = conversationContactCache.get(cacheKey)
+    if (cached) return { conversationId: publicId, contactId: cached }
+
+    const contactId = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+      const [row] = await tx
+        .select({ contactId: conversations.contactId })
+        .from(conversations)
+        .where(and(eq(conversations.workspaceId, workspaceId), eq(conversations.id, uuid)))
+        .limit(1)
+      return row ? toPublicId('contact', row.contactId) : null
+    })
+
+    if (contactId) {
+      if (conversationContactCache.size >= MAX_CACHE_ENTRIES) {
+        const oldestKey = conversationContactCache.keys().next().value
+        if (oldestKey) conversationContactCache.delete(oldestKey)
+      }
+      conversationContactCache.set(cacheKey, contactId)
+    }
+
+    return { conversationId: publicId, contactId }
+  }
 
   return new Elysia({ name: 'module:realtime' })
     .use(
@@ -153,13 +197,18 @@ export function createRealtimeModule({
         }
 
         if (msg.type === 'presence.typing') {
+          const { conversationId, contactId } = await resolveConversationContact(
+            meta.workspaceId,
+            msg.conversationId
+          )
           realtimeHub.setTyping({
             workspaceId: meta.workspaceId,
-            conversationId: msg.conversationId,
+            conversationId,
             userId: meta.userId,
             name: meta.userName,
             actorType: 'agent',
-            isTyping: msg.isTyping
+            isTyping: msg.isTyping,
+            contactId: contactId ?? undefined
           })
           return
         }
@@ -241,9 +290,10 @@ export function createRealtimeModule({
         }
 
         if (msg.type === 'presence.typing') {
+          const { publicId: conversationId } = normalizeConversationId(msg.conversationId)
           realtimeHub.setTyping({
             workspaceId: meta.workspaceId,
-            conversationId: msg.conversationId,
+            conversationId,
             userId: meta.contactId,
             name: 'Visitor',
             actorType: 'contact',

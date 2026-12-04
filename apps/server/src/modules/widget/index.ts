@@ -43,6 +43,7 @@ export function createWidgetModule({
           dbClients,
           env,
           keyConfig,
+          realtimeHub,
           input: body
         })
         if (!result.ok) return status(result.statusCode, { error: result.error })

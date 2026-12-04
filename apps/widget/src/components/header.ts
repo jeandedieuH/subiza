@@ -5,6 +5,7 @@ export interface HeaderState {
   workspaceName: string
   subtitle: string
   wsConnected: boolean
+  supportOnline: boolean
   isExpanded: boolean
   isDark: boolean
   isMuted: boolean
@@ -90,9 +91,19 @@ export function createHeader(handlers: {
 
   const update = (s: HeaderState) => {
     initialSpan.textContent = (s.workspaceName.trim()[0] ?? 'S').toUpperCase()
-    dot.className = `sbz-dot ${s.wsConnected ? 'sbz-dot-on' : 'sbz-dot-off'}`
+    const dotClass = !s.wsConnected
+      ? 'sbz-dot-connecting'
+      : s.supportOnline
+        ? 'sbz-dot-on'
+        : 'sbz-dot-off'
+    const statusLabel = !s.wsConnected
+      ? (s.strings.connecting ?? 'Connecting...')
+      : s.supportOnline
+        ? s.strings.online
+        : s.strings.offline
+    dot.className = `sbz-dot ${dotClass}`
     titleEl.textContent = s.workspaceName
-    subEl.textContent = `${s.wsConnected ? s.strings.online : s.strings.offline} · ${s.subtitle}`
+    subEl.textContent = `${statusLabel} · ${s.subtitle}`
 
     expBtn.hidden = !s.canExport
     expBtn.setAttribute('aria-label', s.strings.exportChat ?? 'Export transcript')

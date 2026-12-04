@@ -69,6 +69,7 @@ export interface InitResponse {
   merged: boolean
   conversationId: string | null
   csatUrl?: string | null
+  supportOnline?: boolean | undefined
   lastSeq: number
   branding: {
     workspaceName: string
