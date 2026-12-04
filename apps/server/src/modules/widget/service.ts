@@ -22,20 +22,23 @@ import {
   workspaces
 } from '@subiza/db'
 import type { AppEnv } from '@subiza/env/server'
+import type {
+  AttachmentDto,
+  ConversationChannel,
+  ConversationPriority,
+  ConversationStatus,
+  TimelineActorType,
+  TimelineEventType,
+  WidgetInitResponse,
+  WidgetMessageDto,
+  WidgetSendMessageResponse
+} from '@subiza/shared'
 import {
-  type ConversationChannel,
-  type ConversationPriority,
-  type ConversationStatus,
   DEFAULT_BRAND_COLOR,
   generateUuidV7,
   isValidUuid,
   safeParsePublicId,
-  type TimelineActorType,
-  type TimelineEventType,
-  toPublicId,
-  type WidgetInitResponse,
-  type WidgetMessageDto,
-  type WidgetSendMessageResponse
+  toPublicId
 } from '@subiza/shared'
 import type { RealtimeHub } from '../../libs/realtime-hub'
 import { mergeContactsTransactional } from '../contacts/service'
@@ -47,6 +50,16 @@ import {
 } from '../conversations/service'
 import type { WidgetInitBody, WidgetSendMessageBody } from './model'
 
+function buildAttachmentAwarePreview(bodyMarkdown: string, attachments: AttachmentDto[]): string {
+  const cleaned = bodyMarkdown.replace(/\s+/g, ' ').trim()
+  if (cleaned) return cleaned.slice(0, 140)
+  const first = attachments[0]
+  if (!first) return 'Message'
+  if (first.mimeType.startsWith('audio/')) return 'Voice message'
+  if (first.mimeType.startsWith('image/')) return 'Image'
+  return `Attachment: ${first.filename}`.slice(0, 140)
+}
+
 function toWidgetMessage(row: typeof timelineEvents.$inferSelect): WidgetMessageDto {
   return {
     id: toPublicId('event', row.id),
@@ -56,7 +69,10 @@ function toWidgetMessage(row: typeof timelineEvents.$inferSelect): WidgetMessage
     actorName: row.actorName,
     eventType: row.eventType as TimelineEventType,
     bodyMarkdown: row.bodyMarkdown,
-    attachments: row.attachmentsJson ?? [],
+    attachments: (row.attachmentsJson ?? []).map((att) => ({
+      ...att,
+      url: `/api/v1/widget/attachments/${encodeURIComponent(att.id)}`
+    })),
     createdAt: row.createdAt.toISOString()
   }
 }
@@ -480,6 +496,7 @@ export async function sendWidgetMessage({
       }
     }
 
+    const createdConversation = !conversationId
     if (!conversationId) {
       conversationId = generateUuidV7()
       await tx.insert(conversations).values({
@@ -489,7 +506,7 @@ export async function sendWidgetMessage({
         channel: 'widget' satisfies ConversationChannel,
         status: 'open' satisfies ConversationStatus,
         priority: 'normal' satisfies ConversationPriority,
-        subject: input.subject ?? input.bodyMarkdown.slice(0, 80),
+        subject: input.subject ?? (input.bodyMarkdown.slice(0, 80) || 'Support conversation'),
         lastEventAt: now,
         lastEventPreview: input.bodyMarkdown.replace(/\s+/g, ' ').trim().slice(0, 140),
         createdAt: now,
@@ -507,6 +524,7 @@ export async function sendWidgetMessage({
       attachmentIds: input.attachmentIds,
       urlPrefix: '/api/v1/widget/attachments'
     })
+    const eventPreview = buildAttachmentAwarePreview(input.bodyMarkdown, linkedAttachments)
 
     const contactDisplayName = contact.name ?? contact.primaryEmail ?? 'Visitor'
     const [inserted] = await tx
@@ -537,7 +555,10 @@ export async function sendWidgetMessage({
         resolvedAt: null,
         lastEventId: eventId,
         lastEventAt: now,
-        lastEventPreview: input.bodyMarkdown.replace(/\s+/g, ' ').trim().slice(0, 140),
+        lastEventPreview: eventPreview,
+        ...(createdConversation && !input.subject && !input.bodyMarkdown.trim()
+          ? { subject: eventPreview }
+          : {}),
         updatedAt: now
       })
       .where(and(eq(conversations.workspaceId, workspaceId), eq(conversations.id, conversationId)))

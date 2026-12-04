@@ -34,10 +34,12 @@ export interface ValidatedAttachment {
 }
 
 const ALLOWED_TEXT_MIMES = new Set(['text/plain', 'text/csv', 'application/json'])
+const AUDIO_MP4_MIMES = new Set(['audio/mp4', 'audio/x-m4a', 'audio/m4a', 'audio/aac'])
 
 const MAGIC_SIGNATURES: ReadonlyArray<{
   mimeType: string
   match: (bytes: Uint8Array) => boolean
+  resolveMime?: (normalizedMime: string, filename: string) => string
 }> = [
   {
     mimeType: 'image/png',
@@ -96,8 +98,31 @@ const MAGIC_SIGNATURES: ReadonlyArray<{
     match: (b) => b.length >= 4 && b[0] === 0x4f && b[1] === 0x67 && b[2] === 0x67 && b[3] === 0x53
   },
   {
+    mimeType: 'audio/webm',
+    match: (b) => b.length >= 4 && b[0] === 0x1a && b[1] === 0x45 && b[2] === 0xdf && b[3] === 0xa3,
+    resolveMime: (normalizedMime) => (normalizedMime === 'video/webm' ? 'video/webm' : 'audio/webm')
+  },
+  {
+    mimeType: 'audio/wav',
+    match: (b) =>
+      b.length >= 12 &&
+      b[0] === 0x52 &&
+      b[1] === 0x49 &&
+      b[2] === 0x46 &&
+      b[3] === 0x46 &&
+      b[8] === 0x57 &&
+      b[9] === 0x41 &&
+      b[10] === 0x56 &&
+      b[11] === 0x45
+  },
+  {
     mimeType: 'video/mp4',
-    match: (b) => b.length >= 12 && b[4] === 0x66 && b[5] === 0x74 && b[6] === 0x79 && b[7] === 0x70
+    match: (b) =>
+      b.length >= 12 && b[4] === 0x66 && b[5] === 0x74 && b[6] === 0x79 && b[7] === 0x70,
+    resolveMime: (normalizedMime, filename) =>
+      AUDIO_MP4_MIMES.has(normalizedMime) || filename.toLowerCase().endsWith('.m4a')
+        ? 'audio/mp4'
+        : 'video/mp4'
   }
 ]
 
@@ -149,9 +174,12 @@ export function validateAttachmentUpload({
 
   const detectedMagic = MAGIC_SIGNATURES.find((sig) => sig.match(bytes))
   if (detectedMagic) {
+    const resolvedMime = detectedMagic.resolveMime
+      ? detectedMagic.resolveMime(normalizedMime, filename)
+      : detectedMagic.mimeType
     return {
       safeFilename: sanitizeFilename(filename),
-      mimeType: detectedMagic.mimeType,
+      mimeType: resolvedMime,
       sizeBytes: bytes.byteLength
     }
   }
@@ -165,7 +193,7 @@ export function validateAttachmentUpload({
   }
 
   throw new Error(
-    `Unsupported attachment format (${normalizedMime || 'unknown'}). Allowed: PNG, JPEG, GIF, WebP, PDF, MP3, OGG, MP4, TXT, CSV, JSON`
+    `Unsupported attachment format (${normalizedMime || 'unknown'}). Allowed: PNG, JPEG, GIF, WebP, PDF, MP3, OGG, WebM, WAV, M4A, MP4, TXT, CSV, JSON`
   )
 }
 

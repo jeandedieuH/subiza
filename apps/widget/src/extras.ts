@@ -1,0 +1,540 @@
+import { appendSheet } from './lib/sheet'
+import type { WidgetMessage, WidgetStrings } from './types'
+
+export const EMOJI_LIST = [
+  '😀',
+  '😊',
+  '😂',
+  '🥰',
+  '😎',
+  '🤔',
+  '😅',
+  '🙏',
+  '👍',
+  '👎',
+  '👏',
+  '🙌',
+  '🔥',
+  '✨',
+  '🎉',
+  '❤️',
+  '💯',
+  '✅',
+  '❌',
+  '⚠️',
+  '💡',
+  '🚀',
+  '⚡',
+  '💬',
+  '📎',
+  '🎙️',
+  '📸',
+  '💳',
+  '📦',
+  '🛠️',
+  '🐛',
+  '🔒'
+]
+
+const EXTRAS_CSS = `
+.sbz-emoji-pop{position:absolute;bottom:46px;inset-inline-end:0;width:244px;background:var(--sbz-canvas);border:1px solid var(--sbz-border);border-radius:var(--sbz-radius-xl);padding:8px;display:grid;grid-template-columns:repeat(8,1fr);gap:2px;box-shadow:var(--sbz-overlay-shadow);z-index:5}
+.sbz-emoji-btn{border:none;background:none;font-size:16px;padding:4px;border-radius:6px;cursor:pointer}
+.sbz-emoji-btn:hover{background:var(--sbz-muted-wash)}
+.sbz-fmt-bar{display:flex;align-items:center;gap:3px;padding:4px 0 6px;flex-wrap:wrap}
+.sbz-fmt-btn{border:1px solid var(--sbz-border);background:var(--sbz-surface);color:var(--sbz-text);border-radius:var(--sbz-radius-sm);height:24px;min-width:26px;padding:0 6px;font-size:11.5px;cursor:pointer}
+.sbz-fmt-on{border-color:var(--sbz-brand);background:var(--sbz-brand-subtle);color:var(--sbz-brand-text)}
+.sbz-fmt-prev{margin-inline-start:auto}
+.sbz-preview-box{flex:1;min-width:0;border:1px solid var(--sbz-input-border);border-radius:var(--sbz-radius-xl);padding:8px 10px;font:inherit;font-size:13.5px;max-height:110px;min-height:38px;color:var(--sbz-text);background:var(--sbz-canvas);overflow-y:auto}
+.sbz-csat{background:var(--sbz-canvas);border:1px solid var(--sbz-border);border-radius:var(--sbz-radius-xl);padding:10px 12px;margin-top:4px;text-align:center}
+.sbz-csat-done{font-size:12.5px;font-weight:600;color:#10b981}
+.sbz-csat-title{margin:0 0 6px;font-size:12.5px;font-weight:600}
+.sbz-stars{display:flex;justify-content:center;gap:4px}
+.sbz-star{border:none;background:none;font-size:20px;color:var(--sbz-text-faint);cursor:pointer;padding:0 2px;transition:transform .12s,color .12s}
+.sbz-star:hover,.sbz-star-on{color:#f59e0b;transform:scale(1.12)}
+.sbz-csat-row{display:flex;gap:6px;margin-top:8px}
+.sbz-csat-input{flex:1;border:1px solid var(--sbz-input-border);border-radius:var(--sbz-radius-md);padding:5px 8px;font:inherit;font-size:12px;background:var(--sbz-canvas);color:var(--sbz-text)}
+.sbz-csat-btn{border:none;border-radius:var(--sbz-radius-md);padding:5px 10px;background:var(--sbz-brand);color:var(--sbz-brand-fg);font-size:12px;font-weight:600;cursor:pointer}
+.sbz-lightbox{position:fixed;inset:0;background:rgb(0 0 0 / .82);z-index:2147483001;display:flex;align-items:center;justify-content:center;padding:20px}
+.sbz-lightbox img{max-width:92vw;max-height:88vh;border-radius:var(--sbz-radius-lg);box-shadow:0 20px 60px rgb(0 0 0 / .5)}
+.sbz-lightbox-x{position:absolute;top:16px;right:16px;width:36px;height:36px;border-radius:50%;border:none;background:rgb(255 255 255 / .18);color:#fff;font-size:20px;cursor:pointer}
+`
+
+export function wrapSelection(
+  text: string,
+  start: number,
+  end: number,
+  before: string,
+  after: string,
+  placeholder: string
+): { value: string; nextStart: number; nextEnd: number } {
+  const selected = text.slice(start, end)
+  const inner = selected || placeholder
+  const value = `${text.slice(0, start)}${before}${inner}${after}${text.slice(end)}`
+  const nextStart = start + before.length
+  const nextEnd = nextStart + inner.length
+  return { value, nextStart, nextEnd }
+}
+
+export function prefixLines(
+  text: string,
+  start: number,
+  end: number,
+  prefix: string
+): { value: string; nextStart: number; nextEnd: number } {
+  const lineStart = text.lastIndexOf('\n', Math.max(0, start - 1)) + 1
+  const lineEndIdx = text.indexOf('\n', end)
+  const blockEnd = lineEndIdx === -1 ? text.length : lineEndIdx
+  const slice = text.slice(lineStart, blockEnd)
+  const updated = slice
+    .split('\n')
+    .map((line) => (line.startsWith(prefix) ? line : `${prefix}${line}`))
+    .join('\n')
+  const value = `${text.slice(0, lineStart)}${updated}${text.slice(blockEnd)}`
+  return { value, nextStart: lineStart, nextEnd: lineStart + updated.length }
+}
+
+export function applyMarkdownShortcut(
+  key: string,
+  el: HTMLTextAreaElement,
+  onDraft: (v: string) => void
+): boolean {
+  const map: Record<string, [string, string, string]> = {
+    b: ['**', '**', 'bold'],
+    i: ['*', '*', 'italic'],
+    e: ['`', '`', 'code'],
+    k: ['[', '](https://)', 'link']
+  }
+  const spec = map[key.toLowerCase()]
+  if (!spec) return false
+  const start = el.selectionStart ?? el.value.length
+  const end = el.selectionEnd ?? el.value.length
+  const res = wrapSelection(el.value, start, end, spec[0], spec[1], spec[2])
+  onDraft(res.value)
+  requestAnimationFrame(() => {
+    el.focus()
+    el.setSelectionRange(res.nextStart, res.nextEnd)
+  })
+  return true
+}
+
+export function playChime(): void {
+  try {
+    const Ctor =
+      window.AudioContext ??
+      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
+    if (!Ctor) return
+    const ctx = new Ctor()
+    const now = ctx.currentTime
+    ;[587.33, 880].forEach((freq, idx) => {
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.frequency.value = freq
+      gain.gain.setValueAtTime(0.001, now + idx * 0.08)
+      gain.gain.exponentialRampToValueAtTime(0.05, now + idx * 0.08 + 0.02)
+      gain.gain.exponentialRampToValueAtTime(0.001, now + idx * 0.08 + 0.22)
+      osc.connect(gain)
+      gain.connect(ctx.destination)
+      osc.start(now + idx * 0.08)
+      osc.stop(now + idx * 0.08 + 0.24)
+    })
+    window.setTimeout(() => void ctx.close().catch(() => undefined), 500)
+  } catch {
+    // Ignore AudioContext restrictions
+  }
+}
+
+export function mountFormatToolbar(
+  container: HTMLElement,
+  shadowRoot: ShadowRoot,
+  opts: {
+    getTextarea: () => HTMLTextAreaElement | null
+    getDraft: () => string
+    onDraft: (v: string) => void
+    onTogglePreview: () => boolean
+    locale: string
+    strings: Partial<WidgetStrings>
+    onError: (m: string) => void
+  }
+): () => void {
+  appendSheet(shadowRoot, EXTRAS_CSS, 'extras')
+  const bar = document.createElement('div')
+  bar.className = 'sbz-fmt-bar'
+  bar.setAttribute('role', 'toolbar')
+  bar.setAttribute('aria-label', opts.strings.formatting ?? 'Formatting')
+
+  const apply = (before: string, after: string, ph: string, linePrefix?: string) => {
+    const el = opts.getTextarea()
+    const text = opts.getDraft()
+    const start = el?.selectionStart ?? text.length
+    const end = el?.selectionEnd ?? text.length
+    const res = linePrefix
+      ? prefixLines(text, start, end, linePrefix)
+      : wrapSelection(text, start, end, before, after, ph)
+    opts.onDraft(res.value)
+    requestAnimationFrame(() => {
+      el?.focus()
+      el?.setSelectionRange(res.nextStart, res.nextEnd)
+    })
+  }
+
+  const mkBtn = (label: string, title: string, onClick: () => void, cls = 'sbz-fmt-btn') => {
+    const b = document.createElement('button')
+    b.type = 'button'
+    b.className = cls
+    b.title = title
+    b.textContent = label
+    b.addEventListener('click', onClick)
+    return b
+  }
+
+  const bBtn = mkBtn('B', 'Bold (Ctrl+B)', () => apply('**', '**', 'bold'))
+  bBtn.style.fontWeight = '700'
+  const iBtn = mkBtn('I', 'Italic (Ctrl+I)', () => apply('*', '*', 'italic'))
+  iBtn.style.fontStyle = 'italic'
+  const cBtn = mkBtn('</>', 'Code (Ctrl+E)', () => apply('`', '`', 'code'))
+  const lBtn = mkBtn('🔗', 'Link (Ctrl+K)', () => apply('[', '](https://)', 'link'))
+  const ulBtn = mkBtn('•≡', 'List', () => apply('', '', 'item', '- '))
+
+  bar.append(bBtn, iBtn, cBtn, lBtn, ulBtn)
+
+  let dictation: { stop: () => void } | null = null
+  if (isSpeechDictationSupported()) {
+    const dBtn = mkBtn(
+      '🗣',
+      opts.strings.dictate ?? 'Voice to text',
+      () => {
+        if (dictation) {
+          dictation.stop()
+          dictation = null
+          dBtn.classList.remove('sbz-fmt-on')
+          return
+        }
+        dBtn.classList.add('sbz-fmt-on')
+        dictation = startSpeechDictation({
+          locale: opts.locale,
+          onResult: (t) => {
+            const cur = opts.getDraft()
+            opts.onDraft(cur ? `${cur.trimEnd()} ${t}` : t)
+          },
+          onEnd: () => {
+            dictation = null
+            dBtn.classList.remove('sbz-fmt-on')
+          },
+          onError: (m) => {
+            dictation = null
+            dBtn.classList.remove('sbz-fmt-on')
+            opts.onError(m)
+          }
+        })
+      },
+      'sbz-fmt-btn'
+    )
+    bar.appendChild(dBtn)
+  }
+
+  const prevBtn = mkBtn(
+    opts.strings.preview ?? 'Preview',
+    opts.strings.preview ?? 'Preview',
+    () => {
+      const nextPreview = opts.onTogglePreview()
+      prevBtn.classList.toggle('sbz-fmt-on', nextPreview)
+      prevBtn.textContent = nextPreview
+        ? (opts.strings.edit ?? 'Edit')
+        : (opts.strings.preview ?? 'Preview')
+    },
+    'sbz-fmt-btn sbz-fmt-prev'
+  )
+  bar.appendChild(prevBtn)
+
+  container.replaceChildren(bar)
+  return () => {
+    dictation?.stop()
+    container.replaceChildren()
+  }
+}
+
+export function mountEmojiPopover(
+  container: HTMLElement,
+  shadowRoot: ShadowRoot,
+  label: string,
+  onPick: (emoji: string) => void
+): () => void {
+  appendSheet(shadowRoot, EXTRAS_CSS, 'extras')
+  const pop = document.createElement('div')
+  pop.className = 'sbz-emoji-pop'
+  pop.setAttribute('role', 'listbox')
+  pop.setAttribute('aria-label', label)
+  for (const em of EMOJI_LIST) {
+    const btn = document.createElement('button')
+    btn.type = 'button'
+    btn.className = 'sbz-emoji-btn'
+    btn.textContent = em
+    btn.addEventListener('click', () => onPick(em))
+    pop.appendChild(btn)
+  }
+  container.replaceChildren(pop)
+  return () => container.replaceChildren()
+}
+
+export function mountCsatCard(
+  container: HTMLElement,
+  shadowRoot: ShadowRoot,
+  opts: { apiUrl: string; csatUrl: string; strings: Partial<WidgetStrings> }
+): () => void {
+  appendSheet(shadowRoot, EXTRAS_CSS, 'extras')
+  let token: string | null = null
+  try {
+    token = new URL(opts.csatUrl).searchParams.get('token')
+  } catch {
+    token = null
+  }
+  if (!token) return () => undefined
+
+  const rateTitle = opts.strings.rateTitle ?? 'How was your support experience?'
+  let score = 0
+  const form = document.createElement('form')
+  form.className = 'sbz-csat'
+
+  const title = document.createElement('p')
+  title.className = 'sbz-csat-title'
+  title.textContent = rateTitle
+
+  const starsWrap = document.createElement('div')
+  starsWrap.className = 'sbz-stars'
+  starsWrap.setAttribute('role', 'radiogroup')
+  starsWrap.setAttribute('aria-label', rateTitle)
+
+  const row = document.createElement('div')
+  row.className = 'sbz-csat-row'
+  row.hidden = true
+
+  const input = document.createElement('input')
+  input.type = 'text'
+  input.className = 'sbz-csat-input'
+  input.placeholder = opts.strings.ratePlaceholder ?? 'Optional comment...'
+
+  const btn = document.createElement('button')
+  btn.type = 'submit'
+  btn.className = 'sbz-csat-btn'
+  btn.textContent = opts.strings.submit ?? 'Submit'
+  row.append(input, btn)
+
+  const starBtns = [1, 2, 3, 4, 5].map((n) => {
+    const b = document.createElement('button')
+    b.type = 'button'
+    b.className = 'sbz-star'
+    b.setAttribute('aria-label', `${n} of 5`)
+    b.textContent = '★'
+    b.addEventListener('click', () => {
+      score = n
+      row.hidden = false
+      for (let idx = 0; idx < starBtns.length; idx += 1) {
+        starBtns[idx]?.classList.toggle('sbz-star-on', idx < score)
+      }
+    })
+    starsWrap.appendChild(b)
+    return b
+  })
+
+  form.addEventListener('submit', (e) => {
+    e.preventDefault()
+    if (!score || !token) return
+    btn.disabled = true
+    void fetch(`${opts.apiUrl}/api/v1/csat`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        token,
+        score,
+        ...(input.value.trim() ? { comment: input.value.trim() } : {})
+      })
+    })
+      .then((res) => {
+        if (res.ok) {
+          form.className = 'sbz-csat sbz-csat-done'
+          form.replaceChildren(
+            document.createTextNode(
+              `✓ ${opts.strings.rateThanks ?? 'Thank you for your feedback!'}`
+            )
+          )
+        }
+      })
+      .finally(() => {
+        btn.disabled = false
+      })
+  })
+
+  form.append(title, starsWrap, row)
+  container.replaceChildren(form)
+  return () => container.replaceChildren()
+}
+
+export function openLightbox(
+  shadowRoot: ShadowRoot,
+  src: string,
+  alt: string,
+  closeLabel: string
+): () => void {
+  appendSheet(shadowRoot, EXTRAS_CSS, 'extras')
+  const overlay = document.createElement('div')
+  overlay.className = 'sbz-lightbox'
+  overlay.setAttribute('role', 'dialog')
+  overlay.setAttribute('aria-modal', 'true')
+
+  const closeBtn = document.createElement('button')
+  closeBtn.type = 'button'
+  closeBtn.className = 'sbz-lightbox-x'
+  closeBtn.setAttribute('aria-label', closeLabel)
+  closeBtn.textContent = '×'
+
+  const img = document.createElement('img')
+  img.src = src
+  img.alt = alt
+  img.addEventListener('click', (e) => e.stopPropagation())
+
+  const close = () => {
+    overlay.remove()
+    window.removeEventListener('keydown', onKey)
+  }
+  const onKey = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') close()
+  }
+
+  overlay.addEventListener('click', close)
+  closeBtn.addEventListener('click', close)
+  window.addEventListener('keydown', onKey)
+
+  overlay.append(closeBtn, img)
+  shadowRoot.appendChild(overlay)
+  return close
+}
+
+export function exportTranscriptMarkdown(workspaceName: string, messages: WidgetMessage[]): void {
+  const lines: string[] = [`# ${workspaceName} — Support Transcript`, '']
+  for (const msg of messages) {
+    const who = msg.actorName ?? (msg.actorType === 'contact' ? 'You' : 'Support')
+    const time = new Date(msg.createdAt).toLocaleString()
+    lines.push(`### ${who} (${time})`)
+    if (msg.bodyMarkdown.trim()) lines.push(msg.bodyMarkdown.trim())
+    for (const att of msg.attachments) {
+      lines.push(`- Attachment: ${att.filename} (${att.mimeType})`)
+    }
+    lines.push('')
+  }
+  const blob = new Blob([lines.join('\n')], { type: 'text/markdown;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `support-transcript-${new Date().toISOString().slice(0, 10)}.md`
+  link.click()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+interface SpeechRecognitionInstance {
+  continuous: boolean
+  interimResults: boolean
+  lang: string
+  onresult:
+    | ((ev: {
+        results: ArrayLike<ArrayLike<{ transcript: string }> & { isFinal?: boolean }>
+      }) => void)
+    | null
+  onerror: ((ev: { error?: string }) => void) | null
+  onend: (() => void) | null
+  start: () => void
+  stop: () => void
+}
+
+function getSpeechCtor(): (new () => SpeechRecognitionInstance) | null {
+  if (typeof window === 'undefined') return null
+  const win = window as unknown as {
+    SpeechRecognition?: new () => SpeechRecognitionInstance
+    webkitSpeechRecognition?: new () => SpeechRecognitionInstance
+  }
+  return win.SpeechRecognition ?? win.webkitSpeechRecognition ?? null
+}
+
+export function isSpeechDictationSupported(): boolean {
+  return getSpeechCtor() !== null
+}
+
+export function startSpeechDictation({
+  locale,
+  onResult,
+  onEnd,
+  onError
+}: {
+  locale: string
+  onResult: (transcript: string) => void
+  onEnd: () => void
+  onError: (msg: string) => void
+}): { stop: () => void } {
+  const Ctor = getSpeechCtor()
+  if (!Ctor) {
+    onError('Speech dictation unavailable')
+    return { stop: () => undefined }
+  }
+  const rec = new Ctor()
+  rec.continuous = true
+  rec.interimResults = false
+  rec.lang = locale || 'en-US'
+  rec.onresult = (ev) => {
+    let text = ''
+    for (let i = 0; i < ev.results.length; i += 1) {
+      const item = ev.results[i]
+      if (item?.[0]?.transcript) {
+        text += `${item[0].transcript} `
+      }
+    }
+    if (text.trim()) onResult(text.trim())
+  }
+  rec.onerror = (ev) => onError(ev.error || 'Dictation error')
+  rec.onend = onEnd
+  rec.start()
+  return {
+    stop: () => {
+      try {
+        rec.stop()
+      } catch {
+        // Ignore already stopped
+      }
+    }
+  }
+}
+
+export function startProactivePoller(opts: {
+  apiUrl: string
+  sessionToken: string
+  workspaceId: string
+  attributes: Record<string, unknown>
+  onTrigger: (trigger: { id: string; messageMarkdown: string; delaySeconds: number }) => void
+}): () => void {
+  const started = Date.now()
+  const key = `subiza_proactive_${opts.workspaceId}`
+  const timer = window.setInterval(async () => {
+    if (localStorage.getItem(key)) return
+    try {
+      const res = await fetch(`${opts.apiUrl}/api/v1/widget/proactive/evaluate`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${opts.sessionToken}`
+        },
+        body: JSON.stringify({
+          pageUrl: location.href,
+          timeOnPageSeconds: Math.floor((Date.now() - started) / 1000),
+          events: [],
+          attributes: opts.attributes
+        })
+      })
+      const data = (await res.json()) as {
+        trigger: { id: string; messageMarkdown: string; delaySeconds: number } | null
+      }
+      if (!data.trigger) return
+      localStorage.setItem(key, data.trigger.id)
+      window.clearInterval(timer)
+      opts.onTrigger(data.trigger)
+    } catch {}
+  }, 5000)
+  return () => window.clearInterval(timer)
+}

@@ -30,15 +30,15 @@ Every foundational decision below has been aligned and locked in before implemen
 
 All cross-origin links, SEO canonicals, and the live widget embed are configured through a single typed env module (`apps/marketing/src/lib/site-config.ts`) validated at build/runtime with Zod:
 
-| Environment Variable       | Default (Local / Placeholder)      | Purpose                                                                                                           |
-| :------------------------- | :--------------------------------- | :---------------------------------------------------------------------------------------------------------------- |
-| `VITE_SITE_URL`            | `https://example.com`              | Canonical URLs, `sitemap.xml`, Open Graph `og:url`, and JSON-LD metadata                                          |
-| `VITE_PLATFORM_URL`        | `https://platform.example.com`     | Primary Cloud CTAs (`/signup`, `/login`, workspace launch links)                                                  |
-| `VITE_DOCS_URL`            | `https://docs.example.com`         | Header, footer, and developer documentation links                                                                 |
-| `VITE_GITHUB_URL`          | `https://github.com/subiza/subiza` | Open-source repo links, Apache-2.0 license badges, self-host CTAs                                                 |
-| `VITE_WIDGET_WORKSPACE_ID` | _(optional)_                       | When set, mounts the live `@subiza/widget` `loader.js` on the marketing site                                      |
-| `VITE_WIDGET_HOST`         | `https://platform.example.com`     | Origin serving `/widget/loader.js` and WebSocket chat for the embedded widget                                     |
-| `VITE_CONTACT_WEBHOOK_URL` | _(optional)_                       | Optional webhook/API target for the Enterprise / Book Demo modal; falls back to mailto/confirmation UX when unset |
+| Environment Variable       | Default (Local / Placeholder)           | Purpose                                                                                                           |
+| :------------------------- | :-------------------------------------- | :---------------------------------------------------------------------------------------------------------------- |
+| `VITE_SITE_URL`            | `https://example.com`                   | Canonical URLs, `sitemap.xml`, Open Graph `og:url`, and JSON-LD metadata                                          |
+| `VITE_PLATFORM_URL`        | `https://platform.example.com`          | Primary Cloud CTAs (`/signup`, `/login`, workspace launch links)                                                  |
+| `VITE_DOCS_URL`            | `https://docs.example.com`              | Header, footer, and developer documentation links                                                                 |
+| `VITE_GITHUB_URL`          | `https://github.com/jeandedieuH/subiza` | Open-source repo links, Apache-2.0 license badges, self-host CTAs                                                 |
+| `VITE_WIDGET_WORKSPACE_ID` | _(optional)_                            | When set, mounts the live `@subiza/widget` `loader.js` on the marketing site                                      |
+| `VITE_WIDGET_HOST`         | `https://platform.example.com`          | Origin serving `/widget/loader.js` and WebSocket chat for the embedded widget                                     |
+| `VITE_CONTACT_WEBHOOK_URL` | _(optional)_                            | Optional webhook/API target for the Enterprise / Book Demo modal; falls back to mailto/confirmation UX when unset |
 
 ---
 

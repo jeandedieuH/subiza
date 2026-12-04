@@ -1,0 +1,650 @@
+import { createComposer } from './components/composer'
+import { createHeader } from './components/header'
+import { createMessageItem } from './components/message-item'
+import { EN_STRINGS, isRtlLocale, loadLocaleStrings } from './i18n'
+import { el } from './lib/dom'
+import { apiJson, formatDayLabel, loadWidgetChunk } from './lib/helpers'
+import { appendSheet } from './lib/sheet'
+import { CHAT_CSS } from './styles/chat'
+import type {
+  AttachmentItem,
+  InitResponse,
+  SubizaIdentifyPayload,
+  SubizaMountContext,
+  SubizaWidgetSettings,
+  WidgetMessage,
+  WidgetStrings
+} from './types'
+
+function toWsBase(apiUrl: string): string {
+  const url = new URL(apiUrl)
+  url.protocol = url.protocol === 'https:' ? 'wss:' : 'ws:'
+  return url.origin
+}
+
+export function mountSubizaChat(ctx: SubizaMountContext): void {
+  appendSheet(ctx.shadowRoot, CHAT_CSS, 'chat')
+
+  let settings: SubizaWidgetSettings = ctx.settings
+  const apiUrl = (settings.apiUrl ?? window.location.origin).replace(/\/+$/, '')
+  const anonKey = `subiza_anon_${settings.workspaceId}`
+  const draftKey = `subiza_draft_${settings.workspaceId}`
+
+  let isOpen = ctx.isOpen()
+  let sessionToken: string | null = null
+  let conversationId: string | null = null
+  let csatUrl: string | null = null
+  let branding = {
+    workspaceName: 'Support',
+    brandColor: settings.brandColor ?? '#D6A829',
+    defaultLocale: settings.locale ?? 'en'
+  }
+  let messages: WidgetMessage[] = []
+  let draft = ''
+  try {
+    draft = sessionStorage.getItem(draftKey) ?? ''
+  } catch {}
+  let pendingAttachments: AttachmentItem[] = []
+  let isSending = false
+  let isUploading = false
+  let isSupportTyping = false
+  let wsConnected = false
+  let errorText: string | null = null
+  let strings: WidgetStrings = EN_STRINGS
+  let isExpanded = false
+  let isDark =
+    settings.theme === 'dark' ||
+    (settings.theme !== 'light' &&
+      (window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false))
+  let isMuted = settings.sound === false
+  let unreadCount = 0
+  let lastSeq = 0
+  let ws: WebSocket | null = null
+  let reconnectTimer: number | null = null
+  let typingTimer: number | null = null
+  let stopPoller: (() => void) | undefined
+  let cleanupCsat: (() => void) | undefined
+  let activeCsatUrl: string | null = null
+
+  const renderedMsgs = new Map<
+    string,
+    { root: HTMLElement; dayKey: string; isGrouped: boolean; destroy: () => void }
+  >()
+
+  // Decorate launcher button with close glyph & unread pill
+  const launcher = ctx.shadowRoot.querySelector('.sbz-launcher')
+  const badgeEl = el('span', { class: 'sbz-badge', hidden: true })
+  if (launcher && !launcher.querySelector('.sbz-ic-close')) {
+    launcher.append(
+      el('span', { class: 'sbz-ic-close', text: '×', attrs: { 'aria-hidden': 'true' } }),
+      badgeEl
+    )
+  }
+
+  const setUnread = (count: number) => {
+    unreadCount = count
+    badgeEl.hidden = count <= 0
+    badgeEl.textContent = count > 9 ? '9+' : count > 0 ? String(count) : ''
+  }
+
+  const wrapEl = ctx.shadowRoot.querySelector('.sbz-wrap') as HTMLElement | null
+  const syncWrap = () => {
+    wrapEl?.classList.toggle('sbz-dark', isDark)
+    wrapEl?.classList.toggle('sbz-left', settings.position === 'left')
+    const vv = window.visualViewport
+    if (vv && wrapEl) wrapEl.style.setProperty('--sbz-vh', `${vv.height}px`)
+  }
+  syncWrap()
+  window.visualViewport?.addEventListener('resize', syncWrap)
+
+  const header = createHeader({
+    onToggleExpand: () => {
+      isExpanded = !isExpanded
+      renderPanel()
+    },
+    onToggleTheme: () => {
+      isDark = !isDark
+      syncWrap()
+      renderHeader()
+    },
+    onToggleMute: () => {
+      isMuted = !isMuted
+      renderHeader()
+    },
+    onExport: () => {
+      void loadWidgetChunk<{
+        exportTranscriptMarkdown: (n: string, m: WidgetMessage[]) => void
+      }>(ctx.moduleBaseUrl, 'extras.js').then((m) =>
+        m.exportTranscriptMarkdown(branding.workspaceName, messages)
+      )
+    },
+    onClose: () => ctx.setOpen(false)
+  })
+
+  const bodyEl = el('div', {
+    class: 'sbz-body',
+    on: {
+      scroll: () => {
+        if (bodyEl.scrollHeight - bodyEl.scrollTop - bodyEl.clientHeight < 60) {
+          jumpBtn.hidden = true
+        }
+      }
+    }
+  })
+
+  const typingBubble = el(
+    'div',
+    { class: 'sbz-typing-bubble', hidden: true },
+    el('span', { class: 'sbz-dots' }, el('span'), el('span'), el('span')),
+    el('span', { text: strings.typing })
+  )
+  const csatHost = el('div')
+  const jumpBtn = el('button', {
+    type: 'button',
+    class: 'sbz-jump',
+    hidden: true,
+    on: {
+      click: () => {
+        bodyEl.scrollTop = bodyEl.scrollHeight
+        jumpBtn.hidden = true
+      }
+    }
+  })
+
+  const errEl = el('div', { class: 'sbz-err', hidden: true })
+  const brandFootEl = el('div', { class: 'sbz-brand-foot', text: strings.poweredBy })
+
+  const sendTyping = (typing: boolean) => {
+    if (!conversationId || ws?.readyState !== WebSocket.OPEN) return
+    ws.send(JSON.stringify({ type: 'presence.typing', conversationId, isTyping: typing }))
+  }
+
+  const uploadFile = async (file: File): Promise<AttachmentItem | null> => {
+    if (!sessionToken) return null
+    const form = new FormData()
+    form.append('file', file)
+    isUploading = true
+    errorText = null
+    renderFoot()
+    try {
+      const data = await apiJson<{ attachment: AttachmentItem }>(
+        `${apiUrl}/api/v1/widget/attachments`,
+        {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${sessionToken}` },
+          body: form
+        }
+      )
+      if (!file.name.startsWith('voice-note-')) {
+        pendingAttachments = [...pendingAttachments, data.attachment]
+      }
+      return data.attachment
+    } catch (err) {
+      errorText = err instanceof Error ? err.message : 'Upload failed'
+      return null
+    } finally {
+      isUploading = false
+      renderFoot()
+    }
+  }
+
+  const sendPayload = async (bodyText: string, attachmentIds: string[]) => {
+    if ((!bodyText && attachmentIds.length === 0) || !sessionToken || isSending) return
+    isSending = true
+    errorText = null
+    sendTyping(false)
+    renderFoot()
+
+    try {
+      const data = await apiJson<{ conversationId: string; message: WidgetMessage }>(
+        `${apiUrl}/api/v1/widget/messages`,
+        {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            Authorization: `Bearer ${sessionToken}`
+          },
+          body: JSON.stringify({
+            ...(conversationId ? { conversationId } : {}),
+            bodyMarkdown: bodyText,
+            ...(attachmentIds.length > 0 ? { attachmentIds } : {})
+          })
+        }
+      )
+      conversationId = data.conversationId
+      lastSeq = Math.max(lastSeq, data.message.seqNum)
+      if (!messages.some((m) => m.id === data.message.id)) {
+        messages = [...messages, data.message]
+      }
+      draft = ''
+      composer.setDraft('')
+      try {
+        sessionStorage.removeItem(draftKey)
+      } catch {}
+      pendingAttachments = []
+      renderBody()
+      renderHeader()
+    } catch (err) {
+      errorText = err instanceof Error ? err.message : 'Failed to send message'
+    } finally {
+      isSending = false
+      renderFoot()
+    }
+  }
+
+  const composer = createComposer({
+    initialDraft: draft,
+    shadowRoot: ctx.shadowRoot,
+    moduleBaseUrl: ctx.moduleBaseUrl,
+    onDraftChange: (val) => {
+      draft = val
+      try {
+        if (val) sessionStorage.setItem(draftKey, val)
+        else sessionStorage.removeItem(draftKey)
+      } catch {}
+      sendTyping(val.trim().length > 0)
+      if (typingTimer !== null) window.clearTimeout(typingTimer)
+      typingTimer = window.setTimeout(() => sendTyping(false), 3000)
+    },
+    onUploadFile: uploadFile,
+    onRemoveAttachment: (id) => {
+      pendingAttachments = pendingAttachments.filter((a) => a.id !== id)
+      renderFoot()
+    },
+    onSend: async (extraIds) => {
+      const allIds = [...pendingAttachments.map((a) => a.id), ...(extraIds ?? [])]
+      await sendPayload(draft.trim(), allIds)
+    },
+    onError: (msg) => {
+      errorText = msg
+      renderFoot()
+    }
+  })
+
+  const panel = el(
+    'section',
+    {
+      class: 'sbz-panel',
+      hidden: !isOpen,
+      on: {
+        dragover: (e) => {
+          e.preventDefault()
+          panel.classList.add('sbz-drag')
+        },
+        dragleave: (e) => {
+          if (e.currentTarget === e.target) panel.classList.remove('sbz-drag')
+        },
+        drop: (e) => {
+          e.preventDefault()
+          panel.classList.remove('sbz-drag')
+          const file = (e as DragEvent).dataTransfer?.files?.[0]
+          if (file) void uploadFile(file)
+        }
+      }
+    },
+    header.root,
+    bodyEl,
+    el('footer', { class: 'sbz-foot' }, errEl, composer.root, brandFootEl)
+  )
+  ctx.panelMount.replaceChildren(panel)
+
+  const activeLocale = () => settings.locale ?? branding.defaultLocale
+
+  const renderHeader = () => {
+    header.update({
+      workspaceName: branding.workspaceName,
+      subtitle: settings.subtitle ?? strings.subtitle,
+      wsConnected,
+      isExpanded,
+      isDark,
+      isMuted,
+      canExport: messages.length > 0,
+      strings
+    })
+  }
+
+  const renderFoot = () => {
+    errEl.hidden = !errorText
+    errEl.textContent = errorText ?? ''
+    brandFootEl.textContent = strings.poweredBy
+    composer.update({
+      pendingAttachments,
+      isSending,
+      isUploading,
+      hasSession: Boolean(sessionToken),
+      voiceEnabled: settings.voiceNotes !== false,
+      locale: activeLocale(),
+      strings
+    })
+  }
+
+  const syncCsat = () => {
+    if (!csatUrl) {
+      cleanupCsat?.()
+      cleanupCsat = undefined
+      activeCsatUrl = null
+      return
+    }
+    if (activeCsatUrl === csatUrl) return
+    activeCsatUrl = csatUrl
+    const targetUrl = csatUrl
+    void loadWidgetChunk<{
+      mountCsatCard: (
+        c: HTMLElement,
+        sr: ShadowRoot,
+        o: { apiUrl: string; csatUrl: string; strings: Partial<WidgetStrings> }
+      ) => () => void
+    }>(ctx.moduleBaseUrl, 'extras.js').then((mod) => {
+      if (activeCsatUrl === targetUrl) {
+        cleanupCsat?.()
+        cleanupCsat = mod.mountCsatCard(csatHost, ctx.shadowRoot, {
+          apiUrl,
+          csatUrl: targetUrl,
+          strings
+        })
+      }
+    })
+  }
+
+  const renderBody = () => {
+    const nodes: HTMLElement[] = []
+    const liveIds = new Set(messages.map((m) => m.id))
+    for (const [id, entry] of renderedMsgs) {
+      if (!liveIds.has(id)) {
+        entry.destroy()
+        renderedMsgs.delete(id)
+      }
+    }
+
+    if (messages.length === 0) {
+      const prompts = settings.quickPrompts ?? strings.quickPrompts
+      nodes.push(
+        el(
+          'div',
+          { class: 'sbz-welcome' },
+          el('p', { class: 'sbz-welcome-title', text: settings.greeting ?? strings.greeting }),
+          el('p', { class: 'sbz-welcome-sub', text: settings.subtitle ?? strings.subtitle }),
+          prompts.length > 0
+            ? el(
+                'div',
+                { class: 'sbz-prompts' },
+                ...prompts.map((prompt) =>
+                  el('button', {
+                    type: 'button',
+                    class: 'sbz-prompt-chip',
+                    text: prompt,
+                    disabled: !sessionToken || isSending,
+                    on: { click: () => void sendPayload(prompt, []) }
+                  })
+                )
+              )
+            : null
+        )
+      )
+    } else {
+      let lastDay = ''
+      messages.forEach((msg, idx) => {
+        const dayKey = new Date(msg.createdAt).toDateString()
+        const showDay = dayKey !== lastDay
+        lastDay = dayKey
+        if (showDay) {
+          nodes.push(
+            el(
+              'div',
+              { class: 'sbz-day' },
+              el('span', { text: formatDayLabel(msg.createdAt, strings) })
+            )
+          )
+        }
+
+        const prev = idx > 0 ? messages[idx - 1] : null
+        const isGrouped =
+          !showDay &&
+          Boolean(prev) &&
+          prev?.actorType === msg.actorType &&
+          new Date(msg.createdAt).getTime() - new Date(prev?.createdAt ?? 0).getTime() < 120_000
+
+        let cached = renderedMsgs.get(msg.id)
+        if (!cached || cached.isGrouped !== isGrouped) {
+          cached?.destroy()
+          const item = createMessageItem({
+            message: msg,
+            apiUrl,
+            sessionToken,
+            shadowRoot: ctx.shadowRoot,
+            moduleBaseUrl: ctx.moduleBaseUrl,
+            isGrouped,
+            strings
+          })
+          cached = { ...item, dayKey, isGrouped }
+          renderedMsgs.set(msg.id, cached)
+        }
+        nodes.push(cached.root)
+      })
+    }
+
+    typingBubble.hidden = !isSupportTyping
+    ;(typingBubble.lastChild as HTMLElement).textContent = strings.typing
+    jumpBtn.textContent = `↓ ${strings.newMessages}`
+    nodes.push(typingBubble, csatHost, jumpBtn)
+
+    const nearBottom = bodyEl.scrollHeight - bodyEl.scrollTop - bodyEl.clientHeight < 120
+    bodyEl.replaceChildren(...nodes)
+    syncCsat()
+    if (isOpen) {
+      if (nearBottom || messages.length <= 1) {
+        bodyEl.scrollTop = bodyEl.scrollHeight
+        jumpBtn.hidden = true
+      } else {
+        jumpBtn.hidden = false
+      }
+    }
+  }
+
+  const renderPanel = () => {
+    panel.hidden = !isOpen
+    panel.classList.toggle('sbz-expanded', isExpanded)
+    panel.setAttribute('dir', isRtlLocale(activeLocale()) ? 'rtl' : 'ltr')
+    panel.setAttribute('aria-label', branding.workspaceName)
+    launcher?.classList.toggle('sbz-open', isOpen)
+    if (isOpen) setUnread(0)
+    renderHeader()
+    renderBody()
+    renderFoot()
+  }
+
+  const syncLocale = async (loc: string) => {
+    strings = await loadLocaleStrings(loc, ctx.moduleBaseUrl)
+    renderPanel()
+  }
+
+  const connectWs = () => {
+    ws?.close()
+    if (reconnectTimer !== null) window.clearTimeout(reconnectTimer)
+    if (!sessionToken) return
+    let attempt = 0
+
+    const openSocket = () => {
+      if (!sessionToken) return
+      const socket = new WebSocket(
+        `${toWsBase(apiUrl)}/ws/widget?token=${encodeURIComponent(sessionToken)}`
+      )
+      ws = socket
+
+      socket.addEventListener('open', () => {
+        attempt = 0
+        wsConnected = true
+        renderHeader()
+        socket.send(JSON.stringify({ type: 'sync', lastSeq }))
+      })
+
+      socket.addEventListener('message', (evt) => {
+        try {
+          const data = JSON.parse(String(evt.data)) as {
+            type: string
+            message?: WidgetMessage
+            events?: WidgetMessage[]
+            lastSeq?: number
+            typers?: Array<{ actorType: string }>
+          }
+
+          if (data.type === 'timeline.event.created' && data.message) {
+            const incoming = data.message
+            lastSeq = Math.max(lastSeq, incoming.seqNum)
+            if (!conversationId) conversationId = incoming.conversationId
+            if (!messages.some((m) => m.id === incoming.id)) {
+              messages = [...messages, incoming]
+            }
+            isSupportTyping = false
+            if (incoming.actorType !== 'contact') {
+              if (!isMuted) {
+                void loadWidgetChunk<{ playChime: () => void }>(
+                  ctx.moduleBaseUrl,
+                  'extras.js'
+                ).then((m) => m.playChime())
+              }
+              if (!isOpen) setUnread(unreadCount + 1)
+            }
+            renderBody()
+            renderHeader()
+          } else if (data.type === 'sync.batch' && Array.isArray(data.events)) {
+            if (typeof data.lastSeq === 'number') lastSeq = Math.max(lastSeq, data.lastSeq)
+            if (data.events.length > 0) {
+              const seen = new Set(messages.map((m) => m.id))
+              const next = [...messages]
+              for (const item of data.events) {
+                if (!seen.has(item.id)) next.push(item)
+              }
+              messages = next.sort((a, b) => a.seqNum - b.seqNum)
+              renderBody()
+              renderHeader()
+            }
+          } else if (data.type === 'presence.typing') {
+            isSupportTyping = (data.typers ?? []).some((t) => t.actorType === 'agent')
+            renderBody()
+          }
+        } catch {
+          // Ignore malformed WS frames
+        }
+      })
+
+      socket.addEventListener('close', () => {
+        wsConnected = false
+        ws = null
+        renderHeader()
+        const delay = Math.min(15_000, 500 * 2 ** attempt) + Math.floor(Math.random() * 400)
+        attempt += 1
+        reconnectTimer = window.setTimeout(openSocket, delay)
+      })
+    }
+
+    openSocket()
+  }
+
+  const startProactive = () => {
+    stopPoller?.()
+    if (!sessionToken) return
+    const tok = sessionToken
+    window.setTimeout(() => {
+      void loadWidgetChunk<{
+        startProactivePoller: (o: {
+          apiUrl: string
+          sessionToken: string
+          workspaceId: string
+          attributes: Record<string, unknown>
+          onTrigger: (t: { id: string; messageMarkdown: string; delaySeconds: number }) => void
+        }) => () => void
+      }>(ctx.moduleBaseUrl, 'extras.js').then((mod) => {
+        stopPoller = mod.startProactivePoller({
+          apiUrl,
+          sessionToken: tok,
+          workspaceId: settings.workspaceId,
+          attributes: settings.attributes ?? {},
+          onTrigger: (trigger) => {
+            window.setTimeout(() => {
+              messages = [
+                ...messages,
+                {
+                  id: `proactive-${trigger.id}`,
+                  conversationId: conversationId ?? '',
+                  seqNum: -1,
+                  actorType: 'system',
+                  actorName: 'Support',
+                  eventType: 'message',
+                  bodyMarkdown: trigger.messageMarkdown,
+                  attachments: [],
+                  createdAt: new Date().toISOString()
+                }
+              ]
+              ctx.setOpen(true)
+              renderBody()
+            }, trigger.delaySeconds * 1000)
+          }
+        })
+      })
+    }, 4500)
+  }
+
+  const initSession = async (active: SubizaWidgetSettings) => {
+    try {
+      errorText = null
+      const storedAnon = localStorage.getItem(anonKey) ?? undefined
+      const data = await apiJson<InitResponse>(`${apiUrl}/api/v1/widget/init`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          workspaceId: active.workspaceId,
+          ...(storedAnon ? { anonymousToken: storedAnon } : {}),
+          ...(active.userId ? { userId: active.userId } : {}),
+          ...(active.userHash ? { userHash: active.userHash } : {}),
+          ...(active.name ? { name: active.name } : {}),
+          ...(active.email ? { email: active.email } : {}),
+          ...(active.locale ? { locale: active.locale } : {}),
+          ...(active.attributes ? { attributes: active.attributes } : {})
+        })
+      })
+      localStorage.setItem(anonKey, data.anonymousToken)
+      sessionToken = data.sessionToken
+      conversationId = data.conversationId
+      csatUrl = data.csatUrl ?? null
+      branding = data.branding
+      messages = data.messages
+      lastSeq = data.lastSeq
+
+      ctx.applyBrand(active.brandColor ?? data.branding.brandColor)
+      if (wrapEl) {
+        if (isRtlLocale(active.locale ?? data.branding.defaultLocale)) {
+          wrapEl.setAttribute('dir', 'rtl')
+        } else {
+          wrapEl.removeAttribute('dir')
+        }
+      }
+      await syncLocale(activeLocale())
+      connectWs()
+      startProactive()
+    } catch (err) {
+      errorText = err instanceof Error ? err.message : 'Unable to connect'
+      renderFoot()
+    }
+  }
+
+  ctx.onOpenChange((nextOpen) => {
+    isOpen = nextOpen
+    renderPanel()
+  })
+
+  ctx.onIdentify((payload: SubizaIdentifyPayload) => {
+    settings = {
+      ...ctx.settings,
+      userId: payload.userId,
+      userHash: payload.userHash,
+      ...(payload.name ? { name: payload.name } : {}),
+      ...(payload.email ? { email: payload.email } : {}),
+      ...(payload.attributes ? { attributes: payload.attributes } : {})
+    }
+    void initSession(settings)
+  })
+
+  renderPanel()
+  void initSession(settings)
+}

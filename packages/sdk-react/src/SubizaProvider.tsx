@@ -10,6 +10,13 @@ export interface SubizaProviderProps {
   name?: string | undefined
   email?: string | undefined
   attributes?: Record<string, unknown> | undefined
+  theme?: 'auto' | 'light' | 'dark' | undefined
+  position?: 'right' | 'left' | undefined
+  greeting?: string | undefined
+  subtitle?: string | undefined
+  quickPrompts?: string[] | undefined
+  voiceNotes?: boolean | undefined
+  sound?: boolean | undefined
   children?: ReactNode
 }
 
@@ -67,6 +74,13 @@ export function SubizaProvider({
   name,
   email,
   attributes,
+  theme,
+  position,
+  greeting,
+  subtitle,
+  quickPrompts,
+  voiceNotes,
+  sound,
   children
 }: SubizaProviderProps) {
   useEffect(() => {
@@ -82,7 +96,14 @@ export function SubizaProvider({
       ...(userHash ? { userHash } : {}),
       ...(name ? { name } : {}),
       ...(email ? { email } : {}),
-      ...(attributes ? { attributes } : {})
+      ...(attributes ? { attributes } : {}),
+      ...(theme ? { theme } : {}),
+      ...(position ? { position } : {}),
+      ...(greeting ? { greeting } : {}),
+      ...(subtitle ? { subtitle } : {}),
+      ...(quickPrompts ? { quickPrompts } : {}),
+      ...(voiceNotes !== undefined ? { voiceNotes } : {}),
+      ...(sound !== undefined ? { sound } : {})
     }
 
     const scriptId = 'subiza-widget-loader-script'
@@ -99,7 +120,24 @@ export function SubizaProvider({
     script.async = true
     script.src = `${apiUrl.replace(/\/+$/, '')}/widget/loader.js`
     document.body.appendChild(script)
-  }, [workspaceId, apiUrl, brandColor, locale, userId, userHash, name, email, attributes])
+  }, [
+    workspaceId,
+    apiUrl,
+    brandColor,
+    locale,
+    userId,
+    userHash,
+    name,
+    email,
+    attributes,
+    theme,
+    position,
+    greeting,
+    subtitle,
+    quickPrompts,
+    voiceNotes,
+    sound
+  ])
 
   const open = useCallback(() => dispatchWidgetCommand('open'), [])
   const close = useCallback(() => dispatchWidgetCommand('close'), [])

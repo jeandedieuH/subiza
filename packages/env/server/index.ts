@@ -17,7 +17,7 @@ const serverSchema = {
   HOST: z.string().min(1).default('0.0.0.0'),
   APP_URL: z.url().default('http://localhost:3001'),
   PLATFORM_URL: z.url().default('http://localhost:3000'),
-  ADMIN_URL: z.url().default('http://localhost:3002'),
+  ADMIN_URL: z.url().default('http://localhost:3004'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
   DATABASE_ADMIN_URL: z.string().min(1).optional(),

@@ -262,13 +262,26 @@ export async function createApp({
     // Customer websites embed the widget cross-origin using Bearer tokens rather than cookies
     .onAfterHandle(({ request, set }) => {
       const pathname = new URL(request.url).pathname
-      if (pathname.startsWith('/api/v1/widget/') || pathname.startsWith('/widget/')) {
+      if (
+        pathname.startsWith('/api/v1/widget/') ||
+        pathname.startsWith('/widget/') ||
+        pathname === '/api/v1/csat'
+      ) {
         set.headers['Access-Control-Allow-Origin'] = '*'
         set.headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS'
-        set.headers['Access-Control-Allow-Headers'] = 'Content-Type, Authorization'
+        set.headers['Access-Control-Allow-Headers'] = 'Content-Type, Authorization, Range'
+        set.headers['Access-Control-Expose-Headers'] =
+          'Accept-Ranges, Content-Range, Content-Length'
       }
     })
     .options('/api/v1/widget/*', ({ set }) => {
+      set.headers['Access-Control-Allow-Origin'] = '*'
+      set.headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS'
+      set.headers['Access-Control-Allow-Headers'] = 'Content-Type, Authorization, Range'
+      set.headers['Access-Control-Expose-Headers'] = 'Accept-Ranges, Content-Range, Content-Length'
+      return ''
+    })
+    .options('/api/v1/csat', ({ set }) => {
       set.headers['Access-Control-Allow-Origin'] = '*'
       set.headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS'
       set.headers['Access-Control-Allow-Headers'] = 'Content-Type, Authorization'

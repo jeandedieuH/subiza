@@ -28,4 +28,4 @@ Subiza (Kinyarwanda: "answer" / "reply") delivers Linear-grade inbox speed, a `<
 
 - Subiza Cloud: https://platform.example.com
 - Documentation: https://docs.example.com
-- GitHub Repository: https://github.com/subiza/subiza
+- GitHub Repository: https://github.com/jeandedieuH/subiza

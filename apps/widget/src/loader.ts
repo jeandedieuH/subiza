@@ -1,37 +1,18 @@
 import { getBrandForeground, resolveBrandColor } from '@subiza/shared/design-tokens/contrast'
-import { LOADER_CSS } from './styles'
+import { LOADER_CSS } from './styles/loader'
+import type {
+  SubizaCommand,
+  SubizaIdentifyPayload,
+  SubizaMountContext,
+  SubizaWidgetSettings
+} from './types'
 
-export interface SubizaWidgetSettings {
-  workspaceId: string
-  apiUrl?: string | undefined
-  brandColor?: string | undefined
-  locale?: string | undefined
-  userId?: string | undefined
-  userHash?: string | undefined
-  name?: string | undefined
-  email?: string | undefined
-  attributes?: Record<string, unknown> | undefined
-}
-
-export type SubizaCommand = 'open' | 'close' | 'toggle' | 'identify'
-
-export interface SubizaIdentifyPayload {
-  userId: string
-  userHash: string
-  name?: string | undefined
-  email?: string | undefined
-  attributes?: Record<string, unknown> | undefined
-}
-
-export interface SubizaMountContext {
-  settings: SubizaWidgetSettings
-  shadowRoot: ShadowRoot
-  panelMount: HTMLElement
-  isOpen: () => boolean
-  setOpen: (open: boolean) => void
-  onIdentify: (handler: (payload: SubizaIdentifyPayload) => void) => void
-  onOpenChange: (handler: (open: boolean) => void) => void
-}
+export type {
+  SubizaCommand,
+  SubizaIdentifyPayload,
+  SubizaMountContext,
+  SubizaWidgetSettings
+} from './types'
 
 declare global {
   interface Window {
@@ -121,11 +102,14 @@ function bootstrapWidget(): void {
   const wrap = document.createElement('div')
   wrap.className = 'sbz-wrap'
   if (isRtl(settings.locale)) wrap.setAttribute('dir', 'rtl')
-  if (settings.brandColor) {
-    const brandColor = resolveBrandColor(settings.brandColor)
+
+  const applyBrand = (color: string) => {
+    const brandColor = resolveBrandColor(color)
     wrap.style.setProperty('--sbz-brand', brandColor)
     wrap.style.setProperty('--sbz-brand-fg', getBrandForeground(brandColor))
   }
+
+  if (settings.brandColor) applyBrand(settings.brandColor)
 
   const panelMount = document.createElement('div')
   const launcher = document.createElement('button')
@@ -133,7 +117,7 @@ function bootstrapWidget(): void {
   launcher.className = 'sbz-launcher'
   launcher.setAttribute('aria-label', 'Open support chat')
   launcher.innerHTML =
-    '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>'
+    '<svg class="sbz-ic-chat" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>'
 
   wrap.appendChild(panelMount)
   wrap.appendChild(launcher)
@@ -146,6 +130,7 @@ function bootstrapWidget(): void {
   let identifyHandler: ((payload: SubizaIdentifyPayload) => void) | null = null
   let openChangeHandler: ((isOpen: boolean) => void) | null = null
   const pendingIdentifies: SubizaIdentifyPayload[] = []
+  const chatUrl = resolveChatModuleUrl(scriptConfig.scriptSrc, apiUrl)
 
   const setOpen = (next: boolean) => {
     open = next
@@ -158,8 +143,10 @@ function bootstrapWidget(): void {
     settings,
     shadowRoot: shadow,
     panelMount,
+    moduleBaseUrl: chatUrl,
     isOpen: () => open,
     setOpen,
+    applyBrand,
     onIdentify: (handler) => {
       identifyHandler = handler
       while (pendingIdentifies.length > 0) {
@@ -177,7 +164,6 @@ function bootstrapWidget(): void {
     if (chatLoaded) return Promise.resolve()
     if (loadingPromise) return loadingPromise
 
-    const chatUrl = resolveChatModuleUrl(scriptConfig.scriptSrc, apiUrl)
     loadingPromise = import(chatUrl)
       .then((mod: { mountSubizaChat?: (c: SubizaMountContext) => void }) => {
         chatLoaded = true

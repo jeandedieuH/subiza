@@ -566,20 +566,33 @@ async function loadConversationMessages({
       .limit(40)
   )
 
-  return rows.reverse().map((row) => ({
-    actorType:
-      row.actorType === 'contact'
-        ? 'contact'
-        : row.actorType === 'agent'
-          ? 'user'
-          : row.actorType === 'ai_agent'
-            ? 'ai_agent'
-            : 'system',
-    visibility: row.visibility as 'public' | 'internal',
-    eventType: row.eventType,
-    contentMarkdown: row.bodyMarkdown ?? '',
-    createdAt: row.createdAt.toISOString()
-  }))
+  return rows.reverse().map((row) => {
+    const rawBody = row.bodyMarkdown ?? ''
+    const attachmentSummary =
+      !rawBody.trim() && Array.isArray(row.attachmentsJson) && row.attachmentsJson.length > 0
+        ? row.attachmentsJson
+            .map((att) =>
+              att.mimeType.startsWith('audio/')
+                ? `[Voice message: ${att.filename}]`
+                : `[Attachment: ${att.filename} (${att.mimeType})]`
+            )
+            .join(' ')
+        : ''
+    return {
+      actorType:
+        row.actorType === 'contact'
+          ? 'contact'
+          : row.actorType === 'agent'
+            ? 'user'
+            : row.actorType === 'ai_agent'
+              ? 'ai_agent'
+              : 'system',
+      visibility: row.visibility as 'public' | 'internal',
+      eventType: row.eventType,
+      contentMarkdown: rawBody || attachmentSummary,
+      createdAt: row.createdAt.toISOString()
+    }
+  })
 }
 
 async function recordUsage({

@@ -53,12 +53,17 @@ export const widgetInitResponseSchema = z.object({
 
 export type WidgetInitResponse = z.infer<typeof widgetInitResponseSchema>
 
-export const widgetSendMessageInputSchema = z.object({
-  conversationId: z.string().optional(),
-  subject: z.string().trim().max(200).optional(),
-  bodyMarkdown: z.string().trim().min(1).max(10_000),
-  attachmentIds: z.array(z.string()).max(5).optional()
-})
+export const widgetSendMessageInputSchema = z
+  .object({
+    conversationId: z.string().optional(),
+    subject: z.string().trim().max(200).optional(),
+    bodyMarkdown: z.string().trim().max(10_000).default(''),
+    attachmentIds: z.array(z.string()).max(5).optional()
+  })
+  .refine((val) => val.bodyMarkdown.length > 0 || (val.attachmentIds?.length ?? 0) > 0, {
+    message: 'Message text or at least one attachment is required',
+    path: ['bodyMarkdown']
+  })
 
 export type WidgetSendMessageInput = z.infer<typeof widgetSendMessageInputSchema>
 

@@ -1,12 +1,19 @@
 import { resolve } from 'node:path'
 
 const distDir = resolve(import.meta.dir, '../dist')
-const loaderBytes = new Uint8Array(await Bun.file(resolve(distDir, 'loader.js')).arrayBuffer())
-const chatBytes = new Uint8Array(await Bun.file(resolve(distDir, 'chat.js')).arrayBuffer())
 
-const loaderGzip = Bun.gzipSync(loaderBytes).byteLength
-const chatGzip = Bun.gzipSync(chatBytes).byteLength
+async function gzipSize(filename: string): Promise<number> {
+  const bytes = new Uint8Array(await Bun.file(resolve(distDir, filename)).arrayBuffer())
+  return Bun.gzipSync(bytes).byteLength
+}
+
+const loaderGzip = await gzipSize('loader.js')
+const chatGzip = await gzipSize('chat.js')
 const totalGzip = loaderGzip + chatGzip
+const voiceGzip = await gzipSize('voice.js')
+const markdownGzip = await gzipSize('markdown.js')
+const extrasGzip = await gzipSize('extras.js')
+const localesGzip = await gzipSize('locales.js')
 
 const MAX_LOADER = 3 * 1024
 const MAX_CHAT = 12 * 1024
@@ -14,6 +21,9 @@ const MAX_TOTAL = 15 * 1024
 
 console.log(
   `@subiza/widget gzip sizes -> loader.js: ${loaderGzip} B (limit ${MAX_LOADER} B), chat.js: ${chatGzip} B (limit ${MAX_CHAT} B), total: ${totalGzip} B (limit ${MAX_TOTAL} B)`
+)
+console.log(
+  `@subiza/widget lazy chunks -> voice.js: ${voiceGzip} B, markdown.js: ${markdownGzip} B, extras.js: ${extrasGzip} B, locales.js: ${localesGzip} B`
 )
 
 if (loaderGzip >= MAX_LOADER || chatGzip >= MAX_CHAT || totalGzip >= MAX_TOTAL) {

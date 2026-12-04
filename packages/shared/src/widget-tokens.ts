@@ -28,3 +28,18 @@ export const WIDGET_TOKENS = {
   launcherShadow: '0 10px 25px rgb(15 23 42 / 0.22)',
   launcherShadowHover: '0 14px 30px rgb(15 23 42 / 0.28)'
 } as const
+
+/** Dark theme surface overrides for the embeddable widget, aligned with Subiza dark palette. */
+export const WIDGET_DARK_TOKENS = {
+  canvas: '#111317',
+  body: '#0B0C0E',
+  surface: '#181B21',
+  text: '#F4F4F5',
+  textMuted: '#A1A1AA',
+  textFaint: '#71717A',
+  icon: '#A1A1AA',
+  border: '#232730',
+  inputBorder: '#2A2F38',
+  mutedWash: 'rgb(255 255 255 / 0.08)',
+  overlayShadow: '0 24px 60px rgb(0 0 0 / 0.55)'
+} as const

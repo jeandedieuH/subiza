@@ -54,6 +54,61 @@ describe('@subiza/server attachment validation & LocalDiskStorage', () => {
         maxBytes: 2
       })
     ).toThrow()
+
+    expect(() =>
+      validateAttachmentUpload({
+        filename: 'spoofed.webm',
+        mimeType: 'audio/webm',
+        bytes: exeBytes,
+        maxBytes: 1024
+      })
+    ).toThrow()
+  })
+
+  test('accepts browser voice-note formats (WebM, OGG, WAV, M4A)', () => {
+    const webmBytes = new Uint8Array([0x1a, 0x45, 0xdf, 0xa3, 0x9f, 0x42])
+    expect(
+      validateAttachmentUpload({
+        filename: 'voice-note.webm',
+        mimeType: 'audio/webm;codecs=opus',
+        bytes: webmBytes,
+        maxBytes: 1024
+      }).mimeType
+    ).toBe('audio/webm')
+
+    const oggBytes = new Uint8Array([0x4f, 0x67, 0x67, 0x53, 0x00])
+    expect(
+      validateAttachmentUpload({
+        filename: 'voice-note.ogg',
+        mimeType: 'audio/ogg;codecs=opus',
+        bytes: oggBytes,
+        maxBytes: 1024
+      }).mimeType
+    ).toBe('audio/ogg')
+
+    const wavBytes = new Uint8Array([
+      0x52, 0x49, 0x46, 0x46, 0x24, 0x00, 0x00, 0x00, 0x57, 0x41, 0x56, 0x45
+    ])
+    expect(
+      validateAttachmentUpload({
+        filename: 'voice-note.wav',
+        mimeType: 'audio/wav',
+        bytes: wavBytes,
+        maxBytes: 1024
+      }).mimeType
+    ).toBe('audio/wav')
+
+    const m4aBytes = new Uint8Array([
+      0x00, 0x00, 0x00, 0x18, 0x66, 0x74, 0x79, 0x70, 0x4d, 0x34, 0x41, 0x20
+    ])
+    expect(
+      validateAttachmentUpload({
+        filename: 'voice-note.m4a',
+        mimeType: 'audio/mp4',
+        bytes: m4aBytes,
+        maxBytes: 1024
+      }).mimeType
+    ).toBe('audio/mp4')
   })
 
   test('stores, retrieves, deletes, and blocks path traversal on LocalDiskStorage', async () => {

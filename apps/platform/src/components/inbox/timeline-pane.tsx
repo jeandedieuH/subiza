@@ -14,6 +14,7 @@ import {
   CheckCircle2,
   ChevronDown,
   Clock,
+  Download,
   Eye,
   Flag,
   Inbox,
@@ -526,28 +527,80 @@ export function TimelinePane({
                         </p>
                       ) : null}
 
-                      <p className="whitespace-pre-wrap wrap-break-word text-[13px] leading-relaxed">
-                        {evt.bodyMarkdown}
-                      </p>
+                      {evt.bodyMarkdown.trim().length > 0 ? (
+                        <p className="whitespace-pre-wrap wrap-break-word text-[13px] leading-relaxed">
+                          {evt.bodyMarkdown}
+                        </p>
+                      ) : null}
 
                       {isAi && Array.isArray(evt.channelMeta?.citations) ? (
                         <CitationList citations={evt.channelMeta.citations as never} />
                       ) : null}
 
                       {evt.attachments.length > 0 ? (
-                        <div className="mt-2.5 flex flex-wrap gap-1.5">
-                          {evt.attachments.map((att) => (
-                            <a
-                              key={att.id}
-                              href={`/api/v1/workspaces/${encodeURIComponent(workspaceId)}/attachments/${encodeURIComponent(att.id)}`}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="inline-flex items-center gap-1.5 rounded-lg border border-border/80 bg-background/80 px-2.5 py-1 type-caption text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
-                            >
-                              <Paperclip className="h-3 w-3" />
-                              {att.filename}
-                            </a>
-                          ))}
+                        <div className="mt-2.5 flex flex-wrap gap-2">
+                          {evt.attachments.map((att) => {
+                            const attUrl = `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/attachments/${encodeURIComponent(att.id)}`
+                            if (att.mimeType.startsWith('audio/')) {
+                              return (
+                                <div
+                                  key={att.id}
+                                  className="flex flex-col gap-1 rounded-xl border border-border/80 bg-background/80 p-2"
+                                >
+                                  <div className="flex items-center justify-between gap-2 type-micro text-muted-foreground">
+                                    <span className="truncate max-w-[180px]">{att.filename}</span>
+                                    <a
+                                      href={`${attUrl}?download=1`}
+                                      target="_blank"
+                                      rel="noopener noreferrer"
+                                      aria-label={`Download ${att.filename}`}
+                                      className="text-muted-foreground hover:text-foreground"
+                                    >
+                                      <Download className="h-3 w-3" />
+                                    </a>
+                                  </div>
+                                  <audio
+                                    controls
+                                    preload="metadata"
+                                    src={attUrl}
+                                    className="h-8 w-56 max-w-full"
+                                  >
+                                    <track kind="captions" />
+                                  </audio>
+                                </div>
+                              )
+                            }
+                            if (att.mimeType.startsWith('image/')) {
+                              return (
+                                <a
+                                  key={att.id}
+                                  href={attUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="block overflow-hidden rounded-lg border border-border/80 bg-background/80 transition-opacity hover:opacity-90"
+                                >
+                                  <img
+                                    src={attUrl}
+                                    alt={att.filename}
+                                    loading="lazy"
+                                    className="max-h-48 max-w-[260px] rounded-lg object-cover"
+                                  />
+                                </a>
+                              )
+                            }
+                            return (
+                              <a
+                                key={att.id}
+                                href={`${attUrl}?download=1`}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="inline-flex items-center gap-1.5 rounded-lg border border-border/80 bg-background/80 px-2.5 py-1 type-caption text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
+                              >
+                                <Paperclip className="h-3 w-3" />
+                                {att.filename}
+                              </a>
+                            )
+                          })}
                         </div>
                       ) : null}
                     </div>

@@ -1,0 +1,103 @@
+import { describe, expect, test } from 'bun:test'
+import { prefixLines, wrapSelection } from '../extras'
+import { EN_STRINGS, isRtlLocale } from '../i18n'
+import { formatFileSize, hasMarkdownSyntax, resolveWidgetAttachmentUrl } from '../lib/helpers'
+import { isSafeUrl, parseMarkdown } from '../markdown'
+
+describe('@subiza/widget markdown parser & XSS safety', () => {
+  test('parses headings, lists, blockquotes, and fenced code blocks', () => {
+    const md = [
+      '# Welcome',
+      '',
+      '> Important note',
+      '',
+      '- First **bold** item',
+      '- Second *italic* and ~~old~~ item',
+      '',
+      '1. Step `one`',
+      '',
+      '```ts',
+      'const x = 1',
+      '```'
+    ].join('\n')
+
+    const blocks = parseMarkdown(md)
+    expect(blocks.map((b) => b.type)).toEqual(['heading', 'quote', 'list', 'list', 'code'])
+    expect(blocks[0]).toMatchObject({ type: 'heading', level: 1 })
+    expect(blocks[2]).toMatchObject({ type: 'list', ordered: false })
+    expect(blocks[3]).toMatchObject({ type: 'list', ordered: true })
+    expect(blocks[4]).toMatchObject({ type: 'code', lang: 'ts', code: 'const x = 1' })
+  })
+
+  test('renders safe http/https/mailto links and rejects javascript/data XSS URLs', () => {
+    expect(isSafeUrl('https://subiza.dev/docs')).toBe(true)
+    expect(isSafeUrl('mailto:help@subiza.dev')).toBe(true)
+    expect(isSafeUrl('javascript:alert(1)')).toBe(false)
+    expect(isSafeUrl('data:text/html,<script>alert(1)</script>')).toBe(false)
+
+    const blocks = parseMarkdown(
+      'Visit [docs](https://subiza.dev) or [bad](javascript:alert(1)) or https://status.subiza.dev'
+    )
+    expect(blocks[0]?.type).toBe('paragraph')
+    if (blocks[0]?.type === 'paragraph') {
+      const tokens = blocks[0].lines[0] ?? []
+      const links = tokens.filter((t) => t.type === 'link')
+      expect(links).toEqual([
+        { type: 'link', label: 'docs', href: 'https://subiza.dev' },
+        { type: 'link', label: 'https://status.subiza.dev', href: 'https://status.subiza.dev' }
+      ])
+    }
+  })
+})
+
+describe('@subiza/widget composer & media helpers', () => {
+  test('wraps selections and prefixes list lines accurately', () => {
+    expect(wrapSelection('hello world', 6, 11, '**', '**', 'bold')).toEqual({
+      value: 'hello **world**',
+      nextStart: 8,
+      nextEnd: 13
+    })
+    expect(wrapSelection('hello ', 6, 6, '`', '`', 'code')).toEqual({
+      value: 'hello `code`',
+      nextStart: 7,
+      nextEnd: 11
+    })
+    expect(prefixLines('one\ntwo', 0, 7, '- ')).toEqual({
+      value: '- one\n- two',
+      nextStart: 0,
+      nextEnd: 11
+    })
+  })
+
+  test('detects markdown syntax, formats sizes, and resolves widget attachment URLs', () => {
+    expect(hasMarkdownSyntax('Plain greeting')).toBe(false)
+    expect(hasMarkdownSyntax('Check **this** out')).toBe(true)
+    expect(hasMarkdownSyntax('- list item')).toBe(true)
+    expect(formatFileSize(512)).toBe('512 B')
+    expect(formatFileSize(2048)).toBe('2.0 KB')
+    expect(formatFileSize(1_572_864)).toBe('1.5 MB')
+
+    const url = resolveWidgetAttachmentUrl(
+      'https://api.subiza.dev/',
+      {
+        id: 'att_123',
+        filename: 'voice.webm',
+        mimeType: 'audio/webm',
+        sizeBytes: 1200,
+        url: '/api/v1/workspaces/ws_1/attachments/att_123'
+      },
+      'tok_abc',
+      true
+    )
+    expect(url).toBe(
+      'https://api.subiza.dev/api/v1/widget/attachments/att_123?token=tok_abc&download=1'
+    )
+  })
+
+  test('detects RTL locales and exposes English fallback strings', () => {
+    expect(isRtlLocale('ar-SA')).toBe(true)
+    expect(isRtlLocale('he')).toBe(true)
+    expect(isRtlLocale('en-US')).toBe(false)
+    expect(EN_STRINGS.quickPrompts.length).toBeGreaterThan(0)
+  })
+})
