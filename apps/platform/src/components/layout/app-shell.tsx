@@ -17,7 +17,9 @@ import { useGlobalShortcuts } from '@/hooks/use-global-shortcuts'
 import { useRealtimeSync } from '@/hooks/use-realtime'
 import {
   fetchConversationDetail,
+  fetchInboxUnreadCounts,
   fetchInstanceInfo,
+  fetchSavedViews,
   fetchTeams,
   fetchWorkspaceCreationEligibility,
   fetchWorkspaces
@@ -32,6 +34,7 @@ import { useUiStore } from '@/stores/ui-store'
 
 const EMPTY_COUNTS: InboxViewCountsDto = {
   my_inbox: 0,
+  participating: 0,
   unassigned: 0,
   pending_ai: 0,
   snoozed: 0,
@@ -106,6 +109,18 @@ export function AppShell() {
   const teamsQuery = useQuery({
     queryKey: ['teams', workspaceId],
     queryFn: () => fetchTeams(workspaceId ?? ''),
+    enabled: Boolean(workspaceId)
+  })
+
+  const unreadCountsQuery = useQuery({
+    queryKey: ['inbox-unread-counts', workspaceId],
+    queryFn: () => fetchInboxUnreadCounts(workspaceId ?? ''),
+    enabled: Boolean(workspaceId)
+  })
+
+  const savedViewsQuery = useQuery({
+    queryKey: ['saved-views', workspaceId],
+    queryFn: () => fetchSavedViews(workspaceId ?? ''),
     enabled: Boolean(workspaceId)
   })
 
@@ -208,6 +223,8 @@ export function AppShell() {
           activeInboxView={inboxMatch ? inboxView : null}
           currentWorkspace={currentWorkspace}
           counts={counts}
+          unreadByView={unreadCountsQuery.data?.byView}
+          savedViews={savedViewsQuery.data?.views ?? []}
           teamsCount={teamsQuery.data?.teams.length ?? 0}
         />
 

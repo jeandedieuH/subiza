@@ -46,7 +46,9 @@ import { aiJobNames } from '../ai/jobs'
 import { allocateWorkspaceSeq } from '../conversations/sequence'
 import { loadConversationSummary, mapTimelineEventRow } from '../conversations/service'
 import { createEngineeringIssue, sendSlackAlert } from '../integrations/service'
+import { dispatchAgentNotification } from '../notifications/service'
 import { requireWorkspaceAccess } from '../workspaces/service'
+import { assignConversationByPolicy } from './inbox-operations-service'
 
 interface AccessInput {
   dbClients: DbClients
@@ -498,75 +500,94 @@ async function executeWorkflowAction({
           rows.find((row) => row.id === teamUuid || row.slug === action.teamSlug) ?? null
         if (!teamRow) return null
 
-        const strategy = action.strategy ?? teamRow.routingMode
-        let selectedAssigneeId: string | null = null
-        if (strategy === 'round_robin' || strategy === 'load_balanced') {
-          const members = await tx
-            .select({ userId: teamMembers.userId })
-            .from(teamMembers)
-            .where(
-              and(eq(teamMembers.workspaceId, workspaceId), eq(teamMembers.teamId, teamRow.id))
-            )
-            .orderBy(asc(teamMembers.createdAt))
-          if (members.length > 0) {
-            const memberIds = members.map((m) => m.userId)
-            const activeCounts = await tx
-              .select({
-                assigneeId: conversations.assigneeId,
-                openCount: sql<number>`count(*)::int`,
-                latestAssignedAt: sql<Date | null>`max(${conversations.updatedAt})`
-              })
-              .from(conversations)
-              .where(
-                and(
-                  eq(conversations.workspaceId, workspaceId),
-                  inArray(conversations.assigneeId, memberIds),
-                  sql`${conversations.status} IN ('open', 'snoozed', 'pending_ai')`
-                )
-              )
-              .groupBy(conversations.assigneeId)
-
-            const statsByMember = new Map(
-              activeCounts
-                .filter((row): row is typeof row & { assigneeId: string } =>
-                  Boolean(row.assigneeId)
-                )
-                .map((row) => [
-                  row.assigneeId,
-                  {
-                    openCount: Number(row.openCount ?? 0),
-                    latestMs: row.latestAssignedAt ? new Date(row.latestAssignedAt).getTime() : 0
-                  }
-                ])
-            )
-            const sorted = [...memberIds].sort((a, b) => {
-              const statA = statsByMember.get(a) ?? { openCount: 0, latestMs: 0 }
-              const statB = statsByMember.get(b) ?? { openCount: 0, latestMs: 0 }
-              if (strategy === 'load_balanced') {
-                return statA.openCount - statB.openCount || statA.latestMs - statB.latestMs
-              }
-              return statA.latestMs - statB.latestMs || statA.openCount - statB.openCount
-            })
-            selectedAssigneeId = sorted[0] ?? null
-          }
-        }
-
         await tx
           .update(conversations)
           .set({
             teamId: teamRow.id,
-            ...(selectedAssigneeId ? { assigneeId: selectedAssigneeId } : {}),
             updatedAt: new Date()
           })
           .where(
             and(eq(conversations.workspaceId, workspaceId), eq(conversations.id, conversationId))
           )
-        return { teamName: teamRow.name, assignedUserId: selectedAssigneeId }
+        return { teamId: teamRow.id, teamName: teamRow.name, routingMode: teamRow.routingMode }
       })
       if (!routed) throw new Error('Team not found')
-      return routed.assignedUserId
-        ? `Assigned team ${routed.teamName} (routed to agent)`
-        : `Assigned team ${routed.teamName}`
+
+      // Prefer Assignment Policy v2 when configured; fall back to legacy team strategy if none.
+      const policyResult = await assignConversationByPolicy({
+        dbClients,
+        realtimeHub,
+        workspaceId,
+        conversationId,
+        targetType: 'team',
+        targetId: routed.teamId
+      })
+      if (policyResult.assignedUserId) {
+        return `Assigned team ${routed.teamName} (routed via policy)`
+      }
+
+      const strategy = action.strategy ?? routed.routingMode
+      if (strategy === 'round_robin' || strategy === 'load_balanced') {
+        await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+          const members = await tx
+            .select({ userId: teamMembers.userId })
+            .from(teamMembers)
+            .where(
+              and(eq(teamMembers.workspaceId, workspaceId), eq(teamMembers.teamId, routed.teamId))
+            )
+            .orderBy(asc(teamMembers.createdAt))
+          if (members.length === 0) return
+          const memberIds = members.map((m) => m.userId)
+          const activeCounts = await tx
+            .select({
+              assigneeId: conversations.assigneeId,
+              openCount: sql<number>`count(*)::int`,
+              latestAssignedAt: sql<Date | null>`max(${conversations.updatedAt})`
+            })
+            .from(conversations)
+            .where(
+              and(
+                eq(conversations.workspaceId, workspaceId),
+                inArray(conversations.assigneeId, memberIds),
+                sql`${conversations.status} IN ('open', 'snoozed', 'pending_ai')`
+              )
+            )
+            .groupBy(conversations.assigneeId)
+
+          const statsByMember = new Map(
+            activeCounts
+              .filter((row): row is typeof row & { assigneeId: string } => Boolean(row.assigneeId))
+              .map((row) => [
+                row.assigneeId,
+                {
+                  openCount: Number(row.openCount ?? 0),
+                  latestMs: row.latestAssignedAt ? new Date(row.latestAssignedAt).getTime() : 0
+                }
+              ])
+          )
+          const sorted = [...memberIds].sort((a, b) => {
+            const statA = statsByMember.get(a) ?? { openCount: 0, latestMs: 0 }
+            const statB = statsByMember.get(b) ?? { openCount: 0, latestMs: 0 }
+            if (strategy === 'load_balanced') {
+              return statA.openCount - statB.openCount || statA.latestMs - statB.latestMs
+            }
+            return statA.latestMs - statB.latestMs || statA.openCount - statB.openCount
+          })
+          const selectedAssigneeId = sorted[0] ?? null
+          if (selectedAssigneeId) {
+            await tx
+              .update(conversations)
+              .set({ assigneeId: selectedAssigneeId, updatedAt: new Date() })
+              .where(
+                and(
+                  eq(conversations.workspaceId, workspaceId),
+                  eq(conversations.id, conversationId)
+                )
+              )
+          }
+        })
+      }
+      return `Assigned team ${routed.teamName}`
     }
     case 'reply_template': {
       if (!conversationId) throw new Error('Action requires a conversation')
@@ -1063,6 +1084,18 @@ export async function scanSlaViolations({
           })
           .where(eq(conversations.id, conversation.id))
       })
+      if (conversation.assigneeId) {
+        await dispatchAgentNotification({
+          dbClients,
+          realtimeHub,
+          workspaceId,
+          userId: conversation.assigneeId,
+          conversationId: conversation.id,
+          kind: breached ? 'sla_breach' : 'sla_warning',
+          title: breached ? `SLA breached (${policy.name})` : `SLA warning (${policy.name})`,
+          bodyPreview: conversation.subject ?? 'Check SLA targets on this conversation'
+        })
+      }
     }
   }
 }

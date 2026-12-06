@@ -4,6 +4,7 @@ import { LogOut, Menu, Moon, Plus, Search, Sun, X } from 'lucide-react'
 import { useState } from 'react'
 import { BrandLogo } from '@/components/brand/brand-logo'
 import { INBOX_VIEW_ITEMS, PRIMARY_DOMAINS } from '@/components/layout/navigation-config'
+import { NotificationBell } from '@/components/notifications/notification-bell'
 import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -67,6 +68,7 @@ export function MobileNavBar({
         </div>
 
         <div className="flex items-center gap-1">
+          <NotificationBell workspaceId={currentWorkspace?.id ?? null} side="bottom" align="end" />
           <Button
             type="button"
             variant="ghost"

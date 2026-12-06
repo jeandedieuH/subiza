@@ -9,10 +9,12 @@ import {
   Code2,
   GitBranch,
   Inbox,
+  KeyRound,
   Layers,
   type LucideIcon,
   Mail,
   Megaphone,
+  MessageSquare,
   Plug,
   Radio,
   ScrollText,
@@ -42,7 +44,9 @@ export type StaticAppRoute =
   | '/channels'
   | '/integrations'
   | '/analytics'
+  | '/notifications'
   | '/settings'
+  | '/settings/security'
   | '/teams'
   | '/developer'
   | '/privacy'
@@ -70,6 +74,7 @@ export const INBOX_VIEW_ITEMS: ReadonlyArray<{
   icon: LucideIcon
 }> = [
   { id: 'my_inbox', label: 'My Inbox', icon: UserCheck },
+  { id: 'participating', label: 'Participating', icon: MessageSquare },
   { id: 'unassigned', label: 'Unassigned', icon: Inbox },
   { id: 'pending_ai', label: 'Pending AI', icon: Bot },
   { id: 'snoozed', label: 'Snoozed', icon: Clock },
@@ -167,13 +172,26 @@ export const PRIMARY_DOMAINS: ReadonlyArray<PrimaryDomainConfig> = [
     label: 'Settings',
     icon: Settings,
     defaultRoute: '/settings',
-    matchPaths: ['/settings', '/teams', '/developer', '/privacy', '/audit-log'],
+    matchPaths: [
+      '/settings',
+      '/settings/security',
+      '/teams',
+      '/developer',
+      '/privacy',
+      '/audit-log'
+    ],
     subItems: [
       {
         to: '/settings',
         label: 'General',
         description: 'Workspace info, ID & branding',
         icon: Building2
+      },
+      {
+        to: '/settings/security',
+        label: 'Account Security',
+        description: '2FA authenticator & backup codes',
+        icon: KeyRound
       },
       {
         to: '/teams',

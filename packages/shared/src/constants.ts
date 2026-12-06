@@ -161,6 +161,7 @@ export const CONTACT_IDENTITY_PROVIDER_VALUES = [
 
 export const INBOX_VIEWS = {
   myInbox: 'my_inbox',
+  participating: 'participating',
   unassigned: 'unassigned',
   pendingAi: 'pending_ai',
   snoozed: 'snoozed',
@@ -172,6 +173,7 @@ export type InboxView = (typeof INBOX_VIEWS)[keyof typeof INBOX_VIEWS]
 
 export const INBOX_VIEW_VALUES = [
   'my_inbox',
+  'participating',
   'unassigned',
   'pending_ai',
   'snoozed',
@@ -466,3 +468,34 @@ export const LIVE_CARD_BLOCK_TYPE_VALUES = [
 ] as const
 
 export type LiveCardBlockType = (typeof LIVE_CARD_BLOCK_TYPE_VALUES)[number]
+
+export const NOTIFICATION_KIND_VALUES = [
+  'mention',
+  'assigned',
+  'new_message',
+  'sla_warning',
+  'sla_breach',
+  'mcp_approval'
+] as const
+
+export type NotificationKind = (typeof NOTIFICATION_KIND_VALUES)[number]
+
+export const PUSH_SUBSCRIPTION_KIND_VALUES = ['web_push', 'expo'] as const
+
+export type PushSubscriptionKind = (typeof PUSH_SUBSCRIPTION_KIND_VALUES)[number]
+
+export const EMAIL_DIGEST_MODE_VALUES = ['off', 'instant', 'hourly', 'daily'] as const
+
+export type EmailDigestMode = (typeof EMAIL_DIGEST_MODE_VALUES)[number]
+
+export const ASSIGNMENT_TARGET_TYPE_VALUES = ['team', 'channel', 'workspace'] as const
+
+export type AssignmentTargetType = (typeof ASSIGNMENT_TARGET_TYPE_VALUES)[number]
+
+export const ASSIGNMENT_DISTRIBUTION_MODE_VALUES = ['round_robin', 'balanced'] as const
+
+export type AssignmentDistributionMode = (typeof ASSIGNMENT_DISTRIBUTION_MODE_VALUES)[number]
+
+export const ASSIGNMENT_QUEUE_PRIORITY_VALUES = ['earliest_created', 'longest_waiting'] as const
+
+export type AssignmentQueuePriority = (typeof ASSIGNMENT_QUEUE_PRIORITY_VALUES)[number]

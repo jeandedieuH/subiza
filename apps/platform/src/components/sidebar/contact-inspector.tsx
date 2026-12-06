@@ -1,4 +1,5 @@
 import type { ContactDetailDto, ConversationSummaryDto } from '@subiza/shared'
+import { useQuery } from '@tanstack/react-query'
 import {
   Check,
   CheckCircle2,
@@ -18,6 +19,7 @@ import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { fetchWorkspaceLabels } from '@/lib/api'
 import { toast } from '@/stores/toast-store'
 
 interface ContactInspectorProps {
@@ -37,6 +39,14 @@ export function ContactInspector({
   const [copiedKey, setCopiedKey] = useState<'snippet' | 'id' | 'email' | null>(null)
   const [isEmbedOpen, setIsEmbedOpen] = useState(false)
   const tagInputRef = useRef<HTMLInputElement | null>(null)
+
+  const labelsQuery = useQuery({
+    queryKey: ['workspace-labels', workspaceId],
+    queryFn: () => fetchWorkspaceLabels(workspaceId),
+    enabled: Boolean(workspaceId)
+  })
+  const managedLabels = labelsQuery.data?.labels ?? []
+  const labelColorBySlug = new Map(managedLabels.map((l) => [l.slug, l.colorHex]))
 
   useEffect(() => {
     function handleFocusLabel() {
@@ -208,23 +218,51 @@ export function ContactInspector({
             </p>
             {conversation.tags.length > 0 ? (
               <div className="flex flex-wrap gap-1.5">
-                {conversation.tags.map((tag) => (
-                  <button
-                    key={tag}
-                    type="button"
-                    onClick={() => onUpdateTags(conversation.tags.filter((t) => t !== tag))}
-                    className="group inline-flex cursor-pointer items-center gap-1 rounded-md border border-border/80 bg-background/80 px-2 py-0.5 type-caption text-foreground/90 transition-colors hover:border-destructive/40 hover:bg-destructive-subtle hover:text-destructive"
-                    title="Click to remove tag"
-                  >
-                    <Tag className="h-2.5 w-2.5 text-primary-text group-hover:text-destructive" />
-                    <span>{tag}</span>
-                    <X className="h-2.5 w-2.5 opacity-60" />
-                  </button>
-                ))}
+                {conversation.tags.map((tag) => {
+                  const color = labelColorBySlug.get(tag)
+                  return (
+                    <button
+                      key={tag}
+                      type="button"
+                      onClick={() => onUpdateTags(conversation.tags.filter((t) => t !== tag))}
+                      className="group inline-flex cursor-pointer items-center gap-1 rounded-md border border-border/80 bg-background/80 px-2 py-0.5 type-caption text-foreground/90 transition-colors hover:border-destructive/40 hover:bg-destructive-subtle hover:text-destructive"
+                      title="Click to remove tag"
+                    >
+                      {color ? (
+                        <span className="h-2 w-2 rounded-full" style={{ backgroundColor: color }} />
+                      ) : (
+                        <Tag className="h-2.5 w-2.5 text-primary-text group-hover:text-destructive" />
+                      )}
+                      <span>{tag}</span>
+                      <X className="h-2.5 w-2.5 opacity-60" />
+                    </button>
+                  )
+                })}
               </div>
             ) : (
               <p className="type-caption text-subtle-foreground">No tags applied yet.</p>
             )}
+            {managedLabels.some((l) => !conversation.tags.includes(l.slug)) ? (
+              <div className="flex flex-wrap gap-1">
+                {managedLabels
+                  .filter((l) => !conversation.tags.includes(l.slug))
+                  .slice(0, 6)
+                  .map((l) => (
+                    <button
+                      key={l.id}
+                      type="button"
+                      onClick={() => onUpdateTags([...conversation.tags, l.slug])}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded border border-dashed border-border/80 px-1.5 py-0.5 type-micro text-muted-foreground hover:border-border hover:text-foreground"
+                    >
+                      <span
+                        className="h-1.5 w-1.5 rounded-full"
+                        style={{ backgroundColor: l.colorHex }}
+                      />
+                      +{l.title}
+                    </button>
+                  ))}
+              </div>
+            ) : null}
             <form onSubmit={handleAddTag} className="flex gap-1.5">
               <Input
                 ref={tagInputRef}

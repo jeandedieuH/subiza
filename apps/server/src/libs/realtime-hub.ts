@@ -1,4 +1,5 @@
 import {
+  type AgentNotificationDto,
   type ConversationSummaryDto,
   type PresenceUserDto,
   safeParsePublicId,
@@ -777,6 +778,34 @@ export class RealtimeHub {
         },
         false
       )
+      return
+    }
+
+    if (envelope.kind === 'notification.created') {
+      this.broadcastToAgentUser(envelope.workspaceId, envelope.userId, {
+        type: 'notification.created',
+        notification: envelope.notification
+      })
+    }
+  }
+
+  private broadcastToAgentUser(
+    workspaceId: string,
+    userId: string,
+    message: WsServerMessage
+  ): void {
+    const socketIds = this.workspaceAgents.get(workspaceId)
+    if (!socketIds || socketIds.size === 0) return
+
+    const targetUuid = safeParsePublicId('user', userId) ?? userId.toLowerCase()
+    const serialized = JSON.stringify(message)
+    for (const socketId of socketIds) {
+      const entry = this.agentSockets.get(socketId)
+      if (!entry) continue
+      const entryUuid = safeParsePublicId('user', entry.userId) ?? entry.userId.toLowerCase()
+      if (entryUuid !== targetUuid) continue
+      const ok = this.safeSend({ socket: entry.socket, payload: serialized, isEphemeral: false })
+      if (!ok) this.unregisterAgent(socketId)
     }
   }
 
@@ -851,6 +880,23 @@ export class RealtimeHub {
       approvalId,
       toolName,
       serverName
+    })
+  }
+
+  async publishAgentNotification({
+    workspaceId,
+    userId,
+    notification
+  }: {
+    workspaceId: string
+    userId: string
+    notification: AgentNotificationDto
+  }): Promise<void> {
+    await this.pubsub.publish({
+      kind: 'notification.created',
+      workspaceId,
+      userId,
+      notification
     })
   }
 

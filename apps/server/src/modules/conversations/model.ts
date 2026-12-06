@@ -1,10 +1,12 @@
 import {
+  bulkUpdateConversationsSchema,
   contactDetailSchema,
   conversationSummarySchema,
   createMessageInputSchema,
   flexibleIdSchema,
   inboxViewCountsSchema,
   listConversationsQuerySchema,
+  sendTranscriptSchema,
   timelineEventSchema,
   updateConversationInputSchema
 } from '@subiza/shared'
@@ -39,6 +41,15 @@ export const ConversationModel = {
   updateResponse: z.object({
     conversation: conversationSummarySchema,
     events: z.array(timelineEventSchema)
+  }),
+  bulkUpdateBody: bulkUpdateConversationsSchema,
+  bulkUpdateResponse: z.object({
+    updatedCount: z.number().int().nonnegative(),
+    conversations: z.array(conversationSummarySchema)
+  }),
+  sendTranscriptBody: sendTranscriptSchema,
+  okResponse: z.object({
+    ok: z.literal(true)
   }),
   errorResponse: z.object({
     error: z.string()

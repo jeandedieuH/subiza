@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { conversationSummarySchema, timelineEventSchema } from './conversation'
+import { agentNotificationSchema } from './notifications'
 
 export const wsClientMessageSchema = z.discriminatedUnion('type', [
   z.object({
@@ -76,6 +77,10 @@ export const wsServerMessageSchema = z.discriminatedUnion('type', [
     approvalId: z.string(),
     toolName: z.string(),
     serverName: z.string().optional()
+  }),
+  z.object({
+    type: z.literal('notification.created'),
+    notification: agentNotificationSchema
   }),
   z.object({
     type: z.literal('sync.batch'),

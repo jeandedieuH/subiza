@@ -1,16 +1,19 @@
 import {
   type ConversationSummaryDto,
+  type NotificationPreferencesDto,
   type TimelineEventDto,
   wsServerMessageSchema
 } from '@subiza/shared'
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef } from 'react'
+import { playNotificationChime } from '@/components/notifications/notification-sound'
 import {
   apiOrigin,
   type ConversationDetailResponse,
   type ConversationListResponse
 } from '@/lib/api'
 import { useInboxStore } from '@/stores/inbox-store'
+import { toast } from '@/stores/toast-store'
 
 function buildAgentWsUrl(workspaceId: string): string {
   const base = new URL(apiOrigin)
@@ -144,6 +147,29 @@ export function useRealtimeSync(workspaceId: string | null, selectedConversation
             setViewers(msg.conversationId, msg.viewers)
           } else if (msg.type === 'presence.typing') {
             setTypers(msg.conversationId, msg.typers)
+          } else if (msg.type === 'notification.created') {
+            void queryClient.invalidateQueries({ queryKey: ['notifications', workspaceId] })
+            void queryClient.invalidateQueries({ queryKey: ['inbox-unread-counts', workspaceId] })
+            const cachedPrefs = queryClient.getQueryData<{
+              preferences: NotificationPreferencesDto
+            }>(['notification-preferences', workspaceId])
+            const prefs = cachedPrefs?.preferences
+            if (prefs?.soundEnabled ?? true) {
+              playNotificationChime()
+            }
+            if (
+              (prefs?.desktopEnabled ?? true) &&
+              typeof Notification !== 'undefined' &&
+              Notification.permission === 'granted' &&
+              document.hidden
+            ) {
+              new Notification(msg.notification.title, {
+                body: msg.notification.bodyPreview,
+                icon: '/images/icon-trimmed.png'
+              })
+            } else {
+              toast.info(msg.notification.title, msg.notification.bodyPreview)
+            }
           } else if (msg.type === 'sync.batch') {
             setLastSeq(workspaceId, msg.lastSeq)
             for (const event of msg.events) {

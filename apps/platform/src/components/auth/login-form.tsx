@@ -34,6 +34,9 @@ export function LoginForm({ instanceInfo, notice, onSuccess, onSwitchToSignup }:
   const [resendMessage, setResendMessage] = useState<string | null>(null)
   const [resendCooldown, setResendCooldown] = useState(0)
   const [isSubmitting, setIsSubmitting] = useState(false)
+  const [needsTwoFactor, setNeedsTwoFactor] = useState(false)
+  const [twoFactorCode, setTwoFactorCode] = useState('')
+  const [useBackupCode, setUseBackupCode] = useState(false)
 
   const form = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),
@@ -78,6 +81,11 @@ export function LoginForm({ instanceInfo, notice, onSuccess, onSwitchToSignup }:
         }
         return
       }
+      const responseData = result.data as { twoFactorRedirect?: boolean } | null
+      if (responseData?.twoFactorRedirect) {
+        setNeedsTwoFactor(true)
+        return
+      }
       toast.success('Welcome back', 'Opening your workspace...')
       onSuccess()
     } catch {
@@ -107,7 +115,108 @@ export function LoginForm({ instanceInfo, notice, onSuccess, onSwitchToSignup }:
     toast.success('Verification email sent', 'Open the link in your inbox, then sign in.')
   }
 
+  async function handleVerifyTwoFactor(e: React.FormEvent) {
+    e.preventDefault()
+    const code = twoFactorCode.trim()
+    if (!code) return
+    setServerError(null)
+    setIsSubmitting(true)
+    try {
+      const res = useBackupCode
+        ? await authClient.twoFactor.verifyBackupCode({ code })
+        : await authClient.twoFactor.verifyTotp({ code })
+      if (res.error) {
+        const message = res.error.message ?? 'Invalid verification code'
+        setServerError(message)
+        toast.error('Verification failed', message)
+        return
+      }
+      toast.success('Verified', 'Opening your workspace...')
+      onSuccess()
+    } catch {
+      setServerError('Unable to verify two-factor code.')
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
   const socialProviders = instanceInfo?.socialProviders ?? []
+
+  if (needsTwoFactor) {
+    return (
+      <AuthShell
+        title="Two-factor authentication"
+        description={
+          useBackupCode
+            ? 'Enter one of your 10 recovery backup codes.'
+            : 'Enter the 6-digit code from your authenticator app.'
+        }
+      >
+        <form onSubmit={(e) => void handleVerifyTwoFactor(e)} className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="two-factor-code">
+              {useBackupCode ? 'Backup Code' : 'Authenticator Code'}
+            </Label>
+            <Input
+              id="two-factor-code"
+              autoFocus
+              inputMode={useBackupCode ? 'text' : 'numeric'}
+              value={twoFactorCode}
+              onChange={(e) => setTwoFactorCode(e.target.value)}
+              placeholder={useBackupCode ? 'xxxx-xxxx' : '123456'}
+              className="h-10 rounded-lg bg-card/80 px-3.5 font-mono"
+            />
+          </div>
+
+          {serverError ? <AuthAlert tone="error" message={serverError} /> : null}
+
+          <Button
+            type="submit"
+            size="lg"
+            className="h-10 w-full rounded-lg"
+            disabled={isSubmitting}
+          >
+            {isSubmitting ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                <span>Verifying...</span>
+              </>
+            ) : (
+              <>
+                <span>Verify &amp; Sign in</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </>
+            )}
+          </Button>
+
+          <div className="flex items-center justify-between text-xs">
+            <button
+              type="button"
+              onClick={() => {
+                setUseBackupCode((prev) => !prev)
+                setTwoFactorCode('')
+                setServerError(null)
+              }}
+              className="cursor-pointer font-medium text-primary-text hover:underline"
+            >
+              {useBackupCode ? 'Use authenticator app instead' : 'Use a recovery backup code'}
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setNeedsTwoFactor(false)
+                setTwoFactorCode('')
+                setServerError(null)
+              }}
+              className="cursor-pointer text-muted-foreground hover:text-foreground"
+            >
+              Back to sign in
+            </button>
+          </div>
+        </form>
+      </AuthShell>
+    )
+  }
 
   return (
     <AuthShell

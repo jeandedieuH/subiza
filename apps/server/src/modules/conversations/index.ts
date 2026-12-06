@@ -2,9 +2,11 @@ import type { KeyRingConfig } from '@subiza/auth'
 import type { DbClients } from '@subiza/db'
 import type { AppEnv } from '@subiza/env/server'
 import { Elysia } from 'elysia'
+import type { AppLogger } from '../../libs/logger'
 import type { RealtimeHub } from '../../libs/realtime-hub'
 import type { StorageDriver } from '../../libs/storage'
 import type { createAuthPlugin } from '../../plugins/auth'
+import { bulkUpdateConversations, sendConversationTranscript } from './conversation-actions-service'
 import { ConversationModel } from './model'
 import {
   createAgentTimelineEvent,
@@ -18,6 +20,7 @@ export interface CreateConversationsModuleInput {
   authPlugin: ReturnType<typeof createAuthPlugin>
   realtimeHub: RealtimeHub
   env: AppEnv
+  logger?: AppLogger
   keyConfig?: KeyRingConfig
   storageDriver?: StorageDriver
 }
@@ -27,6 +30,7 @@ export function createConversationsModule({
   authPlugin,
   realtimeHub,
   env,
+  logger,
   keyConfig,
   storageDriver
 }: CreateConversationsModuleInput) {
@@ -100,6 +104,7 @@ export function createConversationsModule({
           dbClients,
           realtimeHub,
           env,
+          logger,
           ...(keyConfig ? { keyConfig } : {}),
           ...(storageDriver ? { storageDriver } : {}),
           workspaceId: params.workspaceId,
@@ -130,6 +135,8 @@ export function createConversationsModule({
         const result = await updateConversation({
           dbClients,
           realtimeHub,
+          env,
+          logger,
           workspaceId: params.workspaceId,
           conversationId: params.conversationId,
           userId: user.id,
@@ -138,6 +145,58 @@ export function createConversationsModule({
         })
         if (!result.ok) return status(result.statusCode, { error: result.error })
         return result.data
+      }
+    )
+    .post(
+      '/bulk',
+      {
+        requireAuth: true,
+        params: ConversationModel.workspaceParams,
+        body: ConversationModel.bulkUpdateBody,
+        response: {
+          200: ConversationModel.bulkUpdateResponse,
+          401: ConversationModel.errorResponse,
+          403: ConversationModel.errorResponse,
+          422: ConversationModel.errorResponse
+        }
+      },
+      async ({ params, body, user, status }) => {
+        const result = await bulkUpdateConversations({
+          dbClients,
+          realtimeHub,
+          workspaceId: params.workspaceId,
+          userId: user.id,
+          input: body
+        })
+        if (!result.ok) return status(result.statusCode, { error: result.error })
+        return result.data
+      }
+    )
+    .post(
+      '/:conversationId/transcript',
+      {
+        requireAuth: true,
+        params: ConversationModel.conversationParams,
+        body: ConversationModel.sendTranscriptBody,
+        response: {
+          200: ConversationModel.okResponse,
+          401: ConversationModel.errorResponse,
+          403: ConversationModel.errorResponse,
+          404: ConversationModel.errorResponse
+        }
+      },
+      async ({ params, body, user, status }) => {
+        const result = await sendConversationTranscript({
+          dbClients,
+          env,
+          logger,
+          workspaceId: params.workspaceId,
+          conversationId: params.conversationId,
+          userId: user.id,
+          input: body
+        })
+        if (!result.ok) return status(result.statusCode, { error: result.error })
+        return { ok: true as const }
       }
     )
 }

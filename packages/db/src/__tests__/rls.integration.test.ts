@@ -2,16 +2,21 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { generateUuidV7 } from '@subiza/shared'
 import { eq } from 'drizzle-orm'
 import {
+  agentNotificationPreferences,
+  agentNotifications,
+  agentPushSubscriptions,
   aiAgents,
   aiUsageLedger,
   analyticsDailyMetrics,
   analyticsHourlyMetrics,
   apiKeys,
+  assignmentPolicies,
   attachments,
   auditLogs,
   channelConnections,
   contactIdentities,
   contacts,
+  conversationReadStates,
   conversations,
   createDbClients,
   csatRatings,
@@ -33,6 +38,7 @@ import {
   platformAiProviders,
   proactiveWidgetTriggers,
   runMigrations,
+  savedViews,
   slaPolicies,
   teams,
   timelineEvents,
@@ -44,6 +50,7 @@ import {
   withWorkspace,
   workflowDefinitions,
   workspaceInvitations,
+  workspaceLabels,
   workspaceMembers,
   workspaceSequences,
   workspaces
@@ -790,6 +797,94 @@ describe.skipIf(!hasDbEnv)('PostgreSQL Row-Level Security (subiza_app)', () => {
         await tx.delete(auditLogs)
       })
     ).rejects.toThrow()
+
+    await clients.adminDb.delete(users).where(eq(users.id, userId))
+  })
+
+  test('isolates M8 notifications, read states, assignment policies, labels, and saved views across workspaces', async () => {
+    const userId = generateUuidV7()
+    const contactId = generateUuidV7()
+    const convId = generateUuidV7()
+
+    await clients.adminDb.insert(users).values({
+      id: userId,
+      name: 'M8 RLS User',
+      email: `m8-rls-${userId}@example.com`
+    })
+
+    await withWorkspace({ db: clients.appDb, workspaceId: wsA }, async (tx) => {
+      await tx.insert(contacts).values({ id: contactId, workspaceId: wsA, name: 'M8 Contact' })
+      await tx.insert(conversations).values({
+        id: convId,
+        workspaceId: wsA,
+        contactId,
+        channel: 'widget',
+        status: 'open'
+      })
+      await tx.insert(agentNotifications).values({
+        id: generateUuidV7(),
+        workspaceId: wsA,
+        userId,
+        conversationId: convId,
+        kind: 'mention',
+        title: 'Mention in A',
+        bodyPreview: 'Check this'
+      })
+      await tx.insert(agentNotificationPreferences).values({
+        id: generateUuidV7(),
+        workspaceId: wsA,
+        userId
+      })
+      await tx.insert(agentPushSubscriptions).values({
+        id: generateUuidV7(),
+        workspaceId: wsA,
+        userId,
+        kind: 'web_push',
+        endpointOrToken: `https://push.example.com/${userId}`
+      })
+      await tx.insert(conversationReadStates).values({
+        workspaceId: wsA,
+        conversationId: convId,
+        userId,
+        lastReadSeq: 5
+      })
+      await tx.insert(assignmentPolicies).values({
+        id: generateUuidV7(),
+        workspaceId: wsA,
+        name: 'Policy A',
+        targetType: 'workspace'
+      })
+      await tx.insert(workspaceLabels).values({
+        id: generateUuidV7(),
+        workspaceId: wsA,
+        slug: 'vip-a',
+        title: 'VIP A'
+      })
+      await tx.insert(savedViews).values({
+        id: generateUuidV7(),
+        workspaceId: wsA,
+        ownerUserId: userId,
+        name: 'View A'
+      })
+    })
+
+    const visibleToB = await withWorkspace({ db: clients.appDb, workspaceId: wsB }, async (tx) => ({
+      notifications: await tx.select().from(agentNotifications),
+      prefs: await tx.select().from(agentNotificationPreferences),
+      pushSubs: await tx.select().from(agentPushSubscriptions),
+      readStates: await tx.select().from(conversationReadStates),
+      policies: await tx.select().from(assignmentPolicies),
+      labels: await tx.select().from(workspaceLabels),
+      views: await tx.select().from(savedViews)
+    }))
+
+    expect(visibleToB.notifications).toHaveLength(0)
+    expect(visibleToB.prefs).toHaveLength(0)
+    expect(visibleToB.pushSubs).toHaveLength(0)
+    expect(visibleToB.readStates).toHaveLength(0)
+    expect(visibleToB.policies).toHaveLength(0)
+    expect(visibleToB.labels).toHaveLength(0)
+    expect(visibleToB.views).toHaveLength(0)
 
     await clients.adminDb.delete(users).where(eq(users.id, userId))
   })

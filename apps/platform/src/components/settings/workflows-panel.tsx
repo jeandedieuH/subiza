@@ -1,19 +1,29 @@
 /* biome-ignore-all lint/suspicious/noExplicitAny: Admin panels render newly added dynamic Eden routes before generated route types stabilize. */
-import { Activity, Clock, MessageSquare, Plus, ShieldCheck, Workflow } from 'lucide-react'
+import type { SlaPolicyDto } from '@subiza/shared'
+import {
+  Activity,
+  CalendarClock,
+  Clock,
+  MessageSquare,
+  Plus,
+  ShieldCheck,
+  Users,
+  Workflow
+} from 'lucide-react'
 import { useState } from 'react'
+import { AssignmentPoliciesTab } from '@/components/settings/automation/assignment-policies-tab'
+import { BusinessHoursTab } from '@/components/settings/automation/business-hours-tab'
+import { MacroBuilderCard } from '@/components/settings/automation/macro-builder-card'
+import { SlaPolicyModal } from '@/components/settings/automation/sla-policy-modal'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
-import { Input } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
 import { PageContent, PageHeader, PageShell } from '@/components/ui/page-shell'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { Textarea } from '@/components/ui/textarea'
 import { WorkflowBuilder } from '@/components/workflows/workflow-builder'
 import { useAsyncData } from '@/hooks/use-async-data'
-import { createMacro, fetchAutomationData } from '@/lib/api'
-import { toast } from '@/stores/toast-store'
+import { fetchAutomationData } from '@/lib/api'
 
 interface PanelProps {
   workspaceId: string
@@ -24,10 +34,8 @@ export function WorkflowsPanel({ workspaceId }: PanelProps) {
     () => fetchAutomationData(workspaceId),
     [workspaceId]
   )
-  const [macroTitle, setMacroTitle] = useState('Acknowledge customer')
-  const [macroBody, setMacroBody] = useState(
-    'Thanks for reaching out — we are looking into this now.'
-  )
+  const [slaModalOpen, setSlaModalOpen] = useState(false)
+  const [editingSla, setEditingSla] = useState<SlaPolicyDto | null>(null)
 
   return (
     <PageShell>
@@ -54,6 +62,12 @@ export function WorkflowsPanel({ workspaceId }: PanelProps) {
             </TabsTrigger>
             <TabsTrigger value="sla" icon={<Clock className="h-3.5 w-3.5" />}>
               SLA Policies
+            </TabsTrigger>
+            <TabsTrigger value="assignment" icon={<Users className="h-3.5 w-3.5" />}>
+              Assignment Policies
+            </TabsTrigger>
+            <TabsTrigger value="hours" icon={<CalendarClock className="h-3.5 w-3.5" />}>
+              Business Hours &amp; OOO
             </TabsTrigger>
             <TabsTrigger value="runs" icon={<Activity className="h-3.5 w-3.5" />}>
               Execution History
@@ -118,43 +132,7 @@ export function WorkflowsPanel({ workspaceId }: PanelProps) {
 
           <TabsContent value="macros">
             <div className="grid gap-5 lg:grid-cols-2">
-              <Card>
-                <CardHeader>
-                  <CardTitle>Create Canned Macro</CardTitle>
-                  <CardDescription>
-                    Reusable reply templates agents or workflows can invoke in one step.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <form
-                    className="space-y-3"
-                    onSubmit={(e) => {
-                      e.preventDefault()
-                      void createMacro(workspaceId, {
-                        title: macroTitle,
-                        shortcut: null,
-                        bodyMarkdown: macroBody
-                      }).then(async () => {
-                        toast.success('Macro created', macroTitle)
-                        await reload()
-                      })
-                    }}
-                  >
-                    <div>
-                      <Label>Title</Label>
-                      <Input value={macroTitle} onChange={(e) => setMacroTitle(e.target.value)} />
-                    </div>
-                    <div>
-                      <Label>Reply Markdown</Label>
-                      <Textarea value={macroBody} onChange={(e) => setMacroBody(e.target.value)} />
-                    </div>
-                    <Button size="md" type="submit">
-                      <Plus className="h-3.5 w-3.5" />
-                      Create macro
-                    </Button>
-                  </form>
-                </CardContent>
-              </Card>
+              <MacroBuilderCard workspaceId={workspaceId} onCreated={reload} />
 
               <Card>
                 <CardHeader>
@@ -169,7 +147,12 @@ export function WorkflowsPanel({ workspaceId }: PanelProps) {
                           key={macro.id}
                           className="rounded-xl border border-border/80 bg-background/60 p-3 text-xs"
                         >
-                          <p className="font-semibold text-foreground">{macro.title}</p>
+                          <div className="flex items-center justify-between gap-2">
+                            <p className="font-semibold text-foreground">{macro.title}</p>
+                            {macro.actions?.length ? (
+                              <Badge pill>{macro.actions.length} action(s)</Badge>
+                            ) : null}
+                          </div>
                           <p className="mt-1 text-muted-foreground">{macro.bodyMarkdown}</p>
                         </div>
                       ))}
@@ -188,11 +171,24 @@ export function WorkflowsPanel({ workspaceId }: PanelProps) {
 
           <TabsContent value="sla">
             <Card>
-              <CardHeader>
-                <CardTitle>SLA Policies</CardTitle>
-                <CardDescription>
-                  Response and resolution targets evaluated with workspace business hours.
-                </CardDescription>
+              <CardHeader className="flex flex-row items-center justify-between gap-2">
+                <div>
+                  <CardTitle>SLA Policies</CardTitle>
+                  <CardDescription>
+                    Response and resolution targets evaluated with workspace business hours.
+                  </CardDescription>
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={() => {
+                    setEditingSla(null)
+                    setSlaModalOpen(true)
+                  }}
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  New SLA Policy
+                </Button>
               </CardHeader>
               <CardContent>
                 {data?.slaPolicies.length ? (
@@ -203,9 +199,22 @@ export function WorkflowsPanel({ workspaceId }: PanelProps) {
                         className="flex items-center justify-between rounded-xl border border-border/80 bg-background/60 px-4 py-3 text-xs"
                       >
                         <span className="font-semibold text-foreground">{policy.name}</span>
-                        <Badge pill tone="warning">
-                          Warning at {Math.round(policy.warningThreshold * 100)}%
-                        </Badge>
+                        <div className="flex items-center gap-2">
+                          <Badge pill tone="warning">
+                            Warning at {Math.round(policy.warningThreshold * 100)}%
+                          </Badge>
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="xs"
+                            onClick={() => {
+                              setEditingSla(policy)
+                              setSlaModalOpen(true)
+                            }}
+                          >
+                            Edit
+                          </Button>
+                        </div>
                       </div>
                     ))}
                   </div>
@@ -218,6 +227,21 @@ export function WorkflowsPanel({ workspaceId }: PanelProps) {
                 )}
               </CardContent>
             </Card>
+            <SlaPolicyModal
+              open={slaModalOpen}
+              onClose={() => setSlaModalOpen(false)}
+              workspaceId={workspaceId}
+              existing={editingSla}
+              onSaved={reload}
+            />
+          </TabsContent>
+
+          <TabsContent value="assignment">
+            <AssignmentPoliciesTab workspaceId={workspaceId} />
+          </TabsContent>
+
+          <TabsContent value="hours">
+            <BusinessHoursTab workspaceId={workspaceId} />
           </TabsContent>
 
           <TabsContent value="runs">

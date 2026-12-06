@@ -37,7 +37,11 @@ export const ID_PREFIXES = {
   platformAiModel: 'aim',
   platformRoutingProfile: 'arp',
   platformAuditLog: 'pal',
-  impersonationSession: 'imp'
+  impersonationSession: 'imp',
+  notification: 'ntf',
+  assignmentPolicy: 'ap',
+  label: 'lbl',
+  savedView: 'sv'
 } as const
 
 export type IdEntity = keyof typeof ID_PREFIXES

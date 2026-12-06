@@ -1,15 +1,21 @@
 import {
+  assignmentPolicySchema,
   flexibleIdSchema,
   macroSchema,
   runMacroInputSchema,
+  savedViewSchema,
   slaPolicySchema,
+  upsertAssignmentPolicySchema,
   upsertMacroInputSchema,
+  upsertSavedViewSchema,
   upsertSlaPolicyInputSchema,
   upsertWorkflowInputSchema,
+  upsertWorkspaceLabelSchema,
   validateWorkflowInputSchema,
   workflowRecordSchema,
   workflowRunSchema,
-  workflowValidationResultSchema
+  workflowValidationResultSchema,
+  workspaceLabelSchema
 } from '@subiza/shared'
 import { z } from 'zod'
 
@@ -24,11 +30,32 @@ export const AutomationModel = {
     slaPolicyId: z.string().uuid()
   }),
   macroParams: z.object({ workspaceId: flexibleIdSchema('workspace'), macroId: z.string().uuid() }),
+  assignmentPolicyParams: z.object({
+    workspaceId: flexibleIdSchema('workspace'),
+    policyId: flexibleIdSchema('assignmentPolicy')
+  }),
+  labelParams: z.object({
+    workspaceId: flexibleIdSchema('workspace'),
+    labelId: flexibleIdSchema('label')
+  }),
+  savedViewParams: z.object({
+    workspaceId: flexibleIdSchema('workspace'),
+    viewId: flexibleIdSchema('savedView')
+  }),
   upsertWorkflowBody: upsertWorkflowInputSchema,
   validateWorkflowBody: validateWorkflowInputSchema,
   upsertSlaBody: upsertSlaPolicyInputSchema,
   upsertMacroBody: upsertMacroInputSchema,
   runMacroBody: runMacroInputSchema,
+  upsertAssignmentPolicyBody: upsertAssignmentPolicySchema,
+  upsertLabelBody: upsertWorkspaceLabelSchema,
+  upsertSavedViewBody: upsertSavedViewSchema,
+  assignmentPoliciesResponse: z.object({ policies: z.array(assignmentPolicySchema) }),
+  assignmentPolicyResponse: z.object({ policy: assignmentPolicySchema }),
+  labelsResponse: z.object({ labels: z.array(workspaceLabelSchema) }),
+  labelResponse: z.object({ label: workspaceLabelSchema }),
+  savedViewsResponse: z.object({ views: z.array(savedViewSchema) }),
+  savedViewResponse: z.object({ view: savedViewSchema }),
   workflowsResponse: z.object({ workflows: z.array(workflowRecordSchema) }),
   workflowResponse: z.object({ workflow: workflowRecordSchema }),
   validationResponse: workflowValidationResultSchema,

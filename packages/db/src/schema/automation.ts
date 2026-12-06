@@ -2,6 +2,7 @@ import {
   type BusinessHoursConfig,
   generateUuidV7,
   type LiveCardRemotePayload,
+  type SavedViewFilters,
   type SlaTargetsByPriority,
   type WorkflowActionResult,
   type WorkflowDefinition
@@ -277,6 +278,84 @@ export const externalThreadLinks = pgTable(
     index('external_thread_links_workspace_conversation_idx').on(
       table.workspaceId,
       table.conversationId
+    )
+  ]
+)
+
+export const assignmentPolicies = pgTable(
+  'assignment_policies',
+  {
+    id: uuid('id').primaryKey().$defaultFn(generateUuidV7),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    name: text('name').notNull(),
+    targetType: text('target_type').notNull(),
+    targetId: uuid('target_id'),
+    distributionMode: text('distribution_mode').notNull().default('round_robin'),
+    queuePriority: text('queue_priority').notNull().default('earliest_created'),
+    respectPresence: boolean('respect_presence').notNull().default(true),
+    respectCapacity: boolean('respect_capacity').notNull().default(true),
+    fairAssignWindowMinutes: integer('fair_assign_window_minutes'),
+    fairAssignCap: integer('fair_assign_cap'),
+    lastAssignedUserId: uuid('last_assigned_user_id').references(() => users.id, {
+      onDelete: 'set null'
+    }),
+    enabled: boolean('enabled').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (table) => [
+    index('assignment_policies_workspace_target_enabled_idx').on(
+      table.workspaceId,
+      table.targetType,
+      table.targetId,
+      table.enabled
+    )
+  ]
+)
+
+export const workspaceLabels = pgTable(
+  'workspace_labels',
+  {
+    id: uuid('id').primaryKey().$defaultFn(generateUuidV7),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    slug: text('slug').notNull(),
+    title: text('title').notNull(),
+    description: text('description'),
+    colorHex: text('color_hex').notNull().default('#6366f1'),
+    showInSidebar: boolean('show_in_sidebar').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (table) => [uniqueIndex('workspace_labels_workspace_slug_uidx').on(table.workspaceId, table.slug)]
+)
+
+export const savedViews = pgTable(
+  'saved_views',
+  {
+    id: uuid('id').primaryKey().$defaultFn(generateUuidV7),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    ownerUserId: uuid('owner_user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    visibility: text('visibility').notNull().default('personal'),
+    name: text('name').notNull(),
+    filtersJson: jsonb('filters_json').$type<SavedViewFilters>().notNull().default({}),
+    sortBy: text('sort_by').notNull().default('last_event_at'),
+    sortDir: text('sort_dir').notNull().default('desc'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (table) => [
+    index('saved_views_workspace_visibility_owner_idx').on(
+      table.workspaceId,
+      table.visibility,
+      table.ownerUserId
     )
   ]
 )

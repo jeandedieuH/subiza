@@ -5,6 +5,7 @@ import {
   attachments,
   contactIdentities,
   contacts,
+  conversationReadStates,
   conversations,
   type DbClients,
   type DbTransaction,
@@ -40,10 +41,13 @@ import {
   type TimelineVisibility,
   toPublicId
 } from '@subiza/shared'
+import type { AppLogger } from '../../libs/logger'
 import type { RealtimeHub } from '../../libs/realtime-hub'
 import type { StorageDriver } from '../../libs/storage'
+import { assignConversationByPolicy } from '../automation/inbox-operations-service'
 import { dispatchOutboundEmailReply } from '../channels/service'
 import { buildCsatLink } from '../engagement'
+import { dispatchAgentNotification } from '../notifications/service'
 import { requireWorkspaceAccess } from '../workspaces/service'
 import type {
   ConversationDetailDto,
@@ -68,6 +72,21 @@ function normalizeFlexibleUuid(
 
 function buildPreview(bodyMarkdown: string): string {
   return bodyMarkdown.replace(/\s+/g, ' ').trim().slice(0, 140)
+}
+
+export function extractMentionedUserIds(markdown: string): string[] {
+  const ids = new Set<string>()
+  const regex = /@\[([a-z]+_[0-9a-f-]{36}|[0-9a-f-]{36})\]/gi
+  let match = regex.exec(markdown)
+  while (match) {
+    const raw = match[1]
+    if (raw) {
+      const parsed = normalizeFlexibleUuid('user', raw)
+      if (parsed) ids.add(parsed)
+    }
+    match = regex.exec(markdown)
+  }
+  return [...ids]
 }
 
 export function mapTimelineEventRow(row: typeof timelineEvents.$inferSelect): TimelineEventDto {
@@ -168,8 +187,22 @@ export async function listConversations({
   const result = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
     const conditions = [eq(conversations.workspaceId, workspaceId)]
 
+    const mentionToken = `%@[${toPublicId('user', userId)}]%`
+    const participatingSql = sql`(
+      ${conversations.assigneeId} = ${userId}
+      OR EXISTS (
+        SELECT 1 FROM timeline_events te
+        WHERE te.workspace_id = ${workspaceId}
+          AND te.conversation_id = ${conversations.id}
+          AND (te.actor_id = ${userId} OR te.body_markdown ILIKE ${mentionToken})
+      )
+    )`
+
     if (query.view === 'my_inbox') {
       conditions.push(eq(conversations.assigneeId, userId))
+      conditions.push(inArray(conversations.status, ['open', 'pending_ai']))
+    } else if (query.view === 'participating') {
+      conditions.push(participatingSql)
       conditions.push(inArray(conversations.status, ['open', 'pending_ai']))
     } else if (query.view === 'unassigned') {
       conditions.push(isNull(conversations.assigneeId))
@@ -186,6 +219,18 @@ export async function listConversations({
 
     if (query.priority) {
       conditions.push(eq(conversations.priority, query.priority))
+    }
+
+    if (query.channel) {
+      conditions.push(eq(conversations.channel, query.channel))
+    }
+
+    if (query.status) {
+      conditions.push(eq(conversations.status, query.status))
+    }
+
+    if (query.label) {
+      conditions.push(sql`${conversations.tagsText} @> ARRAY[${query.label}]::text[]`)
     }
 
     if (query.assigneeId) {
@@ -210,23 +255,42 @@ export async function listConversations({
       if (searchCond) conditions.push(searchCond)
     }
 
+    const sortExpr =
+      query.sortBy === 'created_at'
+        ? conversations.createdAt
+        : query.sortBy === 'priority'
+          ? sql`CASE ${conversations.priority} WHEN 'urgent' THEN 4 WHEN 'high' THEN 3 WHEN 'normal' THEN 2 ELSE 1 END`
+          : sql`COALESCE(${conversations.lastEventAt}, ${conversations.createdAt})`
+    const orderClause = query.sortDir === 'asc' ? asc(sortExpr) : desc(sortExpr)
+
     const rows = await tx
       .select({
         conv: conversations,
         contactName: contacts.name,
         contactEmail: contacts.primaryEmail,
-        assigneeName: users.name
+        assigneeName: users.name,
+        lastEventSeq: sql<number>`COALESCE((SELECT seq_num FROM timeline_events te WHERE te.id = ${conversations.lastEventId}), 0)::bigint`,
+        lastReadSeq: sql<number>`COALESCE(${conversationReadStates.lastReadSeq}, 0)::bigint`
       })
       .from(conversations)
       .innerJoin(contacts, eq(conversations.contactId, contacts.id))
       .leftJoin(users, eq(conversations.assigneeId, users.id))
+      .leftJoin(
+        conversationReadStates,
+        and(
+          eq(conversationReadStates.workspaceId, workspaceId),
+          eq(conversationReadStates.conversationId, conversations.id),
+          eq(conversationReadStates.userId, userId)
+        )
+      )
       .where(and(...conditions))
-      .orderBy(desc(sql`COALESCE(${conversations.lastEventAt}, ${conversations.createdAt})`))
+      .orderBy(orderClause)
       .limit(query.limit)
 
     const [countRow] = await tx
       .select({
         my_inbox: sql<number>`COUNT(*) FILTER (WHERE ${conversations.status} <> 'resolved' AND ${conversations.status} <> 'snoozed' AND ${conversations.assigneeId} = ${userId})::int`,
+        participating: sql<number>`COUNT(*) FILTER (WHERE ${conversations.status} <> 'resolved' AND ${conversations.status} <> 'snoozed' AND ${participatingSql})::int`,
         unassigned: sql<number>`COUNT(*) FILTER (WHERE ${conversations.status} <> 'resolved' AND ${conversations.status} <> 'snoozed' AND ${conversations.assigneeId} IS NULL)::int`,
         pending_ai: sql<number>`COUNT(*) FILTER (WHERE ${conversations.status} = 'pending_ai')::int`,
         snoozed: sql<number>`COUNT(*) FILTER (WHERE ${conversations.status} = 'snoozed')::int`,
@@ -238,6 +302,7 @@ export async function listConversations({
 
     const counts: InboxViewCountsDto = {
       my_inbox: Number(countRow?.my_inbox ?? 0),
+      participating: Number(countRow?.participating ?? 0),
       unassigned: Number(countRow?.unassigned ?? 0),
       pending_ai: Number(countRow?.pending_ai ?? 0),
       snoozed: Number(countRow?.snoozed ?? 0),
@@ -279,6 +344,8 @@ export async function listConversations({
         lastEventId: row.conv.lastEventId ? toPublicId('event', row.conv.lastEventId) : null,
         lastEventAt: row.conv.lastEventAt ? row.conv.lastEventAt.toISOString() : null,
         lastEventPreview: row.conv.lastEventPreview,
+        lastEventSeq: Number(row.lastEventSeq ?? 0),
+        unread: Number(row.lastEventSeq ?? 0) > Number(row.lastReadSeq ?? 0),
         createdAt: row.conv.createdAt.toISOString(),
         updatedAt: row.conv.updatedAt.toISOString()
       })),
@@ -471,6 +538,7 @@ export async function createAgentTimelineEvent({
   dbClients,
   realtimeHub,
   env,
+  logger,
   keyConfig,
   storageDriver,
   workspaceId,
@@ -482,6 +550,7 @@ export async function createAgentTimelineEvent({
   dbClients: DbClients
   realtimeHub: RealtimeHub
   env: AppEnv
+  logger?: AppLogger | undefined
   keyConfig?: KeyRingConfig
   storageDriver?: StorageDriver
   workspaceId: string
@@ -568,9 +637,7 @@ export async function createAgentTimelineEvent({
         ? await tx
             .update(timelineEvents)
             .set({ attachmentsJson: linkedAttachments })
-            .where(
-              and(eq(timelineEvents.workspaceId, workspaceId), eq(timelineEvents.id, eventId))
-            )
+            .where(and(eq(timelineEvents.workspaceId, workspaceId), eq(timelineEvents.id, eventId)))
             .returning()
         : [insertedBase]
 
@@ -598,6 +665,7 @@ export async function createAgentTimelineEvent({
         lastEventId: eventId,
         lastEventAt: now,
         lastEventPreview: isInternal ? conv.lastEventPreview : buildPreview(input.bodyMarkdown),
+        ...(!isInternal ? { lastAgentMessageAt: now } : {}),
         firstRespondedAt: !isInternal && !conv.firstRespondedAt ? now : conv.firstRespondedAt,
         subject: input.emailSubject?.trim() ? input.emailSubject.trim() : conv.subject,
         status: nextStatus,
@@ -605,6 +673,43 @@ export async function createAgentTimelineEvent({
         updatedAt: now
       })
       .where(and(eq(conversations.workspaceId, workspaceId), eq(conversations.id, conversationId)))
+
+    await tx
+      .insert(conversationReadStates)
+      .values({
+        workspaceId,
+        conversationId,
+        userId,
+        lastReadSeq: seqNum,
+        updatedAt: now
+      })
+      .onConflictDoUpdate({
+        target: [
+          conversationReadStates.workspaceId,
+          conversationReadStates.conversationId,
+          conversationReadStates.userId
+        ],
+        set: {
+          lastReadSeq: sql`GREATEST(${conversationReadStates.lastReadSeq}, ${seqNum})`,
+          updatedAt: now
+        }
+      })
+
+    const mentionedIds = extractMentionedUserIds(input.bodyMarkdown).filter((id) => id !== userId)
+    const validMentionedIds =
+      mentionedIds.length > 0
+        ? (
+            await tx
+              .select({ userId: workspaceMembers.userId })
+              .from(workspaceMembers)
+              .where(
+                and(
+                  eq(workspaceMembers.workspaceId, workspaceId),
+                  inArray(workspaceMembers.userId, mentionedIds)
+                )
+              )
+          ).map((row) => row.userId)
+        : []
 
     const summary = await loadConversationSummary({ tx, workspaceId, conversationId })
     return inserted && summary
@@ -616,7 +721,8 @@ export async function createAgentTimelineEvent({
           resolvedSubject,
           contactEmail: contact?.primaryEmail ?? null,
           contactName: contact?.name ?? null,
-          attachmentStorageRows
+          attachmentStorageRows,
+          validMentionedIds
         }
       : null
   })
@@ -689,6 +795,22 @@ How was your support experience? [Rate this conversation](${buildCsatLink({ appU
   await realtimeHub.publishTimelineEvent({ workspaceId, event: eventDto })
   await realtimeHub.publishConversationUpdated({ workspaceId, conversation: txResult.summary })
 
+  for (const mentionedUserId of txResult.validMentionedIds) {
+    await dispatchAgentNotification({
+      dbClients,
+      realtimeHub,
+      env,
+      logger,
+      workspaceId,
+      userId: mentionedUserId,
+      conversationId,
+      timelineEventId: finalEvent.id,
+      kind: 'mention',
+      title: `${userName} mentioned you`,
+      bodyPreview: buildPreview(input.bodyMarkdown)
+    })
+  }
+
   return {
     ok: true,
     data: {
@@ -705,6 +827,8 @@ export type UpdateConversationResult =
 export async function updateConversation({
   dbClients,
   realtimeHub,
+  env,
+  logger,
   workspaceId,
   conversationId,
   userId,
@@ -713,6 +837,8 @@ export async function updateConversation({
 }: {
   dbClients: DbClients
   realtimeHub: RealtimeHub
+  env?: AppEnv | undefined
+  logger?: AppLogger | undefined
   workspaceId: string
   conversationId: string
   userId: string
@@ -874,7 +1000,19 @@ export async function updateConversation({
       .where(and(eq(conversations.workspaceId, workspaceId), eq(conversations.id, conversationId)))
 
     const summary = await loadConversationSummary({ tx, workspaceId, conversationId })
-    return summary ? { summary, createdEvents } : null
+    return summary
+      ? {
+          summary,
+          createdEvents,
+          previousAssigneeId: existing.assigneeId,
+          nextAssigneeId:
+            resolvedAssigneeId !== undefined ? resolvedAssigneeId : existing.assigneeId,
+          teamAssigned:
+            resolvedTeamId !== undefined && resolvedTeamId !== existing.teamId
+              ? resolvedTeamId
+              : null
+        }
+      : null
   })
 
   if (!txResult) return { ok: false, statusCode: 404, error: 'Conversation not found' }
@@ -887,6 +1025,42 @@ export async function updateConversation({
     await realtimeHub.publishTimelineEvent({ workspaceId, event })
   }
   await realtimeHub.publishConversationUpdated({ workspaceId, conversation: txResult.summary })
+
+  if (
+    txResult.nextAssigneeId &&
+    txResult.nextAssigneeId !== txResult.previousAssigneeId &&
+    txResult.nextAssigneeId !== userId
+  ) {
+    await dispatchAgentNotification({
+      dbClients,
+      realtimeHub,
+      env,
+      logger,
+      workspaceId,
+      userId: txResult.nextAssigneeId,
+      conversationId,
+      timelineEventId: txResult.createdEvents.at(-1)?.id ?? null,
+      kind: 'assigned',
+      title: `${userName} assigned a conversation to you`,
+      bodyPreview:
+        txResult.summary.subject ?? txResult.summary.lastEventPreview ?? 'Open conversation'
+    })
+  } else if (
+    txResult.teamAssigned &&
+    !txResult.nextAssigneeId &&
+    resolvedAssigneeId === undefined
+  ) {
+    await assignConversationByPolicy({
+      dbClients,
+      realtimeHub,
+      env,
+      logger,
+      workspaceId,
+      conversationId,
+      targetType: 'team',
+      targetId: txResult.teamAssigned
+    })
+  }
 
   return {
     ok: true,

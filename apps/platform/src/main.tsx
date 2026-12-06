@@ -8,6 +8,12 @@ if (!rootElement) {
   throw new Error('Root element #root not found')
 }
 
+if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    void navigator.serviceWorker.register('/sw.js').catch(() => undefined)
+  })
+}
+
 createRoot(rootElement).render(
   <StrictMode>
     <App />

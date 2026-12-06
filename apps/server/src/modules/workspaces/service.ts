@@ -336,6 +336,10 @@ async function loadWorkspaceDetailInTx(
       retentionDays: workspaces.retentionDays,
       customDomain: workspaces.customDomain,
       settingsJson: workspaces.settingsJson,
+      businessHoursJson: workspaces.businessHoursJson,
+      oooEnabled: workspaces.oooEnabled,
+      oooMessageMarkdown: workspaces.oooMessageMarkdown,
+      autoResolveMinutes: workspaces.autoResolveMinutes,
       createdAt: workspaces.createdAt,
       updatedAt: workspaces.updatedAt
     })
@@ -368,6 +372,10 @@ async function loadWorkspaceDetailInTx(
       defaultLocale: row.settingsJson.defaultLocale ?? 'en',
       timezone: row.settingsJson.timezone ?? 'UTC'
     },
+    businessHours: row.businessHoursJson ?? null,
+    oooEnabled: row.oooEnabled,
+    oooMessageMarkdown: row.oooMessageMarkdown ?? null,
+    autoResolveMinutes: row.autoResolveMinutes ?? null,
     memberCount: Number(memberCountRow?.total ?? 0),
     teamCount: Number(teamCountRow?.total ?? 0),
     createdAt: row.createdAt.toISOString(),
@@ -523,6 +531,14 @@ export async function updateWorkspaceSettings({
           ...(input.retentionDays !== undefined ? { retentionDays: input.retentionDays } : {}),
           ...(input.customDomain !== undefined ? { customDomain: input.customDomain } : {}),
           ...(nextSettings !== undefined ? { settingsJson: nextSettings } : {}),
+          ...(input.businessHours !== undefined ? { businessHoursJson: input.businessHours } : {}),
+          ...(input.oooEnabled !== undefined ? { oooEnabled: input.oooEnabled } : {}),
+          ...(input.oooMessageMarkdown !== undefined
+            ? { oooMessageMarkdown: input.oooMessageMarkdown }
+            : {}),
+          ...(input.autoResolveMinutes !== undefined
+            ? { autoResolveMinutes: input.autoResolveMinutes }
+            : {}),
           updatedAt: new Date()
         })
         .where(eq(workspaces.id, workspaceId))

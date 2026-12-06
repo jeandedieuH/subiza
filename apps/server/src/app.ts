@@ -29,6 +29,10 @@ import {
 import { createAttachmentsModule } from './modules/attachments'
 import { createAutomationModule } from './modules/automation'
 import { automationJobNames } from './modules/automation/jobs'
+import {
+  autoResolveIdleConversations,
+  wakeExpiredSnoozedConversations
+} from './modules/automation/inbox-operations-service'
 import { executeWorkflowsForEvent, scanSlaViolations } from './modules/automation/service'
 import { createChannelsModule } from './modules/channels'
 import {
@@ -74,6 +78,7 @@ import {
   syncKbSource
 } from './modules/knowledge/service'
 import { createMcpModule } from './modules/mcp'
+import { createNotificationsModule } from './modules/notifications'
 import { createRealtimeModule } from './modules/realtime'
 import { createInstanceModule, createSetupModule } from './modules/setup'
 import { createWidgetModule } from './modules/widget'
@@ -487,6 +492,7 @@ export async function createApp({
           authPlugin,
           realtimeHub,
           env,
+          logger,
           keyConfig,
           storageDriver
         })
@@ -522,6 +528,7 @@ export async function createApp({
       .use(createMcpModule({ dbClients, authPlugin, realtimeHub, jobQueue, keyConfig, env }))
       .use(createDeveloperModule({ dbClients, authPlugin, keyConfig, jobQueue, env }))
       .use(createAutomationModule({ dbClients, authPlugin, keyConfig, realtimeHub, jobQueue, env }))
+      .use(createNotificationsModule({ dbClients, authPlugin, env }))
       .use(createIntegrationsModule({ dbClients, authPlugin, keyConfig, realtimeHub }))
       .use(createDeveloperPublicApiModule({ dbClients, realtimeHub }))
       .use(createGitopsModule({ dbClients, keyConfig, jobQueue }))
@@ -740,6 +747,32 @@ export async function createApp({
         }
       })
     })
+    await jobQueue.work(automationJobNames.snoozeWake, async () => {
+      await rescheduling(automationJobNames.snoozeWake, 60_000, async () => {
+        const rows = await dbClients.adminDb.query.workspaces.findMany()
+        for (const workspace of rows) {
+          await wakeExpiredSnoozedConversations({
+            dbClients,
+            realtimeHub,
+            env,
+            logger,
+            workspaceId: workspace.id
+          })
+        }
+      })
+    })
+    await jobQueue.work(automationJobNames.autoResolve, async () => {
+      await rescheduling(automationJobNames.autoResolve, 300_000, async () => {
+        const rows = await dbClients.adminDb.query.workspaces.findMany()
+        for (const workspace of rows) {
+          await autoResolveIdleConversations({
+            dbClients,
+            realtimeHub,
+            workspaceId: workspace.id
+          })
+        }
+      })
+    })
     await jobQueue.work(integrationJobNames.discordPoll, async () => {
       await rescheduling(integrationJobNames.discordPoll, 30_000, async () => {
         await pollAllDiscordConnections({
@@ -771,6 +804,16 @@ export async function createApp({
       automationJobNames.slaScan,
       {},
       { singletonKey: `${automationJobNames.slaScan}-bootstrap` }
+    )
+    await jobQueue.send(
+      automationJobNames.snoozeWake,
+      {},
+      { singletonKey: `${automationJobNames.snoozeWake}-bootstrap` }
+    )
+    await jobQueue.send(
+      automationJobNames.autoResolve,
+      {},
+      { singletonKey: `${automationJobNames.autoResolve}-bootstrap` }
     )
     await jobQueue.send(
       integrationJobNames.discordPoll,

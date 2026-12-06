@@ -49,6 +49,7 @@ import { renderSupportReplyEmail } from '../../emails/render'
 import type { AppLogger } from '../../libs/logger'
 import type { RealtimeHub } from '../../libs/realtime-hub'
 import { type StorageDriver, validateAttachmentUpload } from '../../libs/storage'
+import { maybeEmitOutOfOfficeReply } from '../automation/inbox-operations-service'
 import { allocateWorkspaceSeq } from '../conversations/sequence'
 import { loadConversationSummary, mapTimelineEventRow } from '../conversations/service'
 import { requireWorkspaceAccess } from '../workspaces/service'
@@ -463,6 +464,8 @@ export async function ingestInboundEmail({
     | { deduplicated: true; conversationId: string }
     | {
         deduplicated: false
+        createdConversation: boolean
+        conversationId: string
         event: typeof timelineEvents.$inferSelect | undefined
         summary: Awaited<ReturnType<typeof loadConversationSummary>>
       }
@@ -679,6 +682,7 @@ export async function ingestInboundEmail({
           status: 'open',
           lastEventId: eventId,
           lastEventAt: now,
+          lastCustomerMessageAt: now,
           lastEventPreview: finalBodyMarkdown.replace(/\s+/g, ' ').trim().slice(0, 140),
           updatedAt: now
         })
@@ -687,7 +691,13 @@ export async function ingestInboundEmail({
         )
 
       const summary = await loadConversationSummary({ tx, workspaceId, conversationId })
-      return { deduplicated: false as const, event: insertedEvent, summary }
+      return {
+        deduplicated: false as const,
+        createdConversation,
+        conversationId,
+        event: insertedEvent,
+        summary
+      }
     })
   } catch (error) {
     for (const staged of stagedAttachments) {
@@ -711,6 +721,14 @@ export async function ingestInboundEmail({
     const eventDto = mapTimelineEventRow(txResult.event)
     await realtimeHub.publishTimelineEvent({ workspaceId, event: eventDto })
     await realtimeHub.publishConversationUpdated({ workspaceId, conversation: txResult.summary })
+    if (txResult.createdConversation) {
+      await maybeEmitOutOfOfficeReply({
+        dbClients,
+        realtimeHub,
+        workspaceId,
+        conversationId: txResult.conversationId
+      })
+    }
     return {
       ok: true,
       conversationId: txResult.summary.id

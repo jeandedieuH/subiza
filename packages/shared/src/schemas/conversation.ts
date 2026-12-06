@@ -87,6 +87,8 @@ export const conversationSummarySchema = z.object({
   lastEventId: z.string().nullable(),
   lastEventAt: z.string().nullable(),
   lastEventPreview: z.string().nullable(),
+  lastEventSeq: z.number().int().nonnegative().optional(),
+  unread: z.boolean().optional(),
   createdAt: z.string(),
   updatedAt: z.string()
 })
@@ -142,6 +144,11 @@ export const listConversationsQuerySchema = z.object({
   assigneeId: z.string().optional(),
   teamId: z.string().optional(),
   priority: z.enum(CONVERSATION_PRIORITY_VALUES).optional(),
+  channel: z.enum(CONVERSATION_CHANNEL_VALUES).optional(),
+  status: z.enum(CONVERSATION_STATUS_VALUES).optional(),
+  label: z.string().trim().max(64).optional(),
+  sortBy: z.enum(['last_event_at', 'created_at', 'priority']).default('last_event_at'),
+  sortDir: z.enum(['asc', 'desc']).default('desc'),
   limit: z.coerce.number().int().min(1).max(100).default(50)
 })
 
@@ -149,6 +156,7 @@ export type ListConversationsQuery = z.infer<typeof listConversationsQuerySchema
 
 export const inboxViewCountsSchema = z.object({
   my_inbox: z.number().int().nonnegative(),
+  participating: z.number().int().nonnegative(),
   unassigned: z.number().int().nonnegative(),
   pending_ai: z.number().int().nonnegative(),
   snoozed: z.number().int().nonnegative(),

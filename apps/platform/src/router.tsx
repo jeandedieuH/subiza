@@ -9,6 +9,7 @@ import { InboxPage } from '@/components/inbox/inbox-page'
 import { TeamsPanel } from '@/components/inbox/teams-panel'
 import { KnowledgePanel } from '@/components/knowledge/knowledge-panel'
 import { AppShell } from '@/components/layout/app-shell'
+import { NotificationsPage } from '@/components/notifications/notifications-page'
 import { AiSettingsPanel } from '@/components/settings/ai-settings-panel'
 import { AnalyticsDashboard } from '@/components/settings/analytics-dashboard'
 import { AuditLogPanel } from '@/components/settings/audit-log-panel'
@@ -18,6 +19,7 @@ import { IntegrationsPanel } from '@/components/settings/integrations-panel'
 import { McpSettingsPanel } from '@/components/settings/mcp-settings-panel'
 import { PrivacyPanel } from '@/components/settings/privacy-panel'
 import { ProactiveTriggersPanel } from '@/components/settings/proactive-triggers-panel'
+import { SecuritySettingsPage } from '@/components/settings/security-settings-page'
 import { WorkflowsPanel } from '@/components/settings/workflows-panel'
 import { WorkspaceSettingsPage } from '@/components/settings/workspace/workspace-settings-page'
 import { DEFAULT_INBOX_VIEW, isInboxView } from '@/lib/inbox-views'
@@ -213,6 +215,18 @@ const settingsRoute = createRoute({
   component: SettingsRouteComponent
 })
 
+const securitySettingsRoute = createRoute({
+  getParentRoute: () => appShellRoute,
+  path: 'settings/security',
+  component: SecuritySettingsPage
+})
+
+const notificationsRoute = createRoute({
+  getParentRoute: () => appShellRoute,
+  path: 'notifications',
+  component: NotificationsPage
+})
+
 function AuditLogRouteComponent() {
   const { workspaceId, currentWorkspace } = useWorkspace()
   return <AuditLogPanel workspaceId={workspaceId} currentRole={currentWorkspace?.role ?? null} />
@@ -256,6 +270,8 @@ const routeTree = rootRoute.addChildren([
     analyticsRoute,
     proactiveRoute,
     settingsRoute,
+    securitySettingsRoute,
+    notificationsRoute,
     privacyRoute,
     auditLogRoute,
     channelsRoute,

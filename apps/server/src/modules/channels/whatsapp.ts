@@ -36,6 +36,7 @@ import {
 import type { AppLogger } from '../../libs/logger'
 import type { RealtimeHub } from '../../libs/realtime-hub'
 import { type StorageDriver, validateAttachmentUpload } from '../../libs/storage'
+import { maybeEmitOutOfOfficeReply } from '../automation/inbox-operations-service'
 import { allocateWorkspaceSeq } from '../conversations/sequence'
 import { loadConversationSummary, mapTimelineEventRow } from '../conversations/service'
 import { requireWorkspaceAccess } from '../workspaces/service'
@@ -401,6 +402,7 @@ export async function ingestInboundWhatsappMessage({
     | { deduplicated: true; conversationId: string | null }
     | {
         deduplicated: false
+        createdConversation: boolean
         event: typeof timelineEvents.$inferSelect | undefined
         summary: Awaited<ReturnType<typeof loadConversationSummary>>
         conversationId: string
@@ -563,12 +565,19 @@ export async function ingestInboundWhatsappMessage({
           resolvedAt: null,
           lastEventId: eventId,
           lastEventAt: message.timestamp,
+          lastCustomerMessageAt: message.timestamp,
           lastEventPreview: body.replace(/\s+/g, ' ').slice(0, 140),
           updatedAt: now
         })
         .where(eq(conversations.id, conversationId))
       const summaryRow = await loadConversationSummary({ tx, workspaceId, conversationId })
-      return { deduplicated: false as const, event, summary: summaryRow, conversationId }
+      return {
+        deduplicated: false as const,
+        createdConversation,
+        event,
+        summary: summaryRow,
+        conversationId
+      }
     })
   } catch (error) {
     if (stagedMedia) {
@@ -588,6 +597,14 @@ export async function ingestInboundWhatsappMessage({
     })
     if (result.summary)
       await realtimeHub.publishConversationUpdated({ workspaceId, conversation: result.summary })
+    if (result.createdConversation && result.conversationId) {
+      await maybeEmitOutOfOfficeReply({
+        dbClients,
+        realtimeHub,
+        workspaceId,
+        conversationId: result.conversationId
+      })
+    }
   }
   return {
     deduplicated: result.deduplicated,

@@ -1,5 +1,10 @@
 import { createPgClient, type DbClients, type PgClient, sql } from '@subiza/db'
-import type { ConversationSummaryDto, PresenceUserDto, TimelineEventDto } from '@subiza/shared'
+import type {
+  AgentNotificationDto,
+  ConversationSummaryDto,
+  PresenceUserDto,
+  TimelineEventDto
+} from '@subiza/shared'
 import { createClient } from 'redis'
 import type { AppLogger } from './logger'
 
@@ -50,6 +55,12 @@ export type RealtimePubSubEnvelope =
       approvalId: string
       toolName: string
       serverName?: string | undefined
+    }
+  | {
+      kind: 'notification.created'
+      workspaceId: string
+      userId: string
+      notification: AgentNotificationDto
     }
   | {
       kind: 'help_center.invalidated'

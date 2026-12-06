@@ -1,4 +1,4 @@
-import type { PresenceUserDto } from '@subiza/shared'
+import type { PresenceUserDto, SavedViewFilters } from '@subiza/shared'
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 
@@ -27,6 +27,10 @@ function pruneDrafts(
 
 interface InboxState {
   searchQuery: string
+  activeFilters: SavedViewFilters
+  sortBy: 'last_event_at' | 'created_at' | 'priority'
+  sortDir: 'asc' | 'desc'
+  selectedConversationIds: string[]
   isInspectorOpen: boolean
   isCommandPaletteOpen: boolean
   isShortcutsModalOpen: boolean
@@ -40,6 +44,12 @@ interface InboxState {
   presenceByConversation: Record<string, ConversationPresenceState>
 
   setSearchQuery: (query: string) => void
+  setActiveFilters: (filters: SavedViewFilters) => void
+  clearActiveFilters: () => void
+  setSorting: (sortBy: 'last_event_at' | 'created_at' | 'priority', sortDir: 'asc' | 'desc') => void
+  toggleConversationSelection: (id: string) => void
+  setSelectedConversationIds: (ids: string[]) => void
+  clearConversationSelection: () => void
   toggleInspector: () => void
   setCommandPaletteOpen: (open: boolean) => void
   setShortcutsModalOpen: (open: boolean) => void
@@ -60,6 +70,10 @@ export const useInboxStore = create<InboxState>()(
   persist(
     (set) => ({
       searchQuery: '',
+      activeFilters: {},
+      sortBy: 'last_event_at',
+      sortDir: 'desc',
+      selectedConversationIds: [],
       isInspectorOpen: true,
       isCommandPaletteOpen: false,
       isShortcutsModalOpen: false,
@@ -73,6 +87,17 @@ export const useInboxStore = create<InboxState>()(
       presenceByConversation: {},
 
       setSearchQuery: (searchQuery) => set({ searchQuery }),
+      setActiveFilters: (activeFilters) => set({ activeFilters }),
+      clearActiveFilters: () => set({ activeFilters: {} }),
+      setSorting: (sortBy, sortDir) => set({ sortBy, sortDir }),
+      toggleConversationSelection: (id) =>
+        set((s) => ({
+          selectedConversationIds: s.selectedConversationIds.includes(id)
+            ? s.selectedConversationIds.filter((item) => item !== id)
+            : [...s.selectedConversationIds, id]
+        })),
+      setSelectedConversationIds: (selectedConversationIds) => set({ selectedConversationIds }),
+      clearConversationSelection: () => set({ selectedConversationIds: [] }),
       toggleInspector: () => set((s) => ({ isInspectorOpen: !s.isInspectorOpen })),
       setCommandPaletteOpen: (isCommandPaletteOpen) => set({ isCommandPaletteOpen }),
       setShortcutsModalOpen: (isShortcutsModalOpen) => set({ isShortcutsModalOpen }),
@@ -146,6 +171,10 @@ export const useInboxStore = create<InboxState>()(
       resetStore: () =>
         set({
           searchQuery: '',
+          activeFilters: {},
+          sortBy: 'last_event_at',
+          sortDir: 'desc',
+          selectedConversationIds: [],
           isCommandPaletteOpen: false,
           isShortcutsModalOpen: false,
           isAssignMenuOpen: false,

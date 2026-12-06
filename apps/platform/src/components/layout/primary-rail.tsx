@@ -4,6 +4,7 @@ import {
   Check,
   ChevronsUpDown,
   Keyboard,
+  KeyRound,
   LogOut,
   Moon,
   PanelLeftOpen,
@@ -15,6 +16,7 @@ import {
 import { useState } from 'react'
 import { BrandIcon } from '@/components/brand/brand-logo'
 import { type NavDomainId, PRIMARY_DOMAINS } from '@/components/layout/navigation-config'
+import { NotificationBell } from '@/components/notifications/notification-bell'
 import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { MenuItem, MenuLabel, MenuSeparator, PopoverMenu } from '@/components/ui/dropdown-menu'
@@ -264,6 +266,8 @@ export function PrimaryRail({
           <Search className="h-4 w-4" />
         </button>
 
+        <NotificationBell workspaceId={currentWorkspace?.id ?? null} side="right" align="end" />
+
         <button
           type="button"
           onClick={toggleTheme}
@@ -310,6 +314,15 @@ export function PrimaryRail({
           </div>
           <MenuSeparator />
           <MenuLabel>Session</MenuLabel>
+          <MenuItem
+            icon={<KeyRound className="h-3.5 w-3.5" />}
+            onSelect={() => {
+              setAccountMenuOpen(false)
+              void navigate({ to: '/settings/security' })
+            }}
+          >
+            Account security (2FA)
+          </MenuItem>
           <MenuItem
             icon={<Keyboard className="h-3.5 w-3.5" />}
             rightSlot={<kbd className="font-mono type-micro text-subtle-foreground">?</kbd>}

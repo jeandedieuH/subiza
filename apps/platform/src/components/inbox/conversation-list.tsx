@@ -1,20 +1,41 @@
-import type { ConversationChannel, ConversationSummaryDto, InboxView } from '@subiza/shared'
+import {
+  CONVERSATION_PRIORITY_VALUES,
+  CONVERSATION_STATUS_VALUES,
+  type ConversationChannel,
+  type ConversationPriority,
+  type ConversationStatus,
+  type ConversationSummaryDto,
+  type InboxView,
+  type TeamSummary,
+  type WorkspaceLabelDto,
+  type WorkspaceMemberSummaryDto
+} from '@subiza/shared'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
-import { Bot, Globe, Inbox, Mail, MessageCircle, Search, X } from 'lucide-react'
+import { Bot, Filter, Globe, Inbox, Mail, MessageCircle, Search, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
+import { FilterBuilderDialog } from '@/components/inbox/filter-builder-dialog'
 import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Input } from '@/components/ui/input'
+import { Select } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
+import { bulkUpdateConversations } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { useInboxStore } from '@/stores/inbox-store'
+import { toast } from '@/stores/toast-store'
 
 interface ConversationListProps {
+  workspaceId: string
   conversations: ConversationSummaryDto[]
   isLoading: boolean
   activeView: InboxView
   selectedConversationId: string | null
+  members: WorkspaceMemberSummaryDto[]
+  teams: TeamSummary[]
+  labels: WorkspaceLabelDto[]
 }
 
 type ChannelFilter = 'all' | ConversationChannel
@@ -32,6 +53,7 @@ const CHANNEL_FILTERS: ReadonlyArray<{ id: ChannelFilter; label: string }> = [
 
 const VIEW_LABELS: Record<InboxView, string> = {
   my_inbox: 'My Inbox',
+  participating: 'Participating',
   unassigned: 'Unassigned',
   pending_ai: 'Pending AI',
   snoozed: 'Snoozed',
@@ -64,17 +86,47 @@ function ChannelMiniIcon({ channel }: { channel: ConversationChannel }) {
 }
 
 export function ConversationList({
+  workspaceId,
   conversations,
   isLoading,
   activeView,
-  selectedConversationId
+  selectedConversationId,
+  members,
+  teams,
+  labels
 }: ConversationListProps) {
-  const { searchQuery, setSearchQuery } = useInboxStore()
+  const queryClient = useQueryClient()
+  const {
+    searchQuery,
+    setSearchQuery,
+    activeFilters,
+    clearActiveFilters,
+    selectedConversationIds,
+    toggleConversationSelection,
+    setSelectedConversationIds,
+    clearConversationSelection
+  } = useInboxStore()
   const [draftSearch, setDraftSearch] = useState(searchQuery)
   const [channelFilter, setChannelFilter] = useState<ChannelFilter>('all')
+  const [filterOpen, setFilterOpen] = useState(false)
   const [scrollTop, setScrollTop] = useState(0)
   const [viewportHeight, setViewportHeight] = useState(640)
   const listRef = useRef<HTMLDivElement | null>(null)
+
+  const bulkMutation = useMutation({
+    mutationFn: (input: Parameters<typeof bulkUpdateConversations>[1]) =>
+      bulkUpdateConversations(workspaceId, input),
+    onSuccess: (res) => {
+      clearConversationSelection()
+      void queryClient.invalidateQueries({ queryKey: ['conversations', workspaceId] })
+      toast.success(`Updated ${res.updatedCount} conversation(s)`)
+    },
+    onError: (err) => {
+      toast.error('Bulk update failed', err instanceof Error ? err.message : 'Request failed')
+    }
+  })
+
+  const activeFilterCount = Object.values(activeFilters).filter(Boolean).length
 
   useEffect(() => {
     setDraftSearch(searchQuery)
@@ -132,12 +184,52 @@ export function ConversationList({
       <header className="space-y-2.5 border-b border-border/80 bg-card/40 px-3.5 py-3">
         <div className="flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
+            {filteredConversations.length > 0 ? (
+              <input
+                type="checkbox"
+                aria-label="Select all conversations"
+                checked={
+                  filteredConversations.length > 0 &&
+                  filteredConversations.every((c) => selectedConversationIds.includes(c.id))
+                }
+                onChange={(e) => {
+                  if (e.target.checked) {
+                    setSelectedConversationIds(filteredConversations.map((c) => c.id))
+                  } else {
+                    clearConversationSelection()
+                  }
+                }}
+                className="h-3.5 w-3.5 cursor-pointer accent-primary"
+              />
+            ) : null}
             <h2 className="text-xs font-semibold tracking-tight text-foreground">
               {VIEW_LABELS[activeView]}
             </h2>
             <Badge pill>{filteredConversations.length}</Badge>
           </div>
-          <span className="font-mono type-micro text-subtle-foreground">J / K</span>
+          <div className="flex items-center gap-1.5">
+            <Button
+              type="button"
+              variant={activeFilterCount > 0 ? 'primary' : 'ghost'}
+              size="xs"
+              onClick={() => setFilterOpen(true)}
+              aria-label="Filter conversations"
+              className="h-6 px-1.5"
+            >
+              <Filter className="h-3 w-3" />
+              {activeFilterCount > 0 ? <span>{activeFilterCount}</span> : null}
+            </Button>
+            {activeFilterCount > 0 ? (
+              <button
+                type="button"
+                onClick={clearActiveFilters}
+                className="cursor-pointer type-micro text-subtle-foreground hover:text-foreground"
+              >
+                Clear
+              </button>
+            ) : null}
+            <span className="font-mono type-micro text-subtle-foreground">J / K</span>
+          </div>
         </div>
 
         <div className="relative">
@@ -225,106 +317,125 @@ export function ConversationList({
             {topSpacerPx > 0 ? <div style={{ height: topSpacerPx }} aria-hidden="true" /> : null}
             {visibleConversations.map((conv) => {
               const isSelected = conv.id === selectedConversationId
+              const isChecked = selectedConversationIds.includes(conv.id)
               const displayName = conv.contactName ?? conv.contactEmail ?? 'Visitor'
               const hasSlaBreach = conv.tags.includes('sla:breached')
               const hasSlaWarning = !hasSlaBreach && conv.tags.includes('sla:warning')
 
               return (
-                <Link
+                <div
                   key={conv.id}
-                  to="/inbox/$view/{-$conversationId}"
-                  params={{ view: activeView, conversationId: conv.id }}
                   className={cn(
-                    'group relative flex w-full items-start gap-2.5 px-3.5 py-3 text-left transition-colors',
+                    'group relative flex w-full items-start gap-2 px-3 py-3 text-left transition-colors',
                     isSelected
                       ? 'bg-accent/85 before:absolute before:inset-y-0 before:left-0 before:w-[2.5px] before:bg-primary'
                       : 'hover:bg-accent/45'
                   )}
                 >
-                  <div className="relative mt-0.5 shrink-0">
-                    <Avatar name={displayName} size="md" />
-                    <span
-                      className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full border border-border bg-card shadow-sm"
-                      title={conv.channel}
-                    >
-                      <ChannelMiniIcon channel={conv.channel} />
-                    </span>
-                  </div>
-
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex min-w-0 items-center gap-1.5">
-                        <span
-                          className={cn(
-                            'h-1.5 w-1.5 shrink-0 rounded-full',
-                            priorityDotClass(conv.priority)
-                          )}
-                          title={`Priority: ${conv.priority}`}
-                        />
-                        <span
-                          className={cn(
-                            'truncate text-xs text-foreground',
-                            isSelected ? 'font-semibold' : 'font-medium'
-                          )}
-                        >
-                          {displayName}
-                        </span>
-                      </div>
-                      <span className="shrink-0 font-mono type-micro tabular-nums text-subtle-foreground">
-                        {formatRelativeTime(conv.lastEventAt ?? conv.createdAt)}
+                  <input
+                    type="checkbox"
+                    aria-label={`Select ${displayName}`}
+                    checked={isChecked}
+                    onChange={() => toggleConversationSelection(conv.id)}
+                    className="mt-2 h-3.5 w-3.5 shrink-0 cursor-pointer accent-primary"
+                  />
+                  <Link
+                    to="/inbox/$view/{-$conversationId}"
+                    params={{ view: activeView, conversationId: conv.id }}
+                    className="flex min-w-0 flex-1 items-start gap-2.5"
+                  >
+                    <div className="relative mt-0.5 shrink-0">
+                      <Avatar name={displayName} size="md" />
+                      <span
+                        className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full border border-border bg-card shadow-sm"
+                        title={conv.channel}
+                      >
+                        <ChannelMiniIcon channel={conv.channel} />
                       </span>
                     </div>
 
-                    <p className="truncate type-caption font-medium text-muted-foreground">
-                      {conv.subject ?? 'Support conversation'}
-                    </p>
-
-                    <div className="flex items-center justify-between gap-2">
-                      <p className="truncate type-caption text-subtle-foreground">
-                        {conv.lastEventPreview ?? 'No messages yet'}
-                      </p>
-                      <div className="flex shrink-0 items-center gap-1">
-                        {conv.status === 'pending_ai' ? (
-                          <span
-                            title="AI active"
-                            className="inline-flex items-center gap-0.5 rounded border border-info/40 bg-info-subtle/60 px-1 py-0.5 font-mono text-[9px] text-info"
-                          >
-                            <Bot className="h-2.5 w-2.5" />
-                            AI
-                          </span>
-                        ) : null}
-                        {hasSlaBreach ? (
-                          <span className="rounded border border-destructive/40 bg-destructive-subtle/60 px-1 py-0.5 font-mono text-[9px] text-destructive">
-                            SLA!
-                          </span>
-                        ) : hasSlaWarning ? (
-                          <span className="rounded border border-warning/40 bg-warning-subtle/60 px-1 py-0.5 font-mono text-[9px] text-warning">
-                            SLA
-                          </span>
-                        ) : null}
-                        {conv.tags
-                          .filter((tag) => !tag.startsWith('sla:'))
-                          .slice(0, 1)
-                          .map((tag) => (
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-1.5">
+                          {conv.unread ? (
                             <span
-                              key={tag}
-                              className="rounded border border-border/80 bg-card px-1.5 py-0.5 font-mono text-[9px] text-subtle-foreground"
+                              className="h-2 w-2 shrink-0 rounded-full bg-primary"
+                              title="Unread"
+                            />
+                          ) : (
+                            <span
+                              className={cn(
+                                'h-1.5 w-1.5 shrink-0 rounded-full',
+                                priorityDotClass(conv.priority)
+                              )}
+                              title={`Priority: ${conv.priority}`}
+                            />
+                          )}
+                          <span
+                            className={cn(
+                              'truncate text-xs text-foreground',
+                              isSelected || conv.unread ? 'font-semibold' : 'font-medium'
+                            )}
+                          >
+                            {displayName}
+                          </span>
+                        </div>
+                        <span className="shrink-0 font-mono type-micro tabular-nums text-subtle-foreground">
+                          {formatRelativeTime(conv.lastEventAt ?? conv.createdAt)}
+                        </span>
+                      </div>
+
+                      <p className="truncate type-caption font-medium text-muted-foreground">
+                        {conv.subject ?? 'Support conversation'}
+                      </p>
+
+                      <div className="flex items-center justify-between gap-2">
+                        <p className="truncate type-caption text-subtle-foreground">
+                          {conv.lastEventPreview ?? 'No messages yet'}
+                        </p>
+                        <div className="flex shrink-0 items-center gap-1">
+                          {conv.status === 'pending_ai' ? (
+                            <span
+                              title="AI active"
+                              className="inline-flex items-center gap-0.5 rounded border border-info/40 bg-info-subtle/60 px-1 py-0.5 font-mono text-[9px] text-info"
                             >
-                              {tag}
+                              <Bot className="h-2.5 w-2.5" />
+                              AI
                             </span>
-                          ))}
-                        {conv.assigneeName ? (
-                          <Avatar
-                            name={conv.assigneeName}
-                            size="xs"
-                            tone="gold"
-                            className="h-4 w-4 text-[8px]"
-                          />
-                        ) : null}
+                          ) : null}
+                          {hasSlaBreach ? (
+                            <span className="rounded border border-destructive/40 bg-destructive-subtle/60 px-1 py-0.5 font-mono text-[9px] text-destructive">
+                              SLA!
+                            </span>
+                          ) : hasSlaWarning ? (
+                            <span className="rounded border border-warning/40 bg-warning-subtle/60 px-1 py-0.5 font-mono text-[9px] text-warning">
+                              SLA
+                            </span>
+                          ) : null}
+                          {conv.tags
+                            .filter((tag) => !tag.startsWith('sla:'))
+                            .slice(0, 1)
+                            .map((tag) => (
+                              <span
+                                key={tag}
+                                className="rounded border border-border/80 bg-card px-1.5 py-0.5 font-mono text-[9px] text-subtle-foreground"
+                              >
+                                {tag}
+                              </span>
+                            ))}
+                          {conv.assigneeName ? (
+                            <Avatar
+                              name={conv.assigneeName}
+                              size="xs"
+                              tone="gold"
+                              className="h-4 w-4 text-[8px]"
+                            />
+                          ) : null}
+                        </div>
                       </div>
                     </div>
-                  </div>
-                </Link>
+                  </Link>
+                </div>
               )
             })}
             {bottomSpacerPx > 0 ? (
@@ -333,6 +444,114 @@ export function ConversationList({
           </>
         )}
       </div>
+
+      {selectedConversationIds.length > 0 ? (
+        <section
+          aria-label="Bulk actions"
+          className="border-t border-border/90 bg-card px-3 py-2.5 space-y-2 shadow-overlay"
+        >
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-semibold text-foreground">
+              {selectedConversationIds.length} selected
+            </span>
+            <button
+              type="button"
+              onClick={clearConversationSelection}
+              className="cursor-pointer type-micro text-subtle-foreground hover:text-foreground"
+            >
+              Clear
+            </button>
+          </div>
+          <div className="grid grid-cols-2 gap-1.5">
+            <Select
+              aria-label="Bulk set status"
+              value=""
+              disabled={bulkMutation.isPending}
+              onChange={(e) => {
+                if (!e.target.value) return
+                bulkMutation.mutate({
+                  conversationIds: selectedConversationIds,
+                  status: e.target.value as ConversationStatus
+                })
+              }}
+            >
+              <option value="">Status...</option>
+              {CONVERSATION_STATUS_VALUES.map((s) => (
+                <option key={s} value={s}>
+                  {s}
+                </option>
+              ))}
+            </Select>
+            <Select
+              aria-label="Bulk set priority"
+              value=""
+              disabled={bulkMutation.isPending}
+              onChange={(e) => {
+                if (!e.target.value) return
+                bulkMutation.mutate({
+                  conversationIds: selectedConversationIds,
+                  priority: e.target.value as ConversationPriority
+                })
+              }}
+            >
+              <option value="">Priority...</option>
+              {CONVERSATION_PRIORITY_VALUES.map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </Select>
+            <Select
+              aria-label="Bulk assign agent"
+              value=""
+              disabled={bulkMutation.isPending}
+              onChange={(e) => {
+                if (!e.target.value) return
+                bulkMutation.mutate({
+                  conversationIds: selectedConversationIds,
+                  assigneeId: e.target.value === '__unassign__' ? null : e.target.value
+                })
+              }}
+            >
+              <option value="">Assign...</option>
+              <option value="__unassign__">Unassigned</option>
+              {members.map((m) => (
+                <option key={m.userId} value={m.userId}>
+                  {m.name}
+                </option>
+              ))}
+            </Select>
+            <Select
+              aria-label="Bulk add label"
+              value=""
+              disabled={bulkMutation.isPending}
+              onChange={(e) => {
+                if (!e.target.value) return
+                bulkMutation.mutate({
+                  conversationIds: selectedConversationIds,
+                  addLabels: [e.target.value]
+                })
+              }}
+            >
+              <option value="">Add label...</option>
+              {labels.map((l) => (
+                <option key={l.id} value={l.slug}>
+                  {l.title}
+                </option>
+              ))}
+            </Select>
+          </div>
+        </section>
+      ) : null}
+
+      <FilterBuilderDialog
+        open={filterOpen}
+        onClose={() => setFilterOpen(false)}
+        workspaceId={workspaceId}
+        members={members}
+        teams={teams}
+        labels={labels}
+      />
     </section>
   )
 }

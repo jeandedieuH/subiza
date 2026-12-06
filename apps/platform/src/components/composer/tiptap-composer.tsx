@@ -13,6 +13,7 @@ import {
   Pencil,
   Quote,
   Send,
+  Smile,
   Sparkles,
   StickyNote,
   X
@@ -21,7 +22,13 @@ import { type DragEvent, useCallback, useEffect, useMemo, useRef, useState } fro
 import { EmailComposerFields } from '@/components/composer/email-composer-fields'
 import { EmailPreviewPane } from '@/components/composer/email-preview-pane'
 import { Button } from '@/components/ui/button'
-import { buildApiUrl, createCopilotDraft, fetchAutomationData, uploadAttachment } from '@/lib/api'
+import {
+  buildApiUrl,
+  createCopilotDraft,
+  fetchAutomationData,
+  runMacroOnConversation,
+  uploadAttachment
+} from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { type ComposerMode, useInboxStore } from '@/stores/inbox-store'
 import { toast } from '@/stores/toast-store'
@@ -33,12 +40,32 @@ interface MacroOption {
   bodyMarkdown: string
 }
 
+const SUPPORT_EMOJIS = [
+  { key: 'smile', char: '😊' },
+  { key: 'thumbsup', char: '👍' },
+  { key: 'check', char: '✅' },
+  { key: 'sparkles', char: '✨' },
+  { key: 'wave', char: '👋' },
+  { key: 'pray', char: '🙏' },
+  { key: 'rocket', char: '🚀' },
+  { key: 'eyes', char: '👀' },
+  { key: 'heart', char: '❤️' },
+  { key: 'tada', char: '🎉' }
+] as const
+
 interface TiptapComposerProps {
   workspaceId: string
   conversationId: string
   channel: ConversationChannel
   defaultSubject?: string | null
   members?: WorkspaceMemberSummaryDto[]
+  liquidContext?: {
+    contactName?: string | null
+    contactEmail?: string | null
+    conversationSubject?: string | null
+    agentName?: string
+    workspaceName?: string
+  }
   isSending: boolean
   onSend: (input: {
     bodyMarkdown: string
@@ -127,6 +154,7 @@ export function TiptapComposer({
   channel,
   defaultSubject,
   members = [],
+  liquidContext,
   isSending,
   onSend,
   onTypingChange
@@ -154,6 +182,10 @@ export function TiptapComposer({
   const [macros, setMacros] = useState<MacroOption[]>([])
   const [macrosLoadedFor, setMacrosLoadedFor] = useState<string | null>(null)
   const [slashQuery, setSlashQuery] = useState<string | null>(null)
+  const [hashQuery, setHashQuery] = useState<string | null>(null)
+  const [liquidQuery, setLiquidQuery] = useState<string | null>(null)
+  const [emojiQuery, setEmojiQuery] = useState<string | null>(null)
+  const [emojiMenuOpen, setEmojiMenuOpen] = useState(false)
   const [mentionQuery, setMentionQuery] = useState<string | null>(null)
 
   const fileInputRef = useRef<HTMLInputElement | null>(null)
@@ -192,6 +224,10 @@ export function TiptapComposer({
     setUploadError(null)
     setCopilotError(null)
     setSlashQuery(null)
+    setHashQuery(null)
+    setLiquidQuery(null)
+    setEmojiQuery(null)
+    setEmojiMenuOpen(false)
     setMentionQuery(null)
   }, [conversationId, defaultSubject])
 
@@ -251,6 +287,10 @@ export function TiptapComposer({
         handleKeyDown: (_view, event) => {
           if (event.key === 'Escape') {
             setSlashQuery(null)
+            setHashQuery(null)
+            setLiquidQuery(null)
+            setEmojiQuery(null)
+            setEmojiMenuOpen(false)
             setMentionQuery(null)
           }
           if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
@@ -274,6 +314,15 @@ export function TiptapComposer({
         )
         const slashMatch = /(?:^|\s)\/([a-zA-Z0-9_-]*)$/.exec(textBeforeCursor)
         setSlashQuery(slashMatch ? (slashMatch[1] ?? '') : null)
+
+        const hashMatch = /(?:^|\s)#([a-zA-Z0-9_-]*)$/.exec(textBeforeCursor)
+        setHashQuery(hashMatch ? (hashMatch[1] ?? '') : null)
+
+        const liquidMatch = /\{\{([a-zA-Z0-9_.]*)$/.exec(textBeforeCursor)
+        setLiquidQuery(liquidMatch ? (liquidMatch[1] ?? '') : null)
+
+        const emojiMatch = /(?:^|\s):([a-zA-Z0-9_]{1,20})$/.exec(textBeforeCursor)
+        setEmojiQuery(emojiMatch ? (emojiMatch[1] ?? '') : null)
 
         const mentionMatch = /(?:^|\s)@([a-zA-Z0-9._-]*)$/.exec(textBeforeCursor)
         setMentionQuery(mentionMatch ? (mentionMatch[1] ?? '') : null)
@@ -299,7 +348,12 @@ export function TiptapComposer({
   )
 
   useEffect(() => {
-    if (slashQuery === null || macrosLoadedFor === workspaceId || !workspaceId) return
+    if (
+      (slashQuery === null && hashQuery === null) ||
+      macrosLoadedFor === workspaceId ||
+      !workspaceId
+    )
+      return
     setMacrosLoadedFor(workspaceId)
     void fetchAutomationData(workspaceId)
       .then((res) => {
@@ -309,7 +363,7 @@ export function TiptapComposer({
       .catch(() => {
         setMacrosLoadedFor(null)
       })
-  }, [macrosLoadedFor, slashQuery, workspaceId])
+  }, [hashQuery, macrosLoadedFor, slashQuery, workspaceId])
 
   useEffect(() => {
     if (composerFocusTick > 0 && editor) {
@@ -318,14 +372,59 @@ export function TiptapComposer({
   }, [composerFocusTick, editor])
 
   const filteredMacros = useMemo(() => {
-    if (slashQuery === null) return []
-    const q = slashQuery.toLowerCase()
+    const activeQ = slashQuery ?? hashQuery
+    if (activeQ === null) return []
+    const q = activeQ.toLowerCase()
     return macros
       .filter(
         (m) => m.title.toLowerCase().includes(q) || (m.shortcut?.toLowerCase().includes(q) ?? false)
       )
       .slice(0, 6)
-  }, [macros, slashQuery])
+  }, [hashQuery, macros, slashQuery])
+
+  const liquidVariables = useMemo(() => {
+    const items = [
+      {
+        key: 'contact.name',
+        label: 'Contact Name',
+        value: liquidContext?.contactName ?? 'there'
+      },
+      {
+        key: 'contact.email',
+        label: 'Contact Email',
+        value: liquidContext?.contactEmail ?? ''
+      },
+      {
+        key: 'conversation.id',
+        label: 'Conversation ID',
+        value: conversationId
+      },
+      {
+        key: 'conversation.subject',
+        label: 'Subject',
+        value: liquidContext?.conversationSubject ?? defaultSubject ?? ''
+      },
+      {
+        key: 'agent.name',
+        label: 'Your Name',
+        value: liquidContext?.agentName ?? ''
+      },
+      {
+        key: 'workspace.name',
+        label: 'Workspace Name',
+        value: liquidContext?.workspaceName ?? ''
+      }
+    ]
+    if (liquidQuery === null) return []
+    const q = liquidQuery.toLowerCase()
+    return items.filter((i) => i.key.toLowerCase().includes(q) || i.label.toLowerCase().includes(q))
+  }, [conversationId, defaultSubject, liquidContext, liquidQuery])
+
+  const filteredEmojis = useMemo(() => {
+    if (emojiQuery === null) return []
+    const q = emojiQuery.toLowerCase()
+    return SUPPORT_EMOJIS.filter((e) => e.key.includes(q))
+  }, [emojiQuery])
 
   const filteredMembers = useMemo(() => {
     if (mentionQuery === null) return []
@@ -341,7 +440,23 @@ export function TiptapComposer({
     const from = Math.max(1, to - triggerLen)
     editor.chain().focus().deleteRange({ from, to }).insertContent(replacement).run()
     setSlashQuery(null)
+    setHashQuery(null)
+    setLiquidQuery(null)
+    setEmojiQuery(null)
     setMentionQuery(null)
+  }
+
+  async function handleRunMacro(macro: MacroOption) {
+    insertTriggerReplacement((hashQuery?.length ?? 0) + 1, '')
+    try {
+      await runMacroOnConversation(workspaceId, macro.id, conversationId)
+      toast.success('Macro executed', macro.title)
+    } catch (error) {
+      toast.error(
+        'Macro failed',
+        error instanceof Error ? error.message : 'Unable to execute macro'
+      )
+    }
   }
 
   async function handleSubmit(resolveAfterSend = false) {
@@ -432,15 +547,36 @@ export function TiptapComposer({
                 : 'border-border/90 bg-card'
           )}
         >
-          {/* Macro & Mention Popovers */}
-          {slashQuery !== null && filteredMacros.length > 0 ? (
+          {/* Macro, Runner (#), Liquid ({{), Emoji (:), & Mention Popovers */}
+          {hashQuery !== null && filteredMacros.length > 0 ? (
+            <div
+              role="listbox"
+              aria-label="Run macro"
+              className="absolute bottom-full left-3 z-20 mb-2 w-80 overflow-hidden rounded-xl border border-border/90 bg-popover p-1 shadow-overlay"
+            >
+              <p className="px-2 py-1 type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
+                Run Macro (#)
+              </p>
+              {filteredMacros.map((macro) => (
+                <button
+                  key={macro.id}
+                  type="button"
+                  onClick={() => void handleRunMacro(macro)}
+                  className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-foreground hover:bg-accent"
+                >
+                  <span className="truncate font-medium">{macro.title}</span>
+                  <span className="font-mono type-micro text-primary-text">Run</span>
+                </button>
+              ))}
+            </div>
+          ) : slashQuery !== null && filteredMacros.length > 0 ? (
             <div
               role="listbox"
               aria-label="Insert macro"
               className="absolute bottom-full left-3 z-20 mb-2 w-80 overflow-hidden rounded-xl border border-border/90 bg-popover p-1 shadow-overlay"
             >
               <p className="px-2 py-1 type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
-                Macros
+                Insert Macro (/)
               </p>
               {filteredMacros.map((macro) => (
                 <button
@@ -460,6 +596,57 @@ export function TiptapComposer({
                 </button>
               ))}
             </div>
+          ) : liquidQuery !== null && liquidVariables.length > 0 ? (
+            <div
+              role="listbox"
+              aria-label="Insert variable"
+              className="absolute bottom-full left-3 z-20 mb-2 w-80 overflow-hidden rounded-xl border border-border/90 bg-popover p-1 shadow-overlay"
+            >
+              <p className="px-2 py-1 type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
+                Variables (&#123;&#123;)
+              </p>
+              {liquidVariables.map((item) => (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() =>
+                    insertTriggerReplacement(
+                      (liquidQuery?.length ?? 0) + 2,
+                      item.value || `{{${item.key}}}`
+                    )
+                  }
+                  className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-foreground hover:bg-accent"
+                >
+                  <span className="font-mono text-xs text-primary-text">{`{{${item.key}}}`}</span>
+                  <span className="truncate type-micro text-subtle-foreground">
+                    {item.value || item.label}
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : emojiQuery !== null && filteredEmojis.length > 0 ? (
+            <div
+              role="listbox"
+              aria-label="Insert emoji"
+              className="absolute bottom-full left-3 z-20 mb-2 w-64 overflow-hidden rounded-xl border border-border/90 bg-popover p-1 shadow-overlay"
+            >
+              <p className="px-2 py-1 type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
+                Emoji
+              </p>
+              {filteredEmojis.map((em) => (
+                <button
+                  key={em.key}
+                  type="button"
+                  onClick={() =>
+                    insertTriggerReplacement((emojiQuery?.length ?? 0) + 1, `${em.char} `)
+                  }
+                  className="flex w-full cursor-pointer items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-foreground hover:bg-accent"
+                >
+                  <span>{em.char}</span>
+                  <span className="font-mono type-micro text-subtle-foreground">:{em.key}:</span>
+                </button>
+              ))}
+            </div>
           ) : mentionQuery !== null && filteredMembers.length > 0 ? (
             <div
               role="listbox"
@@ -474,7 +661,10 @@ export function TiptapComposer({
                   key={member.userId}
                   type="button"
                   onClick={() =>
-                    insertTriggerReplacement((mentionQuery?.length ?? 0) + 1, `@${member.name} `)
+                    insertTriggerReplacement(
+                      (mentionQuery?.length ?? 0) + 1,
+                      `@[${member.userId}] `
+                    )
                   }
                   className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-foreground hover:bg-accent"
                 >
@@ -482,6 +672,27 @@ export function TiptapComposer({
                   <span className="truncate font-mono type-micro text-subtle-foreground">
                     {member.role}
                   </span>
+                </button>
+              ))}
+            </div>
+          ) : emojiMenuOpen ? (
+            <div
+              role="listbox"
+              aria-label="Emoji picker"
+              className="absolute bottom-full left-3 z-20 mb-2 flex flex-wrap gap-1 rounded-xl border border-border/90 bg-popover p-2 shadow-overlay"
+            >
+              {SUPPORT_EMOJIS.map((em) => (
+                <button
+                  key={em.key}
+                  type="button"
+                  onClick={() => {
+                    editor?.chain().focus().insertContent(`${em.char} `).run()
+                    setEmojiMenuOpen(false)
+                  }}
+                  title={`:${em.key}:`}
+                  className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-sm hover:bg-accent"
+                >
+                  {em.char}
                 </button>
               ))}
             </div>
@@ -712,6 +923,16 @@ export function TiptapComposer({
                   {isGeneratingCopilot ? 'Drafting...' : 'Copilot'}
                 </Button>
               ) : null}
+
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                onClick={() => setEmojiMenuOpen((prev) => !prev)}
+                aria-label="Insert emoji"
+              >
+                <Smile className="h-3 w-3" />
+              </Button>
 
               <Button
                 type="button"

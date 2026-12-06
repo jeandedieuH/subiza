@@ -41,6 +41,7 @@ import {
   toPublicId
 } from '@subiza/shared'
 import type { RealtimeHub } from '../../libs/realtime-hub'
+import { maybeEmitOutOfOfficeReply } from '../automation/inbox-operations-service'
 import { mergeContactsTransactional } from '../contacts/service'
 import { allocateWorkspaceSeq } from '../conversations/sequence'
 import {
@@ -602,9 +603,7 @@ export async function sendWidgetMessage({
         ? await tx
             .update(timelineEvents)
             .set({ attachmentsJson: linkedAttachments })
-            .where(
-              and(eq(timelineEvents.workspaceId, workspaceId), eq(timelineEvents.id, eventId))
-            )
+            .where(and(eq(timelineEvents.workspaceId, workspaceId), eq(timelineEvents.id, eventId)))
             .returning()
         : [insertedBase]
 
@@ -615,6 +614,7 @@ export async function sendWidgetMessage({
         resolvedAt: null,
         lastEventId: eventId,
         lastEventAt: now,
+        lastCustomerMessageAt: now,
         lastEventPreview: eventPreview,
         ...(createdConversation && !input.subject && !input.bodyMarkdown.trim()
           ? { subject: eventPreview }
@@ -629,7 +629,7 @@ export async function sendWidgetMessage({
       .where(and(eq(contacts.workspaceId, workspaceId), eq(contacts.id, contactId)))
 
     const summary = await loadConversationSummary({ tx, workspaceId, conversationId })
-    return inserted && summary ? { conversationId, inserted, summary } : null
+    return inserted && summary ? { conversationId, createdConversation, inserted, summary } : null
   })
 
   if (!txResult) return { ok: false, statusCode: 404, error: 'Contact not found' }
@@ -637,6 +637,14 @@ export async function sendWidgetMessage({
   const eventDto = mapTimelineEventRow(txResult.inserted)
   await realtimeHub.publishTimelineEvent({ workspaceId, event: eventDto })
   await realtimeHub.publishConversationUpdated({ workspaceId, conversation: txResult.summary })
+  if (txResult.createdConversation) {
+    await maybeEmitOutOfOfficeReply({
+      dbClients,
+      realtimeHub,
+      workspaceId,
+      conversationId: txResult.conversationId
+    })
+  }
 
   return {
     ok: true,

@@ -131,6 +131,19 @@ export function addBusinessMinutes(
   return new Date(cursorMs)
 }
 
+export function isWithinBusinessHours(date: Date, config: BusinessHoursConfig): boolean {
+  const formatter = assertValidTimezone(config.timezone)
+  const zoned = getZonedParts(date, formatter)
+  const holidaySet = new Set(config.holidays)
+  if (holidaySet.has(zoned.dateKey)) return false
+
+  const periods = normalizePeriods(config.schedule[zoned.dayKey])
+  if (periods.length === 0) return false
+  return periods.some(
+    (period) => zoned.minuteOfDay >= period.start && zoned.minuteOfDay < period.end
+  )
+}
+
 export function calculateSlaDueDates(input: {
   createdAt: Date
   firstResponseMinutes: number

@@ -47,6 +47,9 @@ export const conversations = pgTable(
     lastEventId: uuid('last_event_id'),
     lastEventAt: timestamp('last_event_at', { withTimezone: true }),
     lastEventPreview: text('last_event_preview'),
+    lastCustomerMessageAt: timestamp('last_customer_message_at', { withTimezone: true }),
+    lastAgentMessageAt: timestamp('last_agent_message_at', { withTimezone: true }),
+    snoozeWakeReason: text('snooze_wake_reason'),
     metadataJson: jsonb('metadata_json').$type<Record<string, unknown>>().notNull().default({}),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()

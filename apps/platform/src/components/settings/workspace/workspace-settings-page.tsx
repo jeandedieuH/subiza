@@ -5,6 +5,7 @@ import { useState } from 'react'
 import { WorkspaceBrandingCard } from '@/components/settings/workspace/workspace-branding-card'
 import { WorkspaceDangerZoneCard } from '@/components/settings/workspace/workspace-danger-zone-card'
 import { WorkspaceIdentityCard } from '@/components/settings/workspace/workspace-identity-card'
+import { WorkspaceLabelsCard } from '@/components/settings/workspace/workspace-labels-card'
 import { WorkspaceProfileCard } from '@/components/settings/workspace/workspace-profile-card'
 import { WorkspaceSecurityCard } from '@/components/settings/workspace/workspace-security-card'
 import { Badge } from '@/components/ui/badge'
@@ -82,6 +83,11 @@ export function WorkspaceSettingsPage() {
             <WorkspaceBrandingCard
               key={`branding-${workspace.id}`}
               workspace={workspace}
+              isAdmin={isAdmin}
+            />
+            <WorkspaceLabelsCard
+              key={`labels-${workspace.id}`}
+              workspaceId={workspace.id}
               isAdmin={isAdmin}
             />
             {isAdmin ? (

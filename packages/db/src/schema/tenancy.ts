@@ -1,6 +1,7 @@
-import { generateUuidV7, type WorkspaceAiPolicy } from '@subiza/shared'
+import { type BusinessHoursConfig, generateUuidV7, type WorkspaceAiPolicy } from '@subiza/shared'
 import { sql } from 'drizzle-orm'
 import {
+  boolean,
   index,
   integer,
   jsonb,
@@ -32,6 +33,10 @@ export const workspaces = pgTable('workspaces', {
   aiConfigEncrypted: text('ai_config_encrypted'),
   hmacSecretEncrypted: text('hmac_secret_encrypted').notNull(),
   retentionDays: integer('retention_days').notNull().default(365),
+  businessHoursJson: jsonb('business_hours_json').$type<BusinessHoursConfig | null>(),
+  oooEnabled: boolean('ooo_enabled').notNull().default(false),
+  oooMessageMarkdown: text('ooo_message_markdown'),
+  autoResolveMinutes: integer('auto_resolve_minutes'),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
 })

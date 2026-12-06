@@ -38,12 +38,17 @@ import { MarkdownContent } from '@/components/inbox/markdown-content'
 import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Dialog } from '@/components/ui/dialog'
 import { MenuItem, MenuLabel, MenuSeparator, PopoverMenu } from '@/components/ui/dropdown-menu'
 import { EmptyState } from '@/components/ui/empty-state'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
-import { buildApiUrl } from '@/lib/api'
+import { Switch } from '@/components/ui/switch'
+import { buildApiUrl, sendConversationTranscript } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { useInboxStore } from '@/stores/inbox-store'
+import { toast } from '@/stores/toast-store'
 
 interface TimelinePaneProps {
   workspaceId: string
@@ -131,6 +136,10 @@ export function TimelinePane({
     setSnoozeMenuOpen
   } = useInboxStore()
   const [priorityMenuOpen, setPriorityMenuOpen] = useState(false)
+  const [transcriptOpen, setTranscriptOpen] = useState(false)
+  const [transcriptEmail, setTranscriptEmail] = useState('')
+  const [includeInternalNotes, setIncludeInternalNotes] = useState(false)
+  const [isSendingTranscript, setIsSendingTranscript] = useState(false)
 
   const scrollRef = useRef<HTMLDivElement | null>(null)
 
@@ -385,6 +394,19 @@ export function TimelinePane({
               <span>Resolve</span>
             </Button>
           )}
+
+          <Button
+            variant="secondary"
+            size="xs"
+            onClick={() => {
+              setTranscriptEmail(conversation.contactEmail ?? '')
+              setTranscriptOpen(true)
+            }}
+            title="Send email transcript"
+          >
+            <Mail className="h-3 w-3" />
+            <span className="hidden lg:inline">Transcript</span>
+          </Button>
 
           <Button
             variant="ghost"
@@ -692,10 +714,83 @@ export function TimelinePane({
         channel={conversation.channel}
         defaultSubject={conversation.subject}
         members={members}
+        liquidContext={{
+          contactName: conversation.contactName,
+          contactEmail: conversation.contactEmail,
+          conversationSubject: conversation.subject,
+          agentName: members.find((m) => m.userId === currentUserId)?.name ?? ''
+        }}
         isSending={isSending}
         onSend={onSendMessage}
         onTypingChange={onTypingChange}
       />
+
+      <Dialog
+        open={transcriptOpen}
+        onClose={() => setTranscriptOpen(false)}
+        title="Send Conversation Transcript"
+        description="Email a formatted transcript of this conversation."
+        maxWidth="sm"
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (!transcriptEmail.trim()) return
+            setIsSendingTranscript(true)
+            void sendConversationTranscript(workspaceId, conversation.id, {
+              recipientEmail: transcriptEmail.trim(),
+              includeInternalNotes
+            })
+              .then(() => {
+                toast.success('Transcript sent', transcriptEmail.trim())
+                setTranscriptOpen(false)
+              })
+              .catch((err) => {
+                toast.error(
+                  'Failed to send transcript',
+                  err instanceof Error ? err.message : 'Request failed'
+                )
+              })
+              .finally(() => setIsSendingTranscript(false))
+          }}
+          className="space-y-4 text-xs"
+        >
+          <div className="space-y-1.5">
+            <Label htmlFor="transcript-recipient">Recipient Email</Label>
+            <Input
+              id="transcript-recipient"
+              type="email"
+              value={transcriptEmail}
+              onChange={(e) => setTranscriptEmail(e.target.value)}
+              placeholder="customer@example.com"
+              required
+            />
+          </div>
+          <div className="flex items-center justify-between rounded-lg border border-border/80 bg-background/60 px-3 py-2">
+            <label htmlFor="transcript-internal-notes" className="cursor-pointer">
+              Include internal notes
+            </label>
+            <Switch
+              id="transcript-internal-notes"
+              checked={includeInternalNotes}
+              onCheckedChange={setIncludeInternalNotes}
+            />
+          </div>
+          <div className="flex justify-end gap-2">
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              onClick={() => setTranscriptOpen(false)}
+            >
+              Cancel
+            </Button>
+            <Button type="submit" size="sm" disabled={isSendingTranscript}>
+              {isSendingTranscript ? 'Sending...' : 'Send Transcript'}
+            </Button>
+          </div>
+        </form>
+      </Dialog>
     </main>
   )
 }

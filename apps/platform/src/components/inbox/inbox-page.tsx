@@ -1,5 +1,5 @@
 import type { InboxView } from '@subiza/shared'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
 import { useCallback, useEffect } from 'react'
 import { ConversationList } from '@/components/inbox/conversation-list'
@@ -11,7 +11,12 @@ import {
 } from '@/hooks/use-conversation-mutations'
 import { useConversationsQuery } from '@/hooks/use-conversations-query'
 import { useInboxShortcuts } from '@/hooks/use-inbox-shortcuts'
-import { fetchConversationDetail, fetchWorkspaceMembers } from '@/lib/api'
+import {
+  fetchConversationDetail,
+  fetchWorkspaceLabels,
+  fetchWorkspaceMembers,
+  markConversationRead
+} from '@/lib/api'
 import { useAppAuth } from '@/lib/app-auth-context'
 import { useRealtime } from '@/lib/realtime-context'
 import { useWorkspace } from '@/lib/workspace-context'
@@ -25,10 +30,19 @@ export function InboxPage({
   conversationId?: string | undefined
 }) {
   const navigate = useNavigate()
-  const { workspaceId } = useWorkspace()
+  const queryClient = useQueryClient()
+  const { workspaceId, teams } = useWorkspace()
   const { userId, userName } = useAppAuth()
-  const { searchQuery, isInspectorOpen, setLastSeq, setAssignMenuOpen, setSnoozeMenuOpen } =
-    useInboxStore()
+  const {
+    searchQuery,
+    activeFilters,
+    sortBy,
+    sortDir,
+    isInspectorOpen,
+    setLastSeq,
+    setAssignMenuOpen,
+    setSnoozeMenuOpen
+  } = useInboxStore()
 
   const membersQuery = useQuery({
     queryKey: ['members', workspaceId],
@@ -36,10 +50,19 @@ export function InboxPage({
     enabled: Boolean(workspaceId)
   })
 
+  const labelsQuery = useQuery({
+    queryKey: ['workspace-labels', workspaceId],
+    queryFn: () => fetchWorkspaceLabels(workspaceId ?? ''),
+    enabled: Boolean(workspaceId)
+  })
+
   const conversationsQuery = useConversationsQuery({
     workspaceId,
     view,
-    searchQuery
+    searchQuery,
+    filters: activeFilters,
+    sortBy,
+    sortDir
   })
 
   useEffect(() => {
@@ -105,6 +128,22 @@ export function InboxPage({
     onSnoozeSelected: handleSnoozeSelected
   })
 
+  useEffect(() => {
+    if (!workspaceId || !conversationId || !detailQuery.data?.conversation) return
+    const latestSeq = detailQuery.data.events.at(-1)?.seqNum
+    void markConversationRead(workspaceId, conversationId, latestSeq)
+      .then(() => {
+        void queryClient.invalidateQueries({ queryKey: ['inbox-unread-counts', workspaceId] })
+      })
+      .catch(() => undefined)
+  }, [
+    conversationId,
+    detailQuery.data?.conversation,
+    detailQuery.data?.events,
+    queryClient,
+    workspaceId
+  ])
+
   // Keep conversation menus scoped to the conversation they were opened for.
   useEffect(() => {
     if (!conversationId) return
@@ -128,10 +167,14 @@ export function InboxPage({
   return (
     <div className="flex min-h-0 min-w-0 flex-1 overflow-hidden">
       <ConversationList
+        workspaceId={workspaceId ?? ''}
         conversations={conversations}
         isLoading={conversationsQuery.isLoading}
         activeView={view}
         selectedConversationId={conversationId ?? null}
+        members={membersQuery.data?.members ?? []}
+        teams={teams}
+        labels={labelsQuery.data?.labels ?? []}
       />
       <TimelinePane
         workspaceId={workspaceId ?? ''}

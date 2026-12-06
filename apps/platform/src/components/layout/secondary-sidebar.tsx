@@ -1,11 +1,19 @@
-import type { InboxView, InboxViewCountsDto, WorkspaceSummary } from '@subiza/shared'
-import { Link, useMatchRoute } from '@tanstack/react-router'
-import { PanelLeftClose, Search, ShieldCheck, Users } from 'lucide-react'
+import type {
+  InboxUnreadCountsDto,
+  InboxView,
+  InboxViewCountsDto,
+  SavedViewDto,
+  WorkspaceSummary
+} from '@subiza/shared'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { Link, useMatchRoute, useNavigate } from '@tanstack/react-router'
+import { Bookmark, PanelLeftClose, Search, ShieldCheck, Trash2, Users } from 'lucide-react'
 import {
   INBOX_VIEW_ITEMS,
   type NavDomainId,
   PRIMARY_DOMAINS
 } from '@/components/layout/navigation-config'
+import { deleteSavedView } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { useInboxStore } from '@/stores/inbox-store'
 import { useUiStore } from '@/stores/ui-store'
@@ -15,6 +23,8 @@ interface SecondarySidebarProps {
   activeInboxView: InboxView | null
   currentWorkspace: WorkspaceSummary | null
   counts: InboxViewCountsDto
+  unreadByView?: InboxUnreadCountsDto['byView'] | undefined
+  savedViews?: SavedViewDto[] | undefined
   teamsCount: number
 }
 
@@ -23,11 +33,22 @@ export function SecondarySidebar({
   activeInboxView,
   currentWorkspace,
   counts,
+  unreadByView,
+  savedViews = [],
   teamsCount
 }: SecondarySidebarProps) {
   const { isSidebarCollapsed, toggleSidebar } = useUiStore()
-  const { setCommandPaletteOpen, wsStatus } = useInboxStore()
+  const { setCommandPaletteOpen, wsStatus, setActiveFilters, setSorting } = useInboxStore()
   const matchRoute = useMatchRoute()
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+
+  const deleteViewMutation = useMutation({
+    mutationFn: (viewId: string) => deleteSavedView(currentWorkspace?.id ?? '', viewId),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['saved-views', currentWorkspace?.id] })
+    }
+  })
 
   const domainConfig = PRIMARY_DOMAINS.find((d) => d.id === activeDomain)
   const hasSubItems = activeDomain === 'inbox' || Boolean(domainConfig?.subItems?.length)
@@ -37,7 +58,7 @@ export function SecondarySidebar({
   return (
     <aside
       aria-label="Section navigation"
-      className="hidden lg:flex w-[224px] shrink-0 flex-col border-r border-border/80 bg-card/55 select-none"
+      className="hidden lg:flex w-56 shrink-0 flex-col border-r border-border/80 bg-card/55 select-none"
     >
       <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border/80 px-3.5">
         <div className="min-w-0">
@@ -123,15 +144,23 @@ export function SecondarySidebar({
                         )}
                       />
                       <span className="truncate">{item.label}</span>
-                      <span
-                        className={cn(
-                          'ml-auto rounded-md px-1.5 py-0.5 font-mono type-micro tabular-nums',
-                          isActive
-                            ? 'bg-primary-subtle text-primary-text'
-                            : 'text-subtle-foreground'
-                        )}
-                      >
-                        {count}
+                      <span className="ml-auto flex items-center gap-1">
+                        {(unreadByView?.[item.id] ?? 0) > 0 ? (
+                          <span
+                            title={`${unreadByView?.[item.id]} unread`}
+                            className="h-1.5 w-1.5 rounded-full bg-primary"
+                          />
+                        ) : null}
+                        <span
+                          className={cn(
+                            'rounded-md px-1.5 py-0.5 font-mono type-micro tabular-nums',
+                            isActive
+                              ? 'bg-primary-subtle text-primary-text'
+                              : 'text-subtle-foreground'
+                          )}
+                        >
+                          {count}
+                        </span>
                       </span>
                     </Link>
                   )
@@ -154,6 +183,46 @@ export function SecondarySidebar({
                 </span>
               </Link>
             </div>
+
+            {savedViews.length > 0 ? (
+              <div>
+                <p className="px-2 pb-1.5 type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
+                  Saved Views
+                </p>
+                <div className="space-y-0.5">
+                  {savedViews.map((sv) => (
+                    <div
+                      key={sv.id}
+                      className="group flex items-center gap-1 rounded-lg px-2 py-1.5 text-xs text-muted-foreground hover:bg-accent/55 hover:text-foreground"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setActiveFilters(sv.filters)
+                          setSorting(sv.sortBy, sv.sortDir)
+                          void navigate({
+                            to: '/inbox/$view/{-$conversationId}',
+                            params: { view: 'all_open', conversationId: undefined }
+                          })
+                        }}
+                        className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left"
+                      >
+                        <Bookmark className="h-3 w-3 shrink-0 text-primary-text" />
+                        <span className="truncate">{sv.name}</span>
+                      </button>
+                      <button
+                        type="button"
+                        aria-label={`Delete view ${sv.name}`}
+                        onClick={() => deleteViewMutation.mutate(sv.id)}
+                        className="hidden cursor-pointer rounded p-0.5 text-subtle-foreground hover:text-destructive group-hover:inline-flex"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            ) : null}
           </div>
 
           <div className="mt-4 rounded-xl border border-border/70 bg-background/50 px-3 py-2.5">

@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { normalizeHexColor } from '../brand-contrast'
 import { TEAM_ROUTING_MODE_VALUES, WORKSPACE_ROLE_VALUES } from '../constants'
 import { slugSchema, workspaceNameSchema, workspaceSlugSchema } from './setup'
+import { businessHoursSchema } from './workflow'
 
 const hostnamePattern =
   /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/
@@ -36,7 +37,11 @@ export const updateWorkspaceSchema = z.object({
   customDomain: z
     .union([z.string().trim().toLowerCase().regex(hostnamePattern), z.null()])
     .optional(),
-  settings: workspaceSettingsSchema.optional()
+  settings: workspaceSettingsSchema.optional(),
+  businessHours: businessHoursSchema.nullable().optional(),
+  oooEnabled: z.boolean().optional(),
+  oooMessageMarkdown: z.string().trim().max(4000).nullable().optional(),
+  autoResolveMinutes: z.number().int().min(5).max(43_200).nullable().optional()
 })
 
 export type UpdateWorkspaceInput = z.infer<typeof updateWorkspaceSchema>
@@ -54,6 +59,10 @@ export const workspaceDetailSchema = z.object({
     defaultLocale: z.string(),
     timezone: z.string()
   }),
+  businessHours: businessHoursSchema.nullable().optional(),
+  oooEnabled: z.boolean().optional(),
+  oooMessageMarkdown: z.string().nullable().optional(),
+  autoResolveMinutes: z.number().int().nullable().optional(),
   memberCount: z.number().int().nonnegative(),
   teamCount: z.number().int().nonnegative(),
   createdAt: z.string(),

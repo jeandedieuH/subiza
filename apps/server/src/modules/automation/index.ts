@@ -7,6 +7,17 @@ import type { JobQueue } from '../../libs/job-queue'
 import type { RealtimeHub } from '../../libs/realtime-hub'
 import type { createAuthPlugin } from '../../plugins/auth'
 import { requireWorkspaceAccess } from '../workspaces/service'
+import {
+  deleteAssignmentPolicy,
+  deleteSavedView,
+  deleteWorkspaceLabel,
+  listAssignmentPolicies,
+  listSavedViews,
+  listWorkspaceLabels,
+  upsertAssignmentPolicy,
+  upsertSavedView,
+  upsertWorkspaceLabel
+} from './inbox-operations-service'
 import { AutomationModel as M } from './model'
 import {
   deleteWorkflow,
@@ -241,6 +252,174 @@ export function createAutomationModule({
           userId: user.id,
           macroId: params.macroId,
           conversationId
+        })
+        if (!result.ok) return status(result.statusCode, { error: result.error })
+        return { ok: true }
+      }
+    )
+    .get(
+      '/:workspaceId/assignment-policies',
+      { requireAuth: true, params: M.workspaceParams },
+      async ({ params, user, status }) => {
+        const result = await listAssignmentPolicies({
+          dbClients,
+          workspaceId: params.workspaceId,
+          userId: user.id
+        })
+        if (!result.ok) return status(result.statusCode, { error: result.error })
+        return { policies: result.policies }
+      }
+    )
+    .post(
+      '/:workspaceId/assignment-policies',
+      { requireAuth: true, params: M.workspaceParams, body: M.upsertAssignmentPolicyBody },
+      async ({ params, body, user, status }) => {
+        const result = await upsertAssignmentPolicy({
+          dbClients,
+          workspaceId: params.workspaceId,
+          userId: user.id,
+          input: body
+        })
+        if (!result.ok) return status(result.statusCode, { error: result.error })
+        return { policy: result.policy }
+      }
+    )
+    .patch(
+      '/:workspaceId/assignment-policies/:policyId',
+      { requireAuth: true, params: M.assignmentPolicyParams, body: M.upsertAssignmentPolicyBody },
+      async ({ params, body, user, status }) => {
+        const result = await upsertAssignmentPolicy({
+          dbClients,
+          workspaceId: params.workspaceId,
+          userId: user.id,
+          policyId: params.policyId,
+          input: body
+        })
+        if (!result.ok) return status(result.statusCode, { error: result.error })
+        return { policy: result.policy }
+      }
+    )
+    .delete(
+      '/:workspaceId/assignment-policies/:policyId',
+      { requireAuth: true, params: M.assignmentPolicyParams },
+      async ({ params, user, status }) => {
+        const result = await deleteAssignmentPolicy({
+          dbClients,
+          workspaceId: params.workspaceId,
+          userId: user.id,
+          policyId: params.policyId
+        })
+        if (!result.ok) return status(result.statusCode, { error: result.error })
+        return { ok: true }
+      }
+    )
+    .get(
+      '/:workspaceId/labels',
+      { requireAuth: true, params: M.workspaceParams },
+      async ({ params, user, status }) => {
+        const result = await listWorkspaceLabels({
+          dbClients,
+          workspaceId: params.workspaceId,
+          userId: user.id
+        })
+        if (!result.ok) return status(result.statusCode, { error: result.error })
+        return { labels: result.labels }
+      }
+    )
+    .post(
+      '/:workspaceId/labels',
+      { requireAuth: true, params: M.workspaceParams, body: M.upsertLabelBody },
+      async ({ params, body, user, status }) => {
+        const result = await upsertWorkspaceLabel({
+          dbClients,
+          workspaceId: params.workspaceId,
+          userId: user.id,
+          input: body
+        })
+        if (!result.ok) return status(result.statusCode, { error: result.error })
+        return { label: result.label }
+      }
+    )
+    .patch(
+      '/:workspaceId/labels/:labelId',
+      { requireAuth: true, params: M.labelParams, body: M.upsertLabelBody },
+      async ({ params, body, user, status }) => {
+        const result = await upsertWorkspaceLabel({
+          dbClients,
+          workspaceId: params.workspaceId,
+          userId: user.id,
+          labelId: params.labelId,
+          input: body
+        })
+        if (!result.ok) return status(result.statusCode, { error: result.error })
+        return { label: result.label }
+      }
+    )
+    .delete(
+      '/:workspaceId/labels/:labelId',
+      { requireAuth: true, params: M.labelParams },
+      async ({ params, user, status }) => {
+        const result = await deleteWorkspaceLabel({
+          dbClients,
+          workspaceId: params.workspaceId,
+          userId: user.id,
+          labelId: params.labelId
+        })
+        if (!result.ok) return status(result.statusCode, { error: result.error })
+        return { ok: true }
+      }
+    )
+    .get(
+      '/:workspaceId/saved-views',
+      { requireAuth: true, params: M.workspaceParams },
+      async ({ params, user, status }) => {
+        const result = await listSavedViews({
+          dbClients,
+          workspaceId: params.workspaceId,
+          userId: user.id
+        })
+        if (!result.ok) return status(result.statusCode, { error: result.error })
+        return { views: result.views }
+      }
+    )
+    .post(
+      '/:workspaceId/saved-views',
+      { requireAuth: true, params: M.workspaceParams, body: M.upsertSavedViewBody },
+      async ({ params, body, user, status }) => {
+        const result = await upsertSavedView({
+          dbClients,
+          workspaceId: params.workspaceId,
+          userId: user.id,
+          input: body
+        })
+        if (!result.ok) return status(result.statusCode, { error: result.error })
+        return { view: result.view }
+      }
+    )
+    .patch(
+      '/:workspaceId/saved-views/:viewId',
+      { requireAuth: true, params: M.savedViewParams, body: M.upsertSavedViewBody },
+      async ({ params, body, user, status }) => {
+        const result = await upsertSavedView({
+          dbClients,
+          workspaceId: params.workspaceId,
+          userId: user.id,
+          viewId: params.viewId,
+          input: body
+        })
+        if (!result.ok) return status(result.statusCode, { error: result.error })
+        return { view: result.view }
+      }
+    )
+    .delete(
+      '/:workspaceId/saved-views/:viewId',
+      { requireAuth: true, params: M.savedViewParams },
+      async ({ params, user, status }) => {
+        const result = await deleteSavedView({
+          dbClients,
+          workspaceId: params.workspaceId,
+          userId: user.id,
+          viewId: params.viewId
         })
         if (!result.ok) return status(result.statusCode, { error: result.error })
         return { ok: true }

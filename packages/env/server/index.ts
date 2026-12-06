@@ -114,7 +114,11 @@ const serverSchema = {
   SMTP_SECURE: booleanFlagSchema.default(false),
   SMTP_USER: z.string().min(1).optional(),
   SMTP_PASSWORD: z.string().min(1).optional(),
-  MAIL_FROM: z.email().optional()
+  MAIL_FROM: z.email().optional(),
+  // Optional Web Push VAPID keys for desktop push notifications
+  VAPID_PUBLIC_KEY: z.string().min(1).optional(),
+  VAPID_PRIVATE_KEY: z.string().min(1).optional(),
+  VAPID_SUBJECT: z.string().min(1).optional()
 } as const
 
 /**

@@ -3,11 +3,14 @@ import { treaty } from '@elysia/eden'
 import { platformEnv } from '@subiza/env/platform'
 import type { App } from '@subiza/server/app'
 import type {
+  AgentNotificationDto,
   AiAgentDto,
   AiUsageLedgerEntryDto,
   ApproveMcpToolInput,
+  AssignmentPolicyDto,
   AttachmentDto,
   AuditLogEntryDto,
+  BulkUpdateConversationsInput,
   ContactDetailDto,
   ConversationSummaryDto,
   CopilotDraftOutput,
@@ -22,6 +25,7 @@ import type {
   EmailPreviewInput,
   EmailPreviewResponseDto,
   EmbeddingConfig,
+  InboxUnreadCountsDto,
   InboxView,
   InboxViewCountsDto,
   InitializeSetupInput,
@@ -39,21 +43,35 @@ import type {
   ManagedAiStatusDto,
   McpApprovalDto,
   McpServerDto,
+  NotificationPreferencesDto,
   PublicEmbeddingConfig,
   PublicWorkspaceAiConfig,
+  PushSubscriptionDto,
+  RegisterPushSubscriptionInput,
+  SavedViewDto,
+  SavedViewFilters,
+  SendTranscriptInput,
   SetupStatusResponse,
+  SlaPolicyDto,
   SlugAvailabilityResponse,
   TeamSummary,
   TimelineEventDto,
   UpdateConversationInput,
   UpdateMcpServerInput,
+  UpdateNotificationPreferencesInput,
   UpdateTeamInput,
   UpdateWorkspaceInput,
   UpdateWorkspaceMemberInput,
   UpsertAiAgentInput,
+  UpsertAssignmentPolicyInput,
+  UpsertSavedViewInput,
+  UpsertSlaPolicyInput,
   UpsertWorkspaceAiConfigInput,
+  UpsertWorkspaceLabelInput,
+  WorkflowAction,
   WorkspaceCreationEligibility,
   WorkspaceDetail,
+  WorkspaceLabelDto,
   WorkspaceMemberSummaryDto,
   WorkspaceSummary
 } from '@subiza/shared'
@@ -288,7 +306,7 @@ export async function fetchWorkspaceDetail(
   workspaceId: string
 ): Promise<{ workspace: WorkspaceDetail }> {
   const res = await server.workspaces({ workspaceId }).get()
-  return unwrapEden(res)
+  return unwrapEden(res) as { workspace: WorkspaceDetail }
 }
 
 export async function updateWorkspace(input: {
@@ -296,7 +314,7 @@ export async function updateWorkspace(input: {
   data: UpdateWorkspaceInput
 }): Promise<{ workspace: WorkspaceDetail }> {
   const res = await server.workspaces({ workspaceId: input.workspaceId }).patch(input.data)
-  return unwrapEden(res)
+  return unwrapEden(res) as { workspace: WorkspaceDetail }
 }
 
 export async function deleteWorkspace(workspaceId: string): Promise<{ ok: true }> {
@@ -368,13 +386,24 @@ export async function fetchConversations(input: {
   workspaceId: string
   view: InboxView
   search?: string | undefined
+  filters?: SavedViewFilters | undefined
+  sortBy?: 'last_event_at' | 'created_at' | 'priority' | undefined
+  sortDir?: 'asc' | 'desc' | undefined
 }): Promise<ConversationListResponse> {
-  const trimmedSearch = input.search?.trim()
+  const trimmedSearch = input.search?.trim() || input.filters?.search?.trim()
   const res = await server.workspaces({ workspaceId: input.workspaceId }).conversations.get({
     query: {
       view: input.view,
       limit: 50,
-      ...(trimmedSearch ? { search: trimmedSearch } : {})
+      ...(trimmedSearch ? { search: trimmedSearch } : {}),
+      ...(input.filters?.channel ? { channel: input.filters.channel } : {}),
+      ...(input.filters?.status ? { status: input.filters.status } : {}),
+      ...(input.filters?.priority ? { priority: input.filters.priority } : {}),
+      ...(input.filters?.assigneeId ? { assigneeId: input.filters.assigneeId } : {}),
+      ...(input.filters?.teamId ? { teamId: input.filters.teamId } : {}),
+      ...(input.filters?.label ? { label: input.filters.label } : {}),
+      ...(input.sortBy ? { sortBy: input.sortBy } : {}),
+      ...(input.sortDir ? { sortDir: input.sortDir } : {})
     }
   })
   return unwrapEden(res)
@@ -860,12 +889,209 @@ export async function updateWorkflow(workspaceId: string, workflowId: string, ya
 
 export async function createMacro(
   workspaceId: string,
-  input: { title: string; shortcut: string | null; bodyMarkdown: string }
+  input: {
+    title: string
+    shortcut: string | null
+    bodyMarkdown: string
+    actions?: WorkflowAction[]
+    visibility?: 'personal' | 'workspace'
+  }
 ) {
+  return unwrapAny(
+    await automationApi.workspaces({ workspaceId }).macros.post({
+      ...input,
+      actions: input.actions ?? [],
+      visibility: input.visibility ?? 'workspace'
+    })
+  )
+}
+
+export async function runMacroOnConversation(
+  workspaceId: string,
+  macroId: string,
+  conversationId: string
+): Promise<{ ok: true }> {
+  return unwrapAny(
+    await automationApi.workspaces({ workspaceId }).macros({ macroId }).run.post({ conversationId })
+  )
+}
+
+export async function upsertSlaPolicy(
+  workspaceId: string,
+  input: UpsertSlaPolicyInput,
+  slaPolicyId?: string
+): Promise<{ policy: SlaPolicyDto }> {
+  const ws = automationApi.workspaces({ workspaceId })
+  return unwrapAny(
+    slaPolicyId
+      ? await ws['sla-policies']({ slaPolicyId }).patch(input)
+      : await ws['sla-policies'].post(input)
+  )
+}
+
+export async function fetchAssignmentPolicies(
+  workspaceId: string
+): Promise<{ policies: AssignmentPolicyDto[] }> {
+  return unwrapAny(await automationApi.workspaces({ workspaceId })['assignment-policies'].get())
+}
+
+export async function upsertAssignmentPolicy(
+  workspaceId: string,
+  input: UpsertAssignmentPolicyInput,
+  policyId?: string
+): Promise<{ policy: AssignmentPolicyDto }> {
+  const ws = automationApi.workspaces({ workspaceId })
+  return unwrapAny(
+    policyId
+      ? await ws['assignment-policies']({ policyId }).patch(input)
+      : await ws['assignment-policies'].post(input)
+  )
+}
+
+export async function deleteAssignmentPolicy(
+  workspaceId: string,
+  policyId: string
+): Promise<{ ok: true }> {
+  return unwrapAny(
+    await automationApi.workspaces({ workspaceId })['assignment-policies']({ policyId }).delete()
+  )
+}
+
+export async function fetchWorkspaceLabels(
+  workspaceId: string
+): Promise<{ labels: WorkspaceLabelDto[] }> {
+  return unwrapAny(await automationApi.workspaces({ workspaceId }).labels.get())
+}
+
+export async function upsertWorkspaceLabel(
+  workspaceId: string,
+  input: UpsertWorkspaceLabelInput,
+  labelId?: string
+): Promise<{ label: WorkspaceLabelDto }> {
+  const ws = automationApi.workspaces({ workspaceId })
+  return unwrapAny(
+    labelId ? await ws.labels({ labelId }).patch(input) : await ws.labels.post(input)
+  )
+}
+
+export async function deleteWorkspaceLabel(
+  workspaceId: string,
+  labelId: string
+): Promise<{ ok: true }> {
+  return unwrapAny(await automationApi.workspaces({ workspaceId }).labels({ labelId }).delete())
+}
+
+export async function fetchSavedViews(workspaceId: string): Promise<{ views: SavedViewDto[] }> {
+  return unwrapAny(await automationApi.workspaces({ workspaceId })['saved-views'].get())
+}
+
+export async function upsertSavedView(
+  workspaceId: string,
+  input: UpsertSavedViewInput,
+  viewId?: string
+): Promise<{ view: SavedViewDto }> {
+  const ws = automationApi.workspaces({ workspaceId })
+  return unwrapAny(
+    viewId ? await ws['saved-views']({ viewId }).patch(input) : await ws['saved-views'].post(input)
+  )
+}
+
+export async function deleteSavedView(workspaceId: string, viewId: string): Promise<{ ok: true }> {
+  return unwrapAny(
+    await automationApi.workspaces({ workspaceId })['saved-views']({ viewId }).delete()
+  )
+}
+
+export async function bulkUpdateConversations(
+  workspaceId: string,
+  input: BulkUpdateConversationsInput
+): Promise<{ updatedCount: number; conversations: ConversationSummaryDto[] }> {
+  return unwrapAny(await automationApi.workspaces({ workspaceId }).conversations.bulk.post(input))
+}
+
+export async function sendConversationTranscript(
+  workspaceId: string,
+  conversationId: string,
+  input: SendTranscriptInput
+): Promise<{ ok: true }> {
   return unwrapAny(
     await automationApi
       .workspaces({ workspaceId })
-      .macros.post({ ...input, actions: [], visibility: 'workspace' })
+      .conversations({ conversationId })
+      .transcript.post(input)
+  )
+}
+
+export async function fetchNotifications(
+  workspaceId: string,
+  unreadOnly = false
+): Promise<{ notifications: AgentNotificationDto[]; unreadCount: number }> {
+  return unwrapAny(
+    await automationApi.workspaces({ workspaceId }).notifications.get({
+      query: { unreadOnly: unreadOnly ? 'true' : 'false', limit: 40 }
+    })
+  )
+}
+
+export async function markNotificationRead(
+  workspaceId: string,
+  notificationId: string
+): Promise<{ notification: AgentNotificationDto }> {
+  return unwrapAny(
+    await automationApi.workspaces({ workspaceId }).notifications({ notificationId }).read.post()
+  )
+}
+
+export async function markAllNotificationsRead(workspaceId: string): Promise<{ ok: true }> {
+  return unwrapAny(await automationApi.workspaces({ workspaceId }).notifications['read-all'].post())
+}
+
+export async function fetchNotificationPreferences(
+  workspaceId: string
+): Promise<{ preferences: NotificationPreferencesDto }> {
+  return unwrapAny(await automationApi.workspaces({ workspaceId }).notifications.preferences.get())
+}
+
+export async function updateNotificationPreferences(
+  workspaceId: string,
+  input: UpdateNotificationPreferencesInput
+): Promise<{ preferences: NotificationPreferencesDto }> {
+  return unwrapAny(
+    await automationApi.workspaces({ workspaceId }).notifications.preferences.put(input)
+  )
+}
+
+export async function fetchVapidPublicKey(
+  workspaceId: string
+): Promise<{ publicKey: string | null }> {
+  return unwrapAny(
+    await automationApi.workspaces({ workspaceId }).notifications['vapid-public-key'].get()
+  )
+}
+
+export async function registerPushSubscription(
+  workspaceId: string,
+  input: RegisterPushSubscriptionInput
+): Promise<{ subscription: PushSubscriptionDto }> {
+  return unwrapAny(
+    await automationApi.workspaces({ workspaceId }).notifications['push-subscriptions'].post(input)
+  )
+}
+
+export async function fetchInboxUnreadCounts(workspaceId: string): Promise<InboxUnreadCountsDto> {
+  return unwrapAny(await automationApi.workspaces({ workspaceId }).inbox['unread-counts'].get())
+}
+
+export async function markConversationRead(
+  workspaceId: string,
+  conversationId: string,
+  lastReadSeq?: number
+): Promise<{ ok: true }> {
+  return unwrapAny(
+    await automationApi
+      .workspaces({ workspaceId })
+      .conversations({ conversationId })
+      .read.post(lastReadSeq !== undefined ? { lastReadSeq } : {})
   )
 }
 
