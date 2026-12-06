@@ -521,6 +521,38 @@ export async function createAgentTimelineEvent({
     const isInternal = input.visibility === 'internal'
     const eventType: TimelineEventType = isInternal ? 'internal_note' : 'message'
 
+    // The timeline event must exist before attachments reference it (FK on timeline_event_id),
+    // so insert it first with empty attachments and fill attachmentsJson after linking.
+    const resolvedSubject = input.emailSubject?.trim() || conv.subject || 'Support Reply'
+    const channelMeta: Record<string, unknown> = {
+      contactId: toPublicId('contact', conv.contactId)
+    }
+    if (conv.channel === 'email' && !isInternal) {
+      channelMeta.channel = 'email'
+      channelMeta.subject = resolvedSubject
+      if (input.emailCc && input.emailCc.length > 0) channelMeta.cc = input.emailCc
+      if (input.emailBcc && input.emailBcc.length > 0) channelMeta.bcc = input.emailBcc
+    }
+
+    const [insertedBase] = await tx
+      .insert(timelineEvents)
+      .values({
+        id: eventId,
+        workspaceId,
+        conversationId,
+        seqNum,
+        actorType: 'agent',
+        actorId: userId,
+        actorName: userName,
+        eventType,
+        visibility: input.visibility,
+        bodyMarkdown: input.bodyMarkdown,
+        attachmentsJson: [],
+        channelMetaJson: channelMeta,
+        createdAt: now
+      })
+      .returning()
+
     const linkedAttachments = await resolveAndLinkAttachments({
       tx,
       workspaceId,
@@ -530,6 +562,17 @@ export async function createAgentTimelineEvent({
       urlPrefix: `/api/v1/workspaces/${wsPublicId}/attachments`,
       uploader: { type: 'agent', id: userId }
     })
+
+    const [inserted] =
+      linkedAttachments.length > 0
+        ? await tx
+            .update(timelineEvents)
+            .set({ attachmentsJson: linkedAttachments })
+            .where(
+              and(eq(timelineEvents.workspaceId, workspaceId), eq(timelineEvents.id, eventId))
+            )
+            .returning()
+        : [insertedBase]
 
     const attachmentStorageRows =
       linkedAttachments.length > 0
@@ -547,36 +590,6 @@ export async function createAgentTimelineEvent({
               )
             )
         : []
-
-    const resolvedSubject = input.emailSubject?.trim() || conv.subject || 'Support Reply'
-    const channelMeta: Record<string, unknown> = {
-      contactId: toPublicId('contact', conv.contactId)
-    }
-    if (conv.channel === 'email' && !isInternal) {
-      channelMeta.channel = 'email'
-      channelMeta.subject = resolvedSubject
-      if (input.emailCc && input.emailCc.length > 0) channelMeta.cc = input.emailCc
-      if (input.emailBcc && input.emailBcc.length > 0) channelMeta.bcc = input.emailBcc
-    }
-
-    const [inserted] = await tx
-      .insert(timelineEvents)
-      .values({
-        id: eventId,
-        workspaceId,
-        conversationId,
-        seqNum,
-        actorType: 'agent',
-        actorId: userId,
-        actorName: userName,
-        eventType,
-        visibility: input.visibility,
-        bodyMarkdown: input.bodyMarkdown,
-        attachmentsJson: linkedAttachments,
-        channelMetaJson: channelMeta,
-        createdAt: now
-      })
-      .returning()
 
     const nextStatus = input.resolveAfterSend ? 'resolved' : conv.status
     await tx

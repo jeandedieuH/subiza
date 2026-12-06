@@ -562,19 +562,9 @@ export async function sendWidgetMessage({
 
     const eventId = generateUuidV7()
     const seqNum = await allocateWorkspaceSeq({ tx, workspaceId })
-    const linkedAttachments = await resolveAndLinkAttachments({
-      tx,
-      workspaceId,
-      conversationId,
-      timelineEventId: eventId,
-      attachmentIds: input.attachmentIds,
-      urlPrefix: '/api/v1/widget/attachments',
-      uploader: { type: 'contact', id: contactId }
-    })
-    const eventPreview = buildAttachmentAwarePreview(input.bodyMarkdown, linkedAttachments)
-
+    // Insert the event first so attachments.timeline_event_id FK is satisfied, then link.
     const contactDisplayName = contact.name ?? contact.primaryEmail ?? 'Visitor'
-    const [inserted] = await tx
+    const [insertedBase] = await tx
       .insert(timelineEvents)
       .values({
         id: eventId,
@@ -587,7 +577,7 @@ export async function sendWidgetMessage({
         eventType: 'message',
         visibility: 'public',
         bodyMarkdown: input.bodyMarkdown,
-        attachmentsJson: linkedAttachments,
+        attachmentsJson: [],
         channelMetaJson: {
           contactId: toPublicId('contact', contactId),
           ...(createdConversation ? { isConversationCreated: true } : {})
@@ -595,6 +585,28 @@ export async function sendWidgetMessage({
         createdAt: now
       })
       .returning()
+
+    const linkedAttachments = await resolveAndLinkAttachments({
+      tx,
+      workspaceId,
+      conversationId,
+      timelineEventId: eventId,
+      attachmentIds: input.attachmentIds,
+      urlPrefix: '/api/v1/widget/attachments',
+      uploader: { type: 'contact', id: contactId }
+    })
+    const eventPreview = buildAttachmentAwarePreview(input.bodyMarkdown, linkedAttachments)
+
+    const [inserted] =
+      linkedAttachments.length > 0
+        ? await tx
+            .update(timelineEvents)
+            .set({ attachmentsJson: linkedAttachments })
+            .where(
+              and(eq(timelineEvents.workspaceId, workspaceId), eq(timelineEvents.id, eventId))
+            )
+            .returning()
+        : [insertedBase]
 
     await tx
       .update(conversations)
