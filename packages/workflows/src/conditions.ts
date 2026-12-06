@@ -29,7 +29,23 @@ function getPathValue(input: Record<string, unknown>, path: string): unknown {
   return current
 }
 
-function compare(left: unknown, leaf: WorkflowConditionLeaf): boolean {
+function readAiCache(
+  context: Record<string, unknown>,
+  field: string,
+  value: unknown
+): boolean | undefined {
+  const cache = context.__aiDetectsCache
+  if (!cache || typeof cache !== 'object') return undefined
+  const key = `${field}::${String(value ?? '')}`
+  const hit = (cache as Record<string, unknown>)[key]
+  return typeof hit === 'boolean' ? hit : undefined
+}
+
+function compare(
+  left: unknown,
+  leaf: WorkflowConditionLeaf,
+  context: Record<string, unknown>
+): boolean {
   const right = leaf.value
   switch (leaf.op) {
     case 'equals':
@@ -42,7 +58,7 @@ function compare(left: unknown, leaf: WorkflowConditionLeaf): boolean {
         ? left.toLowerCase().includes(right.toLowerCase())
         : false
     case 'not_contains':
-      return !compare(left, { ...leaf, op: 'contains' })
+      return !compare(left, { ...leaf, op: 'contains' }, context)
     case 'gt':
       return typeof left === 'number' && typeof right === 'number' ? left > right : false
     case 'gte':
@@ -74,6 +90,14 @@ function compare(left: unknown, leaf: WorkflowConditionLeaf): boolean {
       return Array.isArray(right) && right.includes(left)
     case 'not_in':
       return Array.isArray(right) && !right.includes(left)
+    case 'ai_detects': {
+      const cached = readAiCache(context, leaf.field, right)
+      return cached ?? false
+    }
+    case 'ai_not_detects': {
+      const cached = readAiCache(context, leaf.field, right)
+      return cached === undefined ? false : !cached
+    }
     default:
       return false
   }
@@ -99,7 +123,7 @@ function evaluateNode(
     return true
   }
 
-  return compare(getPathValue(context, node.field), node)
+  return compare(getPathValue(context, node.field), node, context)
 }
 
 export function evaluateWorkflowCondition(
@@ -109,6 +133,100 @@ export function evaluateWorkflowCondition(
   if (!node) return true
   try {
     return evaluateNode(node, context, 0)
+  } catch (error) {
+    if (error instanceof ConditionDepthExceededError) return false
+    throw error
+  }
+}
+
+export type AiDetectsEvaluator = (input: {
+  field: string
+  text: string
+  predicate: string
+}) => Promise<boolean>
+
+async function evaluateNodeAsync(
+  node: WorkflowConditionNode,
+  context: Record<string, unknown>,
+  depth: number,
+  options: {
+    evaluateAiDetects?: AiDetectsEvaluator | undefined
+    cache: Map<string, boolean>
+  }
+): Promise<boolean> {
+  if (depth > MAX_CONDITION_DEPTH) throw new ConditionDepthExceededError()
+
+  if (isGroup(node)) {
+    if (node.all?.length) {
+      for (const child of node.all) {
+        if (!(await evaluateNodeAsync(child, context, depth + 1, options))) return false
+      }
+    }
+    if (node.any?.length) {
+      let matched = false
+      for (const child of node.any) {
+        if (await evaluateNodeAsync(child, context, depth + 1, options)) {
+          matched = true
+          break
+        }
+      }
+      if (!matched) return false
+    }
+    if (node.not && (await evaluateNodeAsync(node.not, context, depth + 1, options))) return false
+    return true
+  }
+
+  const left = getPathValue(context, node.field)
+  if (node.op === 'ai_detects' || node.op === 'ai_not_detects') {
+    const predicate = typeof node.value === 'string' ? node.value.trim() : ''
+    const text =
+      typeof left === 'string'
+        ? left
+        : left === undefined || left === null
+          ? ''
+          : JSON.stringify(left)
+    if (!predicate || !text.trim()) {
+      return node.op === 'ai_not_detects'
+    }
+
+    const cacheKey = `${node.field}::${predicate}::${text}`
+    let detected = options.cache.get(cacheKey)
+    if (detected === undefined) {
+      const preseeded = readAiCache(context, node.field, predicate)
+      if (preseeded !== undefined) {
+        detected = preseeded
+      } else if (options.evaluateAiDetects) {
+        detected = await options.evaluateAiDetects({ field: node.field, text, predicate })
+      } else {
+        detected = false
+      }
+      options.cache.set(cacheKey, detected)
+    }
+    return node.op === 'ai_detects' ? detected : !detected
+  }
+
+  return compare(left, node, context)
+}
+
+/**
+ * Async workflow condition evaluator that supports LLM-backed `ai_detects` /
+ * `ai_not_detects` predicates with per-run deduplicated caching.
+ */
+export async function evaluateWorkflowConditionAsync(
+  node: WorkflowConditionNode | undefined,
+  context: Record<string, unknown>,
+  options: {
+    evaluateAiDetects?: AiDetectsEvaluator | undefined
+    cache?: Map<string, boolean> | undefined
+  } = {}
+): Promise<boolean> {
+  if (!node) return true
+  const cache = options.cache ?? new Map<string, boolean>()
+  try {
+    return await evaluateNodeAsync(node, context, 0, {
+      evaluateAiDetects: options.evaluateAiDetects,
+      cache
+    })
   } catch (error) {
     if (error instanceof ConditionDepthExceededError) return false
     throw error

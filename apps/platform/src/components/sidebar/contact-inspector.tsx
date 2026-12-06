@@ -1,5 +1,10 @@
-import type { ContactDetailDto, ConversationSummaryDto } from '@subiza/shared'
-import { useQuery } from '@tanstack/react-query'
+import type {
+  AiTriageOutput,
+  ContactDetailDto,
+  ConversationPriority,
+  ConversationSummaryDto
+} from '@subiza/shared'
+import { useMutation, useQuery } from '@tanstack/react-query'
 import {
   Check,
   CheckCircle2,
@@ -9,6 +14,7 @@ import {
   Globe,
   Mail,
   Plus,
+  Sparkles,
   Tag,
   User,
   X
@@ -20,13 +26,15 @@ import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { fetchWorkspaceLabels } from '@/lib/api'
+import { fetchWorkspaceLabels, suggestTriageApi } from '@/lib/api'
 import { toast } from '@/stores/toast-store'
 
 interface ContactInspectorProps {
   workspaceId: string
   conversation: ConversationSummaryDto | null
   contact: ContactDetailDto | null
+  embedded?: boolean
+  onUpdateConversation?: (data: { priority?: ConversationPriority; tags?: string[] }) => void
   onUpdateTags: (tags: string[]) => void
 }
 
@@ -34,12 +42,31 @@ export function ContactInspector({
   workspaceId,
   conversation,
   contact,
+  embedded = false,
+  onUpdateConversation,
   onUpdateTags
 }: ContactInspectorProps) {
   const [newTag, setNewTag] = useState('')
   const [copiedKey, setCopiedKey] = useState<'snippet' | 'id' | 'email' | null>(null)
   const [isEmbedOpen, setIsEmbedOpen] = useState(false)
+  const [triageState, setTriageState] = useState<{
+    conversationId: string
+    suggestion: AiTriageOutput
+  } | null>(null)
   const tagInputRef = useRef<HTMLInputElement | null>(null)
+
+  const triageSuggestion =
+    triageState && triageState.conversationId === conversation?.id ? triageState.suggestion : null
+
+  const triageMutation = useMutation({
+    mutationFn: () => suggestTriageApi({ workspaceId, conversationId: conversation?.id ?? '' }),
+    onSuccess: (res) => {
+      if (conversation?.id) {
+        setTriageState({ conversationId: conversation.id, suggestion: res.suggestion })
+      }
+    },
+    onError: (err) => toast.error('Triage suggestion failed', err.message)
+  })
 
   const labelsQuery = useQuery({
     queryKey: ['workspace-labels', workspaceId],
@@ -78,12 +105,9 @@ export function ContactInspector({
     setNewTag('')
   }
 
-  return (
-    <aside
-      aria-label="Contact details"
-      className="hidden xl:flex w-78 shrink-0 flex-col border-l border-border/80 bg-card/55"
-    >
-      <div className="flex h-14 shrink-0 items-center justify-between border-b border-border/80 px-4">
+  const content = (
+    <>
+      <div className="flex h-12 shrink-0 items-center justify-between border-b border-border/80 px-4">
         <span className="text-xs font-semibold tracking-tight text-foreground">
           Contact Details
         </span>
@@ -221,9 +245,62 @@ export function ContactInspector({
 
         {conversation ? (
           <section className="space-y-2.5">
-            <p className="type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
-              Tags
-            </p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
+                Tags &amp; AI Triage
+              </p>
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
+                disabled={triageMutation.isPending}
+                onClick={() => triageMutation.mutate()}
+                className="text-primary-text"
+              >
+                <Sparkles className="h-3 w-3" />
+                {triageMutation.isPending ? 'Analyzing...' : 'Suggest Priority & Labels'}
+              </Button>
+            </div>
+            {triageSuggestion ? (
+              <div className="rounded-lg border border-primary/30 bg-primary-subtle/40 p-2.5 space-y-2 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-semibold text-foreground capitalize">
+                    Suggested: {triageSuggestion.priority}
+                  </span>
+                  <Button
+                    type="button"
+                    size="xs"
+                    onClick={() => {
+                      const mergedTags = Array.from(
+                        new Set([...conversation.tags, ...triageSuggestion.labels])
+                      )
+                      if (onUpdateConversation) {
+                        onUpdateConversation({
+                          priority: triageSuggestion.priority,
+                          tags: mergedTags
+                        })
+                      } else {
+                        onUpdateTags(mergedTags)
+                      }
+                      setTriageState(null)
+                      toast.success('Applied AI triage suggestions')
+                    }}
+                  >
+                    Apply
+                  </Button>
+                </div>
+                {triageSuggestion.labels.length > 0 ? (
+                  <div className="flex flex-wrap gap-1">
+                    {triageSuggestion.labels.map((lbl) => (
+                      <Badge key={lbl} pill tone="neutral">
+                        {lbl}
+                      </Badge>
+                    ))}
+                  </div>
+                ) : null}
+                <p className="type-caption text-muted-foreground">{triageSuggestion.rationale}</p>
+              </div>
+            ) : null}
             {conversation.tags.length > 0 ? (
               <div className="flex flex-wrap gap-1.5">
                 {conversation.tags.map((tag) => {
@@ -325,6 +402,23 @@ export function ContactInspector({
           ) : null}
         </section>
       </div>
+    </>
+  )
+
+  if (embedded) {
+    return (
+      <section aria-label="Contact details" className="flex min-h-0 flex-1 flex-col">
+        {content}
+      </section>
+    )
+  }
+
+  return (
+    <aside
+      aria-label="Contact details"
+      className="hidden xl:flex w-78 shrink-0 flex-col border-l border-border/80 bg-card/55"
+    >
+      {content}
     </aside>
   )
 }

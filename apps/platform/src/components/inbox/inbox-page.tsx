@@ -5,6 +5,7 @@ import { useCallback, useEffect } from 'react'
 import { ConversationList } from '@/components/inbox/conversation-list'
 import { TimelinePane } from '@/components/inbox/timeline-pane'
 import { ContactInspector } from '@/components/sidebar/contact-inspector'
+import { CopilotTab } from '@/components/sidebar/copilot-tab'
 import {
   useSendMessageMutation,
   useUpdateConversationMutation
@@ -39,6 +40,8 @@ export function InboxPage({
     sortBy,
     sortDir,
     isInspectorOpen,
+    rightSidebarTab,
+    setRightSidebarTab,
     setLastSeq,
     setAssignMenuOpen,
     setSnoozeMenuOpen
@@ -180,6 +183,7 @@ export function InboxPage({
         workspaceId={workspaceId ?? ''}
         activeView={view}
         conversation={activeConversation}
+        contactLocale={detailQuery.data?.contact?.locale ?? 'en'}
         events={detailQuery.data?.events ?? []}
         members={membersQuery.data?.members ?? []}
         currentUserId={userId}
@@ -201,18 +205,57 @@ export function InboxPage({
         }}
       />
       {isInspectorOpen && workspaceId ? (
-        <ContactInspector
-          workspaceId={workspaceId}
-          conversation={activeConversation}
-          contact={detailQuery.data?.contact ?? null}
-          onUpdateTags={(tags) => {
-            if (!activeConversation) return
-            updateConversationMutation.mutate({
-              conversationId: activeConversation.id,
-              data: { tags }
-            })
-          }}
-        />
+        <div className="hidden xl:flex w-78 shrink-0 flex-col border-l border-border/80 bg-card/55">
+          <div className="flex h-11 shrink-0 items-center gap-1 border-b border-border/80 px-3">
+            <button
+              type="button"
+              onClick={() => setRightSidebarTab('inspector')}
+              className={`flex-1 cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                rightSidebarTab === 'inspector'
+                  ? 'bg-accent text-foreground'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Details
+            </button>
+            <button
+              type="button"
+              data-testid="copilot-tab-trigger"
+              onClick={() => setRightSidebarTab('copilot')}
+              className={`flex-1 cursor-pointer rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                rightSidebarTab === 'copilot'
+                  ? 'bg-accent text-foreground'
+                  : 'text-muted-foreground hover:text-foreground'
+              }`}
+            >
+              Copilot
+            </button>
+          </div>
+          {rightSidebarTab === 'copilot' ? (
+            <CopilotTab workspaceId={workspaceId} conversationId={activeConversation?.id ?? null} />
+          ) : (
+            <ContactInspector
+              workspaceId={workspaceId}
+              conversation={activeConversation}
+              contact={detailQuery.data?.contact ?? null}
+              embedded
+              onUpdateConversation={(data) => {
+                if (!activeConversation) return
+                updateConversationMutation.mutate({
+                  conversationId: activeConversation.id,
+                  data
+                })
+              }}
+              onUpdateTags={(tags) => {
+                if (!activeConversation) return
+                updateConversationMutation.mutate({
+                  conversationId: activeConversation.id,
+                  data: { tags }
+                })
+              }}
+            />
+          )}
+        </div>
       ) : null}
     </div>
   )

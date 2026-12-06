@@ -1,9 +1,14 @@
 import { z } from 'zod'
 import {
   AI_AUTONOMY_MODE_VALUES,
+  AI_EDITOR_ACTION_VALUES,
+  AI_INACTIVITY_MODE_VALUES,
+  AI_KB_SUGGESTION_STATUS_VALUES,
   AI_PROVIDER_VALUES,
   AI_SENTIMENT_VALUES,
   AI_TIER_VALUES,
+  CONVERSATION_CHANNEL_VALUES,
+  CONVERSATION_PRIORITY_VALUES,
   MCP_APPROVAL_STATUS_VALUES,
   MCP_TOOL_POLICY_VALUES,
   MCP_TRANSPORT_VALUES
@@ -82,6 +87,37 @@ export const aiModelRefSchema = z
     'Use "<provider>:<model>" (for example gateway:openai/gpt-4.1-mini or openai:gpt-4o-mini)'
   )
 
+export const aiAgentChannelBindingSchema = z.object({
+  id: z.string(),
+  workspaceId: z.string(),
+  aiAgentId: z.string(),
+  channelConnectionId: z.string().nullable(),
+  channelType: z.enum(CONVERSATION_CHANNEL_VALUES).nullable(),
+  audienceRules: z.record(z.string(), z.unknown()),
+  schedule: z.record(z.string(), z.unknown()),
+  priority: z.number().int(),
+  createdAt: z.string(),
+  updatedAt: z.string()
+})
+
+export type AiAgentChannelBindingDto = z.infer<typeof aiAgentChannelBindingSchema>
+
+export const aiAgentChannelBindingInputSchema = z.object({
+  channelConnectionId: z.string().trim().min(1).nullable().optional(),
+  channelType: z.enum(CONVERSATION_CHANNEL_VALUES).nullable().optional(),
+  audienceRules: z.record(z.string(), z.unknown()).default({}),
+  schedule: z.record(z.string(), z.unknown()).default({}),
+  priority: z.number().int().min(-1000).max(1000).default(0)
+})
+
+export type AiAgentChannelBindingInput = z.infer<typeof aiAgentChannelBindingInputSchema>
+
+export const upsertAiAgentBindingsInputSchema = z.object({
+  bindings: z.array(aiAgentChannelBindingInputSchema).max(50)
+})
+
+export type UpsertAiAgentBindingsInput = z.infer<typeof upsertAiAgentBindingsInputSchema>
+
 export const aiAgentSchema = z.object({
   id: z.string(),
   workspaceId: z.string(),
@@ -94,6 +130,14 @@ export const aiAgentSchema = z.object({
   systemPrompt: z.string(),
   piiRedactionEnabled: z.boolean(),
   topicRules: z.record(z.string(), z.unknown()),
+  inactivityMode: z.enum(AI_INACTIVITY_MODE_VALUES),
+  inactivityMinutes: z.number().int().min(1).max(43_200),
+  closingMessageMarkdown: z.string().nullable(),
+  burstDebounceMs: z.number().int().min(0).max(30_000),
+  memoryEnabled: z.boolean(),
+  faqMiningEnabled: z.boolean(),
+  includeCitations: z.boolean(),
+  bindings: z.array(aiAgentChannelBindingSchema).optional(),
   createdAt: z.string(),
   updatedAt: z.string()
 })
@@ -109,10 +153,23 @@ export const upsertAiAgentInputSchema = z.object({
   confidenceThreshold: z.number().min(0).max(1).default(0.75),
   systemPrompt: z.string().trim().max(12_000).default(''),
   piiRedactionEnabled: z.boolean().default(true),
-  topicRules: z.record(z.string(), z.unknown()).default({})
+  topicRules: z.record(z.string(), z.unknown()).default({}),
+  inactivityMode: z.enum(AI_INACTIVITY_MODE_VALUES).default('wait'),
+  inactivityMinutes: z.number().int().min(1).max(43_200).default(1440),
+  closingMessageMarkdown: z.string().trim().max(4000).nullable().default(null),
+  burstDebounceMs: z.number().int().min(0).max(30_000).default(2500),
+  memoryEnabled: z.boolean().default(false),
+  faqMiningEnabled: z.boolean().default(false),
+  includeCitations: z.boolean().default(true)
 })
 
 export type UpsertAiAgentInput = z.infer<typeof upsertAiAgentInputSchema>
+
+export const assignAiAgentInputSchema = z.object({
+  aiAgentId: z.string().trim().min(1).optional()
+})
+
+export type AssignAiAgentInput = z.infer<typeof assignAiAgentInputSchema>
 
 export const aiCitationSchema = z.object({
   articleId: z.string().min(1),
@@ -345,7 +402,168 @@ export const rejectMcpToolInputSchema = z.object({
 export type RejectMcpToolInput = z.infer<typeof rejectMcpToolInputSchema>
 
 export const aiConversationRunInputSchema = z.object({
-  copilotOnly: z.boolean().default(false)
+  copilotOnly: z.boolean().default(false),
+  aiAgentId: z.string().trim().min(1).optional()
 })
 
 export type AiConversationRunInput = z.infer<typeof aiConversationRunInputSchema>
+
+export const copilotStepSchema = z.object({
+  kind: z.enum(['rag', 'reasoning', 'tool', 'summary']),
+  label: z.string().min(1),
+  detail: z.string().optional()
+})
+
+export type CopilotStepDto = z.infer<typeof copilotStepSchema>
+
+export const copilotThreadSchema = z.object({
+  id: z.string(),
+  workspaceId: z.string(),
+  conversationId: z.string().nullable(),
+  userId: z.string(),
+  aiAgentId: z.string().nullable(),
+  title: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string()
+})
+
+export type CopilotThreadDto = z.infer<typeof copilotThreadSchema>
+
+export const copilotMessageSchema = z.object({
+  id: z.string(),
+  workspaceId: z.string(),
+  threadId: z.string(),
+  role: z.enum(['user', 'assistant']),
+  contentMarkdown: z.string(),
+  steps: z.array(copilotStepSchema),
+  citations: z.array(aiCitationSchema),
+  suggestedReplyMarkdown: z.string().nullable(),
+  createdAt: z.string()
+})
+
+export type CopilotMessageDto = z.infer<typeof copilotMessageSchema>
+
+export const createCopilotThreadInputSchema = z.object({
+  conversationId: z.string().trim().min(1).nullable().optional(),
+  aiAgentId: z.string().trim().min(1).nullable().optional(),
+  title: z.string().trim().max(160).nullable().optional()
+})
+
+export type CreateCopilotThreadInput = z.infer<typeof createCopilotThreadInputSchema>
+
+export const sendCopilotMessageInputSchema = z.object({
+  contentMarkdown: z.string().trim().min(1).max(6000),
+  includeCitations: z.boolean().default(true)
+})
+
+export type SendCopilotMessageInput = z.infer<typeof sendCopilotMessageInputSchema>
+
+export const editorAssistInputSchema = z.object({
+  action: z.enum(AI_EDITOR_ACTION_VALUES),
+  text: z.string().max(12_000).default(''),
+  conversationId: z.string().trim().min(1).optional()
+})
+
+export type EditorAssistInput = z.infer<typeof editorAssistInputSchema>
+
+export const editorAssistOutputSchema = z.object({
+  resultMarkdown: z.string().min(1).max(12_000)
+})
+
+export type EditorAssistOutput = z.infer<typeof editorAssistOutputSchema>
+
+export const translateInputSchema = z.object({
+  text: z.string().trim().min(1).max(12_000).optional(),
+  timelineEventId: z.string().trim().min(1).optional(),
+  conversationId: z.string().trim().min(1).optional(),
+  targetLocale: z.string().trim().min(2).max(20)
+})
+
+export type TranslateInput = z.infer<typeof translateInputSchema>
+
+export const translateOutputSchema = z.object({
+  translatedText: z.string(),
+  detectedSourceLocale: z.string(),
+  targetLocale: z.string()
+})
+
+export type TranslateOutput = z.infer<typeof translateOutputSchema>
+
+export const aiTriageOutputSchema = z.object({
+  priority: z.enum(CONVERSATION_PRIORITY_VALUES),
+  labels: z.array(z.string().trim().min(1).max(64)).max(10),
+  rationale: z.string().max(500)
+})
+
+export type AiTriageOutput = z.infer<typeof aiTriageOutputSchema>
+
+export const aiMonitorSchema = z.object({
+  id: z.string(),
+  workspaceId: z.string(),
+  name: z.string(),
+  descriptionPrompt: z.string(),
+  excludePrompt: z.string().nullable(),
+  enabled: z.boolean(),
+  lastBackfilledAt: z.string().nullable(),
+  matchCount: z.number().int().nonnegative().optional(),
+  createdAt: z.string(),
+  updatedAt: z.string()
+})
+
+export type AiMonitorDto = z.infer<typeof aiMonitorSchema>
+
+export const upsertAiMonitorInputSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  descriptionPrompt: z.string().trim().min(3).max(2000),
+  excludePrompt: z.string().trim().max(1000).nullable().optional(),
+  enabled: z.boolean().default(true)
+})
+
+export type UpsertAiMonitorInput = z.infer<typeof upsertAiMonitorInputSchema>
+
+export const aiMonitorMatchSchema = z.object({
+  id: z.string(),
+  workspaceId: z.string(),
+  monitorId: z.string(),
+  conversationId: z.string(),
+  conversationSubject: z.string().nullable().optional(),
+  contactName: z.string().nullable().optional(),
+  channel: z.enum(CONVERSATION_CHANNEL_VALUES).optional(),
+  status: z.string().optional(),
+  matchedAt: z.string(),
+  confidence: z.number().min(0).max(1),
+  rationale: z.string().nullable()
+})
+
+export type AiMonitorMatchDto = z.infer<typeof aiMonitorMatchSchema>
+
+export const aiMonitorTrendBucketSchema = z.object({
+  bucket: z.string(),
+  count: z.number().int().nonnegative()
+})
+
+export type AiMonitorTrendBucketDto = z.infer<typeof aiMonitorTrendBucketSchema>
+
+export const aiKbSuggestionSchema = z.object({
+  id: z.string(),
+  workspaceId: z.string(),
+  aiAgentId: z.string().nullable(),
+  sourceConversationId: z.string().nullable(),
+  question: z.string(),
+  proposedAnswerMarkdown: z.string(),
+  status: z.enum(AI_KB_SUGGESTION_STATUS_VALUES),
+  publishedArticleId: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string()
+})
+
+export type AiKbSuggestionDto = z.infer<typeof aiKbSuggestionSchema>
+
+export const approveAiKbSuggestionInputSchema = z.object({
+  collectionId: z.string().trim().min(1),
+  title: z.string().trim().min(2).max(200).optional(),
+  bodyMarkdown: z.string().trim().min(10).max(60_000).optional(),
+  publish: z.boolean().default(true)
+})
+
+export type ApproveAiKbSuggestionInput = z.infer<typeof approveAiKbSuggestionInputSchema>

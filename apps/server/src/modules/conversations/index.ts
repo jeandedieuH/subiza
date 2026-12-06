@@ -2,6 +2,7 @@ import type { KeyRingConfig } from '@subiza/auth'
 import type { DbClients } from '@subiza/db'
 import type { AppEnv } from '@subiza/env/server'
 import { Elysia } from 'elysia'
+import type { JobQueue } from '../../libs/job-queue'
 import type { AppLogger } from '../../libs/logger'
 import type { RealtimeHub } from '../../libs/realtime-hub'
 import type { StorageDriver } from '../../libs/storage'
@@ -19,6 +20,7 @@ export interface CreateConversationsModuleInput {
   dbClients: DbClients
   authPlugin: ReturnType<typeof createAuthPlugin>
   realtimeHub: RealtimeHub
+  jobQueue?: JobQueue | null
   env: AppEnv
   logger?: AppLogger
   keyConfig?: KeyRingConfig
@@ -29,6 +31,7 @@ export function createConversationsModule({
   dbClients,
   authPlugin,
   realtimeHub,
+  jobQueue,
   env,
   logger,
   keyConfig,
@@ -103,6 +106,7 @@ export function createConversationsModule({
         const result = await createAgentTimelineEvent({
           dbClients,
           realtimeHub,
+          jobQueue,
           env,
           logger,
           ...(keyConfig ? { keyConfig } : {}),
@@ -135,6 +139,7 @@ export function createConversationsModule({
         const result = await updateConversation({
           dbClients,
           realtimeHub,
+          jobQueue,
           env,
           logger,
           workspaceId: params.workspaceId,

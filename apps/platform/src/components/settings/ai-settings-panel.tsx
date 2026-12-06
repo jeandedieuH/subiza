@@ -1,7 +1,19 @@
 import type { AiProvider, UpsertAiAgentInput } from '@subiza/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Activity, Bot, Cpu, KeyRound, Save, ShieldCheck, Sparkles } from 'lucide-react'
+import {
+  Activity,
+  BarChart3,
+  Bot,
+  Cpu,
+  KeyRound,
+  Save,
+  ShieldCheck,
+  Sparkles,
+  Users
+} from 'lucide-react'
 import { type FormEvent, useEffect, useState } from 'react'
+import { AssistantsTab } from '@/components/settings/ai/assistants-tab'
+import { MonitorsTab } from '@/components/settings/ai/monitors-tab'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -76,7 +88,14 @@ export function AiSettingsPanel({ workspaceId }: { workspaceId: string | null })
     confidenceThreshold: 0.75,
     systemPrompt: '',
     piiRedactionEnabled: true,
-    topicRules: {}
+    topicRules: {},
+    inactivityMode: 'wait',
+    inactivityMinutes: 1440,
+    closingMessageMarkdown: null,
+    burstDebounceMs: 2500,
+    memoryEnabled: false,
+    faqMiningEnabled: false,
+    includeCitations: true
   })
 
   const configQuery = useQuery({
@@ -115,7 +134,14 @@ export function AiSettingsPanel({ workspaceId }: { workspaceId: string | null })
         confidenceThreshold: data.agent.confidenceThreshold,
         systemPrompt: data.agent.systemPrompt,
         piiRedactionEnabled: data.agent.piiRedactionEnabled,
-        topicRules: data.agent.topicRules
+        topicRules: data.agent.topicRules,
+        inactivityMode: data.agent.inactivityMode,
+        inactivityMinutes: data.agent.inactivityMinutes,
+        closingMessageMarkdown: data.agent.closingMessageMarkdown,
+        burstDebounceMs: data.agent.burstDebounceMs,
+        memoryEnabled: data.agent.memoryEnabled,
+        faqMiningEnabled: data.agent.faqMiningEnabled,
+        includeCitations: data.agent.includeCitations
       })
     }
   }, [configQuery.data])
@@ -275,6 +301,12 @@ export function AiSettingsPanel({ workspaceId }: { workspaceId: string | null })
           <TabsList>
             <TabsTrigger value="agent" icon={<Bot className="h-3.5 w-3.5" />}>
               Agent &amp; Autonomy
+            </TabsTrigger>
+            <TabsTrigger value="assistants" icon={<Users className="h-3.5 w-3.5" />}>
+              Assistants &amp; Bindings
+            </TabsTrigger>
+            <TabsTrigger value="monitors" icon={<BarChart3 className="h-3.5 w-3.5" />}>
+              Semantic Monitors
             </TabsTrigger>
             {!isManagedLocked ? (
               <TabsTrigger value="providers" icon={<KeyRound className="h-3.5 w-3.5" />}>
@@ -453,6 +485,16 @@ export function AiSettingsPanel({ workspaceId }: { workspaceId: string | null })
                 </form>
               </CardContent>
             </Card>
+          </TabsContent>
+
+          <TabsContent value="assistants">
+            {workspaceId ? (
+              <AssistantsTab workspaceId={workspaceId} isManagedLocked={isManagedLocked} />
+            ) : null}
+          </TabsContent>
+
+          <TabsContent value="monitors">
+            {workspaceId ? <MonitorsTab workspaceId={workspaceId} /> : null}
           </TabsContent>
 
           {!isManagedLocked ? (

@@ -97,6 +97,7 @@ export const conversationSummarySchema = z.object({
   lastEventPreview: z.string().nullable(),
   lastEventSeq: z.number().int().nonnegative().optional(),
   unread: z.boolean().optional(),
+  aiHandoffReason: z.string().nullable().optional(),
   createdAt: z.string(),
   updatedAt: z.string()
 })
@@ -121,6 +122,8 @@ export const timelineEventSchema = z.object({
   deliveryStatus: z.enum(MESSAGE_DELIVERY_STATUS_VALUES).nullable().optional(),
   deliveredAt: z.string().nullable().optional(),
   readAt: z.string().nullable().optional(),
+  translations: z.record(z.string(), z.string()).optional(),
+  transcriptText: z.string().nullable().optional(),
   createdAt: z.string()
 })
 

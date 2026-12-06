@@ -4,8 +4,16 @@ import { platformEnv } from '@subiza/env/platform'
 import type { App } from '@subiza/server/app'
 import type {
   AgentNotificationDto,
+  AiAgentChannelBindingInput,
   AiAgentDto,
+  AiEditorAction,
+  AiKbSuggestionDto,
+  AiMonitorDto,
+  AiMonitorMatchDto,
+  AiMonitorTrendBucketDto,
+  AiTriageOutput,
   AiUsageLedgerEntryDto,
+  ApproveAiKbSuggestionInput,
   ApproveMcpToolInput,
   AssignmentPolicyDto,
   AttachmentDto,
@@ -18,6 +26,8 @@ import type {
   ContactSummaryDto,
   ConversationSummaryDto,
   CopilotDraftOutput,
+  CopilotMessageDto,
+  CopilotThreadDto,
   CreateContactNoteInput,
   CreateEmailConnectionInput,
   CreateInvitationInput,
@@ -71,6 +81,7 @@ import type {
   UpdateWorkspaceInput,
   UpdateWorkspaceMemberInput,
   UpsertAiAgentInput,
+  UpsertAiMonitorInput,
   UpsertAssignmentPolicyInput,
   UpsertCompanyInput,
   UpsertContactInput,
@@ -1565,4 +1576,292 @@ export async function associateContactWithCompany(input: {
     .companies({ companyId: input.companyId })
     ['associate-contact'].post({ contactId: input.contactId })
   return unwrapEden(res)
+}
+
+// M11: Multi-Assistant, Conversational Copilot, Editor AI, Translation, Triage, Monitors & Content Gaps
+export async function fetchAiAgents(workspaceId: string): Promise<{ agents: AiAgentDto[] }> {
+  return fetchJsonOrThrow(`/api/v1/workspaces/${encodeURIComponent(workspaceId)}/ai/agents`)
+}
+
+export async function createAiAgentRecord(input: {
+  workspaceId: string
+  data: UpsertAiAgentInput
+}): Promise<{ agent: AiAgentDto }> {
+  return fetchJsonOrThrow(`/api/v1/workspaces/${encodeURIComponent(input.workspaceId)}/ai/agents`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(input.data)
+  })
+}
+
+export async function updateAiAgentRecord(input: {
+  workspaceId: string
+  agentId: string
+  data: UpsertAiAgentInput
+}): Promise<{ agent: AiAgentDto }> {
+  return fetchJsonOrThrow(
+    `/api/v1/workspaces/${encodeURIComponent(input.workspaceId)}/ai/agents/${encodeURIComponent(input.agentId)}`,
+    {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(input.data)
+    }
+  )
+}
+
+export async function deleteAiAgentRecord(input: {
+  workspaceId: string
+  agentId: string
+}): Promise<{ ok: true }> {
+  return fetchJsonOrThrow(
+    `/api/v1/workspaces/${encodeURIComponent(input.workspaceId)}/ai/agents/${encodeURIComponent(input.agentId)}`,
+    { method: 'DELETE' }
+  )
+}
+
+export async function saveAiAgentBindings(input: {
+  workspaceId: string
+  agentId: string
+  bindings: AiAgentChannelBindingInput[]
+}) {
+  return fetchJsonOrThrow<{ bindings: AiAgentDto['bindings'] }>(
+    `/api/v1/workspaces/${encodeURIComponent(input.workspaceId)}/ai/agents/${encodeURIComponent(input.agentId)}/bindings`,
+    {
+      method: 'PUT',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ bindings: input.bindings })
+    }
+  )
+}
+
+export async function assignConversationToAi(input: {
+  workspaceId: string
+  conversationId: string
+  aiAgentId?: string
+}): Promise<{ conversation: ConversationSummaryDto }> {
+  return fetchJsonOrThrow(
+    `/api/v1/workspaces/${encodeURIComponent(input.workspaceId)}/ai/conversations/${encodeURIComponent(input.conversationId)}/assign`,
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ ...(input.aiAgentId ? { aiAgentId: input.aiAgentId } : {}) })
+    }
+  )
+}
+
+export async function fetchCopilotThreads(
+  workspaceId: string,
+  conversationId?: string
+): Promise<{ threads: CopilotThreadDto[] }> {
+  const qs = conversationId ? `?conversationId=${encodeURIComponent(conversationId)}` : ''
+  return fetchJsonOrThrow(
+    `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/ai/copilot/threads${qs}`
+  )
+}
+
+export async function createCopilotThreadApi(input: {
+  workspaceId: string
+  conversationId?: string | null
+  aiAgentId?: string | null
+  title?: string | null
+}): Promise<{ thread: CopilotThreadDto }> {
+  return fetchJsonOrThrow(
+    `/api/v1/workspaces/${encodeURIComponent(input.workspaceId)}/ai/copilot/threads`,
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        conversationId: input.conversationId ?? null,
+        aiAgentId: input.aiAgentId ?? null,
+        title: input.title ?? null
+      })
+    }
+  )
+}
+
+export async function fetchCopilotMessages(
+  workspaceId: string,
+  threadId: string
+): Promise<{ messages: CopilotMessageDto[] }> {
+  return fetchJsonOrThrow(
+    `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/ai/copilot/threads/${encodeURIComponent(threadId)}/messages`
+  )
+}
+
+export async function sendCopilotMessageApi(input: {
+  workspaceId: string
+  threadId: string
+  contentMarkdown: string
+  includeCitations?: boolean
+}): Promise<{ userMessage: CopilotMessageDto; assistantMessage: CopilotMessageDto }> {
+  return fetchJsonOrThrow(
+    `/api/v1/workspaces/${encodeURIComponent(input.workspaceId)}/ai/copilot/threads/${encodeURIComponent(input.threadId)}/messages`,
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        contentMarkdown: input.contentMarkdown,
+        includeCitations: input.includeCitations ?? true
+      })
+    }
+  )
+}
+
+export async function runEditorAssistApi(input: {
+  workspaceId: string
+  action: AiEditorAction
+  text: string
+  conversationId?: string
+}): Promise<{ resultMarkdown: string }> {
+  return fetchJsonOrThrow(
+    `/api/v1/workspaces/${encodeURIComponent(input.workspaceId)}/ai/editor-assist`,
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        action: input.action,
+        text: input.text,
+        ...(input.conversationId ? { conversationId: input.conversationId } : {})
+      })
+    }
+  )
+}
+
+export async function translateTextApi(input: {
+  workspaceId: string
+  text?: string
+  timelineEventId?: string
+  conversationId?: string
+  targetLocale: string
+}): Promise<{ translatedText: string; detectedSourceLocale: string; targetLocale: string }> {
+  return fetchJsonOrThrow(
+    `/api/v1/workspaces/${encodeURIComponent(input.workspaceId)}/ai/translate`,
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(input)
+    }
+  )
+}
+
+export async function suggestTriageApi(input: {
+  workspaceId: string
+  conversationId: string
+}): Promise<{ suggestion: AiTriageOutput }> {
+  return fetchJsonOrThrow(
+    `/api/v1/workspaces/${encodeURIComponent(input.workspaceId)}/ai/conversations/${encodeURIComponent(input.conversationId)}/triage`,
+    { method: 'POST' }
+  )
+}
+
+export async function fetchAiMonitors(workspaceId: string): Promise<{ monitors: AiMonitorDto[] }> {
+  return fetchJsonOrThrow(`/api/v1/workspaces/${encodeURIComponent(workspaceId)}/ai/monitors`)
+}
+
+export async function createAiMonitorApi(input: {
+  workspaceId: string
+  data: UpsertAiMonitorInput
+}): Promise<{ monitor: AiMonitorDto }> {
+  return fetchJsonOrThrow(
+    `/api/v1/workspaces/${encodeURIComponent(input.workspaceId)}/ai/monitors`,
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(input.data)
+    }
+  )
+}
+
+export async function updateAiMonitorApi(input: {
+  workspaceId: string
+  monitorId: string
+  data: UpsertAiMonitorInput
+}): Promise<{ monitor: AiMonitorDto }> {
+  return fetchJsonOrThrow(
+    `/api/v1/workspaces/${encodeURIComponent(input.workspaceId)}/ai/monitors/${encodeURIComponent(input.monitorId)}`,
+    {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(input.data)
+    }
+  )
+}
+
+export async function deleteAiMonitorApi(input: {
+  workspaceId: string
+  monitorId: string
+}): Promise<{ ok: true }> {
+  return fetchJsonOrThrow(
+    `/api/v1/workspaces/${encodeURIComponent(input.workspaceId)}/ai/monitors/${encodeURIComponent(input.monitorId)}`,
+    { method: 'DELETE' }
+  )
+}
+
+export async function backfillAiMonitorApi(input: {
+  workspaceId: string
+  monitorId: string
+}): Promise<{ evaluated: number; matched: number }> {
+  return fetchJsonOrThrow(
+    `/api/v1/workspaces/${encodeURIComponent(input.workspaceId)}/ai/monitors/${encodeURIComponent(input.monitorId)}/backfill`,
+    { method: 'POST' }
+  )
+}
+
+export async function fetchAiMonitorMatches(input: {
+  workspaceId: string
+  monitorId: string
+  granularity?: 'hour' | 'day'
+}): Promise<{
+  monitor: AiMonitorDto
+  matches: AiMonitorMatchDto[]
+  trends: AiMonitorTrendBucketDto[]
+}> {
+  const qs = input.granularity ? `?granularity=${input.granularity}` : ''
+  return fetchJsonOrThrow(
+    `/api/v1/workspaces/${encodeURIComponent(input.workspaceId)}/ai/monitors/${encodeURIComponent(input.monitorId)}/matches${qs}`
+  )
+}
+
+export async function fetchAiKbSuggestions(
+  workspaceId: string,
+  status?: 'pending' | 'approved' | 'dismissed'
+): Promise<{ suggestions: AiKbSuggestionDto[] }> {
+  const qs = status ? `?status=${status}` : ''
+  return fetchJsonOrThrow(
+    `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/ai/kb-suggestions${qs}`
+  )
+}
+
+export async function mineAiKbSuggestions(
+  workspaceId: string
+): Promise<{ scanned: number; created: number }> {
+  return fetchJsonOrThrow(
+    `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/ai/kb-suggestions/mine`,
+    { method: 'POST' }
+  )
+}
+
+export async function approveAiKbSuggestionApi(input: {
+  workspaceId: string
+  suggestionId: string
+  data: ApproveAiKbSuggestionInput
+}): Promise<{ suggestion: AiKbSuggestionDto }> {
+  return fetchJsonOrThrow(
+    `/api/v1/workspaces/${encodeURIComponent(input.workspaceId)}/ai/kb-suggestions/${encodeURIComponent(input.suggestionId)}/approve`,
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(input.data)
+    }
+  )
+}
+
+export async function dismissAiKbSuggestionApi(input: {
+  workspaceId: string
+  suggestionId: string
+}): Promise<{ suggestion: AiKbSuggestionDto }> {
+  return fetchJsonOrThrow(
+    `/api/v1/workspaces/${encodeURIComponent(input.workspaceId)}/ai/kb-suggestions/${encodeURIComponent(input.suggestionId)}/dismiss`,
+    { method: 'POST' }
+  )
 }

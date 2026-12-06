@@ -40,7 +40,9 @@ import {
   safeParsePublicId,
   toPublicId
 } from '@subiza/shared'
+import type { JobQueue } from '../../libs/job-queue'
 import type { RealtimeHub } from '../../libs/realtime-hub'
+import { aiJobNames } from '../ai/jobs'
 import { maybeEmitOutOfOfficeReply } from '../automation/inbox-operations-service'
 import { loadAttributeDefinitionsForScope, stripInvalidAttributes } from '../contacts/attributes'
 import { mergeContactsTransactional } from '../contacts/service'
@@ -505,12 +507,14 @@ export type WidgetSendMessageResult =
 export async function sendWidgetMessage({
   dbClients,
   realtimeHub,
+  jobQueue,
   workspaceId,
   contactId,
   input
 }: {
   dbClients: DbClients
   realtimeHub: RealtimeHub
+  jobQueue?: JobQueue | null | undefined
   workspaceId: string
   contactId: string
   input: WidgetSendMessageBody
@@ -695,6 +699,27 @@ export async function sendWidgetMessage({
   const eventDto = mapTimelineEventRow(txResult.inserted)
   await realtimeHub.publishTimelineEvent({ workspaceId, event: eventDto })
   await realtimeHub.publishConversationUpdated({ workspaceId, conversation: txResult.summary })
+  if (jobQueue) {
+    await jobQueue
+      .send(
+        aiJobNames.evaluateMonitors,
+        { workspaceId, conversationId: txResult.conversationId },
+        { singletonKey: `monitors:${txResult.conversationId}` }
+      )
+      .catch(() => undefined)
+    if (
+      Array.isArray(txResult.inserted.attachmentsJson) &&
+      txResult.inserted.attachmentsJson.some((att) => att.mimeType.startsWith('audio/'))
+    ) {
+      await jobQueue
+        .send(
+          aiJobNames.transcribeAttachment,
+          { workspaceId, timelineEventId: txResult.inserted.id },
+          { singletonKey: `transcribe:${txResult.inserted.id}` }
+        )
+        .catch(() => undefined)
+    }
+  }
   if (txResult.createdConversation) {
     await maybeEmitOutOfOfficeReply({
       dbClients,

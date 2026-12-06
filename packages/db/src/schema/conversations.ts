@@ -50,6 +50,7 @@ export const conversations = pgTable(
     lastCustomerMessageAt: timestamp('last_customer_message_at', { withTimezone: true }),
     lastAgentMessageAt: timestamp('last_agent_message_at', { withTimezone: true }),
     snoozeWakeReason: text('snooze_wake_reason'),
+    aiHandoffReason: text('ai_handoff_reason'),
     metadataJson: jsonb('metadata_json').$type<Record<string, unknown>>().notNull().default({}),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
@@ -96,6 +97,11 @@ export const timelineEvents = pgTable(
     deliveryStatus: text('delivery_status'),
     deliveredAt: timestamp('delivered_at', { withTimezone: true }),
     readAt: timestamp('read_at', { withTimezone: true }),
+    translationsJson: jsonb('translations_json')
+      .$type<Record<string, string>>()
+      .notNull()
+      .default({}),
+    transcriptText: text('transcript_text'),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
   },
   (table) => [

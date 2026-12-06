@@ -41,9 +41,11 @@ import {
   type TimelineVisibility,
   toPublicId
 } from '@subiza/shared'
+import type { JobQueue } from '../../libs/job-queue'
 import type { AppLogger } from '../../libs/logger'
 import type { RealtimeHub } from '../../libs/realtime-hub'
 import type { StorageDriver } from '../../libs/storage'
+import { aiJobNames } from '../ai/jobs'
 import { assignConversationByPolicy } from '../automation/inbox-operations-service'
 import { dispatchOutboundEmailReply } from '../channels/service'
 import { buildCsatLink } from '../engagement'
@@ -114,6 +116,8 @@ export function mapTimelineEventRow(row: typeof timelineEvents.$inferSelect): Ti
     deliveryStatus: (row.deliveryStatus as TimelineEventDto['deliveryStatus']) ?? null,
     deliveredAt: row.deliveredAt?.toISOString() ?? null,
     readAt: row.readAt?.toISOString() ?? null,
+    translations: row.translationsJson ?? {},
+    transcriptText: row.transcriptText ?? null,
     createdAt: row.createdAt.toISOString()
   }
 }
@@ -160,6 +164,7 @@ export async function loadConversationSummary({
     lastEventId: row.conv.lastEventId ? toPublicId('event', row.conv.lastEventId) : null,
     lastEventAt: row.conv.lastEventAt ? row.conv.lastEventAt.toISOString() : null,
     lastEventPreview: row.conv.lastEventPreview,
+    aiHandoffReason: row.conv.aiHandoffReason ?? null,
     createdAt: row.conv.createdAt.toISOString(),
     updatedAt: row.conv.updatedAt.toISOString()
   }
@@ -550,6 +555,7 @@ export type CreateAgentMessageResult =
 export async function createAgentTimelineEvent({
   dbClients,
   realtimeHub,
+  jobQueue,
   env,
   logger,
   keyConfig,
@@ -562,6 +568,7 @@ export async function createAgentTimelineEvent({
 }: {
   dbClients: DbClients
   realtimeHub: RealtimeHub
+  jobQueue?: JobQueue | null | undefined
   env: AppEnv
   logger?: AppLogger | undefined
   keyConfig?: KeyRingConfig
@@ -827,6 +834,16 @@ How was your support experience? [Rate this conversation](${buildCsatLink({ appU
   await realtimeHub.publishTimelineEvent({ workspaceId, event: eventDto })
   await realtimeHub.publishConversationUpdated({ workspaceId, conversation: txResult.summary })
 
+  if (jobQueue && txResult.attachmentStorageRows.some((att) => att.mimeType.startsWith('audio/'))) {
+    await jobQueue
+      .send(
+        aiJobNames.transcribeAttachment,
+        { workspaceId, timelineEventId: finalEvent.id },
+        { singletonKey: `transcribe:${finalEvent.id}` }
+      )
+      .catch(() => undefined)
+  }
+
   for (const mentionedUserId of txResult.validMentionedIds) {
     await dispatchAgentNotification({
       dbClients,
@@ -859,6 +876,7 @@ export type UpdateConversationResult =
 export async function updateConversation({
   dbClients,
   realtimeHub,
+  jobQueue,
   env,
   logger,
   workspaceId,
@@ -869,6 +887,7 @@ export async function updateConversation({
 }: {
   dbClients: DbClients
   realtimeHub: RealtimeHub
+  jobQueue?: JobQueue | null | undefined
   env?: AppEnv | undefined
   logger?: AppLogger | undefined
   workspaceId: string
@@ -1036,6 +1055,8 @@ export async function updateConversation({
       ? {
           summary,
           createdEvents,
+          previousStatus: existing.status,
+          nextStatus,
           previousAssigneeId: existing.assigneeId,
           nextAssigneeId:
             resolvedAssigneeId !== undefined ? resolvedAssigneeId : existing.assigneeId,
@@ -1057,6 +1078,25 @@ export async function updateConversation({
     await realtimeHub.publishTimelineEvent({ workspaceId, event })
   }
   await realtimeHub.publishConversationUpdated({ workspaceId, conversation: txResult.summary })
+
+  if (jobQueue && txResult.nextStatus === 'resolved' && txResult.previousStatus !== 'resolved') {
+    await Promise.all([
+      jobQueue
+        .send(
+          aiJobNames.extractMemories,
+          { workspaceId, conversationId },
+          { singletonKey: `memories:${conversationId}` }
+        )
+        .catch(() => undefined),
+      jobQueue
+        .send(
+          aiJobNames.mineFaqGaps,
+          { workspaceId, conversationId },
+          { singletonKey: `faq-gap:${conversationId}` }
+        )
+        .catch(() => undefined)
+    ])
+  }
 
   if (
     txResult.nextAssigneeId &&

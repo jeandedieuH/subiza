@@ -5,7 +5,11 @@ import {
   agentNotificationPreferences,
   agentNotifications,
   agentPushSubscriptions,
+  aiAgentChannelBindings,
   aiAgents,
+  aiKbSuggestions,
+  aiMonitorMatches,
+  aiMonitors,
   aiUsageLedger,
   analyticsDailyMetrics,
   analyticsHourlyMetrics,
@@ -21,6 +25,8 @@ import {
   contacts,
   conversationReadStates,
   conversations,
+  copilotMessages,
+  copilotThreads,
   createDbClients,
   csatRatings,
   customAttributeDefinitions,
@@ -977,6 +983,106 @@ describe.skipIf(!hasDbEnv)('PostgreSQL Row-Level Security (subiza_app)', () => {
         })
       })
     ).rejects.toThrow()
+
+    await clients.adminDb.delete(users).where(eq(users.id, userId))
+  })
+
+  test('isolates M11 AI bindings, copilot threads/messages, monitors/matches, and kb suggestions across workspaces', async () => {
+    const userId = generateUuidV7()
+    const contactId = generateUuidV7()
+    const conversationId = generateUuidV7()
+    const aiAgentId = generateUuidV7()
+    const threadId = generateUuidV7()
+    const monitorId = generateUuidV7()
+
+    await clients.adminDb.insert(users).values({
+      id: userId,
+      name: 'M11 RLS User',
+      email: `m11-rls-${userId}@example.com`
+    })
+
+    await withWorkspace({ db: clients.appDb, workspaceId: wsA }, async (tx) => {
+      await tx.insert(contacts).values({ id: contactId, workspaceId: wsA, name: 'M11 Contact' })
+      await tx.insert(conversations).values({
+        id: conversationId,
+        workspaceId: wsA,
+        contactId
+      })
+      await tx.insert(aiAgents).values({
+        id: aiAgentId,
+        workspaceId: wsA,
+        name: 'M11 Agent A',
+        routerModel: 'openai:gpt-4o-mini',
+        agentModel: 'openai:gpt-4o-mini',
+        copilotModel: 'openai:gpt-4o'
+      })
+      await tx.insert(aiAgentChannelBindings).values({
+        id: generateUuidV7(),
+        workspaceId: wsA,
+        aiAgentId,
+        channelType: 'widget',
+        priority: 10
+      })
+      await tx.insert(copilotThreads).values({
+        id: threadId,
+        workspaceId: wsA,
+        conversationId,
+        userId,
+        aiAgentId,
+        title: 'Secret Copilot Thread A'
+      })
+      await tx.insert(copilotMessages).values({
+        id: generateUuidV7(),
+        workspaceId: wsA,
+        threadId,
+        role: 'user',
+        contentMarkdown: 'Summarize thread A'
+      })
+      await tx.insert(aiMonitors).values({
+        id: monitorId,
+        workspaceId: wsA,
+        name: 'Monitor A',
+        descriptionPrompt: 'Timeout issues'
+      })
+      await tx.insert(aiMonitorMatches).values({
+        id: generateUuidV7(),
+        workspaceId: wsA,
+        monitorId,
+        conversationId,
+        confidence: 0.9
+      })
+      await tx.insert(aiKbSuggestions).values({
+        id: generateUuidV7(),
+        workspaceId: wsA,
+        aiAgentId,
+        sourceConversationId: conversationId,
+        question: 'How to reset SSO?',
+        proposedAnswerMarkdown: 'Go to security settings.'
+      })
+    })
+
+    const visibleToB = await withWorkspace({ db: clients.appDb, workspaceId: wsB }, async (tx) => ({
+      bindings: await tx.select().from(aiAgentChannelBindings),
+      threads: await tx.select().from(copilotThreads),
+      messages: await tx.select().from(copilotMessages),
+      monitors: await tx.select().from(aiMonitors),
+      matches: await tx.select().from(aiMonitorMatches),
+      suggestions: await tx.select().from(aiKbSuggestions)
+    }))
+
+    expect(visibleToB.bindings).toHaveLength(0)
+    expect(visibleToB.threads).toHaveLength(0)
+    expect(visibleToB.messages).toHaveLength(0)
+    expect(visibleToB.monitors).toHaveLength(0)
+    expect(visibleToB.matches).toHaveLength(0)
+    expect(visibleToB.suggestions).toHaveLength(0)
+
+    expect(await clients.appDb.select().from(aiAgentChannelBindings)).toHaveLength(0)
+    expect(await clients.appDb.select().from(copilotThreads)).toHaveLength(0)
+    expect(await clients.appDb.select().from(copilotMessages)).toHaveLength(0)
+    expect(await clients.appDb.select().from(aiMonitors)).toHaveLength(0)
+    expect(await clients.appDb.select().from(aiMonitorMatches)).toHaveLength(0)
+    expect(await clients.appDb.select().from(aiKbSuggestions)).toHaveLength(0)
 
     await clients.adminDb.delete(users).where(eq(users.id, userId))
   })

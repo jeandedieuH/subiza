@@ -2,6 +2,7 @@ import { type KeyRingConfig, verifyWidgetToken } from '@subiza/auth'
 import type { DbClients } from '@subiza/db'
 import type { AppEnv } from '@subiza/env/server'
 import { Elysia } from 'elysia'
+import type { JobQueue } from '../../libs/job-queue'
 import type { RealtimeHub } from '../../libs/realtime-hub'
 import { WidgetModel } from './model'
 import { initWidgetSession, listWidgetConversationMessages, sendWidgetMessage } from './service'
@@ -11,6 +12,7 @@ export interface CreateWidgetModuleInput {
   env: AppEnv
   keyConfig: KeyRingConfig
   realtimeHub: RealtimeHub
+  jobQueue?: JobQueue | null
 }
 
 function extractBearerToken(request: Request): string | null {
@@ -24,7 +26,8 @@ export function createWidgetModule({
   dbClients,
   env,
   keyConfig,
-  realtimeHub
+  realtimeHub,
+  jobQueue
 }: CreateWidgetModuleInput) {
   return new Elysia({ name: 'module:widget', prefix: '/api/v1/widget' })
     .post(
@@ -71,6 +74,7 @@ export function createWidgetModule({
         const result = await sendWidgetMessage({
           dbClients,
           realtimeHub,
+          jobQueue,
           workspaceId: claims.workspaceId,
           contactId: claims.contactId,
           input: body

@@ -32,6 +32,8 @@ interface InboxState {
   sortDir: 'asc' | 'desc'
   selectedConversationIds: string[]
   isInspectorOpen: boolean
+  rightSidebarTab: 'inspector' | 'copilot'
+  pendingComposerInsert: { text: string; tick: number } | null
   isCommandPaletteOpen: boolean
   isShortcutsModalOpen: boolean
   isAssignMenuOpen: boolean
@@ -51,6 +53,9 @@ interface InboxState {
   setSelectedConversationIds: (ids: string[]) => void
   clearConversationSelection: () => void
   toggleInspector: () => void
+  setRightSidebarTab: (tab: 'inspector' | 'copilot') => void
+  requestComposerInsert: (text: string) => void
+  clearPendingComposerInsert: () => void
   setCommandPaletteOpen: (open: boolean) => void
   setShortcutsModalOpen: (open: boolean) => void
   setAssignMenuOpen: (open: boolean) => void
@@ -75,6 +80,8 @@ export const useInboxStore = create<InboxState>()(
       sortDir: 'desc',
       selectedConversationIds: [],
       isInspectorOpen: true,
+      rightSidebarTab: 'inspector',
+      pendingComposerInsert: null,
       isCommandPaletteOpen: false,
       isShortcutsModalOpen: false,
       isAssignMenuOpen: false,
@@ -99,6 +106,13 @@ export const useInboxStore = create<InboxState>()(
       setSelectedConversationIds: (selectedConversationIds) => set({ selectedConversationIds }),
       clearConversationSelection: () => set({ selectedConversationIds: [] }),
       toggleInspector: () => set((s) => ({ isInspectorOpen: !s.isInspectorOpen })),
+      setRightSidebarTab: (rightSidebarTab) => set({ rightSidebarTab }),
+      requestComposerInsert: (text) =>
+        set((s) => ({
+          composerMode: 'reply',
+          pendingComposerInsert: { text, tick: (s.pendingComposerInsert?.tick ?? 0) + 1 }
+        })),
+      clearPendingComposerInsert: () => set({ pendingComposerInsert: null }),
       setCommandPaletteOpen: (isCommandPaletteOpen) => set({ isCommandPaletteOpen }),
       setShortcutsModalOpen: (isShortcutsModalOpen) => set({ isShortcutsModalOpen }),
       setAssignMenuOpen: (isAssignMenuOpen) => set({ isAssignMenuOpen }),

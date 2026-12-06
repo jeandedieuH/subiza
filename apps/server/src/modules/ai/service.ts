@@ -2,16 +2,19 @@ import {
   type AiAgentRuntimeConfig,
   type AiConversationMessage,
   type AvailableMcpTool,
+  buildBurstCoalesceOptions,
   runCopilotDraft,
   runSupportTurn,
   validateMcpToolArguments
 } from '@subiza/ai'
 import { decryptSecret, encryptSecret, type KeyRingConfig } from '@subiza/auth'
 import {
+  aiAgentChannelBindings,
   aiAgents,
   aiUsageLedger,
   and,
   asc,
+  contactNotes,
   contacts,
   conversations,
   type DbClients,
@@ -25,10 +28,12 @@ import {
 } from '@subiza/db'
 import type { AppEnv } from '@subiza/env/server'
 import {
+  type AiAgentChannelBindingDto,
   type AiAgentDto,
   type AiTrace,
   type AiUsageDto,
   type AiUsageLedgerEntryDto,
+  type ConversationChannel,
   type CopilotDraftInput,
   type CopilotDraftOutput,
   generateUuidV7,
@@ -82,7 +87,29 @@ function decryptJson<T>({
   return JSON.parse(decryptSecret({ ciphertext, workspaceId, keyConfig })) as T
 }
 
-function mapAgent(row: typeof aiAgents.$inferSelect): AiAgentDto {
+export function mapBinding(
+  row: typeof aiAgentChannelBindings.$inferSelect
+): AiAgentChannelBindingDto {
+  return {
+    id: toPublicId('aiAgentBinding', row.id),
+    workspaceId: toPublicId('workspace', row.workspaceId),
+    aiAgentId: toPublicId('aiAgent', row.aiAgentId),
+    channelConnectionId: row.channelConnectionId
+      ? toPublicId('channelConnection', row.channelConnectionId)
+      : null,
+    channelType: (row.channelType as ConversationChannel | null) ?? null,
+    audienceRules: row.audienceRulesJson ?? {},
+    schedule: row.scheduleJson ?? {},
+    priority: row.priority,
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString()
+  }
+}
+
+export function mapAgent(
+  row: typeof aiAgents.$inferSelect,
+  bindings?: AiAgentChannelBindingDto[]
+): AiAgentDto {
   return {
     id: toPublicId('aiAgent', row.id),
     workspaceId: toPublicId('workspace', row.workspaceId),
@@ -95,6 +122,14 @@ function mapAgent(row: typeof aiAgents.$inferSelect): AiAgentDto {
     systemPrompt: row.systemPrompt,
     piiRedactionEnabled: row.piiRedactionEnabled,
     topicRules: row.topicRulesJson,
+    inactivityMode: (row.inactivityMode as AiAgentDto['inactivityMode']) ?? 'wait',
+    inactivityMinutes: row.inactivityMinutes ?? 1440,
+    closingMessageMarkdown: row.closingMessageMarkdown ?? null,
+    burstDebounceMs: row.burstDebounceMs ?? 2500,
+    memoryEnabled: row.memoryEnabled ?? false,
+    faqMiningEnabled: row.faqMiningEnabled ?? false,
+    includeCitations: row.includeCitations ?? true,
+    ...(bindings ? { bindings } : {}),
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString()
   }
@@ -163,7 +198,7 @@ async function readWorkspaceAiConfig({
   })
 }
 
-async function firstAgent({
+export async function firstAgent({
   dbClients,
   workspaceId
 }: {
@@ -176,6 +211,25 @@ async function firstAgent({
       .from(aiAgents)
       .where(eq(aiAgents.workspaceId, workspaceId))
       .orderBy(asc(aiAgents.createdAt))
+      .limit(1)
+    return row ?? null
+  })
+}
+
+export async function findAgentById({
+  dbClients,
+  workspaceId,
+  agentId
+}: {
+  dbClients: DbClients
+  workspaceId: string
+  agentId: string
+}): Promise<typeof aiAgents.$inferSelect | null> {
+  return withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+    const [row] = await tx
+      .select()
+      .from(aiAgents)
+      .where(and(eq(aiAgents.workspaceId, workspaceId), eq(aiAgents.id, agentId)))
       .limit(1)
     return row ?? null
   })
@@ -408,6 +462,13 @@ export async function upsertAiAgent({
       systemPrompt: input.systemPrompt,
       piiRedactionEnabled: input.piiRedactionEnabled,
       topicRulesJson: input.topicRules,
+      inactivityMode: input.inactivityMode,
+      inactivityMinutes: input.inactivityMinutes,
+      closingMessageMarkdown: input.closingMessageMarkdown,
+      burstDebounceMs: input.burstDebounceMs,
+      memoryEnabled: input.memoryEnabled,
+      faqMiningEnabled: input.faqMiningEnabled,
+      includeCitations: input.includeCitations,
       updatedAt: new Date()
     }
 
@@ -500,18 +561,22 @@ export async function listAiUsage({
   return { ok: true, data: { entries: rows.map(mapUsage) } }
 }
 
-async function loadRuntime({
+export async function loadRuntime({
   dbClients,
   keyConfig,
   env,
-  workspaceId
+  workspaceId,
+  aiAgentId
 }: {
   dbClients: DbClients
   keyConfig: KeyRingConfig
   env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'AI_GATEWAY_API_KEY'>
   workspaceId: string
+  aiAgentId?: string | undefined
 }) {
-  const agentRow = await firstAgent({ dbClients, workspaceId })
+  const agentRow = aiAgentId
+    ? await findAgentById({ dbClients, workspaceId, agentId: aiAgentId })
+    : await firstAgent({ dbClients, workspaceId })
   const configuredAutonomyMode =
     (agentRow?.autonomyMode as AiAgentRuntimeConfig['autonomyMode'] | undefined) ?? 'copilot_only'
   const configuredModels = {
@@ -531,9 +596,12 @@ async function loadRuntime({
   if (!agentRow && !resolved.managed.enabled) return null
 
   return {
+    agentRow,
     resolved,
     workspaceAiConfig: resolved.workspaceAiConfig,
     agent: {
+      id: agentRow?.id,
+      name: agentRow?.name ?? 'Subiza AI',
       autonomyMode: resolved.effectiveAutonomyMode,
       routerModel: resolved.managed.effectiveModels.router,
       agentModel: resolved.managed.effectiveModels.supportAgent,
@@ -541,12 +609,20 @@ async function loadRuntime({
       confidenceThreshold: agentRow?.confidenceThreshold ?? 0.75,
       systemPrompt: agentRow?.systemPrompt ?? '',
       piiRedactionEnabled: agentRow?.piiRedactionEnabled ?? true,
-      topicRules: agentRow?.topicRulesJson ?? {}
+      topicRules: agentRow?.topicRulesJson ?? {},
+      inactivityMode:
+        (agentRow?.inactivityMode as AiAgentRuntimeConfig['inactivityMode']) ?? 'wait',
+      inactivityMinutes: agentRow?.inactivityMinutes ?? 1440,
+      closingMessageMarkdown: agentRow?.closingMessageMarkdown ?? null,
+      burstDebounceMs: agentRow?.burstDebounceMs ?? 2500,
+      memoryEnabled: agentRow?.memoryEnabled ?? false,
+      faqMiningEnabled: agentRow?.faqMiningEnabled ?? false,
+      includeCitations: agentRow?.includeCitations ?? true
     } satisfies AiAgentRuntimeConfig
   }
 }
 
-async function loadConversationMessages({
+export async function loadConversationMessages({
   dbClients,
   workspaceId,
   conversationId,
@@ -574,6 +650,7 @@ async function loadConversationMessages({
 
   return rows.reverse().map((row) => {
     const rawBody = row.bodyMarkdown ?? ''
+    const transcript = row.transcriptText?.trim()
     const attachmentSummary =
       !rawBody.trim() && Array.isArray(row.attachmentsJson) && row.attachmentsJson.length > 0
         ? row.attachmentsJson
@@ -584,6 +661,10 @@ async function loadConversationMessages({
             )
             .join(' ')
         : ''
+    const baseContent = rawBody || attachmentSummary
+    const contentMarkdown = transcript
+      ? `${baseContent}${baseContent ? '\n' : ''}[Voice transcript]: ${transcript}`
+      : baseContent
     return {
       actorType:
         row.actorType === 'contact'
@@ -595,13 +676,13 @@ async function loadConversationMessages({
               : 'system',
       visibility: row.visibility as 'public' | 'internal',
       eventType: row.eventType,
-      contentMarkdown: rawBody || attachmentSummary,
+      contentMarkdown,
       createdAt: row.createdAt.toISOString()
     }
   })
 }
 
-async function recordUsage({
+export async function recordUsage({
   dbClients,
   workspaceId,
   conversationId,
@@ -643,7 +724,7 @@ function preview(value: string): string {
   return value.replace(/\s+/g, ' ').trim().slice(0, 140)
 }
 
-async function insertAiTimelineEvent({
+export async function insertAiTimelineEvent({
   dbClients,
   realtimeHub,
   workspaceId,
@@ -655,6 +736,7 @@ async function insertAiTimelineEvent({
   bodyMarkdown,
   channelMeta,
   conversationStatus,
+  aiHandoffReason,
   updatePreview
 }: {
   dbClients: DbClients
@@ -663,11 +745,12 @@ async function insertAiTimelineEvent({
   conversationId: string
   actorType: 'ai_agent' | 'system'
   actorName: string
-  eventType: 'message' | 'internal_note' | 'ai_trace'
+  eventType: 'message' | 'internal_note' | 'ai_trace' | 'status_change' | 'assignment'
   visibility: 'public' | 'internal'
   bodyMarkdown: string
   channelMeta: Record<string, unknown>
   conversationStatus?: 'open' | 'pending_ai' | 'resolved' | undefined
+  aiHandoffReason?: string | null | undefined
   updatePreview?: boolean | undefined
 }): Promise<{ event: typeof timelineEvents.$inferSelect }> {
   const eventId = generateUuidV7()
@@ -699,6 +782,8 @@ async function insertAiTimelineEvent({
         lastEventAt: now,
         ...(updatePreview ? { lastEventPreview: preview(bodyMarkdown) } : {}),
         ...(conversationStatus ? { status: conversationStatus } : {}),
+        ...(conversationStatus === 'resolved' ? { resolvedAt: now } : {}),
+        ...(aiHandoffReason !== undefined ? { aiHandoffReason } : {}),
         updatedAt: now
       })
       .where(and(eq(conversations.workspaceId, workspaceId), eq(conversations.id, conversationId)))
@@ -997,6 +1082,88 @@ async function dispatchAiEmailIfNeeded({
   })
 }
 
+function matchesAudienceRules(
+  rules: Record<string, unknown>,
+  contact: { locale: string; attributesJson: Record<string, unknown> } | null,
+  conversationTags: string[]
+): boolean {
+  if (!rules || Object.keys(rules).length === 0) return true
+  if (typeof rules.locale === 'string' && contact?.locale !== rules.locale) return false
+  if (Array.isArray(rules.locales) && rules.locales.length > 0) {
+    if (!contact || !rules.locales.includes(contact.locale)) return false
+  }
+  if (Array.isArray(rules.tags) && rules.tags.length > 0) {
+    const tagSet = new Set(conversationTags)
+    if (!rules.tags.some((t) => typeof t === 'string' && tagSet.has(t))) return false
+  }
+  if (rules.attributes && typeof rules.attributes === 'object' && contact) {
+    for (const [k, v] of Object.entries(rules.attributes as Record<string, unknown>)) {
+      if (contact.attributesJson[k] !== v) return false
+    }
+  }
+  return true
+}
+
+function matchesScheduleRules(schedule: Record<string, unknown>, now = new Date()): boolean {
+  if (!schedule || Object.keys(schedule).length === 0) return true
+  const tz = typeof schedule.timezone === 'string' && schedule.timezone ? schedule.timezone : 'UTC'
+  try {
+    const parts = new Intl.DateTimeFormat('en-US', {
+      timeZone: tz,
+      weekday: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false
+    }).formatToParts(now)
+    const weekday =
+      parts
+        .find((p) => p.type === 'weekday')
+        ?.value.toLowerCase()
+        .slice(0, 3) ?? 'mon'
+    const hh = parts.find((p) => p.type === 'hour')?.value ?? '00'
+    const mm = parts.find((p) => p.type === 'minute')?.value ?? '00'
+    const hhmm = `${hh}:${mm}`
+    if (Array.isArray(schedule.days) && schedule.days.length > 0) {
+      const normalizedDays = schedule.days.map((d) => String(d).toLowerCase().slice(0, 3))
+      if (!normalizedDays.includes(weekday)) return false
+    }
+    if (typeof schedule.start === 'string' && hhmm < schedule.start) return false
+    if (typeof schedule.end === 'string' && hhmm > schedule.end) return false
+    return true
+  } catch {
+    return true
+  }
+}
+
+export async function resolveMatchingAiAgentId({
+  dbClients,
+  workspaceId,
+  channel,
+  contact,
+  tags
+}: {
+  dbClients: DbClients
+  workspaceId: string
+  channel: string
+  contact: { locale: string; attributesJson: Record<string, unknown> } | null
+  tags: string[]
+}): Promise<string | undefined> {
+  const bindings = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) =>
+    tx
+      .select()
+      .from(aiAgentChannelBindings)
+      .where(eq(aiAgentChannelBindings.workspaceId, workspaceId))
+      .orderBy(desc(aiAgentChannelBindings.priority), asc(aiAgentChannelBindings.createdAt))
+  )
+  for (const binding of bindings) {
+    if (binding.channelType && binding.channelType !== channel) continue
+    if (!matchesAudienceRules(binding.audienceRulesJson ?? {}, contact, tags)) continue
+    if (!matchesScheduleRules(binding.scheduleJson ?? {})) continue
+    return binding.aiAgentId
+  }
+  return undefined
+}
+
 export async function processAiTurn({
   dbClients,
   realtimeHub,
@@ -1005,6 +1172,7 @@ export async function processAiTurn({
   storageDriver,
   workspaceId,
   conversationId,
+  aiAgentId,
   continuationApprovalId,
   force = false
 }: {
@@ -1021,10 +1189,48 @@ export async function processAiTurn({
   storageDriver?: StorageDriver | undefined
   workspaceId: string
   conversationId: string
+  aiAgentId?: string | undefined
   continuationApprovalId?: string | undefined
   force?: boolean | undefined
 }): Promise<{ status: 'skipped' | 'replied' | 'escalated' | 'awaiting_approval' }> {
-  const runtime = await loadRuntime({ dbClients, keyConfig, env, workspaceId })
+  const convContext = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+    const [conv] = await tx
+      .select()
+      .from(conversations)
+      .where(and(eq(conversations.workspaceId, workspaceId), eq(conversations.id, conversationId)))
+      .limit(1)
+    if (!conv) return null
+    const [contact] = await tx
+      .select({
+        id: contacts.id,
+        locale: contacts.locale,
+        attributesJson: contacts.attributesJson
+      })
+      .from(contacts)
+      .where(and(eq(contacts.workspaceId, workspaceId), eq(contacts.id, conv.contactId)))
+      .limit(1)
+    return { conv, contact: contact ?? null }
+  })
+
+  const matchedAgentId =
+    aiAgentId ??
+    (convContext
+      ? await resolveMatchingAiAgentId({
+          dbClients,
+          workspaceId,
+          channel: convContext.conv.channel,
+          contact: convContext.contact,
+          tags: convContext.conv.tagsText ?? []
+        })
+      : undefined)
+
+  const runtime = await loadRuntime({
+    dbClients,
+    keyConfig,
+    env,
+    workspaceId,
+    aiAgentId: matchedAgentId
+  })
   if (!runtime) return { status: 'skipped' }
   if (runtime.resolved.blockedReason) return { status: 'skipped' }
   if (!force && runtime.agent.autonomyMode !== 'autonomous') return { status: 'skipped' }
@@ -1037,10 +1243,34 @@ export async function processAiTurn({
   })
   if (messages.length === 0) return { status: 'skipped' }
 
+  const contactId = convContext?.contact?.id
+  const contactMemories =
+    runtime.agent.memoryEnabled && contactId
+      ? await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+          const notes = await tx
+            .select({ bodyMarkdown: contactNotes.bodyMarkdown })
+            .from(contactNotes)
+            .where(
+              and(
+                eq(contactNotes.workspaceId, workspaceId),
+                eq(contactNotes.contactId, contactId),
+                eq(contactNotes.source, 'ai_memory')
+              )
+            )
+            .orderBy(desc(contactNotes.createdAt))
+            .limit(8)
+          return notes.map((n) => n.bodyMarkdown)
+        })
+      : []
+
+  const agentName = runtime.agent.name || 'Subiza AI'
+
   const result = await runSupportTurn({
     agent: runtime.agent,
     messages,
     mode: 'autonomous',
+    channel: (convContext?.conv.channel as ConversationChannel | undefined) ?? undefined,
+    contactMemories,
     workspaceAiConfig: runtime.workspaceAiConfig,
     pricingOverrides: runtime.resolved.pricingOverrides,
     billingSource: runtime.resolved.billingSource,
@@ -1080,7 +1310,7 @@ export async function processAiTurn({
     workspaceId,
     conversationId,
     actorType: 'system',
-    actorName: 'Subiza AI',
+    actorName: agentName,
     eventType: 'ai_trace',
     visibility: 'internal',
     bodyMarkdown: 'AI execution trace',
@@ -1101,6 +1331,7 @@ export async function processAiTurn({
     return { status: 'awaiting_approval' }
 
   if (result.output.escalate) {
+    const handoffReason = result.output.escalationReason ?? 'Human review required'
     const summary = result.output.internalSummary.map((item) => `- ${item}`).join('\n')
     await insertAiTimelineEvent({
       dbClients,
@@ -1108,16 +1339,17 @@ export async function processAiTurn({
       workspaceId,
       conversationId,
       actorType: 'ai_agent',
-      actorName: 'Subiza AI',
+      actorName: agentName,
       eventType: 'internal_note',
       visibility: 'internal',
-      bodyMarkdown: `**AI handoff summary**\n${summary}\n\n**Escalation reason:** ${result.output.escalationReason ?? 'Human review required'}`,
+      bodyMarkdown: `**AI handoff summary**\n${summary}\n\n**Escalation reason:** ${handoffReason}`,
       channelMeta: {
         confidence: result.output.confidence,
         sentiment: result.output.sentiment,
         aiEscalated: true
       },
-      conversationStatus: 'open'
+      conversationStatus: 'open',
+      aiHandoffReason: handoffReason
     })
     return { status: 'escalated' }
   }
@@ -1130,12 +1362,12 @@ export async function processAiTurn({
     workspaceId,
     conversationId,
     actorType: 'ai_agent',
-    actorName: 'Subiza AI',
+    actorName: agentName,
     eventType: 'message',
     visibility: 'public',
     bodyMarkdown: result.output.replyMarkdown,
     channelMeta: {
-      citations: result.output.citations,
+      citations: runtime.agent.includeCitations === false ? [] : result.output.citations,
       confidence: result.output.confidence,
       sentiment: result.output.sentiment
     },
@@ -1254,22 +1486,44 @@ export async function createCopilotDraft({
 
 export async function queueAiTurn({
   jobQueue,
+  dbClients,
   workspaceId,
   conversationId,
-  continuationApprovalId
+  aiAgentId,
+  continuationApprovalId,
+  burstDebounceMs,
+  immediate = false
 }: {
   jobQueue: JobQueue | null
+  dbClients?: DbClients | undefined
   workspaceId: string
   conversationId: string
+  aiAgentId?: string | undefined
   continuationApprovalId?: string | undefined
+  burstDebounceMs?: number | undefined
+  immediate?: boolean | undefined
 }): Promise<void> {
-  await jobQueue?.send(
+  if (!jobQueue) return
+  let resolvedDebounce = burstDebounceMs
+  if (resolvedDebounce === undefined && !immediate && dbClients) {
+    const agent = aiAgentId
+      ? await findAgentById({ dbClients, workspaceId, agentId: aiAgentId })
+      : await firstAgent({ dbClients, workspaceId })
+    resolvedDebounce = agent?.burstDebounceMs ?? 2500
+  }
+  const options = buildBurstCoalesceOptions({
+    conversationId,
+    burstDebounceMs: resolvedDebounce,
+    immediate: immediate || Boolean(continuationApprovalId)
+  })
+  await jobQueue.send(
     'ai.turn.process',
     {
       workspaceId,
       conversationId,
+      ...(aiAgentId ? { aiAgentId } : {}),
       ...(continuationApprovalId ? { continuationApprovalId } : {})
     },
-    { singletonKey: `ai-turn:${conversationId}` }
+    options
   )
 }

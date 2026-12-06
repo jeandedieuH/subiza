@@ -18,9 +18,17 @@ import { RealtimeHub } from './libs/realtime-hub'
 import { createStorageDriver } from './libs/storage'
 import { createAdminModule } from './modules/admin'
 import { createAiModule } from './modules/ai'
+import { createAiIntelligenceModule } from './modules/ai/intelligence-module'
+import {
+  extractContactMemoriesForConversation,
+  sweepInactivePendingAiConversations,
+  transcribeTimelineAttachment
+} from './modules/ai/intelligence-workers'
 import { aiJobNames } from './modules/ai/jobs'
+import { mineFaqGapForConversation } from './modules/ai/kb-suggestions'
 import { invalidatePlatformAiCache } from './modules/ai/managed-runtime'
-import { processAiTurn } from './modules/ai/service'
+import { evaluateMonitorsForConversation } from './modules/ai/monitors'
+import { processAiTurn, queueAiTurn } from './modules/ai/service'
 import {
   analyticsJobNames,
   createAnalyticsModule,
@@ -257,27 +265,49 @@ export async function createApp({
   })
 
   const unsubscribeAiIngestionTrigger = pubsub.subscribe((envelope) => {
-    if (
-      envelope.kind !== 'timeline.event.created' ||
-      envelope.event.actorType !== 'contact' ||
-      envelope.event.eventType !== 'message'
-    )
-      return
+    if (envelope.kind !== 'timeline.event.created') return
 
     const conversationId = safeParsePublicId('conversation', envelope.event.conversationId)
     if (!conversationId) return
+
+    const eventUuid = safeParsePublicId('event', envelope.event.id)
+    if (
+      eventUuid &&
+      Array.isArray(envelope.event.attachments) &&
+      envelope.event.attachments.some((att) => att.mimeType.startsWith('audio/'))
+    ) {
+      jobQueue
+        .send(
+          aiJobNames.transcribeAttachment,
+          { workspaceId: envelope.workspaceId, timelineEventId: eventUuid },
+          { singletonKey: `transcribe:${eventUuid}` }
+        )
+        .catch(() => undefined)
+    }
+
+    if (envelope.event.actorType !== 'contact' || envelope.event.eventType !== 'message') {
+      return
+    }
+
+    queueAiTurn({
+      jobQueue,
+      dbClients,
+      workspaceId: envelope.workspaceId,
+      conversationId
+    }).catch((error) =>
+      logger.warn(
+        { err: error instanceof Error ? error.message : String(error) },
+        'Could not queue autonomous AI turn'
+      )
+    )
+
     jobQueue
       .send(
-        aiJobNames.processTurn,
+        aiJobNames.evaluateMonitors,
         { workspaceId: envelope.workspaceId, conversationId },
-        { singletonKey: `ai-turn:${conversationId}` }
+        { singletonKey: `monitors:${conversationId}` }
       )
-      .catch((error) =>
-        logger.warn(
-          { err: error instanceof Error ? error.message : String(error) },
-          'Could not queue autonomous AI turn'
-        )
-      )
+      .catch(() => undefined)
   })
 
   // Pre-built Vite Agent Inbox SPA & Shadow DOM Widget locations in production mode
@@ -524,6 +554,7 @@ export async function createApp({
           dbClients,
           authPlugin,
           realtimeHub,
+          jobQueue,
           env,
           logger,
           keyConfig,
@@ -571,7 +602,7 @@ export async function createApp({
       .use(createImportersModule({ dbClients, keyConfig, jobQueue }))
       .use(createIntegrationWebhooksModule({ dbClients, keyConfig, realtimeHub }))
       .use(createHelpCenterModule({ dbClients, auth }))
-      .use(createWidgetModule({ dbClients, env, keyConfig, realtimeHub }))
+      .use(createWidgetModule({ dbClients, env, keyConfig, realtimeHub, jobQueue }))
       .use(createRealtimeModule({ dbClients, auth, env, realtimeHub }))
 
     return platformModules
@@ -602,6 +633,16 @@ export async function createApp({
       }) as never
     )
     app.use(createHeadlessClientApiModule({ dbClients, env, realtimeHub }) as never)
+    app.use(
+      createAiIntelligenceModule({
+        dbClients,
+        authPlugin,
+        realtimeHub,
+        jobQueue,
+        keyConfig,
+        env
+      }) as never
+    )
 
     if (hasWidgetDist) {
       app.use(
@@ -711,6 +752,7 @@ export async function createApp({
       const job = data as {
         workspaceId: string
         conversationId: string
+        aiAgentId?: string
         continuationApprovalId?: string
       }
       await processAiTurn({
@@ -721,7 +763,50 @@ export async function createApp({
         storageDriver,
         workspaceId: job.workspaceId,
         conversationId: job.conversationId,
+        aiAgentId: job.aiAgentId,
         continuationApprovalId: job.continuationApprovalId
+      })
+    })
+    await jobQueue.work(aiJobNames.transcribeAttachment, async (data) => {
+      const job = data as { workspaceId: string; timelineEventId: string }
+      await transcribeTimelineAttachment({
+        dbClients,
+        realtimeHub,
+        keyConfig,
+        env,
+        storageDriver,
+        workspaceId: job.workspaceId,
+        timelineEventId: job.timelineEventId
+      })
+    })
+    await jobQueue.work(aiJobNames.extractMemories, async (data) => {
+      const job = data as { workspaceId: string; conversationId: string }
+      await extractContactMemoriesForConversation({
+        dbClients,
+        keyConfig,
+        env,
+        workspaceId: job.workspaceId,
+        conversationId: job.conversationId
+      })
+    })
+    await jobQueue.work(aiJobNames.mineFaqGaps, async (data) => {
+      const job = data as { workspaceId: string; conversationId: string }
+      await mineFaqGapForConversation({
+        dbClients,
+        keyConfig,
+        env,
+        workspaceId: job.workspaceId,
+        conversationId: job.conversationId
+      })
+    })
+    await jobQueue.work(aiJobNames.evaluateMonitors, async (data) => {
+      const job = data as { workspaceId: string; conversationId: string }
+      await evaluateMonitorsForConversation({
+        dbClients,
+        keyConfig,
+        env,
+        workspaceId: job.workspaceId,
+        conversationId: job.conversationId
       })
     })
     await jobQueue.work(developerJobNames.webhookDeliver, async (data) => {
@@ -802,6 +887,7 @@ export async function createApp({
         realtimeHub,
         jobQueue,
         keyConfig,
+        env,
         allowlist: env.SUBIZA_SSRF_ALLOWLIST,
         workspaceId: job.workspaceId,
         triggerType: job.triggerType,
@@ -842,6 +928,16 @@ export async function createApp({
             workspaceId: workspace.id
           })
         }
+      })
+    })
+    await jobQueue.work(aiJobNames.inactivitySweep, async () => {
+      await rescheduling(aiJobNames.inactivitySweep, 300_000, async () => {
+        await sweepInactivePendingAiConversations({
+          dbClients,
+          realtimeHub,
+          keyConfig,
+          env
+        })
       })
     })
     await jobQueue.work(integrationJobNames.discordPoll, async () => {
@@ -890,6 +986,11 @@ export async function createApp({
       integrationJobNames.discordPoll,
       {},
       { singletonKey: `${integrationJobNames.discordPoll}-bootstrap` }
+    )
+    await jobQueue.send(
+      aiJobNames.inactivitySweep,
+      {},
+      { singletonKey: `${aiJobNames.inactivitySweep}-bootstrap` }
     )
   }
 

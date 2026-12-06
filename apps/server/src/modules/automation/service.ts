@@ -1,4 +1,5 @@
 import { createHmac } from 'node:crypto'
+import { generateWithFallback } from '@subiza/ai'
 import { decryptSecret, type KeyRingConfig, safeOutboundFetch } from '@subiza/auth'
 import {
   and,
@@ -22,6 +23,7 @@ import {
   workspaceMembers,
   workspaces
 } from '@subiza/db'
+import type { AppEnv } from '@subiza/env/server'
 import {
   generateUuidV7,
   type MacroDto,
@@ -37,12 +39,14 @@ import {
 import {
   calculateSlaDueDates,
   parseWorkflowYaml,
-  planWorkflowActions,
+  planWorkflowActionsAsync,
   workflowToYaml
 } from '@subiza/workflows'
+import { z } from 'zod'
 import type { JobQueue } from '../../libs/job-queue'
 import type { RealtimeHub } from '../../libs/realtime-hub'
 import { aiJobNames } from '../ai/jobs'
+import { loadRuntime } from '../ai/service'
 import { allocateWorkspaceSeq } from '../conversations/sequence'
 import { loadConversationSummary, mapTimelineEventRow } from '../conversations/service'
 import { createEngineeringIssue, sendSlackAlert } from '../integrations/service'
@@ -731,6 +735,7 @@ export async function executeWorkflowsForEvent({
   realtimeHub,
   jobQueue,
   keyConfig,
+  env,
   allowlist,
   workspaceId,
   triggerType,
@@ -742,6 +747,9 @@ export async function executeWorkflowsForEvent({
   realtimeHub: RealtimeHub | null
   jobQueue: JobQueue
   keyConfig: KeyRingConfig
+  env?:
+    | Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'AI_GATEWAY_API_KEY' | 'SUBIZA_SSRF_ALLOWLIST'>
+    | undefined
   allowlist?: string | undefined
   workspaceId: string
   triggerType: WorkflowTrigger
@@ -859,11 +867,60 @@ export async function executeWorkflowsForEvent({
       : null
   }
 
+  const aiDetectsCache = new Map<string, boolean>()
+  const aiDetectSchema = z.object({ detected: z.boolean() })
+  const evaluateAiDetects = async ({
+    text,
+    predicate
+  }: {
+    field: string
+    text: string
+    predicate: string
+  }): Promise<boolean> => {
+    const runtime = await loadRuntime({
+      dbClients,
+      keyConfig,
+      env: env ?? {
+        SUBIZA_DEPLOYMENT_MODE: 'self-hosted',
+        AI_GATEWAY_API_KEY: ''
+      },
+      workspaceId
+    })
+    if (!runtime || runtime.resolved.blockedReason || runtime.agent.autonomyMode === 'off') {
+      return false
+    }
+    try {
+      const candidates = runtime.resolved.slotOverrides?.router?.candidateModelRefs ?? [
+        runtime.agent.routerModel
+      ]
+      const res = await generateWithFallback({
+        workspaceAiConfig: runtime.workspaceAiConfig,
+        candidateModelRefs: candidates,
+        schema: aiDetectSchema,
+        schemaName: 'workflow_ai_detects',
+        system:
+          'Determine if the provided support text matches the condition predicate. Return detected=true or detected=false.',
+        prompt: `<predicate>${predicate}</predicate>\n<text>${text.slice(0, 8000)}</text>`,
+        temperature: 0,
+        maxOutputTokens: 60,
+        pricingOverrides: runtime.resolved.pricingOverrides,
+        billingSource: runtime.resolved.billingSource,
+        ssrfAllowlist: allowlist ?? env?.SUBIZA_SSRF_ALLOWLIST
+      })
+      return res.object.detected
+    } catch {
+      return false
+    }
+  }
+
   for (const workflow of workflows) {
     const runId = generateUuidV7()
     const actionResults: WorkflowActionResult[] = []
     let terminalError: string | null = null
-    const planned = planWorkflowActions(workflow.definitionJson, context)
+    const planned = await planWorkflowActionsAsync(workflow.definitionJson, context, {
+      evaluateAiDetects,
+      cache: aiDetectsCache
+    })
 
     if (!planned.length) {
       actionResults.push({

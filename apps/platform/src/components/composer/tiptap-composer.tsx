@@ -1,4 +1,9 @@
-import type { AttachmentDto, ConversationChannel, WorkspaceMemberSummaryDto } from '@subiza/shared'
+import type {
+  AiEditorAction,
+  AttachmentDto,
+  ConversationChannel,
+  WorkspaceMemberSummaryDto
+} from '@subiza/shared'
 import { Placeholder } from '@tiptap/extensions'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
@@ -7,6 +12,7 @@ import {
   Code,
   Eye,
   Italic,
+  Languages,
   List,
   ListOrdered,
   Paperclip,
@@ -16,6 +22,7 @@ import {
   Smile,
   Sparkles,
   StickyNote,
+  Wand2,
   X
 } from 'lucide-react'
 import { type DragEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
@@ -26,7 +33,9 @@ import {
   buildApiUrl,
   createCopilotDraft,
   fetchAutomationData,
+  runEditorAssistApi,
   runMacroOnConversation,
+  translateTextApi,
   uploadAttachment
 } from '@/lib/api'
 import { cn } from '@/lib/utils'
@@ -53,10 +62,21 @@ const SUPPORT_EMOJIS = [
   { key: 'tada', char: '🎉' }
 ] as const
 
+const EDITOR_AI_ACTIONS: ReadonlyArray<{ action: AiEditorAction; label: string }> = [
+  { action: 'rephrase', label: 'Rephrase' },
+  { action: 'fix_grammar', label: 'Fix Grammar' },
+  { action: 'expand', label: 'Expand' },
+  { action: 'shorten', label: 'Shorten' },
+  { action: 'tone_friendly', label: 'Friendly Tone' },
+  { action: 'tone_formal', label: 'Formal Tone' },
+  { action: 'summarize_thread', label: 'Summarize Thread' }
+] as const
+
 interface TiptapComposerProps {
   workspaceId: string
   conversationId: string
   channel: ConversationChannel
+  contactLocale?: string | undefined
   defaultSubject?: string | null
   members?: WorkspaceMemberSummaryDto[]
   liquidContext?: {
@@ -155,6 +175,7 @@ export function TiptapComposer({
   workspaceId,
   conversationId,
   channel,
+  contactLocale = 'en',
   defaultSubject,
   members = [],
   liquidContext,
@@ -168,9 +189,11 @@ export function TiptapComposer({
     composerMode,
     composerFocusTick,
     draftsByConversation,
+    pendingComposerInsert,
     setComposerMode,
     setDraft,
-    clearDraft
+    clearDraft,
+    clearPendingComposerInsert
   } = useInboxStore()
 
   const isEmailChannel = channel === 'email'
@@ -182,6 +205,9 @@ export function TiptapComposer({
   const [uploadError, setUploadError] = useState<string | null>(null)
   const [isUploading, setIsUploading] = useState(false)
   const [isGeneratingCopilot, setIsGeneratingCopilot] = useState(false)
+  const [isAssistingEditor, setIsAssistingEditor] = useState(false)
+  const [isTranslatingSend, setIsTranslatingSend] = useState(false)
+  const [editorAiOpen, setEditorAiOpen] = useState(false)
   const [copilotError, setCopilotError] = useState<string | null>(null)
   const [isDraggingFile, setIsDraggingFile] = useState(false)
   const [macros, setMacros] = useState<MacroOption[]>([])
@@ -353,6 +379,14 @@ export function TiptapComposer({
   )
 
   useEffect(() => {
+    if (!editor || !pendingComposerInsert) return
+    editor.commands.setContent(markdownToEditorHtml(pendingComposerInsert.text))
+    setDraft(conversationId, 'reply', editor.getHTML())
+    editor.commands.focus('end')
+    clearPendingComposerInsert()
+  }, [clearPendingComposerInsert, conversationId, editor, pendingComposerInsert, setDraft])
+
+  useEffect(() => {
     if (
       (slashQuery === null && hashQuery === null) ||
       macrosLoadedFor === workspaceId ||
@@ -516,6 +550,76 @@ export function TiptapComposer({
       toast.error('Copilot draft failed', msg)
     } finally {
       setIsGeneratingCopilot(false)
+    }
+  }
+
+  async function handleEditorAssist(action: AiEditorAction) {
+    if (!editor || isAssistingEditor) return
+    setEditorAiOpen(false)
+    const currentText = htmlToMarkdown(editor.getHTML())
+    if (action !== 'summarize_thread' && !currentText.trim()) {
+      toast.error('Editor AI', 'Write a draft first before transforming it.')
+      return
+    }
+    setIsAssistingEditor(true)
+    try {
+      const res = await runEditorAssistApi({
+        workspaceId,
+        action,
+        text: currentText,
+        conversationId
+      })
+      if (action === 'summarize_thread') {
+        setComposerMode('note')
+        editor.commands.setContent(markdownToEditorHtml(res.resultMarkdown))
+        setDraft(conversationId, 'note', editor.getHTML())
+      } else {
+        editor.commands.setContent(markdownToEditorHtml(res.resultMarkdown))
+        setDraft(conversationId, composerMode, editor.getHTML())
+      }
+      editor.commands.focus('end')
+    } catch (error) {
+      toast.error('Editor AI failed', error instanceof Error ? error.message : 'Try again.')
+    } finally {
+      setIsAssistingEditor(false)
+    }
+  }
+
+  async function handleTranslateAndSend() {
+    if (!editor || isSending || isTranslatingSend) return
+    const markdown = htmlToMarkdown(editor.getHTML())
+    if (!markdown.trim()) return
+    setIsTranslatingSend(true)
+    try {
+      const translated = await translateTextApi({
+        workspaceId,
+        text: markdown,
+        conversationId,
+        targetLocale: contactLocale || 'en'
+      })
+      stopTyping()
+      await onSend({
+        bodyMarkdown: translated.translatedText,
+        visibility: 'public',
+        attachmentIds: pendingAttachments.map((a) => a.id),
+        ...(replyTo ? { replyToEventId: replyTo.id } : {}),
+        ...(isEmailChannel
+          ? {
+              ...(emailSubject.trim() ? { emailSubject: emailSubject.trim() } : {}),
+              ...(emailCc.length > 0 ? { emailCc } : {}),
+              ...(emailBcc.length > 0 ? { emailBcc } : {})
+            }
+          : {})
+      })
+      editor.commands.clearContent()
+      clearDraft(conversationId, composerMode)
+      setPendingAttachments([])
+      setIsPreviewMode(false)
+      toast.success(`Translated to ${translated.targetLocale} & sent`)
+    } catch (error) {
+      toast.error('Translate & Send failed', error instanceof Error ? error.message : 'Try again.')
+    } finally {
+      setIsTranslatingSend(false)
     }
   }
 
@@ -699,6 +803,26 @@ export function TiptapComposer({
                   className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-sm hover:bg-accent"
                 >
                   {em.char}
+                </button>
+              ))}
+            </div>
+          ) : editorAiOpen ? (
+            <div
+              role="menu"
+              aria-label="Editor AI actions"
+              className="absolute bottom-full left-3 z-20 mb-2 w-52 overflow-hidden rounded-xl border border-border/90 bg-popover p-1 shadow-overlay"
+            >
+              <p className="px-2 py-1 type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
+                Editor AI
+              </p>
+              {EDITOR_AI_ACTIONS.map((item) => (
+                <button
+                  key={item.action}
+                  type="button"
+                  onClick={() => void handleEditorAssist(item.action)}
+                  className="flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs text-foreground hover:bg-accent"
+                >
+                  <span>{item.label}</span>
                 </button>
               ))}
             </div>
@@ -951,6 +1075,19 @@ export function TiptapComposer({
                 type="button"
                 variant="ghost"
                 size="xs"
+                disabled={isAssistingEditor}
+                onClick={() => setEditorAiOpen((prev) => !prev)}
+                aria-label="Editor AI"
+                data-testid="editor-ai-button"
+              >
+                <Wand2 className="h-3 w-3" />
+                {isAssistingEditor ? 'Rewriting...' : 'AI Edit'}
+              </Button>
+
+              <Button
+                type="button"
+                variant="ghost"
+                size="xs"
                 onClick={() => setEmojiMenuOpen((prev) => !prev)}
                 aria-label="Insert emoji"
               >
@@ -978,15 +1115,28 @@ export function TiptapComposer({
 
             <div className="flex items-center gap-1.5">
               {!isNote ? (
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="xs"
-                  disabled={isSending}
-                  onClick={() => void handleSubmit(true)}
-                >
-                  Send &amp; Resolve
-                </Button>
+                <>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    disabled={isSending || isTranslatingSend}
+                    onClick={() => void handleTranslateAndSend()}
+                    title={`Translate to ${contactLocale} and send`}
+                  >
+                    <Languages className="h-3 w-3" />
+                    {isTranslatingSend ? 'Translating...' : `Translate (${contactLocale})`}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="xs"
+                    disabled={isSending}
+                    onClick={() => void handleSubmit(true)}
+                  >
+                    Send &amp; Resolve
+                  </Button>
+                </>
               ) : null}
               <Button
                 type="button"

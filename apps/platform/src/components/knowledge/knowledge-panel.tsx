@@ -1,5 +1,14 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { BookOpen, CheckCircle2, FileText, FolderKanban, Globe2, Plug, Search } from 'lucide-react'
+import {
+  BookOpen,
+  CheckCircle2,
+  FileText,
+  FolderKanban,
+  Globe2,
+  Lightbulb,
+  Plug,
+  Search
+} from 'lucide-react'
 import { useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { PageContent, PageHeader, PageShell, StatCard } from '@/components/ui/page-shell'
@@ -9,6 +18,7 @@ import { ArticlesCard } from './articles-card'
 import { CollectionsCard } from './collections-card'
 import { HelpCenterDomainCard } from './domain-card'
 import { EmbeddingCard } from './embedding-card'
+import { KbSuggestionsCard } from './kb-suggestions-card'
 import { KnowledgeSearchCard } from './search-card'
 import { SourcesCard } from './sources-card'
 
@@ -92,6 +102,9 @@ export function KnowledgePanel({ workspaceId, workspaceSlug }: KnowledgePanelPro
             <TabsTrigger value="search" icon={<Search className="h-3.5 w-3.5" />}>
               Search Playground
             </TabsTrigger>
+            <TabsTrigger value="gaps" icon={<Lightbulb className="h-3.5 w-3.5" />}>
+              Content Gaps
+            </TabsTrigger>
             <TabsTrigger value="settings" icon={<Globe2 className="h-3.5 w-3.5" />}>
               Embeddings &amp; Domain
             </TabsTrigger>
@@ -135,6 +148,14 @@ export function KnowledgePanel({ workspaceId, workspaceSlug }: KnowledgePanelPro
             <div className="max-w-3xl">
               <KnowledgeSearchCard workspaceId={workspaceId} />
             </div>
+          </TabsContent>
+
+          <TabsContent value="gaps">
+            <KbSuggestionsCard
+              workspaceId={workspaceId}
+              collections={collections}
+              onPublished={invalidateKnowledge}
+            />
           </TabsContent>
 
           <TabsContent value="settings">

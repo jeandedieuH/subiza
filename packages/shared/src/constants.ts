@@ -480,7 +480,9 @@ export const WORKFLOW_CONDITION_OPERATOR_VALUES = [
   'gte',
   'lt',
   'lte',
-  'matches'
+  'matches',
+  'ai_detects',
+  'ai_not_detects'
 ] as const
 
 export type WorkflowConditionOperator = (typeof WORKFLOW_CONDITION_OPERATOR_VALUES)[number]
@@ -589,3 +591,37 @@ export const SEGMENT_FILTER_OPERATOR_VALUES = [
 ] as const
 
 export type SegmentFilterOperator = (typeof SEGMENT_FILTER_OPERATOR_VALUES)[number]
+
+export const AI_INACTIVITY_MODE_VALUES = ['review_and_decide', 'always_resolve', 'wait'] as const
+
+export type AiInactivityMode = (typeof AI_INACTIVITY_MODE_VALUES)[number]
+
+export const AI_EDITOR_ACTION_VALUES = [
+  'rephrase',
+  'fix_grammar',
+  'expand',
+  'shorten',
+  'tone_friendly',
+  'tone_formal',
+  'summarize_thread'
+] as const
+
+export type AiEditorAction = (typeof AI_EDITOR_ACTION_VALUES)[number]
+
+export const AI_KB_SUGGESTION_STATUS_VALUES = ['pending', 'approved', 'dismissed'] as const
+
+export type AiKbSuggestionStatus = (typeof AI_KB_SUGGESTION_STATUS_VALUES)[number]
+
+export const CHANNEL_MAX_CHARS: Record<ConversationChannel, number> = {
+  whatsapp: 4096,
+  instagram: 1000,
+  facebook_messenger: 2000,
+  twilio_sms: 1600,
+  telegram: 4096,
+  slack: 4000,
+  discord: 2000,
+  widget: 8000,
+  email: 12_000,
+  mobile: 8000,
+  api: 8000
+}

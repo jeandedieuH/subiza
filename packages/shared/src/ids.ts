@@ -45,7 +45,13 @@ export const ID_PREFIXES = {
   company: 'cmp',
   contactNote: 'note',
   customAttribute: 'attr',
-  savedSegment: 'seg'
+  savedSegment: 'seg',
+  aiAgentBinding: 'aab',
+  copilotThread: 'cpt',
+  copilotMessage: 'cpm',
+  aiMonitor: 'aimn',
+  aiMonitorMatch: 'aimm',
+  aiKbSuggestion: 'kbs'
 } as const
 
 export type IdEntity = keyof typeof ID_PREFIXES

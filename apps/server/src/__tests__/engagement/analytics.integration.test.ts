@@ -58,7 +58,7 @@ describe.skipIf(!hasDbEnv)('M6 analytics rollups (PostgreSQL)', () => {
     if (!clients) return
     await clients.adminDb.delete(workspaces).where(eq(workspaces.id, workspaceId))
     await clients.close()
-  })
+  }, 120_000)
 
   test('builds idempotent hourly and daily rollups over 100k events', async () => {
     await rollupWorkspaceAnalytics({ dbClients: clients, workspaceId })

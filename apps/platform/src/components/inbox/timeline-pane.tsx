@@ -8,9 +8,11 @@ import {
   type TimelineEventDto,
   type WorkspaceMemberSummaryDto
 } from '@subiza/shared'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import {
   ArrowLeft,
+  Bot,
   Check,
   CheckCircle2,
   ChevronDown,
@@ -19,6 +21,7 @@ import {
   Eye,
   Flag,
   Inbox,
+  Languages,
   Mail,
   PanelRight,
   Paperclip,
@@ -47,7 +50,13 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Skeleton } from '@/components/ui/skeleton'
 import { Switch } from '@/components/ui/switch'
-import { buildApiUrl, sendConversationTranscript } from '@/lib/api'
+import {
+  assignConversationToAi,
+  buildApiUrl,
+  fetchAiAgents,
+  sendConversationTranscript,
+  translateTextApi
+} from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { useInboxStore } from '@/stores/inbox-store'
 import { toast } from '@/stores/toast-store'
@@ -56,6 +65,7 @@ interface TimelinePaneProps {
   workspaceId: string
   activeView: InboxView
   conversation: ConversationSummaryDto | null
+  contactLocale?: string | undefined
   events: TimelineEventDto[]
   members: WorkspaceMemberSummaryDto[]
   currentUserId: string
@@ -120,6 +130,7 @@ export function TimelinePane({
   workspaceId,
   activeView,
   conversation,
+  contactLocale = 'en',
   events,
   members,
   currentUserId,
@@ -129,6 +140,7 @@ export function TimelinePane({
   onUpdateConversation,
   onTypingChange
 }: TimelinePaneProps) {
+  const queryClient = useQueryClient()
   const {
     isInspectorOpen,
     isAssignMenuOpen,
@@ -144,6 +156,50 @@ export function TimelinePane({
   const [includeInternalNotes, setIncludeInternalNotes] = useState(false)
   const [isSendingTranscript, setIsSendingTranscript] = useState(false)
   const [replyToEventId, setReplyToEventId] = useState<string | null>(null)
+  const [showOriginalMap, setShowOriginalMap] = useState<Record<string, boolean>>({})
+  const [localTranslations, setLocalTranslations] = useState<Record<string, string>>({})
+  const agentLocale =
+    typeof navigator !== 'undefined' ? navigator.language.split('-')[0] || 'en' : 'en'
+
+  const aiAgentsQuery = useQuery({
+    queryKey: ['ai-agents', workspaceId],
+    queryFn: () => fetchAiAgents(workspaceId),
+    enabled: Boolean(workspaceId)
+  })
+
+  const assignAiMutation = useMutation({
+    mutationFn: (aiAgentId: string) =>
+      assignConversationToAi({
+        workspaceId,
+        conversationId: conversation?.id ?? '',
+        aiAgentId
+      }),
+    onSuccess: async () => {
+      setAssignMenuOpen(false)
+      toast.success('Assigned to AI assistant')
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: ['conversation', workspaceId, conversation?.id]
+        }),
+        queryClient.invalidateQueries({ queryKey: ['conversations', workspaceId] })
+      ])
+    },
+    onError: (err) => toast.error('Could not assign to AI assistant', err.message)
+  })
+
+  const translateMutation = useMutation({
+    mutationFn: (timelineEventId: string) =>
+      translateTextApi({
+        workspaceId,
+        timelineEventId,
+        targetLocale: agentLocale
+      }),
+    onSuccess: (res, timelineEventId) => {
+      setLocalTranslations((prev) => ({ ...prev, [timelineEventId]: res.translatedText }))
+      setShowOriginalMap((prev) => ({ ...prev, [timelineEventId]: false }))
+    },
+    onError: (err) => toast.error('Translation failed', err.message)
+  })
 
   const scrollRef = useRef<HTMLDivElement | null>(null)
 
@@ -318,7 +374,7 @@ export function TimelinePane({
                 className="aria-expanded:border-primary/50 aria-expanded:bg-accent"
               >
                 <UserPlus className="h-3 w-3" />
-                <span className="hidden sm:inline max-w-[96px] truncate">
+                <span className="hidden sm:inline max-w-24 truncate">
                   {conversation.assigneeName ?? 'Assign'}
                 </span>
               </Button>
@@ -358,6 +414,21 @@ export function TimelinePane({
                 </MenuItem>
               ))}
             </div>
+            {(aiAgentsQuery.data?.agents ?? []).length > 0 ? (
+              <>
+                <MenuSeparator />
+                <MenuLabel>AI Assistants</MenuLabel>
+                {(aiAgentsQuery.data?.agents ?? []).map((agent) => (
+                  <MenuItem
+                    key={agent.id}
+                    icon={<Bot className="h-3.5 w-3.5 text-primary-text" />}
+                    onSelect={() => assignAiMutation.mutate(agent.id)}
+                  >
+                    <span>{agent.name}</span>
+                  </MenuItem>
+                ))}
+              </>
+            ) : null}
           </PopoverMenu>
 
           {/* Snooze Menu */}
@@ -632,6 +703,17 @@ export function TimelinePane({
                         >
                           <Reply className="h-3 w-3" />
                         </button>
+                        {isContact && evt.bodyMarkdown.trim().length > 0 ? (
+                          <button
+                            type="button"
+                            onClick={() => translateMutation.mutate(evt.id)}
+                            aria-label="Translate message"
+                            title={`Translate to ${agentLocale}`}
+                            className="cursor-pointer rounded p-0.5 text-subtle-foreground transition-colors hover:bg-accent hover:text-foreground"
+                          >
+                            <Languages className="h-3 w-3" />
+                          </button>
+                        ) : null}
                         <span className="ml-auto font-mono tabular-nums">
                           {formatTimestamp(evt.createdAt)}
                         </span>
@@ -661,9 +743,39 @@ export function TimelinePane({
                           })()
                         : null}
 
-                      {evt.bodyMarkdown.trim().length > 0 ? (
-                        <MarkdownContent markdown={evt.bodyMarkdown} />
-                      ) : null}
+                      {(() => {
+                        const translatedText =
+                          localTranslations[evt.id] ?? evt.translations?.[agentLocale]
+                        const showOriginal = showOriginalMap[evt.id] === true
+                        const displayBody =
+                          translatedText && !showOriginal ? translatedText : evt.bodyMarkdown
+                        return displayBody.trim().length > 0 ? (
+                          <div className="space-y-1.5">
+                            <MarkdownContent markdown={displayBody} />
+                            {translatedText ? (
+                              <div className="flex items-center gap-2 type-micro text-subtle-foreground">
+                                <span>
+                                  {showOriginal
+                                    ? 'Showing original'
+                                    : `Translated to ${agentLocale}`}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setShowOriginalMap((prev) => ({
+                                      ...prev,
+                                      [evt.id]: !showOriginal
+                                    }))
+                                  }
+                                  className="cursor-pointer font-medium text-primary-text hover:underline"
+                                >
+                                  {showOriginal ? 'View translation' : 'View original'}
+                                </button>
+                              </div>
+                            ) : null}
+                          </div>
+                        ) : null
+                      })()}
 
                       {isAi && Array.isArray(evt.channelMeta?.citations) ? (
                         <CitationList citations={evt.channelMeta.citations as never} />
@@ -682,7 +794,7 @@ export function TimelinePane({
                                   className="flex flex-col gap-1 rounded-xl border border-border/80 bg-background/80 p-2"
                                 >
                                   <div className="flex items-center justify-between gap-2 type-micro text-muted-foreground">
-                                    <span className="truncate max-w-[180px]">{att.filename}</span>
+                                    <span className="truncate max-w-45">{att.filename}</span>
                                     <a
                                       href={`${attUrl}?download=1`}
                                       target="_blank"
@@ -701,6 +813,11 @@ export function TimelinePane({
                                   >
                                     <track kind="captions" />
                                   </audio>
+                                  {evt.transcriptText ? (
+                                    <p className="max-w-56 rounded-md bg-muted/60 px-2 py-1 type-micro text-muted-foreground">
+                                      Transcript: {evt.transcriptText}
+                                    </p>
+                                  ) : null}
                                 </div>
                               )
                             }
@@ -717,7 +834,7 @@ export function TimelinePane({
                                     src={attUrl}
                                     alt={att.filename}
                                     loading="lazy"
-                                    className="max-h-48 max-w-[260px] rounded-lg object-cover"
+                                    className="max-h-48 max-w-65 rounded-lg object-cover"
                                   />
                                 </a>
                               )
@@ -777,6 +894,7 @@ export function TimelinePane({
         workspaceId={workspaceId}
         conversationId={conversation.id}
         channel={conversation.channel}
+        contactLocale={contactLocale}
         defaultSubject={conversation.subject}
         members={members}
         liquidContext={{

@@ -167,7 +167,7 @@ export function createAiModule({
           403: AiModel.errorResponse
         }
       },
-      async ({ params, user, status }) => {
+      async ({ params, body, user, status }) => {
         const access = await requireWorkspaceAccess({
           db: dbClients.appDb,
           workspaceId: params.workspaceId,
@@ -177,8 +177,11 @@ export function createAiModule({
         if (!access) return status(403, { error: 'Agent role required' })
         await queueAiTurn({
           jobQueue,
+          dbClients,
           workspaceId: params.workspaceId,
-          conversationId: params.conversationId
+          conversationId: params.conversationId,
+          ...(body.aiAgentId ? { aiAgentId: body.aiAgentId } : {}),
+          immediate: true
         })
         return status(202, { ok: true, status: 'queued' })
       }

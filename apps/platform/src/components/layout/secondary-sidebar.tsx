@@ -7,7 +7,7 @@ import type {
 } from '@subiza/shared'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Link, useMatchRoute, useNavigate } from '@tanstack/react-router'
-import { Bookmark, PanelLeftClose, Search, ShieldCheck, Trash2, Users } from 'lucide-react'
+import { Bookmark, PanelLeftClose, Search, Trash2, Users } from 'lucide-react'
 import {
   INBOX_VIEW_ITEMS,
   type NavDomainId,
