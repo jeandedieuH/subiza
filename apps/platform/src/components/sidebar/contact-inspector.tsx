@@ -14,6 +14,7 @@ import {
   X
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { InspectorCrmSections } from '@/components/sidebar/contact-inspector-crm'
 import { LiveCustomerCards } from '@/components/sidebar/live-customer-cards'
 import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
@@ -200,6 +201,13 @@ export function ContactInspector({
                 ))}
               </div>
             </section>
+
+            {/* M9 CRM sections: company, attributes, notes, history, blocking */}
+            <InspectorCrmSections
+              workspaceId={workspaceId}
+              contact={contact}
+              conversation={conversation}
+            />
           </>
         ) : (
           <div className="rounded-xl border border-dashed border-border/80 bg-background/40 p-4 text-center text-xs text-subtle-foreground">

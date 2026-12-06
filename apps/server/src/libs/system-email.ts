@@ -24,6 +24,7 @@ export interface SendSystemEmailInput {
   subject: string
   html: string
   text: string
+  replyTo?: string | undefined
   /** Structured context logged in non-production when mail credentials are omitted. */
   devLogContext: Record<string, unknown>
   /** Optional fetch override for testing HTTP email providers. */
@@ -66,6 +67,7 @@ export async function sendSystemEmail({
   subject,
   html,
   text,
+  replyTo,
   devLogContext,
   fetchImpl,
   smtpSender
@@ -91,7 +93,8 @@ export async function sendSystemEmail({
       to: [to],
       subject,
       html,
-      text
+      text,
+      ...(replyTo ? { replyTo } : {})
     })
     return
   }
@@ -115,6 +118,7 @@ export async function sendSystemEmail({
       subject,
       html,
       text,
+      replyTo,
       fetchImpl
     })
     return
@@ -142,6 +146,7 @@ export async function sendSystemEmail({
     to,
     subject,
     html,
-    text
+    text,
+    replyTo
   })
 }

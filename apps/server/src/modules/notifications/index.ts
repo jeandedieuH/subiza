@@ -18,10 +18,12 @@ import {
 export function createNotificationsModule({
   dbClients,
   authPlugin,
+  realtimeHub,
   env
 }: {
   dbClients: DbClients
   authPlugin: ReturnType<typeof createAuthPlugin>
+  realtimeHub: import('../../libs/realtime-hub').RealtimeHub
   env: AppEnv
 }) {
   return new Elysia({
@@ -238,6 +240,7 @@ export function createNotificationsModule({
       async ({ params, body, user, status }) => {
         const result = await markConversationRead({
           dbClients,
+          realtimeHub,
           workspaceId: params.workspaceId,
           userId: user.id,
           conversationId: params.conversationId,

@@ -5,6 +5,8 @@ import {
   Outlet,
   redirect
 } from '@tanstack/react-router'
+import { CompaniesPage } from '@/components/crm/companies-page'
+import { ContactsPage } from '@/components/crm/contacts-page'
 import { InboxPage } from '@/components/inbox/inbox-page'
 import { TeamsPanel } from '@/components/inbox/teams-panel'
 import { KnowledgePanel } from '@/components/knowledge/knowledge-panel'
@@ -14,6 +16,7 @@ import { AiSettingsPanel } from '@/components/settings/ai-settings-panel'
 import { AnalyticsDashboard } from '@/components/settings/analytics-dashboard'
 import { AuditLogPanel } from '@/components/settings/audit-log-panel'
 import { ChannelsPage } from '@/components/settings/channels-page'
+import { CustomAttributesPanel } from '@/components/settings/custom-attributes-panel'
 import { DeveloperPanel } from '@/components/settings/developer-panel'
 import { IntegrationsPanel } from '@/components/settings/integrations-panel'
 import { McpSettingsPanel } from '@/components/settings/mcp-settings-panel'
@@ -244,6 +247,77 @@ const channelsRoute = createRoute({
   component: ChannelsRouteComponent
 })
 
+function ContactsRouteComponent() {
+  const { workspaceId, currentWorkspace } = useWorkspace()
+  return <ContactsPage workspaceId={workspaceId} currentRole={currentWorkspace?.role ?? null} />
+}
+
+const contactsRoute = createRoute({
+  getParentRoute: () => appShellRoute,
+  path: 'contacts',
+  component: ContactsRouteComponent
+})
+
+function CompaniesRouteComponent() {
+  const { workspaceId, currentWorkspace } = useWorkspace()
+  return <CompaniesPage workspaceId={workspaceId} currentRole={currentWorkspace?.role ?? null} />
+}
+
+const companiesRoute = createRoute({
+  getParentRoute: () => appShellRoute,
+  path: 'companies',
+  component: CompaniesRouteComponent
+})
+
+function ContactDetailRouteComponent() {
+  const { workspaceId, currentWorkspace } = useWorkspace()
+  const { contactId } = contactDetailRoute.useParams()
+  return (
+    <ContactsPage
+      workspaceId={workspaceId}
+      currentRole={currentWorkspace?.role ?? null}
+      initialContactId={contactId}
+    />
+  )
+}
+
+const contactDetailRoute = createRoute({
+  getParentRoute: () => appShellRoute,
+  path: 'contacts/$contactId',
+  component: ContactDetailRouteComponent
+})
+
+function CompanyDetailRouteComponent() {
+  const { workspaceId, currentWorkspace } = useWorkspace()
+  const { companyId } = companyDetailRoute.useParams()
+  return (
+    <CompaniesPage
+      workspaceId={workspaceId}
+      currentRole={currentWorkspace?.role ?? null}
+      initialCompanyId={companyId}
+    />
+  )
+}
+
+const companyDetailRoute = createRoute({
+  getParentRoute: () => appShellRoute,
+  path: 'companies/$companyId',
+  component: CompanyDetailRouteComponent
+})
+
+function CustomAttributesRouteComponent() {
+  const { workspaceId, currentWorkspace } = useWorkspace()
+  return (
+    <CustomAttributesPanel workspaceId={workspaceId} currentRole={currentWorkspace?.role ?? null} />
+  )
+}
+
+const customAttributesRoute = createRoute({
+  getParentRoute: () => appShellRoute,
+  path: 'settings/custom-attributes',
+  component: CustomAttributesRouteComponent
+})
+
 const catchAllRoute = createRoute({
   getParentRoute: () => appShellRoute,
   path: '$',
@@ -275,6 +349,11 @@ const routeTree = rootRoute.addChildren([
     privacyRoute,
     auditLogRoute,
     channelsRoute,
+    contactsRoute,
+    contactDetailRoute,
+    companiesRoute,
+    companyDetailRoute,
+    customAttributesRoute,
     catchAllRoute
   ])
 ])

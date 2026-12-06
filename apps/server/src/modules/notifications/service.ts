@@ -11,6 +11,7 @@ import {
   eq,
   inArray,
   isNull,
+  lte,
   sql,
   timelineEvents,
   users,
@@ -599,12 +600,14 @@ export async function deletePushSubscription({
 
 export async function markConversationRead({
   dbClients,
+  realtimeHub,
   workspaceId,
   userId,
   conversationId,
   lastReadSeq
 }: {
   dbClients: DbClients
+  realtimeHub?: RealtimeHub | undefined
   workspaceId: string
   userId: string
   conversationId: string
@@ -620,7 +623,11 @@ export async function markConversationRead({
 
   const found = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
     const [conv] = await tx
-      .select({ id: conversations.id, lastEventId: conversations.lastEventId })
+      .select({
+        id: conversations.id,
+        contactId: conversations.contactId,
+        lastEventId: conversations.lastEventId
+      })
       .from(conversations)
       .where(and(eq(conversations.workspaceId, workspaceId), eq(conversations.id, conversationId)))
       .limit(1)
@@ -660,11 +667,41 @@ export async function markConversationRead({
           updatedAt: new Date()
         }
       })
-    return true
+
+    // Customer-facing read receipts are separate from agent unread bookkeeping: they only
+    // apply to public contact-authored messages up to the viewed sequence number.
+    if (targetSeq > 0) {
+      const readAt = new Date()
+      await tx
+        .update(timelineEvents)
+        .set({ readAt, deliveryStatus: 'read' })
+        .where(
+          and(
+            eq(timelineEvents.workspaceId, workspaceId),
+            eq(timelineEvents.conversationId, conversationId),
+            lte(timelineEvents.seqNum, targetSeq),
+            eq(timelineEvents.actorType, 'contact'),
+            eq(timelineEvents.visibility, 'public'),
+            isNull(timelineEvents.readAt)
+          )
+        )
+      return { read: true as const, targetSeq, readAt, contactId: conv.contactId }
+    }
+    return { read: false as const, targetSeq, readAt: null, contactId: conv.contactId }
   })
 
   if (!found)
     return { ok: false as const, statusCode: 404 as const, error: 'Conversation not found' }
+  if (found.read && found.readAt && realtimeHub) {
+    await realtimeHub.publishMessageRead({
+      workspaceId,
+      conversationId: toPublicId('conversation', conversationId),
+      seqNum: found.targetSeq,
+      readerType: 'agent',
+      readAt: found.readAt.toISOString(),
+      contactId: toPublicId('contact', found.contactId)
+    })
+  }
   return { ok: true as const }
 }
 

@@ -89,6 +89,25 @@ describe('@subiza/server modules & services', () => {
     )
     expect(badSetupRes.status).toBe(422)
 
+    // OpenAPI generation is part of the public API contract: expanded API-key routers must
+    // appear in the machine-readable document served alongside the Scalar UI.
+    const docsRes = await app.handle(new Request('http://localhost/docs/json'))
+    expect(docsRes.status).toBe(200)
+    const docsJson = (await docsRes.json()) as { paths?: Record<string, unknown> }
+    const paths = Object.keys(docsJson.paths ?? {})
+    for (const requiredPath of [
+      '/api/v1/public/workspaces/{workspaceId}/teams',
+      '/api/v1/public/workspaces/{workspaceId}/knowledge/articles',
+      '/api/v1/public/workspaces/{workspaceId}/analytics/dashboard',
+      '/api/v1/public/workspaces/{workspaceId}/webhooks',
+      '/api/v1/public/workspaces/{workspaceId}/workflows',
+      '/api/v1/public/workspaces/{workspaceId}/channels',
+      '/api/v1/public/workspaces/{workspaceId}/integrations',
+      '/api/v1/public/workspaces/{workspaceId}/gdpr/requests'
+    ]) {
+      expect(paths).toContain(requiredPath)
+    }
+
     // Verify Better Auth is mounted at root /api/auth/* (not prefixed under /api/v1/workspaces)
     const authOkRes = await app.handle(new Request('http://localhost/api/auth/ok'))
     expect(authOkRes.status).toBe(200)

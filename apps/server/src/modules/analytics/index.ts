@@ -95,6 +95,17 @@ export async function rollupWorkspaceAnalytics({
   workspaceId: string
 }) {
   return withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+    // Serialize rollups per workspace across API/worker replicas. pg-boss can legitimately
+    // start the next minute's job while a large first rollup is still running; without this
+    // advisory transaction lock those workers duplicate the same scan and then block each
+    // other on the unique bucket upsert.
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtext('subiza.analytics.rollup'), hashtext(${workspaceId}::text))`
+    )
+    // Rollups are bulk hash aggregations over a workspace slice. Parameterized generic plans can
+    // otherwise choose thousands of nested-loop index probes into timeline_events; disable that
+    // shape only inside this transaction rather than sprinkling planner hints through each CTE.
+    await tx.execute(sql`set local enable_nestloop = off`)
     const [state] = await tx
       .select()
       .from(analyticsRollupState)
@@ -123,38 +134,48 @@ export async function rollupWorkspaceAnalytics({
         ), opened as (
           select date_trunc(${unitSql}, c.created_at) bucket, c.channel, count(*) n
           from conversations c
-          join affected a on a.bucket=date_trunc(${unitSql}, c.created_at) and a.channel=c.channel
-          where c.workspace_id=${workspaceId}
+          where c.workspace_id=${workspaceId} and c.created_at>=${since}
           group by 1, 2
         ), responses as (
           select date_trunc(${unitSql}, c.first_responded_at) bucket, c.channel,
             count(*) n,
             coalesce(sum(extract(epoch from (c.first_responded_at-c.created_at))*1000),0)::bigint sum_ms
           from conversations c
-          join affected a on a.bucket=date_trunc(${unitSql}, c.first_responded_at) and a.channel=c.channel
-          where c.workspace_id=${workspaceId} and c.first_responded_at is not null
+          where c.workspace_id=${workspaceId} and c.first_responded_at is not null and c.first_responded_at>=${since}
           group by 1, 2
+        ), event_flags as (
+          -- Pre-aggregate actor/escalation flags once per conversation. Correlated EXISTS
+          -- clauses here caused PostgreSQL to re-scan timeline_events for every resolved row.
+          select
+            te.conversation_id,
+            bool_or(te.actor_type='ai_agent') has_ai,
+            bool_or(te.actor_type='agent' and te.event_type='message') has_human_message,
+            bool_or(te.channel_meta_json->>'aiEscalated'='true') has_ai_escalation
+          from timeline_events te
+          join conversations c on c.workspace_id=te.workspace_id and c.id=te.conversation_id
+          where te.workspace_id=${workspaceId}
+            and c.workspace_id=${workspaceId}
+            and c.resolved_at is not null
+            and c.resolved_at>=${since}
+          group by te.conversation_id
         ), resolved as (
           select date_trunc(${unitSql}, c.resolved_at) bucket, c.channel,
             count(*) n,
             count(*) filter (
-              where exists(select 1 from timeline_events te where te.workspace_id=${workspaceId} and te.conversation_id=c.id and te.actor_type='ai_agent')
-                and not exists(select 1 from timeline_events te where te.workspace_id=${workspaceId} and te.conversation_id=c.id and te.actor_type='agent' and te.event_type='message')
-                and not exists(select 1 from timeline_events te where te.workspace_id=${workspaceId} and te.conversation_id=c.id and te.channel_meta_json->>'aiEscalated'='true')
+              where coalesce(ef.has_ai,false)
+                and not coalesce(ef.has_human_message,false)
+                and not coalesce(ef.has_ai_escalation,false)
             ) ai_deflected,
             count(*) filter (
-              where exists(select 1 from timeline_events te where te.workspace_id=${workspaceId} and te.conversation_id=c.id and te.channel_meta_json->>'aiEscalated'='true')
-                or (
-                  exists(select 1 from timeline_events te where te.workspace_id=${workspaceId} and te.conversation_id=c.id and te.actor_type='ai_agent')
-                  and exists(select 1 from timeline_events te where te.workspace_id=${workspaceId} and te.conversation_id=c.id and te.actor_type='agent' and te.event_type='message')
-                )
+              where coalesce(ef.has_ai_escalation,false)
+                or (coalesce(ef.has_ai,false) and coalesce(ef.has_human_message,false))
             ) human_escalated,
             coalesce(sum(extract(epoch from (c.resolved_at-c.created_at))*1000),0)::bigint sum_ms,
             count(*) filter (where c.resolution_due_at is not null and c.resolved_at<=c.resolution_due_at) sla_met,
             count(*) filter (where c.resolution_due_at is not null and c.resolved_at>c.resolution_due_at) sla_breach
           from conversations c
-          join affected a on a.bucket=date_trunc(${unitSql}, c.resolved_at) and a.channel=c.channel
-          where c.workspace_id=${workspaceId} and c.resolved_at is not null
+          left join event_flags ef on ef.conversation_id=c.id
+          where c.workspace_id=${workspaceId} and c.resolved_at is not null and c.resolved_at>=${since}
           group by 1, 2
         ), ai_usage as (
           select date_trunc(${unitSql}, u.created_at) bucket, coalesce(c.channel,'api') channel,
@@ -162,16 +183,14 @@ export async function rollupWorkspaceAnalytics({
             coalesce(sum(u.estimated_cost_usd),0) cost
           from ai_usage_ledger u
           left join conversations c on c.id=u.conversation_id
-          join affected a on a.bucket=date_trunc(${unitSql}, u.created_at) and a.channel=coalesce(c.channel,'api')
-          where u.workspace_id=${workspaceId}
+          where u.workspace_id=${workspaceId} and u.created_at>=${since}
           group by 1, 2
         ), csat as (
           select date_trunc(${unitSql}, r.submitted_at) bucket, r.channel,
             coalesce(sum(r.score),0) score_sum,
             count(*) n
           from csat_ratings r
-          join affected a on a.bucket=date_trunc(${unitSql}, r.submitted_at) and a.channel=r.channel
-          where r.workspace_id=${workspaceId}
+          where r.workspace_id=${workspaceId} and r.submitted_at>=${since}
           group by 1, 2
         )
         insert into ${table} (id, workspace_id, ${bucketColumnSql}, channel, conversations_opened, conversations_resolved, ai_deflected, human_escalated, frt_sum_ms, frt_count, res_sum_ms, res_count, sla_met_count, sla_breach_count, ai_tokens_total, ai_cost_usd_sum, csat_sum, csat_count, updated_at)

@@ -9,9 +9,12 @@ export {
   inArray,
   isNotNull,
   isNull,
+  lt,
   lte,
   ne,
   or,
+  type SQL,
+  type SQLWrapper,
   sql
 } from 'drizzle-orm'
 export * from './client'

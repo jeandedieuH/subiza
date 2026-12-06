@@ -76,11 +76,13 @@ export interface EmailImapSmtpConnectionConfig {
   smtpSecure: boolean
   smtpUser: string
   smtpPass: string
+  smtpAccessToken?: string | undefined
   imapHost: string
   imapPort: number
   imapSecure: boolean
   imapUser: string
   imapPass: string
+  imapAccessToken?: string | undefined
   imapMailbox: string
   pollIntervalSeconds: number
 }

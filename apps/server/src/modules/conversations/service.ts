@@ -60,7 +60,7 @@ import type {
 import { allocateWorkspaceSeq } from './sequence'
 
 function normalizeFlexibleUuid(
-  entity: 'user' | 'team' | 'attachment',
+  entity: 'user' | 'team' | 'attachment' | 'event',
   value: string
 ): string | null {
   const trimmed = value.trim()
@@ -110,6 +110,10 @@ export function mapTimelineEventRow(row: typeof timelineEvents.$inferSelect): Ti
     bodyHtmlSanitized: row.bodyHtmlSanitized ?? null,
     attachments: row.attachmentsJson ?? [],
     channelMeta: row.channelMetaJson ?? {},
+    replyToEventId: row.replyToEventId ? toPublicId('event', row.replyToEventId) : null,
+    deliveryStatus: (row.deliveryStatus as TimelineEventDto['deliveryStatus']) ?? null,
+    deliveredAt: row.deliveredAt?.toISOString() ?? null,
+    readAt: row.readAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString()
   }
 }
@@ -438,11 +442,20 @@ export async function getConversationDetail({
       contact: {
         id: toPublicId('contact', detail.contact.id),
         workspaceId: toPublicId('workspace', detail.contact.workspaceId),
+        companyId: detail.contact.companyId
+          ? toPublicId('company', detail.contact.companyId)
+          : null,
+        companyName: null,
         name: detail.contact.name,
         primaryEmail: detail.contact.primaryEmail,
         phone: detail.contact.phone,
         locale: detail.contact.locale,
         timezone: detail.contact.timezone,
+        avatarUrl: detail.contact.avatarUrl ?? null,
+        location: detail.contact.location ?? null,
+        socialProfiles: detail.contact.socialProfilesJson ?? {},
+        blockedAt: detail.contact.blockedAt ? detail.contact.blockedAt.toISOString() : null,
+        blockedReason: detail.contact.blockedReason ?? null,
         attributes: detail.contact.attributesJson,
         firstSeenAt: detail.contact.firstSeenAt.toISOString(),
         lastSeenAt: detail.contact.lastSeenAt.toISOString(),
@@ -603,6 +616,23 @@ export async function createAgentTimelineEvent({
       if (input.emailBcc && input.emailBcc.length > 0) channelMeta.bcc = input.emailBcc
     }
 
+    const requestedReplyToEventId = input.replyToEventId
+      ? normalizeFlexibleUuid('event', input.replyToEventId)
+      : null
+    const [replyTarget] = requestedReplyToEventId
+      ? await tx
+          .select({ id: timelineEvents.id })
+          .from(timelineEvents)
+          .where(
+            and(
+              eq(timelineEvents.workspaceId, workspaceId),
+              eq(timelineEvents.conversationId, conversationId),
+              eq(timelineEvents.id, requestedReplyToEventId)
+            )
+          )
+          .limit(1)
+      : [null]
+
     const [insertedBase] = await tx
       .insert(timelineEvents)
       .values({
@@ -618,6 +648,8 @@ export async function createAgentTimelineEvent({
         bodyMarkdown: input.bodyMarkdown,
         attachmentsJson: [],
         channelMetaJson: channelMeta,
+        replyToEventId: replyTarget?.id ?? null,
+        deliveryStatus: input.visibility === 'public' ? 'sent' : null,
         createdAt: now
       })
       .returning()

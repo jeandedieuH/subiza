@@ -2,7 +2,14 @@ import { relations } from 'drizzle-orm'
 import { adminImpersonationSessions, platformAuditLogs, platformSettings } from './admin'
 import { accounts, sessions, twoFactors, users } from './auth'
 import { channelConnections, emailThreadRefs } from './channels'
-import { contactIdentities, contacts } from './contacts'
+import {
+  companies,
+  contactIdentities,
+  contactNotes,
+  contacts,
+  customAttributeDefinitions,
+  savedSegments
+} from './contacts'
 import { attachments, conversations, timelineEvents, workspaceSequences } from './conversations'
 import {
   kbArticles,
@@ -99,8 +106,57 @@ export const contactsRelations = relations(contacts, ({ one, many }) => ({
     fields: [contacts.workspaceId],
     references: [workspaces.id]
   }),
+  company: one(companies, {
+    fields: [contacts.companyId],
+    references: [companies.id]
+  }),
   identities: many(contactIdentities),
-  conversations: many(conversations)
+  conversations: many(conversations),
+  notes: many(contactNotes)
+}))
+
+export const companiesRelations = relations(companies, ({ one, many }) => ({
+  workspace: one(workspaces, {
+    fields: [companies.workspaceId],
+    references: [workspaces.id]
+  }),
+  contacts: many(contacts)
+}))
+
+export const contactNotesRelations = relations(contactNotes, ({ one }) => ({
+  workspace: one(workspaces, {
+    fields: [contactNotes.workspaceId],
+    references: [workspaces.id]
+  }),
+  contact: one(contacts, {
+    fields: [contactNotes.contactId],
+    references: [contacts.id]
+  }),
+  author: one(users, {
+    fields: [contactNotes.authorUserId],
+    references: [users.id]
+  })
+}))
+
+export const customAttributeDefinitionsRelations = relations(
+  customAttributeDefinitions,
+  ({ one }) => ({
+    workspace: one(workspaces, {
+      fields: [customAttributeDefinitions.workspaceId],
+      references: [workspaces.id]
+    })
+  })
+)
+
+export const savedSegmentsRelations = relations(savedSegments, ({ one }) => ({
+  workspace: one(workspaces, {
+    fields: [savedSegments.workspaceId],
+    references: [workspaces.id]
+  }),
+  createdBy: one(users, {
+    fields: [savedSegments.createdByUserId],
+    references: [users.id]
+  })
 }))
 
 export const contactIdentitiesRelations = relations(contactIdentities, ({ one }) => ({

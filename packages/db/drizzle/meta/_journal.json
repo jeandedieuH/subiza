@@ -92,6 +92,27 @@
       "when": 1796121605000,
       "tag": "0012_inbox_operations_notifications",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1796121615000,
+      "tag": "0013_m9_crm_companies_attributes",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1796121625000,
+      "tag": "0014_m10_channels_quoted_receipts",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1796121635000,
+      "tag": "0015_foreign_key_cascade_indexes",
+      "breakpoints": true
     }
   ]
 }

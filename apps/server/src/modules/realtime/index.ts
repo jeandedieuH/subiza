@@ -1,5 +1,16 @@
 import { type SubizaAuth, verifyWidgetToken } from '@subiza/auth'
-import { and, conversations, type DbClients, eq, withWorkspace, workspaces } from '@subiza/db'
+import {
+  and,
+  conversations,
+  type DbClients,
+  eq,
+  isNull,
+  lte,
+  sql,
+  timelineEvents,
+  withWorkspace,
+  workspaces
+} from '@subiza/db'
 import type { AppEnv } from '@subiza/env/server'
 import {
   flexibleIdSchema,
@@ -100,6 +111,54 @@ export function createRealtimeModule({
     }
 
     return { conversationId: publicId, contactId: null, exists: false }
+  }
+
+  async function markConversationRead({
+    workspaceId,
+    conversationUuid,
+    conversationPublicId,
+    seqNum,
+    readerType,
+    contactId
+  }: {
+    workspaceId: string
+    conversationUuid: string
+    conversationPublicId: string
+    seqNum: number
+    readerType: 'agent' | 'contact'
+    contactId?: string | undefined
+  }) {
+    const readAt = new Date()
+    const actorTypes = readerType === 'contact' ? ['agent', 'ai_agent'] : ['contact']
+    await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) =>
+      tx
+        .update(timelineEvents)
+        .set({ readAt, deliveryStatus: 'read' })
+        .where(
+          and(
+            eq(timelineEvents.workspaceId, workspaceId),
+            eq(timelineEvents.conversationId, conversationUuid),
+            lte(timelineEvents.seqNum, seqNum),
+            isNull(timelineEvents.readAt),
+            eq(timelineEvents.visibility, 'public'),
+            sqlActorTypeIn(actorTypes)
+          )
+        )
+    )
+    await realtimeHub.publishMessageRead({
+      workspaceId,
+      conversationId: conversationPublicId,
+      seqNum,
+      readerType,
+      readAt: readAt.toISOString(),
+      contactId
+    })
+  }
+
+  function sqlActorTypeIn(actorTypes: string[]) {
+    return actorTypes.length === 1
+      ? eq(timelineEvents.actorType, actorTypes[0] ?? '')
+      : sql`${timelineEvents.actorType} = ANY(${actorTypes})`
   }
 
   return new Elysia({ name: 'module:realtime' })
@@ -323,6 +382,23 @@ export function createRealtimeModule({
             name: 'Visitor',
             actorType: 'contact',
             isTyping: msg.isTyping
+          })
+          return
+        }
+
+        if (msg.type === 'message.read') {
+          const { uuid, publicId: conversationId } = normalizeConversationId(msg.conversationId)
+          if (!uuid) return
+          const resolved = await resolveConversationContact(meta.workspaceId, uuid)
+          const contactPublicId = toPublicId('contact', meta.contactId)
+          if (!resolved.exists || resolved.contactId !== contactPublicId) return
+          await markConversationRead({
+            workspaceId: meta.workspaceId,
+            conversationUuid: uuid,
+            conversationPublicId: conversationId,
+            seqNum: msg.seqNum,
+            readerType: 'contact',
+            contactId: contactPublicId
           })
           return
         }

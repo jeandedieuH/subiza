@@ -76,6 +76,16 @@ const serverSchema = {
   GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
   GITHUB_CLIENT_ID: z.string().min(1).optional(),
   GITHUB_CLIENT_SECRET: z.string().min(1).optional(),
+  SLACK_CLIENT_ID: z.string().min(1).optional(),
+  SLACK_CLIENT_SECRET: z.string().min(1).optional(),
+  SLACK_SIGNING_SECRET: z.string().min(1).optional(),
+  LINEAR_CLIENT_ID: z.string().min(1).optional(),
+  LINEAR_CLIENT_SECRET: z.string().min(1).optional(),
+  GMAIL_CLIENT_ID: z.string().min(1).optional(),
+  GMAIL_CLIENT_SECRET: z.string().min(1).optional(),
+  MICROSOFT_CLIENT_ID: z.string().min(1).optional(),
+  MICROSOFT_CLIENT_SECRET: z.string().min(1).optional(),
+  MICROSOFT_TENANT_ID: z.string().min(1).optional(),
   SUBIZA_ROLE: z.string().default('all'),
   PUBSUB_DRIVER: z.enum(['postgres', 'valkey']).default('postgres'),
   VALKEY_URL: z.string().min(1).default('redis://localhost:6379'),
@@ -151,6 +161,17 @@ export function parseEnv(raw: Record<string, string | undefined> = process.env) 
     throw new Error(
       'GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET must both be set when using GitHub OAuth'
     )
+  }
+
+  for (const [id, secret, label] of [
+    ['SLACK_CLIENT_ID', 'SLACK_CLIENT_SECRET', 'Slack'],
+    ['LINEAR_CLIENT_ID', 'LINEAR_CLIENT_SECRET', 'Linear'],
+    ['GMAIL_CLIENT_ID', 'GMAIL_CLIENT_SECRET', 'Gmail'],
+    ['MICROSOFT_CLIENT_ID', 'MICROSOFT_CLIENT_SECRET', 'Microsoft']
+  ] as const) {
+    if (Boolean(parsed[id]) !== Boolean(parsed[secret])) {
+      throw new Error(`${id} and ${secret} must both be set when using ${label} OAuth`)
+    }
   }
 
   return parsed

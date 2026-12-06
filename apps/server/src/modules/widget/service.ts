@@ -42,6 +42,7 @@ import {
 } from '@subiza/shared'
 import type { RealtimeHub } from '../../libs/realtime-hub'
 import { maybeEmitOutOfOfficeReply } from '../automation/inbox-operations-service'
+import { loadAttributeDefinitionsForScope, stripInvalidAttributes } from '../contacts/attributes'
 import { mergeContactsTransactional } from '../contacts/service'
 import { allocateWorkspaceSeq } from '../conversations/sequence'
 import {
@@ -74,6 +75,10 @@ function toWidgetMessage(row: typeof timelineEvents.$inferSelect): WidgetMessage
       ...att,
       url: `/api/v1/widget/attachments/${encodeURIComponent(att.id)}`
     })),
+    replyToEventId: row.replyToEventId ? toPublicId('event', row.replyToEventId) : null,
+    deliveryStatus: (row.deliveryStatus as WidgetMessageDto['deliveryStatus']) ?? null,
+    deliveredAt: row.deliveredAt?.toISOString() ?? null,
+    readAt: row.readAt?.toISOString() ?? null,
     createdAt: row.createdAt.toISOString()
   }
 }
@@ -179,6 +184,20 @@ export async function initWidgetSession({
       let mergeEvents: Awaited<ReturnType<typeof mergeContactsTransactional>>['createdEvents'] = []
       const now = new Date()
 
+      // Custom attributes from the widget are validated leniently: values that violate a
+      // typed definition are dropped rather than rejecting the customer bootstrap.
+      const attributeDefinitions = await loadAttributeDefinitionsForScope({
+        tx,
+        workspaceId: workspaceUuid,
+        scope: 'contact'
+      })
+      const sanitizedAttributes = input.attributes
+        ? stripInvalidAttributes({
+            definitions: attributeDefinitions,
+            attributes: input.attributes
+          })
+        : undefined
+
       if (input.userId) {
         if (!input.userHash) {
           return {
@@ -232,7 +251,7 @@ export async function initWidgetSession({
               name: input.name,
               primaryEmail: input.email,
               locale: input.locale,
-              attributes: input.attributes
+              attributes: sanitizedAttributes
             }
           })
           contactId = existingAuthContactId
@@ -254,7 +273,7 @@ export async function initWidgetSession({
               locale: input.locale ?? existingContact?.locale ?? 'en',
               attributesJson: {
                 ...(existingContact?.attributesJson ?? {}),
-                ...(input.attributes ?? {})
+                ...(sanitizedAttributes ?? {})
               },
               lastSeenAt: now,
               updatedAt: now
@@ -277,7 +296,7 @@ export async function initWidgetSession({
               locale: input.locale ?? existingContact?.locale ?? 'en',
               attributesJson: {
                 ...(existingContact?.attributesJson ?? {}),
-                ...(input.attributes ?? {})
+                ...(sanitizedAttributes ?? {})
               },
               lastSeenAt: now,
               updatedAt: now
@@ -311,7 +330,7 @@ export async function initWidgetSession({
             name: input.name ?? null,
             primaryEmail: input.email ?? null,
             locale: input.locale ?? workspace.settingsJson.defaultLocale ?? 'en',
-            attributesJson: input.attributes ?? {},
+            attributesJson: sanitizedAttributes ?? {},
             firstSeenAt: now,
             lastSeenAt: now
           })
@@ -381,7 +400,7 @@ export async function initWidgetSession({
             name: input.name ?? null,
             primaryEmail: input.email ?? null,
             locale: input.locale ?? workspace.settingsJson.defaultLocale ?? 'en',
-            attributesJson: input.attributes ?? {},
+            attributesJson: sanitizedAttributes ?? {},
             firstSeenAt: now,
             lastSeenAt: now
           })
@@ -481,7 +500,7 @@ export async function initWidgetSession({
 
 export type WidgetSendMessageResult =
   | { ok: true; data: WidgetSendMessageResponse }
-  | { ok: false; statusCode: 404 | 422; error: string }
+  | { ok: false; statusCode: 403 | 404 | 422; error: string }
 
 export async function sendWidgetMessage({
   dbClients,
@@ -510,7 +529,12 @@ export async function sendWidgetMessage({
     if (wsRow?.status !== 'active') return null
 
     const [contact] = await tx
-      .select({ id: contacts.id, name: contacts.name, primaryEmail: contacts.primaryEmail })
+      .select({
+        id: contacts.id,
+        name: contacts.name,
+        primaryEmail: contacts.primaryEmail,
+        blockedAt: contacts.blockedAt
+      })
       .from(contacts)
       .where(
         and(
@@ -522,6 +546,13 @@ export async function sendWidgetMessage({
       .limit(1)
 
     if (!contact) return null
+
+    // Spam-block enforcement at ingestion: blocked contacts cannot create messages or
+    // conversations through the widget. The widget session itself stays readable so the
+    // visitor is not tipped off with a hard error beyond message rejection.
+    if (contact.blockedAt) {
+      return { kind: 'blocked' as const }
+    }
 
     const now = new Date()
     let conversationId = requestedConvUuid
@@ -561,6 +592,28 @@ export async function sendWidgetMessage({
       })
     }
 
+    let replyToEventUuid: string | null = null
+    if (input.replyToEventId) {
+      const candidate =
+        safeParsePublicId('event', input.replyToEventId) ??
+        (isValidUuid(input.replyToEventId) ? input.replyToEventId.toLowerCase() : null)
+      if (candidate) {
+        const [quoted] = await tx
+          .select({ id: timelineEvents.id })
+          .from(timelineEvents)
+          .where(
+            and(
+              eq(timelineEvents.workspaceId, workspaceId),
+              eq(timelineEvents.conversationId, conversationId),
+              eq(timelineEvents.id, candidate),
+              eq(timelineEvents.visibility, 'public')
+            )
+          )
+          .limit(1)
+        replyToEventUuid = quoted?.id ?? null
+      }
+    }
+
     const eventId = generateUuidV7()
     const seqNum = await allocateWorkspaceSeq({ tx, workspaceId })
     // Insert the event first so attachments.timeline_event_id FK is satisfied, then link.
@@ -579,6 +632,8 @@ export async function sendWidgetMessage({
         visibility: 'public',
         bodyMarkdown: input.bodyMarkdown,
         attachmentsJson: [],
+        replyToEventId: replyToEventUuid,
+        deliveryStatus: 'sent',
         channelMetaJson: {
           contactId: toPublicId('contact', contactId),
           ...(createdConversation ? { isConversationCreated: true } : {})
@@ -633,6 +688,9 @@ export async function sendWidgetMessage({
   })
 
   if (!txResult) return { ok: false, statusCode: 404, error: 'Contact not found' }
+  if ('kind' in txResult && txResult.kind === 'blocked') {
+    return { ok: false, statusCode: 403, error: 'Contact is blocked' }
+  }
 
   const eventDto = mapTimelineEventRow(txResult.inserted)
   await realtimeHub.publishTimelineEvent({ workspaceId, event: eventDto })

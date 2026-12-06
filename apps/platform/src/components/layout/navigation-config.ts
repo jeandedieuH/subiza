@@ -28,6 +28,7 @@ import {
 
 export type NavDomainId =
   | 'inbox'
+  | 'crm'
   | 'knowledge'
   | 'ai'
   | 'automation'
@@ -36,6 +37,8 @@ export type NavDomainId =
   | 'settings'
 
 export type StaticAppRoute =
+  | '/contacts'
+  | '/companies'
   | '/knowledge'
   | '/ai'
   | '/mcp'
@@ -47,6 +50,7 @@ export type StaticAppRoute =
   | '/notifications'
   | '/settings'
   | '/settings/security'
+  | '/settings/custom-attributes'
   | '/teams'
   | '/developer'
   | '/privacy'
@@ -89,6 +93,27 @@ export const PRIMARY_DOMAINS: ReadonlyArray<PrimaryDomainConfig> = [
     icon: Inbox,
     defaultRoute: '/inbox/$view/{-$conversationId}',
     matchPaths: []
+  },
+  {
+    id: 'crm',
+    label: 'CRM',
+    icon: Users,
+    defaultRoute: '/contacts',
+    matchPaths: ['/contacts', '/companies'],
+    subItems: [
+      {
+        to: '/contacts',
+        label: 'Contacts',
+        description: 'People, segments & CSV import',
+        icon: Users
+      },
+      {
+        to: '/companies',
+        label: 'Companies',
+        description: 'Accounts & domain linking',
+        icon: Building2
+      }
+    ]
   },
   {
     id: 'knowledge',
@@ -175,6 +200,7 @@ export const PRIMARY_DOMAINS: ReadonlyArray<PrimaryDomainConfig> = [
     matchPaths: [
       '/settings',
       '/settings/security',
+      '/settings/custom-attributes',
       '/teams',
       '/developer',
       '/privacy',
@@ -198,6 +224,12 @@ export const PRIMARY_DOMAINS: ReadonlyArray<PrimaryDomainConfig> = [
         label: 'Teams & Members',
         description: 'Routing queues & invitations',
         icon: Users
+      },
+      {
+        to: '/settings/custom-attributes',
+        label: 'Custom Attributes',
+        description: 'Typed CRM fields & validation',
+        icon: Layers
       },
       {
         to: '/developer',

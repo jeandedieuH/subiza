@@ -40,6 +40,8 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
     defaultLocale: settings.locale ?? 'en'
   }
   let messages: WidgetMessage[] = []
+  let replyToMessage: WidgetMessage | null = null
+  let lastReadSeqSent = 0
   let draft = ''
   try {
     draft = sessionStorage.getItem(draftKey) ?? ''
@@ -163,6 +165,22 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
     ws.send(JSON.stringify({ type: 'presence.typing', conversationId, isTyping: typing }))
   }
 
+  const sendReadReceipt = () => {
+    if (!conversationId || !isOpen || ws?.readyState !== WebSocket.OPEN) return
+    const maxSupportSeq = messages.reduce(
+      (max, msg) => (msg.actorType !== 'contact' ? Math.max(max, msg.seqNum) : max),
+      0
+    )
+    if (maxSupportSeq <= 0 || maxSupportSeq <= lastReadSeqSent) return
+    lastReadSeqSent = maxSupportSeq
+    ws.send(JSON.stringify({ type: 'message.read', conversationId, seqNum: maxSupportSeq }))
+  }
+
+  const clearReply = () => {
+    replyToMessage = null
+    renderFoot()
+  }
+
   const clearSupportTyping = () => {
     if (supportTypingTimer !== null) {
       window.clearTimeout(supportTypingTimer)
@@ -241,7 +259,8 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
             body: JSON.stringify({
               ...(conversationId ? { conversationId } : {}),
               bodyMarkdown: bodyText,
-              ...(attachmentIds.length > 0 ? { attachmentIds } : {})
+              ...(attachmentIds.length > 0 ? { attachmentIds } : {}),
+              ...(replyToMessage ? { replyToEventId: replyToMessage.id } : {})
             })
           }
         )
@@ -257,6 +276,7 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
         sessionStorage.removeItem(draftKey)
       } catch {}
       pendingAttachments = []
+      replyToMessage = null
       renderBody()
       renderHeader()
     } catch (err) {
@@ -291,6 +311,7 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
       }
     },
     onUploadFile: uploadFile,
+    onClearReply: clearReply,
     onRemoveAttachment: (id) => {
       pendingAttachments = pendingAttachments.filter((a) => a.id !== id)
       renderFoot()
@@ -354,6 +375,15 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
     brandFootEl.textContent = strings.poweredBy
     composer.update({
       pendingAttachments,
+      replyTo: replyToMessage
+        ? {
+            id: replyToMessage.id,
+            author: replyToMessage.actorName ?? 'Message',
+            excerpt:
+              replyToMessage.bodyMarkdown.replace(/\s+/g, ' ').trim().slice(0, 96) ||
+              (replyToMessage.attachments[0]?.filename ?? 'Attachment')
+          }
+        : null,
       isSending,
       isUploading,
       hasSession: Boolean(sessionToken),
@@ -459,7 +489,12 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
             shadowRoot: ctx.shadowRoot,
             moduleBaseUrl: ctx.moduleBaseUrl,
             isGrouped,
-            strings
+            strings,
+            resolveMessage: (id) => messages.find((item) => item.id === id),
+            onReply: (message) => {
+              replyToMessage = message
+              renderFoot()
+            }
           })
           cached = { ...item, dayKey, isGrouped }
           renderedMsgs.set(msg.id, cached)
@@ -484,6 +519,7 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
         jumpBtn.hidden = false
       }
     }
+    sendReadReceipt()
   }
 
   const renderPanel = () => {
@@ -571,6 +607,9 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
             events?: WidgetMessage[]
             lastSeq?: number
             typers?: Array<{ actorType: string }>
+            seqNum?: number
+            readerType?: 'agent' | 'contact'
+            readAt?: string
           }
 
           if (data.type === 'timeline.event.created' && data.message) {
@@ -610,6 +649,21 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
             }
           } else if (data.type === 'sync.required') {
             void resyncMessages()
+          } else if (data.type === 'message.read' && data.readerType === 'agent') {
+            if (data.conversationId && conversationId && data.conversationId !== conversationId)
+              return
+            const seq = typeof data.seqNum === 'number' ? data.seqNum : 0
+            messages = messages.map((message) =>
+              message.actorType === 'contact' && message.seqNum <= seq
+                ? {
+                    ...message,
+                    deliveryStatus: 'read',
+                    readAt: data.readAt ?? new Date().toISOString()
+                  }
+                : message
+            )
+            for (const id of renderedMsgs.keys()) renderedMsgs.delete(id)
+            renderBody()
           } else if (data.type === 'presence.support') {
             supportOnline = Boolean(data.online)
             if (!supportOnline && isSupportTyping) {

@@ -2,6 +2,7 @@ import { createPgClient, type DbClients, type PgClient, sql } from '@subiza/db'
 import type {
   AgentNotificationDto,
   ConversationSummaryDto,
+  MessageDeliveryStatus,
   PresenceUserDto,
   TimelineEventDto
 } from '@subiza/shared'
@@ -61,6 +62,24 @@ export type RealtimePubSubEnvelope =
       workspaceId: string
       userId: string
       notification: AgentNotificationDto
+    }
+  | {
+      kind: 'message.delivery'
+      workspaceId: string
+      conversationId: string
+      eventId: string
+      deliveryStatus: MessageDeliveryStatus
+      deliveredAt?: string | null | undefined
+      readAt?: string | null | undefined
+    }
+  | {
+      kind: 'message.read'
+      workspaceId: string
+      conversationId: string
+      seqNum: number
+      readerType: 'agent' | 'contact'
+      readAt: string
+      contactId?: string | undefined
     }
   | {
       kind: 'help_center.invalidated'

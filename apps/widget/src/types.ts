@@ -59,6 +59,10 @@ export interface WidgetMessage {
   eventType: string
   bodyMarkdown: string
   attachments: AttachmentItem[]
+  replyToEventId?: string | null
+  deliveryStatus?: 'sent' | 'delivered' | 'read' | 'failed' | null
+  deliveredAt?: string | null
+  readAt?: string | null
   createdAt: string
 }
 

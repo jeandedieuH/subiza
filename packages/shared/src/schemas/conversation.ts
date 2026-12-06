@@ -5,6 +5,7 @@ import {
   CONVERSATION_PRIORITY_VALUES,
   CONVERSATION_STATUS_VALUES,
   INBOX_VIEW_VALUES,
+  MESSAGE_DELIVERY_STATUS_VALUES,
   PRESENCE_STATUSES,
   TIMELINE_ACTOR_TYPE_VALUES,
   TIMELINE_EVENT_TYPE_VALUES,
@@ -35,11 +36,18 @@ export type ContactIdentityDto = z.infer<typeof contactIdentitySchema>
 export const contactSummarySchema = z.object({
   id: z.string(),
   workspaceId: z.string(),
+  companyId: z.string().nullable(),
+  companyName: z.string().nullable().optional(),
   name: z.string().nullable(),
   primaryEmail: z.string().nullable(),
   phone: z.string().nullable(),
   locale: z.string(),
   timezone: z.string().nullable(),
+  avatarUrl: z.string().nullable().optional(),
+  location: z.string().nullable().optional(),
+  socialProfiles: z.record(z.string(), z.string()).optional(),
+  blockedAt: z.string().nullable().optional(),
+  blockedReason: z.string().nullable().optional(),
   attributes: z.record(z.string(), z.unknown()),
   firstSeenAt: z.string(),
   lastSeenAt: z.string()
@@ -109,6 +117,10 @@ export const timelineEventSchema = z.object({
   bodyHtmlSanitized: z.string().nullable().optional(),
   attachments: z.array(attachmentSchema),
   channelMeta: z.record(z.string(), z.unknown()),
+  replyToEventId: z.string().nullable().optional(),
+  deliveryStatus: z.enum(MESSAGE_DELIVERY_STATUS_VALUES).nullable().optional(),
+  deliveredAt: z.string().nullable().optional(),
+  readAt: z.string().nullable().optional(),
   createdAt: z.string()
 })
 
@@ -118,6 +130,7 @@ export const createMessageInputSchema = z.object({
   bodyMarkdown: z.string().trim().min(1, 'Message cannot be empty').max(20_000),
   visibility: z.enum(TIMELINE_VISIBILITY_VALUES).default('public'),
   attachmentIds: z.array(z.string()).max(10).optional(),
+  replyToEventId: z.string().trim().min(1).optional(),
   resolveAfterSend: z.boolean().optional(),
   emailSubject: z.string().trim().max(200).optional(),
   emailCc: z.array(z.string().email()).max(20).optional(),

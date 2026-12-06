@@ -9,7 +9,12 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
-import { createEmailConnection, deleteEmailConnection, fetchEmailConnections } from '@/lib/api'
+import {
+  createEmailConnection,
+  deleteEmailConnection,
+  emailOAuthStartUrl,
+  fetchEmailConnections
+} from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { toast } from '@/stores/toast-store'
 
@@ -138,6 +143,31 @@ export function EmailChannelsPanel({ workspaceId }: { workspaceId: string | null
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
+          <div className="rounded-xl border border-border/80 bg-background/60 p-3.5">
+            <p className="text-xs font-semibold text-foreground">Recommended mailbox OAuth</p>
+            <p className="mt-1 type-caption text-muted-foreground">
+              Gmail and Microsoft 365 use provider consent, encrypted refresh tokens, and automatic
+              token rotation.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              {(['gmail', 'microsoft'] as const).map((provider) => (
+                <Button
+                  key={provider}
+                  type="button"
+                  variant="secondary"
+                  disabled={!workspaceId}
+                  onClick={() => {
+                    if (!workspaceId) return
+                    window.location.href = emailOAuthStartUrl(workspaceId, provider)
+                  }}
+                >
+                  <Mail className="h-3.5 w-3.5" />
+                  Connect {provider === 'gmail' ? 'Gmail' : 'Microsoft 365'}
+                </Button>
+              ))}
+            </div>
+          </div>
+
           <div className="grid gap-2.5 sm:grid-cols-2">
             <button
               type="button"
@@ -373,7 +403,9 @@ export function EmailChannelsPanel({ workspaceId }: { workspaceId: string | null
                     <div className="flex flex-wrap items-center gap-2">
                       <Mail className="h-3.5 w-3.5 text-primary-text" />
                       <span className="text-xs font-semibold text-foreground">{conn.name}</span>
-                      <Badge>{conn.webhookProvider ?? conn.provider}</Badge>
+                      <Badge>
+                        {conn.webhookProvider ?? conn.provider.replace('email_oauth_', '')}
+                      </Badge>
                       <Badge dot pill tone="success">
                         {conn.status}
                       </Badge>

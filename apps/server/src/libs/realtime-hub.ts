@@ -1,6 +1,7 @@
 import {
   type AgentNotificationDto,
   type ConversationSummaryDto,
+  type MessageDeliveryStatus,
   type PresenceUserDto,
   safeParsePublicId,
   type TimelineEventDto,
@@ -72,6 +73,10 @@ export function toWidgetMessage(event: TimelineEventDto): WidgetMessageDto {
       ...att,
       url: `/api/v1/widget/attachments/${encodeURIComponent(att.id)}`
     })),
+    replyToEventId: event.replyToEventId ?? null,
+    deliveryStatus: event.deliveryStatus ?? null,
+    deliveredAt: event.deliveredAt ?? null,
+    readAt: event.readAt ?? null,
     createdAt: event.createdAt
   }
 }
@@ -86,6 +91,7 @@ export class RealtimeHub {
   private readonly widgetSockets = new Map<string, WidgetSocketEntry>()
   private readonly workspaceWidgets = new Map<string, Set<string>>()
   private readonly contactWidgets = new Map<string, Set<string>>()
+  private readonly contactDisconnectedAt = new Map<string, number>()
   private readonly viewingByConv = new Map<string, ViewingConversationEntry>()
   private readonly typingByConv = new Map<string, TypingConversationEntry>()
   private readonly unsubscribePubSub: () => void
@@ -279,6 +285,7 @@ export class RealtimeHub {
       this.contactWidgets.set(key, set)
     }
     set.add(socket.id)
+    this.contactDisconnectedAt.delete(key)
 
     const onlineAgents = this.getOnlineAgentCount(workspaceId)
     this.safeSend({
@@ -307,7 +314,10 @@ export class RealtimeHub {
     const set = this.contactWidgets.get(key)
     if (set) {
       set.delete(socketId)
-      if (set.size === 0) this.contactWidgets.delete(key)
+      if (set.size === 0) {
+        this.contactWidgets.delete(key)
+        this.contactDisconnectedAt.set(key, Date.now())
+      }
     }
   }
 
@@ -786,6 +796,37 @@ export class RealtimeHub {
         type: 'notification.created',
         notification: envelope.notification
       })
+      return
+    }
+
+    if (envelope.kind === 'message.delivery') {
+      this.broadcastToWorkspaceAgents(
+        envelope.workspaceId,
+        {
+          type: 'message.delivery',
+          conversationId: envelope.conversationId,
+          eventId: envelope.eventId,
+          deliveryStatus: envelope.deliveryStatus,
+          ...(envelope.deliveredAt !== undefined ? { deliveredAt: envelope.deliveredAt } : {}),
+          ...(envelope.readAt !== undefined ? { readAt: envelope.readAt } : {})
+        },
+        true
+      )
+      return
+    }
+
+    if (envelope.kind === 'message.read') {
+      const frame = {
+        type: 'message.read' as const,
+        conversationId: envelope.conversationId,
+        seqNum: envelope.seqNum,
+        readerType: envelope.readerType,
+        readAt: envelope.readAt
+      }
+      this.broadcastToWorkspaceAgents(envelope.workspaceId, frame, true)
+      if (envelope.readerType === 'agent' && envelope.contactId) {
+        this.broadcastToContactSockets(envelope.workspaceId, envelope.contactId, frame, true)
+      }
     }
   }
 
@@ -898,6 +939,69 @@ export class RealtimeHub {
       userId,
       notification
     })
+  }
+
+  async publishMessageDelivery({
+    workspaceId,
+    conversationId,
+    eventId,
+    deliveryStatus,
+    deliveredAt,
+    readAt
+  }: {
+    workspaceId: string
+    conversationId: string
+    eventId: string
+    deliveryStatus: MessageDeliveryStatus
+    deliveredAt?: string | null | undefined
+    readAt?: string | null | undefined
+  }): Promise<void> {
+    await this.pubsub.publish({
+      kind: 'message.delivery',
+      workspaceId,
+      conversationId,
+      eventId,
+      deliveryStatus,
+      deliveredAt,
+      readAt
+    })
+  }
+
+  async publishMessageRead({
+    workspaceId,
+    conversationId,
+    seqNum,
+    readerType,
+    readAt,
+    contactId
+  }: {
+    workspaceId: string
+    conversationId: string
+    seqNum: number
+    readerType: 'agent' | 'contact'
+    readAt: string
+    contactId?: string | undefined
+  }): Promise<void> {
+    await this.pubsub.publish({
+      kind: 'message.read',
+      workspaceId,
+      conversationId,
+      seqNum,
+      readerType,
+      readAt,
+      contactId
+    })
+  }
+
+  isWidgetContactOnline(workspaceId: string, contactId: string): boolean {
+    const socketIds = this.contactWidgets.get(this.contactKey(workspaceId, contactId))
+    return Boolean(socketIds && socketIds.size > 0)
+  }
+
+  getWidgetContactDisconnectedSince(workspaceId: string, contactId: string): Date | null {
+    if (this.isWidgetContactOnline(workspaceId, contactId)) return null
+    const timestamp = this.contactDisconnectedAt.get(this.contactKey(workspaceId, contactId))
+    return timestamp ? new Date(timestamp) : null
   }
 
   getStats(): { agentConnections: number; widgetConnections: number } {

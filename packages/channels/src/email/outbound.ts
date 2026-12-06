@@ -37,6 +37,7 @@ export interface SystemSmtpEmailInput {
   subject: string
   html: string
   text: string
+  replyTo?: string | undefined
 }
 
 export async function sendSystemSmtpEmail(input: SystemSmtpEmailInput): Promise<void> {
@@ -58,7 +59,8 @@ export async function sendSystemSmtpEmail(input: SystemSmtpEmailInput): Promise<
     to: input.to,
     subject: input.subject,
     html: input.html,
-    text: input.text
+    text: input.text,
+    ...(input.replyTo ? { replyTo: input.replyTo } : {})
   })
 }
 
@@ -69,6 +71,7 @@ export interface SystemResendEmailInput {
   subject: string
   html: string
   text: string
+  replyTo?: string | undefined
   apiBaseUrl?: string | undefined
   fetchImpl?: typeof fetch | undefined
 }
@@ -87,7 +90,8 @@ export async function sendSystemResendEmail(input: SystemResendEmailInput): Prom
       to: [input.to],
       subject: input.subject,
       html: input.html,
-      text: input.text
+      text: input.text,
+      ...(input.replyTo ? { reply_to: input.replyTo } : {})
     })
   })
   if (!res.ok) {
@@ -106,6 +110,7 @@ export async function sendViaSmtp(
     | 'smtpSecure'
     | 'smtpUser'
     | 'smtpPass'
+    | 'smtpAccessToken'
   >,
   payload: OutboundEmailPayload
 ): Promise<OutboundEmailResult> {
@@ -113,10 +118,16 @@ export async function sendViaSmtp(
     host: config.smtpHost,
     port: config.smtpPort,
     secure: config.smtpSecure,
-    auth: {
-      user: config.smtpUser,
-      pass: config.smtpPass
-    }
+    auth: config.smtpAccessToken
+      ? {
+          type: 'OAuth2',
+          user: config.smtpUser,
+          accessToken: config.smtpAccessToken
+        }
+      : {
+          user: config.smtpUser,
+          pass: config.smtpPass
+        }
   })
 
   const messageId = payload.messageId ?? generateRfcMessageId(config.replyDomain)

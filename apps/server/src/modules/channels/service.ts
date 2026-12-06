@@ -3,7 +3,6 @@ import {
   createEmailChannelAdapter,
   detectAutoReply,
   type EmailConnectionConfig,
-  type EmailImapSmtpConnectionConfig,
   type EmailWebhookConnectionConfig,
   generateReplyToAddress,
   generateRfcMessageId,
@@ -53,6 +52,11 @@ import { maybeEmitOutOfOfficeReply } from '../automation/inbox-operations-servic
 import { allocateWorkspaceSeq } from '../conversations/sequence'
 import { loadConversationSummary, mapTimelineEventRow } from '../conversations/service'
 import { requireWorkspaceAccess } from '../workspaces/service'
+import {
+  isEmailOAuthConfig,
+  resolveUsableEmailConnectionConfig,
+  type StoredEmailConnectionConfig
+} from './email-oauth-service'
 import type { CreateEmailConnectionBody, EmailPreviewBody } from './model'
 
 function buildWebhookUrl(
@@ -71,13 +75,13 @@ function decryptConnectionConfig({
 }: {
   row: typeof channelConnections.$inferSelect
   keyConfig: KeyRingConfig
-}): EmailConnectionConfig {
+}): StoredEmailConnectionConfig {
   const rawJson = decryptSecret({
     ciphertext: row.configEncrypted,
     workspaceId: row.workspaceId,
     keyConfig
   })
-  return JSON.parse(rawJson) as EmailConnectionConfig
+  return JSON.parse(rawJson) as StoredEmailConnectionConfig
 }
 
 function toConnectionSummary({
@@ -86,7 +90,7 @@ function toConnectionSummary({
   appUrl
 }: {
   row: typeof channelConnections.$inferSelect
-  config: EmailConnectionConfig
+  config: StoredEmailConnectionConfig
   appUrl: string
 }): EmailConnectionSummaryDto {
   return {
@@ -95,8 +99,10 @@ function toConnectionSummary({
     provider: config.provider,
     name: row.name,
     status: row.status,
-    fromEmail: config.fromEmail,
-    fromName: config.fromName,
+    fromEmail: isEmailOAuthConfig(config) ? config.emailAddress : config.fromEmail,
+    fromName: isEmailOAuthConfig(config)
+      ? (config.fromName ?? config.emailAddress)
+      : config.fromName,
     replyDomain: config.replyDomain,
     ...(config.provider === 'email_webhook'
       ? {
@@ -142,7 +148,12 @@ export async function listEmailConnections({
       .where(
         and(
           eq(channelConnections.workspaceId, workspaceId),
-          inArray(channelConnections.provider, ['email_webhook', 'email_imap_smtp'])
+          inArray(channelConnections.provider, [
+            'email_webhook',
+            'email_imap_smtp',
+            'email_oauth_gmail',
+            'email_oauth_microsoft'
+          ])
         )
       )
       .orderBy(desc(channelConnections.createdAt))
@@ -462,6 +473,7 @@ export async function ingestInboundEmail({
 
   let txResult:
     | { deduplicated: true; conversationId: string }
+    | { blocked: true; conversationId: null }
     | {
         deduplicated: false
         createdConversation: boolean
@@ -587,6 +599,17 @@ export async function ingestInboundEmail({
           .where(and(eq(contacts.workspaceId, workspaceId), eq(contacts.id, contactId)))
       }
 
+      // Spam-block enforcement at ingestion: mail from blocked contacts is silently dropped
+      // before any conversation or timeline event is created. The sender receives no signal.
+      const [contactBlockRow] = await tx
+        .select({ blockedAt: contacts.blockedAt })
+        .from(contacts)
+        .where(and(eq(contacts.workspaceId, workspaceId), eq(contacts.id, contactId)))
+        .limit(1)
+      if (contactBlockRow?.blockedAt) {
+        return { blocked: true as const, conversationId: null }
+      }
+
       // 4. Create or reopen Conversation
       const createdConversation = !resolvedThread?.conversationId
       let conversationId = resolvedThread?.conversationId
@@ -706,32 +729,47 @@ export async function ingestInboundEmail({
     throw error
   }
 
-  if (txResult.deduplicated) {
+  if ('blocked' in txResult && txResult.blocked) {
+    // Dropped spam: clean up staged attachments and acknowledge without creating anything.
+    for (const staged of stagedAttachments) {
+      await storageDriver.deleteObject(staged.storageKey).catch(() => {})
+    }
+    logger?.info(
+      { workspaceId, from: email.from.email },
+      'Dropped inbound email from blocked contact'
+    )
+    return { ok: true, suppressed: true }
+  }
+
+  // The blocked variant returned above; narrow the union explicitly for the remaining flow.
+  const outcome = txResult as Exclude<typeof txResult, { blocked: true }>
+
+  if (outcome.deduplicated) {
     for (const staged of stagedAttachments) {
       await storageDriver.deleteObject(staged.storageKey).catch(() => {})
     }
     return {
       ok: true,
       deduplicated: true,
-      conversationId: toPublicId('conversation', txResult.conversationId)
+      conversationId: toPublicId('conversation', outcome.conversationId)
     }
   }
 
-  if (txResult.event && txResult.summary) {
-    const eventDto = mapTimelineEventRow(txResult.event)
+  if (outcome.event && outcome.summary) {
+    const eventDto = mapTimelineEventRow(outcome.event)
     await realtimeHub.publishTimelineEvent({ workspaceId, event: eventDto })
-    await realtimeHub.publishConversationUpdated({ workspaceId, conversation: txResult.summary })
-    if (txResult.createdConversation) {
+    await realtimeHub.publishConversationUpdated({ workspaceId, conversation: outcome.summary })
+    if (outcome.createdConversation) {
       await maybeEmitOutOfOfficeReply({
         dbClients,
         realtimeHub,
         workspaceId,
-        conversationId: txResult.conversationId
+        conversationId: outcome.conversationId
       })
     }
     return {
       ok: true,
-      conversationId: txResult.summary.id
+      conversationId: outcome.summary.id
     }
   }
 
@@ -781,7 +819,12 @@ export async function dispatchOutboundEmailReply(
         .where(
           and(
             eq(channelConnections.workspaceId, input.workspaceId),
-            inArray(channelConnections.provider, ['email_webhook', 'email_imap_smtp']),
+            inArray(channelConnections.provider, [
+              'email_webhook',
+              'email_imap_smtp',
+              'email_oauth_gmail',
+              'email_oauth_microsoft'
+            ]),
             eq(channelConnections.status, 'active')
           )
         )
@@ -818,7 +861,11 @@ export async function dispatchOutboundEmailReply(
     return { sent: false, error: 'No active email channel configured for workspace' }
   }
 
-  const config = decryptConnectionConfig({ row: context.conn, keyConfig: input.keyConfig })
+  const config = await resolveUsableEmailConnectionConfig({
+    dbClients: input.dbClients,
+    keyConfig: input.keyConfig,
+    row: context.conn
+  })
   const hmacSecret = context.workspace
     ? decryptSecret({
         ciphertext: context.workspace.hmacSecretEncrypted,
@@ -914,7 +961,11 @@ export async function loadImapTargets({
     .from(channelConnections)
     .where(
       and(
-        eq(channelConnections.provider, 'email_imap_smtp'),
+        inArray(channelConnections.provider, [
+          'email_imap_smtp',
+          'email_oauth_gmail',
+          'email_oauth_microsoft'
+        ]),
         eq(channelConnections.status, 'active')
       )
     )
@@ -922,7 +973,7 @@ export async function loadImapTargets({
   const targets: ImapConnectionTarget[] = []
   for (const row of rows) {
     try {
-      const config = decryptConnectionConfig({ row, keyConfig }) as EmailImapSmtpConnectionConfig
+      const config = await resolveUsableEmailConnectionConfig({ dbClients, keyConfig, row })
       if (config.provider !== 'email_imap_smtp') continue
       targets.push({
         connectionId: row.id,

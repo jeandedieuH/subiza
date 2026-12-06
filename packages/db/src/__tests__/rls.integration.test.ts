@@ -14,12 +14,16 @@ import {
   attachments,
   auditLogs,
   channelConnections,
+  companies,
   contactIdentities,
+  contactImportJobs,
+  contactNotes,
   contacts,
   conversationReadStates,
   conversations,
   createDbClients,
   csatRatings,
+  customAttributeDefinitions,
   type DbClients,
   emailThreadRefs,
   gdprRequests,
@@ -38,6 +42,7 @@ import {
   platformAiProviders,
   proactiveWidgetTriggers,
   runMigrations,
+  savedSegments,
   savedViews,
   slaPolicies,
   teams,
@@ -885,6 +890,93 @@ describe.skipIf(!hasDbEnv)('PostgreSQL Row-Level Security (subiza_app)', () => {
     expect(visibleToB.policies).toHaveLength(0)
     expect(visibleToB.labels).toHaveLength(0)
     expect(visibleToB.views).toHaveLength(0)
+
+    await clients.adminDb.delete(users).where(eq(users.id, userId))
+  })
+
+  test('isolates M9 companies, contact_notes, segments, attribute definitions, and import jobs across workspaces', async () => {
+    const userId = generateUuidV7()
+    const contactId = generateUuidV7()
+
+    await clients.adminDb.insert(users).values({
+      id: userId,
+      name: 'M9 RLS User',
+      email: `m9-rls-${userId}@example.com`
+    })
+
+    await withWorkspace({ db: clients.appDb, workspaceId: wsA }, async (tx) => {
+      await tx.insert(companies).values({
+        id: generateUuidV7(),
+        workspaceId: wsA,
+        name: 'Company A',
+        domain: 'acme-a.com'
+      })
+      await tx.insert(contacts).values({ id: contactId, workspaceId: wsA, name: 'M9 Contact' })
+      await tx.insert(contactNotes).values({
+        id: generateUuidV7(),
+        workspaceId: wsA,
+        contactId,
+        authorUserId: userId,
+        source: 'manual',
+        bodyMarkdown: 'Private note in workspace A'
+      })
+      await tx.insert(customAttributeDefinitions).values({
+        id: generateUuidV7(),
+        workspaceId: wsA,
+        scope: 'contact',
+        key: 'plan',
+        displayName: 'Plan',
+        dataType: 'list',
+        optionsJson: ['free', 'pro']
+      })
+      await tx.insert(savedSegments).values({
+        id: generateUuidV7(),
+        workspaceId: wsA,
+        name: 'Segment A',
+        scope: 'contact',
+        filtersJson: { filters: [] },
+        createdByUserId: userId
+      })
+      await tx.insert(contactImportJobs).values({
+        id: generateUuidV7(),
+        workspaceId: wsA,
+        status: 'pending',
+        columnMappingJson: { email: 'email' },
+        createdByUserId: userId
+      })
+    })
+
+    // Workspace B must see none of Workspace A's CRM rows, and unscoped queries see nothing.
+    const visibleToB = await withWorkspace({ db: clients.appDb, workspaceId: wsB }, async (tx) => ({
+      companies: await tx.select().from(companies),
+      notes: await tx.select().from(contactNotes),
+      attributes: await tx.select().from(customAttributeDefinitions),
+      segments: await tx.select().from(savedSegments),
+      importJobs: await tx.select().from(contactImportJobs)
+    }))
+
+    expect(visibleToB.companies).toHaveLength(0)
+    expect(visibleToB.notes).toHaveLength(0)
+    expect(visibleToB.attributes).toHaveLength(0)
+    expect(visibleToB.segments).toHaveLength(0)
+    expect(visibleToB.importJobs).toHaveLength(0)
+
+    expect(await clients.appDb.select().from(companies)).toHaveLength(0)
+    expect(await clients.appDb.select().from(contactNotes)).toHaveLength(0)
+    expect(await clients.appDb.select().from(customAttributeDefinitions)).toHaveLength(0)
+    expect(await clients.appDb.select().from(savedSegments)).toHaveLength(0)
+    expect(await clients.appDb.select().from(contactImportJobs)).toHaveLength(0)
+
+    // Inserts forged for another tenant are rejected by the WITH CHECK clause.
+    await expect(
+      withWorkspace({ db: clients.appDb, workspaceId: wsA }, async (tx) => {
+        await tx.insert(companies).values({
+          id: generateUuidV7(),
+          workspaceId: wsB,
+          name: 'Forged Company'
+        })
+      })
+    ).rejects.toThrow()
 
     await clients.adminDb.delete(users).where(eq(users.id, userId))
   })

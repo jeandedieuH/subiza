@@ -6,7 +6,8 @@ export const slackConnectionConfigSchema = z.object({
   botToken: z.string().trim().min(1),
   signingSecret: z.string().trim().min(1),
   teamId: z.string().trim().min(1).optional(),
-  defaultChannel: z.string().trim().min(1).optional()
+  defaultChannel: z.string().trim().min(1).optional(),
+  alertsOnly: z.boolean().optional()
 })
 
 export const discordConnectionConfigSchema = z.object({

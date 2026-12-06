@@ -47,6 +47,10 @@ describe.skipIf(!hasDbEnv)('M6 analytics rollups (PostgreSQL)', () => {
         from conversations c cross join generate_series(1, 20) dup(i)
         where c.workspace_id=${workspaceId}
       `)
+      // Bulk-loaded tables have no planner statistics until autovacuum catches up. The rollup
+      // is specifically exercising the steady-state indexed path, so analyze the synthetic set.
+      await tx.execute(sql`analyze conversations`)
+      await tx.execute(sql`analyze timeline_events`)
     })
   }, 120_000)
 

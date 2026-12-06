@@ -49,6 +49,10 @@ export const CONVERSATION_CHANNELS = {
   slack: 'slack',
   discord: 'discord',
   whatsapp: 'whatsapp',
+  instagram: 'instagram',
+  facebookMessenger: 'facebook_messenger',
+  telegram: 'telegram',
+  twilioSms: 'twilio_sms',
   mobile: 'mobile',
   api: 'api'
 } as const
@@ -61,6 +65,10 @@ export const CONVERSATION_CHANNEL_VALUES = [
   'slack',
   'discord',
   'whatsapp',
+  'instagram',
+  'facebook_messenger',
+  'telegram',
+  'twilio_sms',
   'mobile',
   'api'
 ] as const
@@ -142,6 +150,11 @@ export const CONTACT_IDENTITY_PROVIDERS = {
   externalId: 'external_id',
   email: 'email',
   whatsapp: 'whatsapp',
+  instagram: 'instagram',
+  facebookMessenger: 'facebook_messenger',
+  telegram: 'telegram',
+  twilioSms: 'twilio_sms',
+  apiChannel: 'api_channel',
   slack: 'slack',
   discord: 'discord',
   anonymousToken: 'anonymous_token'
@@ -154,6 +167,11 @@ export const CONTACT_IDENTITY_PROVIDER_VALUES = [
   'external_id',
   'email',
   'whatsapp',
+  'instagram',
+  'facebook_messenger',
+  'telegram',
+  'twilio_sms',
+  'api_channel',
   'slack',
   'discord',
   'anonymous_token'
@@ -186,7 +204,14 @@ export const CHANNEL_CONNECTION_PROVIDERS = {
   emailImapSmtp: 'email_imap_smtp',
   slack: 'slack',
   discord: 'discord',
-  whatsapp: 'whatsapp'
+  whatsapp: 'whatsapp',
+  instagram: 'instagram',
+  facebookMessenger: 'facebook_messenger',
+  telegram: 'telegram',
+  twilioSms: 'twilio_sms',
+  emailOauthGmail: 'email_oauth_gmail',
+  emailOauthMicrosoft: 'email_oauth_microsoft',
+  apiChannel: 'api_channel'
 } as const
 
 export type ChannelConnectionProvider =
@@ -197,8 +222,27 @@ export const CHANNEL_CONNECTION_PROVIDER_VALUES = [
   'email_imap_smtp',
   'slack',
   'discord',
-  'whatsapp'
+  'whatsapp',
+  'instagram',
+  'facebook_messenger',
+  'telegram',
+  'twilio_sms',
+  'email_oauth_gmail',
+  'email_oauth_microsoft',
+  'api_channel'
 ] as const
+
+export const MESSAGE_DELIVERY_STATUSES = {
+  sent: 'sent',
+  delivered: 'delivered',
+  read: 'read',
+  failed: 'failed'
+} as const
+
+export type MessageDeliveryStatus =
+  (typeof MESSAGE_DELIVERY_STATUSES)[keyof typeof MESSAGE_DELIVERY_STATUSES]
+
+export const MESSAGE_DELIVERY_STATUS_VALUES = ['sent', 'delivered', 'read', 'failed'] as const
 
 export const EMAIL_WEBHOOK_PROVIDERS = {
   resend: 'resend',
@@ -376,6 +420,10 @@ export const API_KEY_SCOPE_VALUES = [
   'conversations:write',
   'contacts:read',
   'contacts:write',
+  'companies:read',
+  'companies:write',
+  'teams:read',
+  'labels:manage',
   'knowledge:read',
   'knowledge:write',
   'webhooks:manage',
@@ -400,7 +448,9 @@ export const STANDARD_WEBHOOK_EVENT_VALUES = [
   'sla.breached',
   'issue.linked',
   'issue.updated',
-  'csat.submitted'
+  'csat.submitted',
+  'contact.created',
+  'company.created'
 ] as const
 
 export type StandardWebhookEventType = (typeof STANDARD_WEBHOOK_EVENT_VALUES)[number]
@@ -499,3 +549,43 @@ export type AssignmentDistributionMode = (typeof ASSIGNMENT_DISTRIBUTION_MODE_VA
 export const ASSIGNMENT_QUEUE_PRIORITY_VALUES = ['earliest_created', 'longest_waiting'] as const
 
 export type AssignmentQueuePriority = (typeof ASSIGNMENT_QUEUE_PRIORITY_VALUES)[number]
+
+export const CONTACT_NOTE_SOURCE_VALUES = ['agent', 'ai_memory', 'import'] as const
+
+export type ContactNoteSource = (typeof CONTACT_NOTE_SOURCE_VALUES)[number]
+
+export const CUSTOM_ATTRIBUTE_SCOPE_VALUES = ['contact', 'conversation', 'company'] as const
+
+export type CustomAttributeScope = (typeof CUSTOM_ATTRIBUTE_SCOPE_VALUES)[number]
+
+export const CUSTOM_ATTRIBUTE_DATA_TYPE_VALUES = [
+  'text',
+  'number',
+  'date',
+  'boolean',
+  'list',
+  'link'
+] as const
+
+export type CustomAttributeDataType = (typeof CUSTOM_ATTRIBUTE_DATA_TYPE_VALUES)[number]
+
+export const SAVED_SEGMENT_SCOPE_VALUES = ['contact', 'company'] as const
+
+export type SavedSegmentScope = (typeof SAVED_SEGMENT_SCOPE_VALUES)[number]
+
+export const SEGMENT_FILTER_OPERATOR_VALUES = [
+  'equals',
+  'not_equals',
+  'contains',
+  'not_contains',
+  'exists',
+  'not_exists',
+  'in',
+  'not_in',
+  'gt',
+  'gte',
+  'lt',
+  'lte'
+] as const
+
+export type SegmentFilterOperator = (typeof SEGMENT_FILTER_OPERATOR_VALUES)[number]

@@ -19,6 +19,8 @@ export function createMessageItem(opts: {
   moduleBaseUrl: string
   isGrouped: boolean
   strings: WidgetStrings
+  resolveMessage?: (id: string) => WidgetMessage | undefined
+  onReply?: ((message: WidgetMessage) => void) | undefined
 }): { root: HTMLElement; destroy: () => void } {
   const { message: msg, apiUrl, sessionToken, shadowRoot, moduleBaseUrl, isGrouped, strings } = opts
   const isContact = msg.actorType === 'contact'
@@ -31,6 +33,22 @@ export function createMessageItem(opts: {
   const bubble = el('div', {
     class: `sbz-msg ${isContact ? 'sbz-msg-contact' : 'sbz-msg-agent'}`
   })
+
+  const quoted = msg.replyToEventId ? opts.resolveMessage?.(msg.replyToEventId) : undefined
+  if (msg.replyToEventId) {
+    bubble.appendChild(
+      el(
+        'div',
+        { class: 'sbz-quote' },
+        el('strong', { text: quoted?.actorName ?? 'Message' }),
+        el('span', {
+          text:
+            quoted?.bodyMarkdown.replace(/\s+/g, ' ').trim().slice(0, 120) ||
+            (quoted?.attachments[0]?.filename ?? 'Original message unavailable')
+        })
+      )
+    )
+  }
 
   if (hasBody) {
     const isRich = hasMarkdownSyntax(msg.bodyMarkdown)
@@ -123,11 +141,40 @@ export function createMessageItem(opts: {
     copyBtn = btn
   }
 
+  const statusText = !isContact
+    ? null
+    : msg.deliveryStatus === 'read' || msg.readAt
+      ? 'Read'
+      : msg.deliveryStatus === 'delivered' || msg.deliveredAt
+        ? 'Delivered'
+        : msg.deliveryStatus === 'failed'
+          ? 'Failed'
+          : msg.deliveryStatus === 'sent'
+            ? 'Sent'
+            : null
+
+  const replyBtn = opts.onReply
+    ? el('button', {
+        type: 'button',
+        class: 'sbz-copy-btn',
+        ariaLabel: 'Reply',
+        text: '↩',
+        on: { click: () => opts.onReply?.(msg) }
+      })
+    : null
+
   bubble.appendChild(
     el(
       'div',
       { class: 'sbz-msg-foot' },
       el('span', { class: 'sbz-meta', text: formatTime(msg.createdAt) }),
+      statusText
+        ? el('span', {
+            class: `sbz-status sbz-status-${msg.deliveryStatus ?? 'sent'}`,
+            text: statusText
+          })
+        : null,
+      replyBtn,
       copyBtn
     )
   )

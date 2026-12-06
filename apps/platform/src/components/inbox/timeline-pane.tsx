@@ -22,6 +22,7 @@ import {
   Mail,
   PanelRight,
   Paperclip,
+  Reply,
   RotateCcw,
   Sparkles,
   StickyNote,
@@ -34,6 +35,7 @@ import {
   CitationList,
   ToolApprovalCard
 } from '@/components/inbox/ai-timeline-items'
+import { IssueLinkPopover } from '@/components/inbox/issue-link-popover'
 import { MarkdownContent } from '@/components/inbox/markdown-content'
 import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
@@ -63,6 +65,7 @@ interface TimelinePaneProps {
     bodyMarkdown: string
     visibility: 'public' | 'internal'
     attachmentIds: string[]
+    replyToEventId?: string
     resolveAfterSend?: boolean
     emailSubject?: string
     emailCc?: string[]
@@ -140,8 +143,14 @@ export function TimelinePane({
   const [transcriptEmail, setTranscriptEmail] = useState('')
   const [includeInternalNotes, setIncludeInternalNotes] = useState(false)
   const [isSendingTranscript, setIsSendingTranscript] = useState(false)
+  const [replyToEventId, setReplyToEventId] = useState<string | null>(null)
 
   const scrollRef = useRef<HTMLDivElement | null>(null)
+
+  const activeConversationId = conversation?.id
+  useEffect(() => {
+    if (activeConversationId) setReplyToEventId(null)
+  }, [activeConversationId])
 
   useEffect(() => {
     if (scrollRef.current && (conversation?.id || events.length > 0)) {
@@ -190,6 +199,8 @@ export function TimelinePane({
 
   const statusMeta = STATUS_BADGE_MAP[conversation.status]
   const contactDisplayName = conversation.contactName ?? conversation.contactEmail ?? 'Visitor'
+  const eventsById = new Map(events.map((event) => [event.id, event]))
+  const replyTarget = replyToEventId ? eventsById.get(replyToEventId) : null
 
   function snoozeForHours(hours: number) {
     const until = new Date(Date.now() + hours * 60 * 60 * 1000).toISOString()
@@ -373,6 +384,14 @@ export function TimelinePane({
             <MenuItem onSelect={() => snoozeForHours(24)}>Tomorrow (24h)</MenuItem>
             <MenuItem onSelect={() => snoozeForHours(168)}>Next week</MenuItem>
           </PopoverMenu>
+
+          <IssueLinkPopover
+            workspaceId={workspaceId}
+            conversationId={conversation.id}
+            conversationSubject={conversation.subject}
+            contactDisplayName={contactDisplayName}
+            lastEventPreview={conversation.lastEventPreview}
+          />
 
           {/* Resolve / Reopen */}
           {conversation.status === 'resolved' ? (
@@ -585,6 +604,34 @@ export function TimelinePane({
                             Email
                           </span>
                         ) : null}
+                        {!isContact && !isInternal && evt.deliveryStatus ? (
+                          <span
+                            className={cn(
+                              'font-mono type-micro',
+                              evt.deliveryStatus === 'failed'
+                                ? 'text-destructive'
+                                : evt.deliveryStatus === 'read'
+                                  ? 'text-primary-text'
+                                  : 'text-subtle-foreground'
+                            )}
+                          >
+                            {evt.deliveryStatus === 'read'
+                              ? 'Read'
+                              : evt.deliveryStatus === 'delivered'
+                                ? 'Delivered'
+                                : evt.deliveryStatus === 'failed'
+                                  ? 'Failed'
+                                  : 'Sent'}
+                          </span>
+                        ) : null}
+                        <button
+                          type="button"
+                          onClick={() => setReplyToEventId(evt.id)}
+                          aria-label="Reply with quote"
+                          className="cursor-pointer rounded p-0.5 text-subtle-foreground transition-colors hover:bg-accent hover:text-foreground"
+                        >
+                          <Reply className="h-3 w-3" />
+                        </button>
                         <span className="ml-auto font-mono tabular-nums">
                           {formatTimestamp(evt.createdAt)}
                         </span>
@@ -595,6 +642,24 @@ export function TimelinePane({
                           Subject: {evt.channelMeta.subject}
                         </p>
                       ) : null}
+
+                      {evt.replyToEventId
+                        ? (() => {
+                            const quoted = eventsById.get(evt.replyToEventId ?? '')
+                            return (
+                              <div className="mb-2 rounded-lg border-l-2 border-primary/60 bg-background/65 px-2.5 py-1.5 type-caption text-muted-foreground">
+                                <div className="font-medium text-foreground/80">
+                                  {quoted?.actorName ?? 'Quoted message'}
+                                </div>
+                                <div className="truncate">
+                                  {quoted?.bodyMarkdown.replace(/\s+/g, ' ').trim() ||
+                                    quoted?.attachments[0]?.filename ||
+                                    'Original message unavailable'}
+                                </div>
+                              </div>
+                            )
+                          })()
+                        : null}
 
                       {evt.bodyMarkdown.trim().length > 0 ? (
                         <MarkdownContent markdown={evt.bodyMarkdown} />
@@ -720,8 +785,23 @@ export function TimelinePane({
           conversationSubject: conversation.subject,
           agentName: members.find((m) => m.userId === currentUserId)?.name ?? ''
         }}
+        replyTo={
+          replyTarget
+            ? {
+                id: replyTarget.id,
+                author: replyTarget.actorName ?? 'Message',
+                excerpt:
+                  replyTarget.bodyMarkdown.replace(/\s+/g, ' ').trim().slice(0, 120) ||
+                  (replyTarget.attachments[0]?.filename ?? 'Attachment')
+              }
+            : null
+        }
+        onClearReply={() => setReplyToEventId(null)}
         isSending={isSending}
-        onSend={onSendMessage}
+        onSend={async (input) => {
+          await onSendMessage(input)
+          setReplyToEventId(null)
+        }}
         onTypingChange={onTypingChange}
       />
 

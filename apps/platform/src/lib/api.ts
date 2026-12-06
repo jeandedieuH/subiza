@@ -10,10 +10,15 @@ import type {
   AssignmentPolicyDto,
   AttachmentDto,
   AuditLogEntryDto,
+  BlockContactInput,
   BulkUpdateConversationsInput,
+  CompanyDto,
   ContactDetailDto,
+  ContactNoteDto,
+  ContactSummaryDto,
   ConversationSummaryDto,
   CopilotDraftOutput,
+  CreateContactNoteInput,
   CreateEmailConnectionInput,
   CreateInvitationInput,
   CreateKbSourceInput,
@@ -21,6 +26,7 @@ import type {
   CreateMessageInput,
   CreateTeamInput,
   CreateWorkspaceInput,
+  CustomAttributeDefinitionDto,
   EmailConnectionSummaryDto,
   EmailPreviewInput,
   EmailPreviewResponseDto,
@@ -43,11 +49,13 @@ import type {
   ManagedAiStatusDto,
   McpApprovalDto,
   McpServerDto,
+  MergeContactsInputDto,
   NotificationPreferencesDto,
   PublicEmbeddingConfig,
   PublicWorkspaceAiConfig,
   PushSubscriptionDto,
   RegisterPushSubscriptionInput,
+  SavedSegmentDto,
   SavedViewDto,
   SavedViewFilters,
   SendTranscriptInput,
@@ -64,6 +72,10 @@ import type {
   UpdateWorkspaceMemberInput,
   UpsertAiAgentInput,
   UpsertAssignmentPolicyInput,
+  UpsertCompanyInput,
+  UpsertContactInput,
+  UpsertCustomAttributeInput,
+  UpsertSavedSegmentInput,
   UpsertSavedViewInput,
   UpsertSlaPolicyInput,
   UpsertWorkspaceAiConfigInput,
@@ -459,6 +471,12 @@ export async function uploadAttachment(input: {
     .workspaces({ workspaceId: input.workspaceId })
     .attachments.post({ file: input.file })
   return unwrapEden(res)
+}
+
+export function emailOAuthStartUrl(workspaceId: string, provider: 'gmail' | 'microsoft') {
+  return buildApiUrl(
+    `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/channels/email/oauth/${provider}/start`
+  )
 }
 
 export async function fetchEmailConnections(
@@ -1111,9 +1129,440 @@ export async function createIntegration(
   return unwrapAny(await automationApi.workspaces({ workspaceId }).integrations.post(input))
 }
 
+export function integrationOAuthStartUrl(
+  workspaceId: string,
+  provider: 'slack' | 'linear' | 'github'
+) {
+  return buildApiUrl(
+    `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/integrations/oauth/${provider}/start`
+  )
+}
+
+async function fetchJsonOrThrow<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(buildApiUrl(path), { credentials: 'include', ...init })
+  const body = (await res.json().catch(() => ({}))) as { error?: string }
+  if (!res.ok) throw new ApiError(res.status, body.error ?? `Request failed (${res.status})`)
+  return body as T
+}
+
+export async function fetchIntegrationSlackChannels(workspaceId: string, connectionId: string) {
+  return fetchJsonOrThrow<{ channels: Array<{ id: string; name: string; private: boolean }> }>(
+    `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/integrations/${encodeURIComponent(connectionId)}/slack-channels`
+  )
+}
+
+export async function updateIntegrationConnection(
+  workspaceId: string,
+  connectionId: string,
+  input: {
+    defaultChannel?: string
+    alertsOnly?: boolean
+    owner?: string
+    repo?: string
+    teamId?: string
+  }
+) {
+  return fetchJsonOrThrow<{ ok: true }>(
+    `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/integrations/${encodeURIComponent(connectionId)}/config`,
+    {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(input)
+    }
+  )
+}
+
 export async function createIssue(
   workspaceId: string,
-  input: { provider: 'github' | 'linear'; conversationId: string; title: string; body: string }
+  input: {
+    provider: 'github' | 'linear'
+    conversationId: string
+    connectionId?: string
+    title: string
+    body: string
+  }
 ) {
   return unwrapAny(await automationApi.workspaces({ workspaceId }).integrations.issues.post(input))
+}
+
+export async function linkExistingIssue(
+  workspaceId: string,
+  input: {
+    provider: 'github' | 'linear'
+    conversationId: string
+    externalId: string
+    externalUrl?: string
+  }
+) {
+  return unwrapAny(
+    await automationApi.workspaces({ workspaceId }).integrations.issues.link.post(input)
+  )
+}
+
+// ---------------------------------------------------------------------------
+// M9: CRM — contacts, companies, notes, custom attributes, segments, CSV import
+// ---------------------------------------------------------------------------
+
+export interface ContactListFilters {
+  search?: string
+  segmentId?: string
+  companyId?: string
+  blocked?: boolean
+  limit?: number
+  cursor?: string
+}
+
+export async function fetchContacts(
+  workspaceId: string,
+  filters: ContactListFilters = {}
+): Promise<{ contacts: ContactSummaryDto[]; nextCursor: string | null }> {
+  const res = await server.workspaces({ workspaceId }).contacts.get({
+    query: {
+      ...(filters.search ? { search: filters.search } : {}),
+      ...(filters.segmentId ? { segmentId: filters.segmentId } : {}),
+      ...(filters.companyId ? { companyId: filters.companyId } : {}),
+      ...(filters.blocked !== undefined ? { blocked: String(filters.blocked) as never } : {}),
+      ...(filters.limit !== undefined ? { limit: filters.limit } : {}),
+      ...(filters.cursor ? { cursor: filters.cursor } : {})
+    }
+  })
+  return unwrapEden(res)
+}
+
+export async function fetchContactDetail(
+  workspaceId: string,
+  contactId: string
+): Promise<{ contact: ContactDetailDto }> {
+  const res = await server.workspaces({ workspaceId }).contacts({ contactId }).get()
+  return unwrapEden(res)
+}
+
+export async function createContact(input: {
+  workspaceId: string
+  data: UpsertContactInput
+}): Promise<{ contact: ContactSummaryDto }> {
+  const res = await server.workspaces({ workspaceId: input.workspaceId }).contacts.post(input.data)
+  return unwrapEden(res)
+}
+
+export async function updateContact(input: {
+  workspaceId: string
+  contactId: string
+  data: Partial<UpsertContactInput>
+}): Promise<{ contact: ContactSummaryDto }> {
+  const res = await server
+    .workspaces({ workspaceId: input.workspaceId })
+    .contacts({ contactId: input.contactId })
+    .patch(input.data)
+  return unwrapEden(res)
+}
+
+export async function deleteContact(input: {
+  workspaceId: string
+  contactId: string
+}): Promise<{ ok: true }> {
+  const res = await server
+    .workspaces({ workspaceId: input.workspaceId })
+    .contacts({ contactId: input.contactId })
+    .delete()
+  return unwrapEden(res)
+}
+
+export async function blockContact(input: {
+  workspaceId: string
+  contactId: string
+  data: BlockContactInput
+}): Promise<{ contact: ContactSummaryDto }> {
+  const res = await server
+    .workspaces({ workspaceId: input.workspaceId })
+    .contacts({ contactId: input.contactId })
+    .block.post(input.data)
+  return unwrapEden(res)
+}
+
+export async function unblockContact(input: {
+  workspaceId: string
+  contactId: string
+}): Promise<{ contact: ContactSummaryDto }> {
+  const res = await server
+    .workspaces({ workspaceId: input.workspaceId })
+    .contacts({ contactId: input.contactId })
+    .unblock.post()
+  return unwrapEden(res)
+}
+
+export async function mergeContacts(input: {
+  workspaceId: string
+  data: MergeContactsInputDto
+}): Promise<{ mergedConversationIds: string[]; contact: ContactSummaryDto }> {
+  const res = await server
+    .workspaces({ workspaceId: input.workspaceId })
+    .contacts.merge.post(input.data)
+  return unwrapEden(res)
+}
+
+export async function fetchContactConversations(input: {
+  workspaceId: string
+  contactId: string
+}): Promise<{ conversations: ConversationSummaryDto[] }> {
+  const res = await server
+    .workspaces({ workspaceId: input.workspaceId })
+    .contacts({ contactId: input.contactId })
+    .conversations.get()
+  return unwrapEden(res)
+}
+
+export async function fetchContactNotes(input: {
+  workspaceId: string
+  contactId: string
+}): Promise<{ notes: ContactNoteDto[] }> {
+  const res = await server
+    .workspaces({ workspaceId: input.workspaceId })
+    .contacts({ contactId: input.contactId })
+    .notes.get()
+  return unwrapEden(res)
+}
+
+export async function createContactNote(input: {
+  workspaceId: string
+  contactId: string
+  data: CreateContactNoteInput
+}): Promise<{ note: ContactNoteDto }> {
+  const res = await server
+    .workspaces({ workspaceId: input.workspaceId })
+    .contacts({ contactId: input.contactId })
+    .notes.post(input.data)
+  return unwrapEden(res)
+}
+
+export async function deleteContactNote(input: {
+  workspaceId: string
+  contactId: string
+  noteId: string
+}): Promise<{ ok: true }> {
+  const res = await server
+    .workspaces({ workspaceId: input.workspaceId })
+    .contacts({ contactId: input.contactId })
+    .notes({ noteId: input.noteId })
+    .delete()
+  return unwrapEden(res)
+}
+
+// CSV export is a streaming download — returns the raw blob so the caller can save it.
+export async function exportContactsCsv(
+  workspaceId: string,
+  filters: ContactListFilters = {}
+): Promise<Blob> {
+  const params = new URLSearchParams()
+  if (filters.search) params.set('search', filters.search)
+  if (filters.segmentId) params.set('segmentId', filters.segmentId)
+  if (filters.companyId) params.set('companyId', filters.companyId)
+  if (filters.blocked !== undefined) params.set('blocked', String(filters.blocked))
+  const qs = params.toString()
+  const res = await fetch(
+    buildApiUrl(`/api/v1/workspaces/${workspaceId}/contacts/export${qs ? `?${qs}` : ''}`),
+    { credentials: 'include' }
+  )
+  if (!res.ok) throw new ApiError(res.status, `Export failed (${res.status})`)
+  return res.blob()
+}
+
+// CSV import uses multipart upload; Eden treaty types plain objects, so use fetch with FormData.
+export async function importContactsCsv(input: {
+  workspaceId: string
+  file: File
+  mapping: Record<string, string>
+}): Promise<{ jobId: string; status: string }> {
+  const form = new FormData()
+  form.append('file', input.file)
+  form.append('mapping', JSON.stringify(input.mapping))
+  const res = await fetch(buildApiUrl(`/api/v1/workspaces/${input.workspaceId}/contacts/import`), {
+    method: 'POST',
+    credentials: 'include',
+    body: form
+  })
+  if (!res.ok) {
+    const text = await res.text().catch(() => '')
+    throw new ApiError(res.status, text || `Import failed (${res.status})`)
+  }
+  return (await res.json()) as { jobId: string; status: string }
+}
+
+export interface ContactImportJobStatus {
+  id: string
+  status: string
+  totalRows: number
+  processedRows: number
+  createdCount: number
+  updatedCount: number
+  skippedCount: number
+  errorCount: number
+  errors: Array<{ row: number; message: string }>
+  createdAt: string
+  completedAt: string | null
+}
+
+export async function fetchContactImportStatus(input: {
+  workspaceId: string
+  jobId: string
+}): Promise<{ job: ContactImportJobStatus }> {
+  const res = await server
+    .workspaces({ workspaceId: input.workspaceId })
+    .contacts.import({ jobId: input.jobId })
+    .get()
+  return unwrapEden(res)
+}
+
+// Custom attribute definitions
+export async function fetchCustomAttributes(
+  workspaceId: string
+): Promise<{ attributes: CustomAttributeDefinitionDto[] }> {
+  const res = await server.workspaces({ workspaceId })['custom-attributes'].get()
+  return unwrapEden(res)
+}
+
+export async function createCustomAttribute(input: {
+  workspaceId: string
+  data: UpsertCustomAttributeInput
+}): Promise<{ attribute: CustomAttributeDefinitionDto }> {
+  const res = await server
+    .workspaces({ workspaceId: input.workspaceId })
+    ['custom-attributes'].post(input.data)
+  return unwrapEden(res)
+}
+
+export async function updateCustomAttribute(input: {
+  workspaceId: string
+  attributeId: string
+  data: UpsertCustomAttributeInput
+}): Promise<{ attribute: CustomAttributeDefinitionDto }> {
+  const res = await server
+    .workspaces({ workspaceId: input.workspaceId })
+    ['custom-attributes']({ attributeId: input.attributeId })
+    .patch(input.data)
+  return unwrapEden(res)
+}
+
+export async function deleteCustomAttribute(input: {
+  workspaceId: string
+  attributeId: string
+}): Promise<{ ok: true }> {
+  const res = await server
+    .workspaces({ workspaceId: input.workspaceId })
+    ['custom-attributes']({ attributeId: input.attributeId })
+    .delete()
+  return unwrapEden(res)
+}
+
+// Saved segments
+export async function fetchSavedSegments(
+  workspaceId: string
+): Promise<{ segments: SavedSegmentDto[] }> {
+  const res = await server.workspaces({ workspaceId }).segments.get()
+  // zod `.default([])` always materializes the inner filters array at runtime even
+  // though Eden's static inference marks it optional.
+  return unwrapEden(res) as { segments: SavedSegmentDto[] }
+}
+
+export async function createSavedSegment(input: {
+  workspaceId: string
+  data: UpsertSavedSegmentInput
+}): Promise<{ segment: SavedSegmentDto }> {
+  const res = await server.workspaces({ workspaceId: input.workspaceId }).segments.post(input.data)
+  return unwrapEden(res) as { segment: SavedSegmentDto }
+}
+
+export async function updateSavedSegment(input: {
+  workspaceId: string
+  segmentId: string
+  data: UpsertSavedSegmentInput
+}): Promise<{ segment: SavedSegmentDto }> {
+  const res = await server
+    .workspaces({ workspaceId: input.workspaceId })
+    .segments({ segmentId: input.segmentId })
+    .patch(input.data)
+  return unwrapEden(res) as { segment: SavedSegmentDto }
+}
+
+export async function deleteSavedSegment(input: {
+  workspaceId: string
+  segmentId: string
+}): Promise<{ ok: true }> {
+  const res = await server
+    .workspaces({ workspaceId: input.workspaceId })
+    .segments({ segmentId: input.segmentId })
+    .delete()
+  return unwrapEden(res)
+}
+
+// Companies
+export async function fetchCompanies(
+  workspaceId: string,
+  filters: { search?: string; segmentId?: string; limit?: number; cursor?: string } = {}
+): Promise<{ companies: CompanyDto[]; nextCursor: string | null }> {
+  const res = await server.workspaces({ workspaceId }).companies.get({
+    query: {
+      ...(filters.search ? { search: filters.search } : {}),
+      ...(filters.segmentId ? { segmentId: filters.segmentId } : {}),
+      ...(filters.limit !== undefined ? { limit: filters.limit } : {}),
+      ...(filters.cursor ? { cursor: filters.cursor } : {})
+    }
+  })
+  return unwrapEden(res)
+}
+
+export async function fetchCompanyDetail(
+  workspaceId: string,
+  companyId: string
+): Promise<{
+  company: CompanyDto
+  contacts: ContactSummaryDto[]
+  conversations: ConversationSummaryDto[]
+  notes: ContactNoteDto[]
+}> {
+  const res = await server.workspaces({ workspaceId }).companies({ companyId }).get()
+  return unwrapEden(res)
+}
+
+export async function createCompany(input: {
+  workspaceId: string
+  data: UpsertCompanyInput
+}): Promise<{ company: CompanyDto }> {
+  const res = await server.workspaces({ workspaceId: input.workspaceId }).companies.post(input.data)
+  return unwrapEden(res)
+}
+
+export async function updateCompany(input: {
+  workspaceId: string
+  companyId: string
+  data: Partial<UpsertCompanyInput>
+}): Promise<{ company: CompanyDto }> {
+  const res = await server
+    .workspaces({ workspaceId: input.workspaceId })
+    .companies({ companyId: input.companyId })
+    .patch(input.data)
+  return unwrapEden(res)
+}
+
+export async function deleteCompany(input: {
+  workspaceId: string
+  companyId: string
+}): Promise<{ ok: true }> {
+  const res = await server
+    .workspaces({ workspaceId: input.workspaceId })
+    .companies({ companyId: input.companyId })
+    .delete()
+  return unwrapEden(res)
+}
+
+export async function associateContactWithCompany(input: {
+  workspaceId: string
+  companyId: string
+  contactId: string
+}): Promise<{ contact: ContactSummaryDto }> {
+  const res = await server
+    .workspaces({ workspaceId: input.workspaceId })
+    .companies({ companyId: input.companyId })
+    ['associate-contact'].post({ contactId: input.contactId })
+  return unwrapEden(res)
 }

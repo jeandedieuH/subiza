@@ -28,24 +28,31 @@ import {
 } from './modules/analytics'
 import { createAttachmentsModule } from './modules/attachments'
 import { createAutomationModule } from './modules/automation'
-import { automationJobNames } from './modules/automation/jobs'
 import {
   autoResolveIdleConversations,
   wakeExpiredSnoozedConversations
 } from './modules/automation/inbox-operations-service'
+import { automationJobNames } from './modules/automation/jobs'
 import { executeWorkflowsForEvent, scanSlaViolations } from './modules/automation/service'
 import { createChannelsModule } from './modules/channels'
+import { createEmailOAuthModule } from './modules/channels/email-oauth'
+import { createOmnichannelModule } from './modules/channels/omnichannel-module'
 import {
   ingestInboundEmail,
   loadImapTargets,
   saveImapTargetState
 } from './modules/channels/service'
 import { createWhatsappModule } from './modules/channels/whatsapp-module'
+import { createCompaniesModule } from './modules/companies'
 import { createContactsModule } from './modules/contacts'
+import { contactsJobNames, processContactCsvImport } from './modules/contacts/csv-import'
 import { createConversationsModule } from './modules/conversations'
 import { createDeveloperModule } from './modules/developer'
+import { createHeadlessClientApiModule } from './modules/developer/client-api'
 import { developerJobNames } from './modules/developer/jobs'
 import { createDeveloperPublicApiModule } from './modules/developer/public-api'
+import { createDeveloperCrmPublicApiModule } from './modules/developer/public-crm-api'
+import { createDeveloperExpandedPublicApiModule } from './modules/developer/public-expanded-api'
 import { processWebhookDelivery, queueStandardWebhookEvent } from './modules/developer/service'
 import { createEngagementModule, privacyJobNames, sweepRetention } from './modules/engagement'
 import { createGitopsModule } from './modules/gitops'
@@ -60,6 +67,7 @@ import { createImportersModule } from './modules/importers'
 import { migrationJobNames } from './modules/importers/jobs'
 import { processMigrationImport } from './modules/importers/service'
 import { createIntegrationsModule } from './modules/integrations'
+import { createIntegrationOAuthModule } from './modules/integrations/oauth'
 import {
   echoAgentMessageToExternalProviders,
   integrationJobNames,
@@ -188,6 +196,7 @@ export async function createApp({
             actorType: event.actorType,
             eventType: event.eventType,
             visibility: event.visibility,
+            timelineEventId,
             bodyMarkdown: event.bodyMarkdown
           },
           { singletonKey: `echo:${timelineEventId ?? event.id}` }
@@ -289,7 +298,25 @@ export async function createApp({
       openapi({
         path: '/docs',
         provider: 'scalar',
-        documentation: { info: { title: 'Subiza API', version: '1.0.0' } }
+        documentation: {
+          info: {
+            title: 'Subiza API',
+            version: '1.0.0',
+            description:
+              'Workspace inbox, CRM, omnichannel, automation, and public REST APIs. Public API endpoints accept Bearer szk_ workspace keys.'
+          },
+          components: {
+            securitySchemes: {
+              bearerAuth: { type: 'http', scheme: 'bearer', bearerFormat: 'szk_' }
+            }
+          },
+          security: [{ bearerAuth: [] }],
+          tags: [
+            { name: 'Public API', description: 'Workspace API-key endpoints under /api/v1/public' },
+            { name: 'Platform', description: 'Session-authenticated product APIs' },
+            { name: 'Webhooks', description: 'Inbound provider webhook endpoints' }
+          ]
+        }
       })
     )
   }
@@ -477,15 +504,21 @@ export async function createApp({
       return observability.renderPrometheusMetrics()
     })
 
-  const mountHttpApp = () =>
-    coreApp
+  // The module chain is grouped into intermediate consts so TypeScript caches each
+  // segment's type instantiation instead of nesting them ever deeper — a single
+  // fluent chain here trips TS2589 (excessively deep instantiation) as route count grows.
+  const mountHttpApp = () => {
+    const identityAndCrmModules = coreApp
       .mount(auth.handler)
       .use(createInstanceModule({ dbClients, env }))
       .use(createSetupModule({ dbClients, auth, keyConfig, env, logger }))
       .use(createWorkspacesModule({ dbClients, authPlugin, env, keyConfig, storageDriver }))
       .use(createWorkspaceInvitationsModule({ dbClients, authPlugin, env, logger }))
       .use(createPublicInvitationsModule({ dbClients, auth, authPlugin, env, logger }))
-      .use(createContactsModule({ dbClients, authPlugin }))
+      .use(createContactsModule({ dbClients, authPlugin, jobQueue, storageDriver, realtimeHub }))
+      .use(createCompaniesModule({ dbClients, authPlugin, jobQueue }))
+
+    const messagingModules = identityAndCrmModules
       .use(
         createConversationsModule({
           dbClients,
@@ -508,6 +541,7 @@ export async function createApp({
           logger
         })
       )
+      .use(createOmnichannelModule({ dbClients, authPlugin, keyConfig, realtimeHub, env }))
       .use(
         createWhatsappModule({
           dbClients,
@@ -523,12 +557,14 @@ export async function createApp({
       .use(createEngagementModule({ dbClients, authPlugin, storageDriver, realtimeHub, env }))
       .use(createAttachmentsModule({ dbClients, authPlugin, storageDriver, env }))
       .use(createKnowledgeModule({ dbClients, authPlugin, jobQueue, env, keyConfig }))
+
+    const platformModules = messagingModules
       .use(createAiModule({ dbClients, authPlugin, realtimeHub, jobQueue, keyConfig, env }))
       .use(createAdminModule({ dbClients, authPlugin, keyConfig, env, jobQueue, pubsub }))
       .use(createMcpModule({ dbClients, authPlugin, realtimeHub, jobQueue, keyConfig, env }))
       .use(createDeveloperModule({ dbClients, authPlugin, keyConfig, jobQueue, env }))
       .use(createAutomationModule({ dbClients, authPlugin, keyConfig, realtimeHub, jobQueue, env }))
-      .use(createNotificationsModule({ dbClients, authPlugin, env }))
+      .use(createNotificationsModule({ dbClients, authPlugin, realtimeHub, env }))
       .use(createIntegrationsModule({ dbClients, authPlugin, keyConfig, realtimeHub }))
       .use(createDeveloperPublicApiModule({ dbClients, realtimeHub }))
       .use(createGitopsModule({ dbClients, keyConfig, jobQueue }))
@@ -537,6 +573,9 @@ export async function createApp({
       .use(createHelpCenterModule({ dbClients, auth }))
       .use(createWidgetModule({ dbClients, env, keyConfig, realtimeHub }))
       .use(createRealtimeModule({ dbClients, auth, env, realtimeHub }))
+
+    return platformModules
+  }
 
   // Worker-only nodes still skip registering HTTP routes at runtime while preserving the
   // full Elysia route type on `App` for Eden Treaty clients.
@@ -548,6 +587,21 @@ export async function createApp({
       licenseKey: env.SUBIZA_LICENSE_KEY,
       logger
     })
+
+    // These expansion routers are mounted after the typed root-app boundary. Runtime behavior
+    // is identical, while keeping the already-large Eden route type below TS2589.
+    app.use(createEmailOAuthModule({ dbClients, authPlugin, keyConfig, env }) as never)
+    app.use(createIntegrationOAuthModule({ dbClients, authPlugin, keyConfig, env }) as never)
+    app.use(createDeveloperCrmPublicApiModule({ dbClients }) as never)
+    app.use(
+      createDeveloperExpandedPublicApiModule({
+        dbClients,
+        keyConfig,
+        jobQueue,
+        storageDriver
+      }) as never
+    )
+    app.use(createHeadlessClientApiModule({ dbClients, env, realtimeHub }) as never)
 
     if (hasWidgetDist) {
       app.use(
@@ -602,6 +656,15 @@ export async function createApp({
   if (shouldRunKnowledgeWorker) {
     // Migration imports are resumable pg-boss jobs: every entity upserts by external ID,
     // so a retried job continues instead of duplicating contacts or messages.
+    await jobQueue.work(contactsJobNames.csvImport, async (data) => {
+      const job = data as { workspaceId: string; jobId: string }
+      await processContactCsvImport({
+        dbClients,
+        storageDriver,
+        workspaceId: job.workspaceId,
+        jobId: job.jobId
+      })
+    })
     await jobQueue.work(migrationJobNames.processImport, async (data) => {
       const job = data as { workspaceId: string; importId: string }
       await processMigrationImport({
@@ -679,9 +742,17 @@ export async function createApp({
         actorType: string
         eventType: string
         visibility: string
+        timelineEventId?: string
         bodyMarkdown: string
       }
-      await echoAgentMessageToExternalProviders({ dbClients, keyConfig, ...job })
+      await echoAgentMessageToExternalProviders({
+        dbClients,
+        keyConfig,
+        realtimeHub,
+        env,
+        logger,
+        ...job
+      })
     })
     const enqueueRecurring = async (name: string, intervalMs: number, delayMs: number) => {
       const fireAtMs = Date.now() + delayMs

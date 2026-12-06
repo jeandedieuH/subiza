@@ -10,6 +10,7 @@ import {
   withWorkspace
 } from '@subiza/db'
 import {
+  type ApiKeyScope,
   type ConversationChannel,
   type ConversationPriority,
   type ConversationStatus,
@@ -39,7 +40,7 @@ async function requireScope({
   dbClients: DbClients
   workspaceId: string
   authorization: string | null
-  scope: 'conversations:read' | 'conversations:write' | 'contacts:read'
+  scope: ApiKeyScope
 }) {
   return authenticateWorkspaceApiKey({ db: dbClients.appDb, workspaceId, authorization, scope })
 }

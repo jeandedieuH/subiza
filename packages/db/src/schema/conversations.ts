@@ -92,6 +92,10 @@ export const timelineEvents = pgTable(
       .$type<Record<string, unknown>>()
       .notNull()
       .default({}),
+    replyToEventId: uuid('reply_to_event_id'),
+    deliveryStatus: text('delivery_status'),
+    deliveredAt: timestamp('delivered_at', { withTimezone: true }),
+    readAt: timestamp('read_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
   },
   (table) => [
@@ -100,6 +104,15 @@ export const timelineEvents = pgTable(
       table.workspaceId,
       table.conversationId,
       table.createdAt
+    ),
+    index('timeline_events_workspace_reply_to_idx').on(
+      table.workspaceId,
+      table.conversationId,
+      table.replyToEventId
+    ),
+    index('timeline_events_workspace_delivery_status_idx').on(
+      table.workspaceId,
+      table.deliveryStatus
     )
   ]
 )

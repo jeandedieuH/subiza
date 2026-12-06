@@ -66,11 +66,14 @@ interface TiptapComposerProps {
     agentName?: string
     workspaceName?: string
   }
+  replyTo?: { id: string; author: string; excerpt: string } | null
+  onClearReply?: (() => void) | undefined
   isSending: boolean
   onSend: (input: {
     bodyMarkdown: string
     visibility: 'public' | 'internal'
     attachmentIds: string[]
+    replyToEventId?: string
     resolveAfterSend?: boolean
     emailSubject?: string
     emailCc?: string[]
@@ -155,6 +158,8 @@ export function TiptapComposer({
   defaultSubject,
   members = [],
   liquidContext,
+  replyTo,
+  onClearReply,
   isSending,
   onSend,
   onTypingChange
@@ -470,6 +475,7 @@ export function TiptapComposer({
         bodyMarkdown: markdown || '(attachment)',
         visibility: composerMode === 'note' ? 'internal' : 'public',
         attachmentIds: pendingAttachments.map((a) => a.id),
+        ...(replyTo ? { replyToEventId: replyTo.id } : {}),
         ...(resolveAfterSend ? { resolveAfterSend: true } : {}),
         ...(isEmailChannel && composerMode === 'reply'
           ? {
@@ -769,6 +775,23 @@ export function TiptapComposer({
               </span>
             </div>
           </div>
+
+          {replyTo ? (
+            <div className="mx-3 mt-2 flex items-center gap-2 rounded-lg border border-border/70 bg-muted/60 px-2.5 py-1.5 type-caption">
+              <div className="min-w-0 flex-1">
+                <div className="font-medium text-foreground">Replying to {replyTo.author}</div>
+                <div className="truncate text-subtle-foreground">{replyTo.excerpt}</div>
+              </div>
+              <button
+                type="button"
+                onClick={onClearReply}
+                aria-label="Cancel reply"
+                className="cursor-pointer text-subtle-foreground hover:text-foreground"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          ) : null}
 
           {isEmailChannel && !isNote ? (
             <EmailComposerFields

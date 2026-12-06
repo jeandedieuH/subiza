@@ -400,6 +400,7 @@ export async function ingestInboundWhatsappMessage({
 
   let result:
     | { deduplicated: true; conversationId: string | null }
+    | { blocked: true }
     | {
         deduplicated: false
         createdConversation: boolean
@@ -458,6 +459,17 @@ export async function ingestInboundWhatsappMessage({
           .update(contacts)
           .set({ phone, lastSeenAt: now, updatedAt: now })
           .where(and(eq(contacts.workspaceId, workspaceId), eq(contacts.id, contactId)))
+      }
+
+      // Spam-block enforcement: messages from blocked contacts are dropped silently before
+      // any conversation or timeline event is created.
+      const [waBlockRow] = await tx
+        .select({ blockedAt: contacts.blockedAt })
+        .from(contacts)
+        .where(and(eq(contacts.workspaceId, workspaceId), eq(contacts.id, contactId)))
+        .limit(1)
+      if (waBlockRow?.blockedAt) {
+        return { blocked: true as const }
       }
 
       const [existingConversation] = await tx
@@ -584,6 +596,11 @@ export async function ingestInboundWhatsappMessage({
       await storageDriver.deleteObject(stagedMedia.storageKey).catch(() => {})
     }
     throw error
+  }
+
+  if ('blocked' in result) {
+    if (stagedMedia) await storageDriver.deleteObject(stagedMedia.storageKey).catch(() => {})
+    return { deduplicated: true, blocked: true, conversationId: null }
   }
 
   if (result.deduplicated && stagedMedia) {

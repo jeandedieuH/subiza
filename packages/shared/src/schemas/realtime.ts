@@ -25,6 +25,11 @@ export const wsClientMessageSchema = z.discriminatedUnion('type', [
     isTyping: z.boolean()
   }),
   z.object({
+    type: z.literal('message.read'),
+    conversationId: z.string().min(1),
+    seqNum: z.number().int().nonnegative()
+  }),
+  z.object({
     type: z.literal('ping')
   })
 ])
@@ -81,6 +86,21 @@ export const wsServerMessageSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('notification.created'),
     notification: agentNotificationSchema
+  }),
+  z.object({
+    type: z.literal('message.read'),
+    conversationId: z.string(),
+    seqNum: z.number().int().nonnegative(),
+    readerType: z.enum(['agent', 'contact']),
+    readAt: z.string()
+  }),
+  z.object({
+    type: z.literal('message.delivery'),
+    conversationId: z.string(),
+    eventId: z.string(),
+    deliveryStatus: z.enum(['sent', 'delivered', 'read', 'failed']),
+    deliveredAt: z.string().nullable().optional(),
+    readAt: z.string().nullable().optional()
   }),
   z.object({
     type: z.literal('sync.batch'),

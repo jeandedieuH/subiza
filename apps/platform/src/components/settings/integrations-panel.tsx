@@ -11,9 +11,16 @@ import { Label } from '@/components/ui/label'
 import { PageContent, PageHeader, PageShell } from '@/components/ui/page-shell'
 import { Textarea } from '@/components/ui/textarea'
 import { useAsyncData } from '@/hooks/use-async-data'
-import { createIntegration, createIssue, fetchIntegrations } from '@/lib/api'
+import {
+  createIntegration,
+  createIssue,
+  fetchIntegrations,
+  integrationOAuthStartUrl
+} from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { toast } from '@/stores/toast-store'
+import { EngineeringConnectionControls } from './engineering-connection-controls'
+import { SlackConnectionControls } from './slack-connection-controls'
 
 interface PanelProps {
   workspaceId: string
@@ -83,6 +90,29 @@ export function IntegrationsPanel({ workspaceId }: PanelProps) {
                   </button>
                 ))}
               </div>
+
+              {provider === 'discord' ? null : (
+                <div className="rounded-xl border border-border/80 bg-background/60 p-3">
+                  <p className="mb-2 text-xs font-medium text-foreground">
+                    Recommended secure setup
+                  </p>
+                  <p className="mb-3 text-[11px] text-muted-foreground">
+                    OAuth stores encrypted tokens on the server and avoids copying bot tokens
+                    manually.
+                  </p>
+                  <Button
+                    size="md"
+                    type="button"
+                    onClick={() => {
+                      window.location.href = integrationOAuthStartUrl(workspaceId, provider)
+                    }}
+                  >
+                    Connect{' '}
+                    {provider === 'github' ? 'GitHub' : provider === 'linear' ? 'Linear' : 'Slack'}{' '}
+                    with OAuth
+                  </Button>
+                </div>
+              )}
 
               <form
                 className="space-y-3"
@@ -154,6 +184,20 @@ export function IntegrationsPanel({ workspaceId }: PanelProps) {
                       <p className="truncate font-mono type-micro text-subtle-foreground">
                         {connection.webhookUrl}
                       </p>
+                      {connection.provider === 'slack' ? (
+                        <SlackConnectionControls
+                          workspaceId={workspaceId}
+                          connection={connection}
+                          onSaved={() => void reload()}
+                        />
+                      ) : null}
+                      {connection.provider === 'github' || connection.provider === 'linear' ? (
+                        <EngineeringConnectionControls
+                          workspaceId={workspaceId}
+                          connection={connection}
+                          onSaved={() => void reload()}
+                        />
+                      ) : null}
                     </div>
                   ))}
                 </div>
@@ -275,7 +319,7 @@ function formatConnectionDetail(value: unknown) {
 const providerConfigExamples = {
   github: '{"token":"…","owner":"acme","repo":"app"}',
   linear: '{"apiKey":"…","teamId":"…"}',
-  slack: '{"botToken":"xoxb-…","signingSecret":"…"}',
+  slack: '{"botToken":"xoxb-…","signingSecret":"…","alertsOnly":false}',
   discord: '{"botToken":"…","publicKey":"…","defaultChannelId":"…","channelIds":["…"]}'
 } as const
 

@@ -80,4 +80,6 @@ export const CHAT_CSS = `
 .sbz-icon-btn:disabled{opacity:.45;cursor:not-allowed}
 .sbz-brand-foot{text-align:center;font-size:10.5px;color:var(--sbz-text-faint);margin-top:5px}
 @media (max-width:440px){.sbz-hide-sm{display:none}}
+
+.sbz-quote{border-left:2px solid var(--sbz-brand);background:rgba(0,0,0,.05);border-radius:8px;padding:6px 8px;margin-bottom:6px;display:grid;gap:2px;font-size:11px;min-width:0}.sbz-dark .sbz-quote{background:rgba(255,255,255,.08)}.sbz-quote strong{font-size:10px;color:var(--sbz-brand)}.sbz-quote span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sbz-quote-bar{display:flex;align-items:center;gap:8px;border-left:2px solid var(--sbz-brand);background:var(--sbz-panel);padding:6px 8px;border-radius:8px;margin-bottom:6px;font-size:11px}.sbz-quote-bar-copy{display:grid;min-width:0;flex:1}.sbz-quote-bar-copy strong{color:var(--sbz-brand);font-size:10px}.sbz-quote-bar-copy span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.sbz-quote-clear{border:0;background:transparent;color:inherit;cursor:pointer;font-size:16px}.sbz-status{font-size:10px;opacity:.72}.sbz-status-read{color:var(--sbz-brand);opacity:1}.sbz-status-failed{color:#dc2626;opacity:1}
 `

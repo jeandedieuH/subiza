@@ -34,6 +34,10 @@ export const widgetMessageSchema = timelineEventSchema.pick({
   eventType: true,
   bodyMarkdown: true,
   attachments: true,
+  replyToEventId: true,
+  deliveryStatus: true,
+  deliveredAt: true,
+  readAt: true,
   createdAt: true
 })
 
@@ -59,7 +63,8 @@ export const widgetSendMessageInputSchema = z
     conversationId: z.string().optional(),
     subject: z.string().trim().max(200).optional(),
     bodyMarkdown: z.string().trim().max(10_000).default(''),
-    attachmentIds: z.array(z.string()).max(5).optional()
+    attachmentIds: z.array(z.string()).max(5).optional(),
+    replyToEventId: z.string().trim().min(1).optional()
   })
   .refine((val) => val.bodyMarkdown.length > 0 || (val.attachmentIds?.length ?? 0) > 0, {
     message: 'Message text or at least one attachment is required',

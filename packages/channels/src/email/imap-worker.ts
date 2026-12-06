@@ -65,10 +65,15 @@ function createDefaultImapClient(config: EmailImapSmtpConnectionConfig): ImapCli
     host: config.imapHost,
     port: config.imapPort,
     secure: config.imapSecure,
-    auth: {
-      user: config.imapUser,
-      pass: config.imapPass
-    },
+    auth: config.imapAccessToken
+      ? {
+          user: config.imapUser,
+          accessToken: config.imapAccessToken
+        }
+      : {
+          user: config.imapUser,
+          pass: config.imapPass
+        },
     logger: false
   }) as unknown as ImapClientLike
 }

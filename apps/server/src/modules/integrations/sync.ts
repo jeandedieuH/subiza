@@ -1,6 +1,11 @@
 import { createHmac, createPublicKey, verify as cryptoVerify, timingSafeEqual } from 'node:crypto'
 import { decryptSecret, type KeyRingConfig } from '@subiza/auth'
 import {
+  buildWidgetContinuityEmail,
+  generateReplyToAddress,
+  shouldSendWidgetEmailContinuity
+} from '@subiza/channels'
+import {
   and,
   channelConnections,
   contactIdentities,
@@ -11,10 +16,15 @@ import {
   eq,
   externalThreadLinks,
   timelineEvents,
-  withWorkspace
+  withWorkspace,
+  workspaces
 } from '@subiza/db'
-import { generateUuidV7 } from '@subiza/shared'
+import type { AppEnv } from '@subiza/env/server'
+import { generateUuidV7, toPublicId } from '@subiza/shared'
+import type { AppLogger } from '../../libs/logger'
 import type { RealtimeHub } from '../../libs/realtime-hub'
+import { sendSystemEmail } from '../../libs/system-email'
+import { dispatchOutboundOmnichannelMessage } from '../channels/omnichannel-service'
 import { dispatchOutboundWhatsappMessage } from '../channels/whatsapp'
 import { allocateWorkspaceSeq } from '../conversations/sequence'
 import { loadConversationSummary, mapTimelineEventRow } from '../conversations/service'
@@ -365,20 +375,153 @@ async function postDiscordMessage({
   return (await response.json()) as { id?: string }
 }
 
+function markdownToSimpleHtml(markdown: string): string {
+  const escaped = markdown
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+  return escaped
+    .split(/\n{2,}/)
+    .map((paragraph) => `<p>${paragraph.replace(/\n/g, '<br/>')}</p>`)
+    .join('')
+}
+
+/**
+ * Sends widget replies by email when the visitor is no longer connected. The signed
+ * Reply-To subaddress preserves exact conversation threading even when mail clients drop
+ * In-Reply-To/References headers.
+ */
+export async function maybeSendWidgetEmailContinuity({
+  dbClients,
+  realtimeHub,
+  workspaceId,
+  conversationId,
+  timelineEventId,
+  bodyMarkdown,
+  env,
+  logger
+}: {
+  dbClients: DbClients
+  realtimeHub: RealtimeHub | undefined
+  workspaceId: string
+  conversationId: string
+  timelineEventId: string
+  bodyMarkdown: string
+  env: AppEnv
+  logger: AppLogger
+}): Promise<boolean> {
+  const replyDomain = env.MAIL_FROM?.split('@')[1]?.trim().toLowerCase()
+  if (!replyDomain) return false
+
+  const context = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+    const [row] = await tx
+      .select({
+        channel: conversations.channel,
+        subject: conversations.subject,
+        contactEmail: contacts.primaryEmail,
+        contactId: contacts.id,
+        contactLastSeenAt: contacts.lastSeenAt,
+        workspaceName: workspaces.name,
+        eventActorName: timelineEvents.actorName,
+        continuitySent: timelineEvents.channelMetaJson
+      })
+      .from(conversations)
+      .innerJoin(contacts, eq(conversations.contactId, contacts.id))
+      .innerJoin(workspaces, eq(conversations.workspaceId, workspaces.id))
+      .innerJoin(
+        timelineEvents,
+        and(
+          eq(timelineEvents.conversationId, conversations.id),
+          eq(timelineEvents.id, timelineEventId)
+        )
+      )
+      .where(and(eq(conversations.workspaceId, workspaceId), eq(conversations.id, conversationId)))
+      .limit(1)
+    return row ?? null
+  })
+  if (!context) return false
+
+  const continuityMeta = context.continuitySent as { continuityEmailSentAt?: string } | null
+  const shouldSend = shouldSendWidgetEmailContinuity({
+    channel: context.channel,
+    contactEmail: context.contactEmail,
+    widgetConnected:
+      realtimeHub?.isWidgetContactOnline(workspaceId, toPublicId('contact', context.contactId)) ??
+      false,
+    disconnectedSince:
+      realtimeHub?.getWidgetContactDisconnectedSince(
+        workspaceId,
+        toPublicId('contact', context.contactId)
+      ) ?? context.contactLastSeenAt,
+    thresholdMinutes: 2,
+    alreadySentForEvent: Boolean(continuityMeta?.continuityEmailSentAt)
+  })
+  if (!shouldSend || !context.contactEmail) return false
+
+  const content = buildWidgetContinuityEmail({
+    workspaceName: context.workspaceName,
+    conversationSubject: context.subject,
+    actorName: context.eventActorName ?? 'Support',
+    bodyMarkdown
+  })
+  const replyTo = generateReplyToAddress({
+    workspaceId,
+    conversationId,
+    replyDomain,
+    secret: env.BETTER_AUTH_SECRET
+  })
+
+  await sendSystemEmail({
+    env,
+    logger,
+    to: context.contactEmail,
+    subject: content.subject,
+    text: content.text,
+    html: markdownToSimpleHtml(content.text),
+    replyTo,
+    devLogContext: { type: 'widget_email_continuity', workspaceId, conversationId, replyTo }
+  })
+
+  await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) =>
+    tx
+      .update(timelineEvents)
+      .set({
+        channelMetaJson: {
+          ...((continuityMeta ?? {}) as Record<string, unknown>),
+          continuityEmailSentAt: new Date().toISOString(),
+          continuityReplyTo: replyTo
+        }
+      })
+      .where(
+        and(eq(timelineEvents.workspaceId, workspaceId), eq(timelineEvents.id, timelineEventId))
+      )
+  )
+  return true
+}
+
 export async function echoAgentMessageToExternalProviders({
   dbClients,
   keyConfig,
+  realtimeHub,
   workspaceId,
   conversationId,
+  timelineEventId,
   actorType,
   eventType,
   visibility,
-  bodyMarkdown
+  bodyMarkdown,
+  env,
+  logger
 }: {
   dbClients: DbClients
   keyConfig: KeyRingConfig
+  realtimeHub?: RealtimeHub | undefined
+  env?: AppEnv | undefined
+  logger?: AppLogger | undefined
   workspaceId: string
   conversationId: string
+  timelineEventId?: string | undefined
   actorType: string
   eventType: string
   visibility: string
@@ -423,6 +566,42 @@ export async function echoAgentMessageToExternalProviders({
     // Provider delivery failures are isolated so other channel echoes still run.
   }
 
+  if (timelineEventId && realtimeHub) {
+    try {
+      await dispatchOutboundOmnichannelMessage({
+        dbClients,
+        keyConfig,
+        realtimeHub,
+        workspaceId,
+        conversationId,
+        timelineEventId,
+        bodyMarkdown
+      })
+    } catch {
+      // Social/SMS/API-channel delivery is best-effort inside the shared echo fan-out.
+    }
+  }
+
+  if (timelineEventId && env && logger) {
+    try {
+      await maybeSendWidgetEmailContinuity({
+        dbClients,
+        realtimeHub,
+        workspaceId,
+        conversationId,
+        timelineEventId,
+        bodyMarkdown,
+        env,
+        logger
+      })
+    } catch (error) {
+      logger.warn(
+        { err: error instanceof Error ? error.message : String(error), conversationId },
+        'Widget email continuity delivery failed'
+      )
+    }
+  }
+
   for (const link of links) {
     if (link.provider !== 'slack' && link.provider !== 'discord') continue
     const meta = link.metaJson as {
@@ -448,7 +627,12 @@ export async function echoAgentMessageToExternalProviders({
     if (!connection) continue
 
     if (link.provider === 'slack') {
-      const config = decryptConnectionConfig<{ botToken: string }>(connection, keyConfig)
+      const config = decryptConnectionConfig<{ botToken: string; alertsOnly?: boolean }>(
+        connection,
+        keyConfig
+      )
+      // Alerts-only Slack connections are intentionally not used as full conversation mirrors.
+      if (config.alertsOnly) continue
       await postSlackMessage({
         token: config.botToken,
         channel: meta.channelId,

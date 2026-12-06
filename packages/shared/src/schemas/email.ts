@@ -53,7 +53,12 @@ export type CreateEmailConnectionInput = z.infer<typeof createEmailConnectionInp
 export const emailConnectionSummarySchema = z.object({
   id: z.string(),
   workspaceId: z.string(),
-  provider: z.enum(['email_webhook', 'email_imap_smtp']),
+  provider: z.enum([
+    'email_webhook',
+    'email_imap_smtp',
+    'email_oauth_gmail',
+    'email_oauth_microsoft'
+  ]),
   name: z.string(),
   status: z.string(),
   fromEmail: z.string(),

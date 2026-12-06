@@ -147,6 +147,38 @@ export function useRealtimeSync(workspaceId: string | null, selectedConversation
             setViewers(msg.conversationId, msg.viewers)
           } else if (msg.type === 'presence.typing') {
             setTypers(msg.conversationId, msg.typers)
+          } else if (msg.type === 'message.read' || msg.type === 'message.delivery') {
+            // Delivery receipts mutate existing timeline rows rather than creating events, so
+            // update the cached conversation detail in place to keep the UI realtime.
+            queryClient.setQueryData<ConversationDetailResponse>(
+              ['conversation', workspaceId, msg.conversationId],
+              (prev) => {
+                if (!prev) return prev
+                return {
+                  ...prev,
+                  events: prev.events.map((event) => {
+                    if (msg.type === 'message.delivery') {
+                      return event.id === msg.eventId
+                        ? {
+                            ...event,
+                            deliveryStatus: msg.deliveryStatus,
+                            deliveredAt: msg.deliveredAt ?? event.deliveredAt,
+                            readAt: msg.readAt ?? event.readAt
+                          }
+                        : event
+                    }
+                    const appliesToActorType = msg.readerType === 'contact' ? 'agent' : 'contact'
+                    const matchesActor =
+                      appliesToActorType === 'contact'
+                        ? event.actorType === 'contact'
+                        : event.actorType === 'agent' || event.actorType === 'ai_agent'
+                    return matchesActor && event.seqNum <= msg.seqNum
+                      ? { ...event, deliveryStatus: 'read', readAt: msg.readAt }
+                      : event
+                  })
+                }
+              }
+            )
           } else if (msg.type === 'notification.created') {
             void queryClient.invalidateQueries({ queryKey: ['notifications', workspaceId] })
             void queryClient.invalidateQueries({ queryKey: ['inbox-unread-counts', workspaceId] })

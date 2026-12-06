@@ -17,6 +17,7 @@ const SMILE_PATHS = [
 
 export interface ComposerState {
   pendingAttachments: AttachmentItem[]
+  replyTo: { id: string; author: string; excerpt: string } | null
   isSending: boolean
   isUploading: boolean
   hasSession: boolean
@@ -32,6 +33,7 @@ export function createComposer(opts: {
   onDraftChange: (next: string) => void
   onUploadFile: (file: File) => Promise<AttachmentItem | null>
   onRemoveAttachment: (id: string) => void
+  onClearReply?: (() => void) | undefined
   onSend: (extraAttachmentIds?: string[]) => Promise<void>
   onError: (msg: string) => void
 }) {
@@ -45,6 +47,7 @@ export function createComposer(opts: {
   let cleanupEmoji: (() => void) | undefined
   let cleanupRec: (() => void) | undefined
 
+  const quoteEl = el('div', { class: 'sbz-quote-bar', hidden: true })
   const chipsEl = el('div', { class: 'sbz-chips', hidden: true })
   const emojiHost = el('div')
   const fmtHost = el('div')
@@ -173,7 +176,15 @@ export function createComposer(opts: {
     sendBtn
   )
 
-  const normalWrap = el('div', { class: 'sbz-composer' }, chipsEl, emojiHost, fmtHost, form)
+  const normalWrap = el(
+    'div',
+    { class: 'sbz-composer' },
+    quoteEl,
+    chipsEl,
+    emojiHost,
+    fmtHost,
+    form
+  )
   const root = el('div', {}, normalWrap, recHost)
 
   const syncHeightsAndButtons = () => {
@@ -357,6 +368,27 @@ export function createComposer(opts: {
     micBtn.disabled = !next.hasSession
     micBtn.setAttribute('aria-label', next.strings.voiceNote)
     sendBtn.textContent = next.strings.send
+
+    quoteEl.hidden = !next.replyTo
+    quoteEl.replaceChildren(
+      ...(next.replyTo
+        ? [
+            el(
+              'div',
+              { class: 'sbz-quote-bar-copy' },
+              el('strong', { text: next.replyTo.author }),
+              el('span', { text: next.replyTo.excerpt })
+            ),
+            el('button', {
+              type: 'button',
+              class: 'sbz-quote-clear',
+              text: '×',
+              ariaLabel: 'Cancel reply',
+              on: { click: () => opts.onClearReply?.() }
+            })
+          ]
+        : [])
+    )
 
     chipsEl.hidden = next.pendingAttachments.length === 0
     chipsEl.replaceChildren(

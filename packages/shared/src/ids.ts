@@ -41,7 +41,11 @@ export const ID_PREFIXES = {
   notification: 'ntf',
   assignmentPolicy: 'ap',
   label: 'lbl',
-  savedView: 'sv'
+  savedView: 'sv',
+  company: 'cmp',
+  contactNote: 'note',
+  customAttribute: 'attr',
+  savedSegment: 'seg'
 } as const
 
 export type IdEntity = keyof typeof ID_PREFIXES
