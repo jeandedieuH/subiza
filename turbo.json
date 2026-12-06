@@ -85,7 +85,8 @@
       "outputs": [
         "apps/platform/src/styles/tokens.generated.css",
         "apps/marketing/src/styles/tokens.generated.css",
-        "apps/admin/src/styles/tokens.generated.css"
+        "apps/admin/src/styles/tokens.generated.css",
+        "apps/mobile-agent/src/styles/tokens.generated.css"
       ]
     },
     "//#check:tokens": {
@@ -97,7 +98,8 @@
         "packages/shared/src/widget-tokens.ts",
         "apps/platform/src/styles/tokens.generated.css",
         "apps/marketing/src/styles/tokens.generated.css",
-        "apps/admin/src/styles/tokens.generated.css"
+        "apps/admin/src/styles/tokens.generated.css",
+        "apps/mobile-agent/src/styles/tokens.generated.css"
       ],
       "outputs": []
     },

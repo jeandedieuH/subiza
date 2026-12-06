@@ -13,6 +13,7 @@
     "dev:platform": "turbo run dev --filter=@subiza/platform",
     "dev:admin": "turbo run dev --filter=@subiza/admin",
     "dev:marketing": "turbo run dev --filter=@subiza/marketing",
+    "dev:mobile": "turbo run dev --filter=@subiza/mobile-agent",
     "build:admin": "turbo run build --filter=@subiza/admin",
     "build:widget": "turbo run build --filter=@subiza/widget",
     "build:marketing": "turbo run build --filter=@subiza/marketing",

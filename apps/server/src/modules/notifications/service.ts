@@ -146,7 +146,7 @@ export async function dispatchAgentNotification({
             and(
               eq(agentPushSubscriptions.workspaceId, workspaceId),
               eq(agentPushSubscriptions.userId, userId),
-              eq(agentPushSubscriptions.kind, 'web_push')
+              inArray(agentPushSubscriptions.kind, ['web_push', 'expo'])
             )
           )
       : []
@@ -183,53 +183,104 @@ export async function dispatchAgentNotification({
     })
   }
 
-  // Send Web Push in the background without blocking caller transactions.
-  if (
-    outcome.prefs.desktopEnabled &&
-    env?.VAPID_PUBLIC_KEY &&
-    env.VAPID_PRIVATE_KEY &&
-    outcome.subscriptions.length > 0
-  ) {
-    const vapid = {
-      publicKey: env.VAPID_PUBLIC_KEY,
-      privateKey: env.VAPID_PRIVATE_KEY,
-      subject: env.VAPID_SUBJECT ?? `mailto:notifications@subiza.local`
-    }
-    const actionPath = outcome.dto.conversationId
-      ? `/inbox/all_open/${outcome.dto.conversationId}`
-      : '/notifications'
+  // Send Web Push and Expo Push in the background without blocking caller transactions.
+  if (outcome.prefs.desktopEnabled && outcome.subscriptions.length > 0) {
+    const webSubscriptions = outcome.subscriptions.filter((sub) => sub.kind === 'web_push')
+    const expoSubscriptions = outcome.subscriptions.filter((sub) => sub.kind === 'expo')
 
-    void Promise.all(
-      outcome.subscriptions.map(async (sub) => {
-        if (!sub.p256dh || !sub.authSecret) return
-        try {
-          const res = await sendWebPushNotification({
-            endpoint: sub.endpointOrToken,
-            p256dh: sub.p256dh,
-            authSecret: sub.authSecret,
-            allowlist: env.SUBIZA_SSRF_ALLOWLIST,
-            vapid,
-            payload: {
-              id: outcome.dto.id,
-              kind: outcome.dto.kind,
-              title: outcome.dto.title,
-              body: outcome.dto.bodyPreview,
-              url: actionPath
-            }
-          })
-          if (res.gone) {
-            await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
-              await tx.delete(agentPushSubscriptions).where(eq(agentPushSubscriptions.id, sub.id))
+    if (env?.VAPID_PUBLIC_KEY && env.VAPID_PRIVATE_KEY && webSubscriptions.length > 0) {
+      const vapid = {
+        publicKey: env.VAPID_PUBLIC_KEY,
+        privateKey: env.VAPID_PRIVATE_KEY,
+        subject: env.VAPID_SUBJECT ?? `mailto:notifications@subiza.local`
+      }
+      const actionPath = outcome.dto.conversationId
+        ? `/inbox/all_open/${outcome.dto.conversationId}`
+        : '/notifications'
+
+      void Promise.all(
+        webSubscriptions.map(async (sub) => {
+          if (!sub.p256dh || !sub.authSecret) return
+          try {
+            const res = await sendWebPushNotification({
+              endpoint: sub.endpointOrToken,
+              p256dh: sub.p256dh,
+              authSecret: sub.authSecret,
+              allowlist: env.SUBIZA_SSRF_ALLOWLIST,
+              vapid,
+              payload: {
+                id: outcome.dto.id,
+                kind: outcome.dto.kind,
+                title: outcome.dto.title,
+                body: outcome.dto.bodyPreview,
+                url: actionPath
+              }
             })
+            if (res.gone) {
+              await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+                await tx.delete(agentPushSubscriptions).where(eq(agentPushSubscriptions.id, sub.id))
+              })
+            }
+          } catch (error) {
+            logger?.warn(
+              { err: error instanceof Error ? error.message : String(error) },
+              'Web Push delivery failed'
+            )
           }
-        } catch (error) {
-          logger?.warn(
-            { err: error instanceof Error ? error.message : String(error) },
-            'Web Push delivery failed'
-          )
-        }
-      })
-    )
+        })
+      )
+    }
+
+    const isTestEnv = env?.NODE_ENV === 'test' || process.env.NODE_ENV === 'test'
+    if (expoSubscriptions.length > 0 && !isTestEnv) {
+      const mobileUrl = outcome.dto.conversationId
+        ? `/conversation/${outcome.dto.conversationId}`
+        : '/notifications'
+      const wsPublicId = toPublicId('workspace', workspaceId)
+
+      void Promise.all(
+        expoSubscriptions.map(async (sub) => {
+          try {
+            const response = await fetch('https://exp.host/--/api/v2/push/send', {
+              method: 'POST',
+              headers: {
+                Accept: 'application/json',
+                'Accept-Encoding': 'gzip, deflate',
+                'Content-Type': 'application/json'
+              },
+              body: JSON.stringify({
+                to: sub.endpointOrToken,
+                sound: 'default',
+                title: outcome.dto.title,
+                body: outcome.dto.bodyPreview,
+                data: {
+                  notificationId: outcome.dto.id,
+                  workspaceId: wsPublicId,
+                  conversationId: outcome.dto.conversationId,
+                  kind: outcome.dto.kind,
+                  url: mobileUrl
+                }
+              })
+            })
+
+            if (!response.ok) return
+            const payload = (await response.json().catch(() => null)) as {
+              data?: { status?: string; details?: { error?: string } }
+            } | null
+            if (payload?.data?.details?.error === 'DeviceNotRegistered') {
+              await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+                await tx.delete(agentPushSubscriptions).where(eq(agentPushSubscriptions.id, sub.id))
+              })
+            }
+          } catch (error) {
+            logger?.warn(
+              { err: error instanceof Error ? error.message : String(error) },
+              'Expo Push delivery failed'
+            )
+          }
+        })
+      )
+    }
   }
 
   if (outcome.prefs.emailDigestMode === 'instant' && outcome.recipientEmail && env && logger) {

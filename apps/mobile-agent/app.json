@@ -1,0 +1,63 @@
+{
+  "expo": {
+    "name": "Subiza Agent",
+    "slug": "subiza-agent",
+    "version": "0.1.0",
+    "orientation": "portrait",
+    "scheme": "subiza-agent",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "io.subiza.agent",
+      "associatedDomains": ["applinks:app.subiza.io"]
+    },
+    "android": {
+      "package": "io.subiza.agent",
+      "adaptiveIcon": {
+        "backgroundColor": "#0B0C0E"
+      },
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "app.subiza.io",
+              "pathPrefix": "/conversation"
+            }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        }
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      "expo-secure-store",
+      "expo-notifications",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": "Allow Subiza Agent to record and play voice notes."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow Subiza Agent to attach images to replies.",
+          "cameraPermission": "Allow Subiza Agent to take photos for replies."
+        }
+      ],
+      "react-native-keyboard-controller"
+    ],
+    "experiments": {
+      "typedRoutes": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "00000000-0000-0000-0000-000000000000"
+      }
+    }
+  }
+}

@@ -1,0 +1,157 @@
+/* AUTO-GENERATED FILE — DO NOT EDIT DIRECTLY.
+   Source of truth: packages/shared/src/design-tokens.ts.
+   Update with: bun run generate:tokens. */
+
+@layer theme {
+  :root {
+    /* Primitive color scales */
+    --color-brand-50: #FCF8ED;
+    --color-brand-100: #F9F0D8;
+    --color-brand-200: #F0E0B2;
+    --color-brand-300: #DCC88E;
+    --color-brand-400: #DAB753;
+    --color-brand-500: #D6A829;
+    --color-brand-600: #B68C20;
+    --color-brand-700: #926E1C;
+    --color-brand-800: #6D5117;
+    --color-brand-900: #493513;
+    --color-brand-950: #261C0D;
+    --color-neutral-50: #FAFAFA;
+    --color-neutral-100: #F4F4F5;
+    --color-neutral-200: #E4E4E7;
+    --color-neutral-300: #D4D4D8;
+    --color-neutral-400: #A1A1AA;
+    --color-neutral-500: #71717A;
+    --color-neutral-600: #52525B;
+    --color-neutral-700: #3F3F46;
+    --color-neutral-800: #27272A;
+    --color-neutral-900: #18181B;
+    --color-neutral-950: #09090B;
+    --color-status-destructive-50: #FEF2F2;
+    --color-status-destructive-100: #FEE2E2;
+    --color-status-destructive-200: #FECACA;
+    --color-status-destructive-300: #FCA5A5;
+    --color-status-destructive-400: #F87171;
+    --color-status-destructive-500: #EF4444;
+    --color-status-destructive-600: #DC2626;
+    --color-status-destructive-700: #B91C1C;
+    --color-status-destructive-800: #991B1B;
+    --color-status-destructive-900: #7F1D1D;
+    --color-status-destructive-950: #450A0A;
+    --color-status-success-50: #ECFDF5;
+    --color-status-success-100: #D1FAE5;
+    --color-status-success-200: #A7F3D0;
+    --color-status-success-300: #6EE7B7;
+    --color-status-success-400: #34D399;
+    --color-status-success-500: #10B981;
+    --color-status-success-600: #059669;
+    --color-status-success-700: #047857;
+    --color-status-success-800: #065F46;
+    --color-status-success-900: #064E3B;
+    --color-status-success-950: #022C22;
+    --color-status-warning-50: #FFF7ED;
+    --color-status-warning-100: #FFEDD5;
+    --color-status-warning-200: #FED7AA;
+    --color-status-warning-300: #FDBA74;
+    --color-status-warning-400: #FB923C;
+    --color-status-warning-500: #F97316;
+    --color-status-warning-600: #EA580C;
+    --color-status-warning-700: #C2410C;
+    --color-status-warning-800: #9A3412;
+    --color-status-warning-900: #7C2D12;
+    --color-status-warning-950: #431407;
+    --color-status-info-50: #EFF6FF;
+    --color-status-info-100: #DBEAFE;
+    --color-status-info-200: #BFDBFE;
+    --color-status-info-300: #93C5FD;
+    --color-status-info-400: #60A5FA;
+    --color-status-info-500: #3B82F6;
+    --color-status-info-600: #2563EB;
+    --color-status-info-700: #1D4ED8;
+    --color-status-info-800: #1E40AF;
+    --color-status-info-900: #1E3A8A;
+    --color-status-info-950: #172554;
+
+    /* Radius tokens */
+    --radius-sm: 4px;
+    --radius-md: 6px;
+    --radius-lg: 8px;
+    --radius-xl: 12px;
+    --radius-2xl: 16px;
+    --radius-pill: 9999px;
+
+    @variant light {
+      --color-background: #FAFAFA;
+      --color-foreground: #09090B;
+      --color-card: #FFFFFF;
+      --color-card-foreground: #09090B;
+      --color-popover: #FFFFFF;
+      --color-popover-foreground: #09090B;
+      --color-muted: #F4F4F5;
+      --color-muted-foreground: #52525B;
+      --color-subtle-foreground: #71717A;
+      --color-secondary: #F4F4F5;
+      --color-secondary-foreground: #18181B;
+      --color-accent: #F4F4F5;
+      --color-accent-foreground: #18181B;
+      --color-border: #E4E4E7;
+      --color-input: #E4E4E7;
+      --color-ring: #926E1C;
+      --color-primary: #D6A829;
+      --color-primary-foreground: #181207;
+      --color-primary-hover: #B68C20;
+      --color-primary-active: #926E1C;
+      --color-primary-text: #926E1C;
+      --color-primary-subtle: #FCF8ED;
+      --color-destructive: #B91C1C;
+      --color-destructive-foreground: #FFFFFF;
+      --color-destructive-subtle: #FEF2F2;
+      --color-success: #047857;
+      --color-success-foreground: #FFFFFF;
+      --color-success-subtle: #ECFDF5;
+      --color-warning: #C2410C;
+      --color-warning-foreground: #FFFFFF;
+      --color-warning-subtle: #FFF7ED;
+      --color-info: #1D4ED8;
+      --color-info-foreground: #FFFFFF;
+      --color-info-subtle: #EFF6FF;
+    }
+
+    @variant dark {
+      --color-background: #0B0C0E;
+      --color-foreground: #F4F4F5;
+      --color-card: #111317;
+      --color-card-foreground: #F4F4F5;
+      --color-popover: #15181D;
+      --color-popover-foreground: #F4F4F5;
+      --color-muted: #181B21;
+      --color-muted-foreground: #A1A1AA;
+      --color-subtle-foreground: #71717A;
+      --color-secondary: #181B21;
+      --color-secondary-foreground: #F4F4F5;
+      --color-accent: #20242B;
+      --color-accent-foreground: #F4F4F5;
+      --color-border: #232730;
+      --color-input: #2A2F38;
+      --color-ring: #D6A829;
+      --color-primary: #D6A829;
+      --color-primary-foreground: #181207;
+      --color-primary-hover: #DAB753;
+      --color-primary-active: #B68C20;
+      --color-primary-text: #DAB753;
+      --color-primary-subtle: #261C0D;
+      --color-destructive: #F87171;
+      --color-destructive-foreground: #450A0A;
+      --color-destructive-subtle: #450A0A;
+      --color-success: #34D399;
+      --color-success-foreground: #022C22;
+      --color-success-subtle: #022C22;
+      --color-warning: #FB923C;
+      --color-warning-foreground: #431407;
+      --color-warning-subtle: #431407;
+      --color-info: #60A5FA;
+      --color-info-foreground: #172554;
+      --color-info-subtle: #172554;
+    }
+  }
+}

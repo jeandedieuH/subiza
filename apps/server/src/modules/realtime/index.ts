@@ -172,10 +172,15 @@ export function createRealtimeModule({
     )
     .ws('/ws/agent', {
       query: z.object({
-        workspaceId: flexibleIdSchema('workspace')
+        workspaceId: flexibleIdSchema('workspace'),
+        token: z.string().min(1).optional()
       }),
       async beforeHandle({ request, query, status }) {
-        const session = await auth.api.getSession({ headers: request.headers })
+        const headers = new Headers(request.headers)
+        if (query.token && !headers.get('authorization')) {
+          headers.set('authorization', `Bearer ${query.token}`)
+        }
+        const session = await auth.api.getSession({ headers })
         if (!session) return status(401, { error: 'Unauthorized' })
 
         const access = await requireWorkspaceAccess({
@@ -187,8 +192,11 @@ export function createRealtimeModule({
         if (!access) return status(403, { error: 'Forbidden' })
       },
       async open(ws) {
-        // Re-read session from upgrade request headers so socket metadata is never spoofable
-        const headers = ws.request.headers
+        // Re-read session from upgrade request headers (or fallback token query) so socket metadata is never spoofable
+        const headers = new Headers(ws.request.headers)
+        if (ws.query.token && !headers.get('authorization')) {
+          headers.set('authorization', `Bearer ${ws.query.token}`)
+        }
         const session = await auth.api.getSession({ headers })
         if (!session) {
           ws.close(1008, 'Unauthorized')

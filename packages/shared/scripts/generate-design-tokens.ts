@@ -16,6 +16,10 @@ const outputPaths = [
   resolve(import.meta.dir, '../../../apps/marketing/src/styles/tokens.generated.css'),
   resolve(import.meta.dir, '../../../apps/admin/src/styles/tokens.generated.css')
 ]
+const mobileOutputPath = resolve(
+  import.meta.dir,
+  '../../../apps/mobile-agent/src/styles/tokens.generated.css'
+)
 const isCheckMode = process.argv.includes('--check')
 
 function toKebabCase(key: string): string {
@@ -97,15 +101,47 @@ function renderGeneratedCss(): string {
   return lines.join('\n')
 }
 
+function renderMobileUniwindCss(): string {
+  const lines: string[] = [
+    '/* AUTO-GENERATED FILE — DO NOT EDIT DIRECTLY.',
+    '   Source of truth: packages/shared/src/design-tokens.ts.',
+    '   Update with: bun run generate:tokens. */',
+    '',
+    '@layer theme {',
+    '  :root {',
+    '    /* Primitive color scales */'
+  ]
+
+  appendTokenObject(lines, BRAND_COLORS, 'color-brand-', '    ')
+  appendTokenObject(lines, NEUTRAL_COLORS, 'color-neutral-', '    ')
+  appendTokenObject(lines, STATUS_COLORS, 'color-status-', '    ')
+
+  lines.push('', '    /* Radius tokens */')
+  appendTokenObject(lines, RADIUS_TOKENS, 'radius-', '    ')
+
+  lines.push('', '    @variant light {')
+  appendTokenObject(lines, SEMANTIC_COLOR_TOKENS.light, 'color-', '      ')
+  lines.push('    }', '', '    @variant dark {')
+  appendTokenObject(lines, SEMANTIC_COLOR_TOKENS.dark, 'color-', '      ')
+  lines.push('    }', '  }', '}', '')
+
+  return lines.join('\n')
+}
+
 async function main(): Promise<void> {
-  const generated = renderGeneratedCss()
+  const generatedWeb = renderGeneratedCss()
+  const generatedMobile = renderMobileUniwindCss()
+  const targets = [
+    ...outputPaths.map((path) => ({ path, content: generatedWeb })),
+    { path: mobileOutputPath, content: generatedMobile }
+  ]
 
   if (isCheckMode) {
-    for (const outputPath of outputPaths) {
-      const current = await readFile(outputPath, 'utf8').catch(() => null)
-      if (current !== generated) {
+    for (const target of targets) {
+      const current = await readFile(target.path, 'utf8').catch(() => null)
+      if (current !== target.content) {
         console.error(
-          `Design token CSS is stale at ${outputPath}. Run \`bun run generate:tokens\` and commit the generated files.`
+          `Design token CSS is stale at ${target.path}. Run \`bun run generate:tokens\` and commit the generated files.`
         )
         process.exit(1)
       }
@@ -114,10 +150,10 @@ async function main(): Promise<void> {
     return
   }
 
-  for (const outputPath of outputPaths) {
-    await mkdir(dirname(outputPath), { recursive: true })
-    await writeFile(outputPath, generated, 'utf8')
-    console.log(`Generated ${outputPath}`)
+  for (const target of targets) {
+    await mkdir(dirname(target.path), { recursive: true })
+    await writeFile(target.path, target.content, 'utf8')
+    console.log(`Generated ${target.path}`)
   }
 }
 

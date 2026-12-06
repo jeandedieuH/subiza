@@ -4,7 +4,7 @@ import type { AppEnv } from '@subiza/env/server'
 import { generateUuidV7 } from '@subiza/shared'
 import { betterAuth } from 'better-auth'
 import { APIError } from 'better-auth/api'
-import { magicLink, twoFactor } from 'better-auth/plugins'
+import { bearer, magicLink, twoFactor } from 'better-auth/plugins'
 
 /**
  * Decision returned by the injected sign-up policy. Keeping the policy outside this
@@ -182,6 +182,7 @@ export function createAuth({
       }
     },
     plugins: [
+      bearer(),
       twoFactor({
         issuer: 'Subiza'
       }),
