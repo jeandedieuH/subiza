@@ -34,6 +34,7 @@ export function createWidgetModule({
         response: {
           200: WidgetModel.initResponse,
           401: WidgetModel.errorResponse,
+          403: WidgetModel.errorResponse,
           404: WidgetModel.errorResponse,
           422: WidgetModel.errorResponse
         }

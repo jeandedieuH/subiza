@@ -10,8 +10,10 @@ import {
   type DbClients,
   desc,
   eq,
+  gt,
   gte,
   ilike,
+  isNull,
   kbArticles,
   kbChunks,
   or,
@@ -29,6 +31,7 @@ import {
   type AdminWorkspaceDetailDto,
   type AdminWorkspaceSummaryDto,
   generateUuidV7,
+  hasMinimumPlatformRole,
   type ImpersonationSessionDto,
   type PlatformRole,
   toPublicId,
@@ -441,8 +444,51 @@ export async function createAdminImpersonationSession({
       readOnly,
       reason,
       expiresAt: expiresAt.toISOString(),
-      launchUrl: `${platformBase}/?impersonate=${encodeURIComponent(rawToken)}`
+      launchUrl: `${platformBase}/#impersonate=${encodeURIComponent(rawToken)}`
     }
+  }
+}
+
+export async function exchangeAdminImpersonationToken({
+  dbClients,
+  token,
+  actorUserId
+}: {
+  dbClients: DbClients
+  token: string
+  actorUserId: string
+}): Promise<
+  | { ok: true; workspaceId: string; readOnly: boolean; maxAgeSeconds: number }
+  | { ok: false; statusCode: 403 | 404; error: string }
+> {
+  const tokenHash = hashToken(token)
+  const [session] = await dbClients.adminDb
+    .select()
+    .from(adminImpersonationSessions)
+    .where(
+      and(
+        eq(adminImpersonationSessions.tokenHash, tokenHash),
+        isNull(adminImpersonationSessions.revokedAt),
+        gt(adminImpersonationSessions.expiresAt, new Date())
+      )
+    )
+    .limit(1)
+  if (!session) {
+    return { ok: false, statusCode: 404, error: 'Invalid or expired impersonation token' }
+  }
+  if (session.adminUserId !== actorUserId) {
+    return {
+      ok: false,
+      statusCode: 403,
+      error: 'Impersonation token belongs to another administrator'
+    }
+  }
+  const maxAgeSeconds = Math.max(60, Math.floor((session.expiresAt.getTime() - Date.now()) / 1000))
+  return {
+    ok: true,
+    workspaceId: toPublicId('workspace', session.workspaceId),
+    readOnly: session.readOnly,
+    maxAgeSeconds
   }
 }
 
@@ -450,13 +496,29 @@ export async function revokeAdminImpersonationSession({
   dbClients,
   sessionId,
   actorUserId,
+  actorPlatformRole = 'platform_admin',
   ipAddress
 }: {
   dbClients: DbClients
   sessionId: string
   actorUserId: string
+  actorPlatformRole?: PlatformRole | undefined
   ipAddress: string | null
-}): Promise<{ ok: boolean }> {
+}): Promise<{ ok: true } | { ok: false; statusCode: 403 | 404; error: string }> {
+  const [existing] = await dbClients.adminDb
+    .select()
+    .from(adminImpersonationSessions)
+    .where(eq(adminImpersonationSessions.id, sessionId))
+    .limit(1)
+  if (!existing) return { ok: false, statusCode: 404, error: 'Impersonation session not found' }
+
+  if (
+    existing.adminUserId !== actorUserId &&
+    !hasMinimumPlatformRole({ role: actorPlatformRole, required: 'platform_admin' })
+  ) {
+    return { ok: false, statusCode: 403, error: 'Forbidden' }
+  }
+
   await dbClients.adminDb
     .update(adminImpersonationSessions)
     .set({ revokedAt: new Date() })
@@ -559,6 +621,14 @@ export async function updateAdminUser({
     .limit(1)
   if (!existing) return { ok: false, statusCode: 404, error: 'User not found' }
 
+  if (existing.platformRole === 'super_admin' && actorPlatformRole !== 'super_admin') {
+    return {
+      ok: false,
+      statusCode: 403,
+      error: 'Only super_admin can modify a super_admin account'
+    }
+  }
+
   if (input.platformRole !== undefined) {
     if (actorPlatformRole !== 'super_admin') {
       return { ok: false, statusCode: 403, error: 'Only super_admin can change platform roles' }
@@ -612,13 +682,29 @@ export async function revokeAdminUserSessions({
   dbClients,
   userId,
   actorUserId,
+  actorPlatformRole = 'platform_admin',
   ipAddress
 }: {
   dbClients: DbClients
   userId: string
   actorUserId: string
+  actorPlatformRole?: PlatformRole | undefined
   ipAddress: string | null
-}): Promise<{ ok: boolean }> {
+}): Promise<{ ok: true } | { ok: false; statusCode: 403 | 404; error: string }> {
+  const [target] = await dbClients.adminDb
+    .select({ platformRole: users.platformRole })
+    .from(users)
+    .where(eq(users.id, userId))
+    .limit(1)
+  if (!target) return { ok: false, statusCode: 404, error: 'User not found' }
+  if (target.platformRole === 'super_admin' && actorPlatformRole !== 'super_admin') {
+    return {
+      ok: false,
+      statusCode: 403,
+      error: 'Only super_admin can revoke sessions for a super_admin account'
+    }
+  }
+
   await dbClients.adminDb.delete(sessions).where(eq(sessions.userId, userId))
   await recordPlatformAuditLog({
     dbClients,

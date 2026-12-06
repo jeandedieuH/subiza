@@ -195,7 +195,7 @@ export function AdminAuthGate({ children }: { children: ReactNode }) {
     )
   }
 
-  if (meQuery.error || !meQuery.data) {
+  if (meQuery.error || !meQuery.data || meQuery.data.user.platformRole === 'user') {
     const errMsg =
       meQuery.error instanceof AdminApiError
         ? meQuery.error.message

@@ -5,7 +5,10 @@ name: Release Benchmark
 # to run against a provisioned 2vCPU/2GB VPS using the same script.
 on:
   push:
+    branches: [main]
     tags: ["v*"]
+  schedule:
+    - cron: "0 4 * * *"
   workflow_dispatch:
     inputs:
       wsConnections:
@@ -36,8 +39,6 @@ jobs:
     env:
       DATABASE_ADMIN_URL: postgres://subiza:subiza_admin_ci@localhost:5432/subiza
       DATABASE_URL: postgres://subiza_app:subiza_app_dev@localhost:5432/subiza
-      SUBIZA_ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
-      BETTER_AUTH_SECRET: ci-benchmark-secret-at-least-32-characters
       APP_URL: http://localhost:3000
       PLATFORM_URL: http://localhost:3000
       AUTO_MIGRATE: "true"
@@ -47,6 +48,10 @@ jobs:
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.5
+      - name: Generate ephemeral CI benchmark secrets
+        run: |
+          echo "SUBIZA_ENCRYPTION_KEY=$(openssl rand -hex 32)" >> "$GITHUB_ENV"
+          echo "BETTER_AUTH_SECRET=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
       - run: bun install --frozen-lockfile
       - run: bun run build
       - name: Start server

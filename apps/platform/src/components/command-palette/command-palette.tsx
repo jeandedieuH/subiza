@@ -25,10 +25,12 @@ import {
   Shield,
   StickyNote,
   Sun,
+  Tag,
   UserCheck,
   Users,
   Workflow
 } from 'lucide-react'
+import { useEffect } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { useInboxStore } from '@/stores/inbox-store'
 import { useUiStore } from '@/stores/ui-store'
@@ -70,6 +72,7 @@ export function CommandPalette({
 }: CommandPaletteProps) {
   const {
     isCommandPaletteOpen,
+    isInspectorOpen,
     setCommandPaletteOpen,
     toggleInspector,
     focusComposer,
@@ -79,6 +82,18 @@ export function CommandPalette({
   const theme = useUiStore((s) => s.theme)
   const toggleTheme = useUiStore((s) => s.toggleTheme)
   const toggleSidebar = useUiStore((s) => s.toggleSidebar)
+
+  useEffect(() => {
+    if (!isCommandPaletteOpen) return
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.stopPropagation()
+        setCommandPaletteOpen(false)
+      }
+    }
+    window.addEventListener('keydown', handleKeyDown, true)
+    return () => window.removeEventListener('keydown', handleKeyDown, true)
+  }, [isCommandPaletteOpen, setCommandPaletteOpen])
 
   if (!isCommandPaletteOpen) return null
 
@@ -180,6 +195,34 @@ export function CommandPalette({
                   <kbd className="rounded border border-border bg-muted px-1 font-mono type-micro text-subtle-foreground">
                     N
                   </kbd>
+                </Command.Item>
+                <Command.Item
+                  onSelect={() => {
+                    if (!isInspectorOpen) toggleInspector()
+                    setCommandPaletteOpen(false)
+                    window.dispatchEvent(new CustomEvent('subiza:focus-label'))
+                  }}
+                  className="flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-xs font-normal normal-case tracking-normal text-foreground aria-selected:bg-accent"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <Tag className="h-3.5 w-3.5 text-primary-text" />
+                    <span>Add label to conversation</span>
+                  </span>
+                  <kbd className="rounded border border-border bg-muted px-1 font-mono type-micro text-subtle-foreground">
+                    L
+                  </kbd>
+                </Command.Item>
+                <Command.Item
+                  onSelect={() => {
+                    void navigate({ to: '/integrations' })
+                    setCommandPaletteOpen(false)
+                  }}
+                  className="flex cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-2 text-xs font-normal normal-case tracking-normal text-foreground aria-selected:bg-accent"
+                >
+                  <span className="flex items-center gap-2.5">
+                    <GitBranch className="h-3.5 w-3.5 text-subtle-foreground" />
+                    <span>Link GitHub or Linear issue</span>
+                  </span>
                 </Command.Item>
               </Command.Group>
             ) : null}

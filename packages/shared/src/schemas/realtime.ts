@@ -64,6 +64,20 @@ export const wsServerMessageSchema = z.discriminatedUnion('type', [
     onlineAgents: z.number().int().nonnegative()
   }),
   z.object({
+    type: z.literal('ai.token.delta'),
+    conversationId: z.string(),
+    turnId: z.string(),
+    delta: z.string(),
+    done: z.boolean().optional()
+  }),
+  z.object({
+    type: z.literal('tool.approval.requested'),
+    conversationId: z.string(),
+    approvalId: z.string(),
+    toolName: z.string(),
+    serverName: z.string().optional()
+  }),
+  z.object({
     type: z.literal('sync.batch'),
     events: z.array(timelineEventSchema),
     lastSeq: z.number().int().nonnegative()

@@ -2,7 +2,7 @@
 # Usage: docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.scale.yml up -d
 #
 # Role split contract:
-#   - SUBIZA_ROLE=web     → HTTP/WebSocket serving only (horizontally scalable)
+#   - SUBIZA_ROLE=api,ws  → HTTP/WebSocket serving only (horizontally scalable)
 #   - SUBIZA_ROLE=worker  → pg-boss jobs, IMAP polling, migration imports
 #   - PUBSUB_DRIVER=valkey → cross-node realtime fan-out (postgres LISTEN/NOTIFY is single-node-safe only)
 services:
@@ -34,7 +34,7 @@ services:
       valkey:
         condition: service_healthy
     environment:
-      SUBIZA_ROLE: web
+      SUBIZA_ROLE: api,ws
       PUBSUB_DRIVER: valkey
       VALKEY_URL: redis://valkey:6379
     deploy:
@@ -47,7 +47,6 @@ services:
     build:
       context: ..
       dockerfile: Dockerfile
-    container_name: subiza-worker
     restart: unless-stopped
     depends_on:
       subiza-db:
@@ -61,7 +60,7 @@ services:
       APP_URL: ${APP_URL:-http://localhost:3000}
       PLATFORM_URL: ${PLATFORM_URL:-http://localhost:3000}
       AUTO_MIGRATE: "false" # migrations run once from the web tier/boot job, never per-worker
-      DATABASE_URL: postgres://subiza_app:subiza_app_dev@subiza-db:5432/${POSTGRES_DB:-subiza}
+      DATABASE_URL: postgres://subiza_app:${SUBIZA_APP_DB_PASSWORD:?set-subiza-app-db-password}@subiza-db:5432/${POSTGRES_DB:-subiza}
       DATABASE_ADMIN_URL: postgres://${POSTGRES_USER:-subiza}:${POSTGRES_PASSWORD:-subiza_admin_dev}@subiza-db:5432/${POSTGRES_DB:-subiza}
       SUBIZA_ENCRYPTION_KEY: ${SUBIZA_ENCRYPTION_KEY:?set-a-64-hex-key}
       SUBIZA_ENCRYPTION_KEYS_PREVIOUS: ${SUBIZA_ENCRYPTION_KEYS_PREVIOUS:-}

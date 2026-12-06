@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { CONVERSATION_CHANNEL_VALUES } from '../constants'
+import { httpUrlSchema } from './url'
 
 export const whatsappCloudConfigSchema = z.object({
   accessToken: z.string().min(20),
@@ -8,7 +9,7 @@ export const whatsappCloudConfigSchema = z.object({
   businessAccountId: z.string().min(4),
   webhookVerifyToken: z.string().min(8),
   apiVersion: z.string().default('v22.0'),
-  apiBaseUrl: z.string().url().default('https://graph.facebook.com'),
+  apiBaseUrl: httpUrlSchema.default('https://graph.facebook.com'),
   defaultTemplateName: z.string().optional(),
   defaultTemplateLanguage: z.string().default('en_US')
 })
@@ -79,7 +80,7 @@ export const proactiveTriggerSchema = upsertProactiveTriggerInputSchema.extend({
 export type ProactiveTriggerDto = z.infer<typeof proactiveTriggerSchema>
 
 export const widgetContextSchema = z.object({
-  pageUrl: z.string().url().optional(),
+  pageUrl: httpUrlSchema.optional(),
   pageTitle: z.string().max(200).optional(),
   timeOnPageSeconds: z.number().int().min(0).max(86_400).default(0),
   events: z.array(z.string().trim().min(1).max(80)).max(30).default([]),
@@ -131,6 +132,8 @@ const metricTotalsSchema = z.object({
   aiDeflected: z.number(),
   humanEscalated: z.number(),
   avgFirstResponseMs: z.number().nullable(),
+  p50FirstResponseMs: z.number().nullable().optional(),
+  p95FirstResponseMs: z.number().nullable().optional(),
   avgResolutionMs: z.number().nullable(),
   slaPercent: z.number().nullable(),
   aiDeflectionPercent: z.number().nullable(),

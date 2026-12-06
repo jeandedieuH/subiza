@@ -1,5 +1,10 @@
 import { createHmac } from 'node:crypto'
-import { decryptSecret, encryptSecret, type KeyRingConfig } from '@subiza/auth'
+import {
+  assertSafeOutboundUrl,
+  decryptSecret,
+  encryptSecret,
+  type KeyRingConfig
+} from '@subiza/auth'
 import {
   createWhatsAppCloudClient,
   getCustomerServiceWindowState,
@@ -129,6 +134,25 @@ export async function createWhatsappConnection({
     requiredRole: 'admin'
   })
   if (!access) return { ok: false as const, statusCode: 403 as const, error: 'Admin role required' }
+  if (!config.appSecret?.trim() || !config.webhookVerifyToken?.trim()) {
+    return {
+      ok: false as const,
+      statusCode: 422 as const,
+      error: 'WhatsApp appSecret and webhookVerifyToken are required'
+    }
+  }
+  try {
+    await assertSafeOutboundUrl({
+      url: config.apiBaseUrl,
+      allowlist: env.SUBIZA_SSRF_ALLOWLIST
+    })
+  } catch (error) {
+    return {
+      ok: false as const,
+      statusCode: 422 as const,
+      error: error instanceof Error ? error.message : 'Invalid WhatsApp API base URL'
+    }
+  }
   const encrypted = encryptSecret({ plaintext: JSON.stringify(config), workspaceId, keyConfig })
   const [row] = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) =>
     tx
@@ -311,8 +335,9 @@ export async function ingestInboundWhatsappMessage({
   message: NormalizedInboundWhatsAppMessage
   logger?: AppLogger | undefined
 }) {
-  const result = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
-    const [existing] = await tx
+  // Pre-check deduplication before performing external media download or object-store writes.
+  const preExisting = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+    const [row] = await tx
       .select({ conversationId: whatsappMessages.conversationId })
       .from(whatsappMessages)
       .where(
@@ -323,179 +348,238 @@ export async function ingestInboundWhatsappMessage({
         )
       )
       .limit(1)
-    if (existing) return { deduplicated: true as const, conversationId: existing.conversationId }
-
-    const now = new Date()
-    const phone = message.from.replace(/[^0-9+]/g, '')
-    const [identity] = await tx
-      .select({ contactId: contactIdentities.contactId })
-      .from(contactIdentities)
-      .where(
-        and(
-          eq(contactIdentities.workspaceId, workspaceId),
-          eq(contactIdentities.provider, 'whatsapp'),
-          eq(contactIdentities.identifier, phone)
-        )
-      )
-      .limit(1)
-    let contactId = identity?.contactId
-    if (!contactId) {
-      contactId = generateUuidV7()
-      await tx.insert(contacts).values({
-        id: contactId,
-        workspaceId,
-        name: phone,
-        phone,
-        firstSeenAt: now,
-        lastSeenAt: now
-      })
-      await tx.insert(contactIdentities).values({
-        workspaceId,
-        contactId,
-        provider: 'whatsapp',
-        identifier: phone,
-        verifiedAt: now
-      })
-    } else {
-      await tx
-        .update(contacts)
-        .set({ phone, lastSeenAt: now, updatedAt: now })
-        .where(and(eq(contacts.workspaceId, workspaceId), eq(contacts.id, contactId)))
+    return row ?? null
+  })
+  if (preExisting) {
+    return {
+      deduplicated: true as const,
+      conversationId: preExisting.conversationId
+        ? toPublicId('conversation', preExisting.conversationId)
+        : null
     }
+  }
 
-    const [existingConversation] = await tx
-      .select()
-      .from(conversations)
-      .where(
-        and(
-          eq(conversations.workspaceId, workspaceId),
-          eq(conversations.contactId, contactId),
-          eq(conversations.channel, 'whatsapp')
-        )
-      )
-      .orderBy(desc(conversations.lastEventAt))
-      .limit(1)
-    let conversationId = existingConversation?.id
-    if (!conversationId || existingConversation?.status === 'resolved') {
-      conversationId = generateUuidV7()
-      await tx.insert(conversations).values({
-        id: conversationId,
-        workspaceId,
-        contactId,
-        channel: 'whatsapp',
-        status: 'open',
-        subject: `WhatsApp ${phone}`,
-        createdAt: now,
-        updatedAt: now
+  let stagedMedia: {
+    attachmentId: string
+    storageKey: string
+    safeFilename: string
+    mimeType: string
+    sizeBytes: number
+  } | null = null
+  if (message.media) {
+    try {
+      const media = await client.downloadMedia(message.media.id)
+      const validated = validateAttachmentUpload({
+        filename: message.media.filename ?? media.filename,
+        mimeType: message.media.mimeType ?? media.mimeType,
+        bytes: media.bytes,
+        maxBytes: env.UPLOAD_MAX_BYTES
       })
+      const attachmentId = generateUuidV7()
+      const storageKey = `${workspaceId}/${attachmentId}-${validated.safeFilename}`
+      await storageDriver.putObject({
+        key: storageKey,
+        bytes: media.bytes,
+        contentType: validated.mimeType
+      })
+      stagedMedia = {
+        attachmentId,
+        storageKey,
+        safeFilename: validated.safeFilename,
+        mimeType: validated.mimeType,
+        sizeBytes: validated.sizeBytes
+      }
+    } catch (error) {
+      logger?.warn(
+        { err: error instanceof Error ? error.message : String(error) },
+        'WhatsApp media sync skipped'
+      )
     }
+  }
 
-    const eventId = generateUuidV7()
-    const storedAttachments = []
-    const pendingAttachmentRows: Array<typeof attachments.$inferInsert> = []
-    if (message.media) {
-      try {
-        const media = await client.downloadMedia(message.media.id)
-        const validated = validateAttachmentUpload({
-          filename: message.media.filename ?? media.filename,
-          mimeType: message.media.mimeType ?? media.mimeType,
-          bytes: media.bytes,
-          maxBytes: env.UPLOAD_MAX_BYTES
+  let result:
+    | { deduplicated: true; conversationId: string | null }
+    | {
+        deduplicated: false
+        event: typeof timelineEvents.$inferSelect | undefined
+        summary: Awaited<ReturnType<typeof loadConversationSummary>>
+        conversationId: string
+      }
+  try {
+    result = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+      const [existing] = await tx
+        .select({ conversationId: whatsappMessages.conversationId })
+        .from(whatsappMessages)
+        .where(
+          and(
+            eq(whatsappMessages.workspaceId, workspaceId),
+            eq(whatsappMessages.connectionId, connectionId),
+            eq(whatsappMessages.waMessageId, message.waMessageId)
+          )
+        )
+        .limit(1)
+      if (existing) return { deduplicated: true as const, conversationId: existing.conversationId }
+
+      const now = new Date()
+      const phone = message.from.replace(/[^0-9+]/g, '')
+      const [identity] = await tx
+        .select({ contactId: contactIdentities.contactId })
+        .from(contactIdentities)
+        .where(
+          and(
+            eq(contactIdentities.workspaceId, workspaceId),
+            eq(contactIdentities.provider, 'whatsapp'),
+            eq(contactIdentities.identifier, phone)
+          )
+        )
+        .limit(1)
+      let contactId = identity?.contactId
+      if (!contactId) {
+        contactId = generateUuidV7()
+        await tx.insert(contacts).values({
+          id: contactId,
+          workspaceId,
+          name: phone,
+          phone,
+          firstSeenAt: now,
+          lastSeenAt: now
         })
-        const attachmentId = generateUuidV7()
-        const storageKey = `${workspaceId}/${attachmentId}-${validated.safeFilename}`
-        await storageDriver.putObject({
-          key: storageKey,
-          bytes: media.bytes,
-          contentType: validated.mimeType
+        await tx.insert(contactIdentities).values({
+          workspaceId,
+          contactId,
+          provider: 'whatsapp',
+          identifier: phone,
+          verifiedAt: now
         })
-        // Timeline events are the FK parent for attachments, so persist the row only after
-        // the canonical event insert below while still staging its public DTO for the event body.
+      } else {
+        await tx
+          .update(contacts)
+          .set({ phone, lastSeenAt: now, updatedAt: now })
+          .where(and(eq(contacts.workspaceId, workspaceId), eq(contacts.id, contactId)))
+      }
+
+      const [existingConversation] = await tx
+        .select()
+        .from(conversations)
+        .where(
+          and(
+            eq(conversations.workspaceId, workspaceId),
+            eq(conversations.contactId, contactId),
+            eq(conversations.channel, 'whatsapp')
+          )
+        )
+        .orderBy(desc(conversations.lastEventAt))
+        .limit(1)
+      const createdConversation =
+        !existingConversation || existingConversation.status === 'resolved'
+      const conversationId = createdConversation ? generateUuidV7() : existingConversation.id
+      if (createdConversation) {
+        await tx.insert(conversations).values({
+          id: conversationId,
+          workspaceId,
+          contactId,
+          channel: 'whatsapp',
+          status: 'open',
+          subject: `WhatsApp ${phone}`,
+          createdAt: now,
+          updatedAt: now
+        })
+      }
+
+      const eventId = generateUuidV7()
+      const storedAttachments = []
+      const pendingAttachmentRows: Array<typeof attachments.$inferInsert> = []
+      if (stagedMedia) {
         pendingAttachmentRows.push({
-          id: attachmentId,
+          id: stagedMedia.attachmentId,
           workspaceId,
           conversationId,
           timelineEventId: eventId,
-          storageKey,
-          filename: validated.safeFilename,
-          mimeType: validated.mimeType,
-          sizeBytes: validated.sizeBytes,
+          storageKey: stagedMedia.storageKey,
+          filename: stagedMedia.safeFilename,
+          mimeType: stagedMedia.mimeType,
+          sizeBytes: stagedMedia.sizeBytes,
           uploadedByType: 'contact',
           uploadedById: contactId
         })
-        const publicId = toPublicId('attachment', attachmentId)
+        const publicId = toPublicId('attachment', stagedMedia.attachmentId)
         storedAttachments.push({
           id: publicId,
-          filename: validated.safeFilename,
-          mimeType: validated.mimeType,
-          sizeBytes: validated.sizeBytes,
+          filename: stagedMedia.safeFilename,
+          mimeType: stagedMedia.mimeType,
+          sizeBytes: stagedMedia.sizeBytes,
           url: `/api/v1/workspaces/${toPublicId('workspace', workspaceId)}/attachments/${publicId}`
         })
-      } catch (error) {
-        logger?.warn(
-          { err: error instanceof Error ? error.message : String(error) },
-          'WhatsApp media sync skipped'
-        )
       }
-    }
 
-    const body =
-      message.text?.trim() || message.media?.caption?.trim() || `WhatsApp ${message.type} message`
-    const seqNum = await allocateWorkspaceSeq({ tx, workspaceId })
-    const windowState = getCustomerServiceWindowState({ lastInboundAt: message.timestamp })
-    const [event] = await tx
-      .insert(timelineEvents)
-      .values({
-        id: eventId,
+      const body =
+        message.text?.trim() || message.media?.caption?.trim() || `WhatsApp ${message.type} message`
+      const seqNum = await allocateWorkspaceSeq({ tx, workspaceId })
+      const windowState = getCustomerServiceWindowState({ lastInboundAt: message.timestamp })
+      const [event] = await tx
+        .insert(timelineEvents)
+        .values({
+          id: eventId,
+          workspaceId,
+          conversationId,
+          seqNum,
+          actorType: 'contact',
+          actorId: contactId,
+          actorName: phone,
+          eventType: 'message',
+          visibility: 'public',
+          bodyMarkdown: body,
+          attachmentsJson: storedAttachments,
+          channelMetaJson: {
+            channel: 'whatsapp',
+            waMessageId: message.waMessageId,
+            messageType: message.type,
+            mediaId: message.media?.id ?? null,
+            replyToMessageId: message.replyToMessageId ?? null,
+            serviceWindowExpiresAt: windowState.expiresAt?.toISOString() ?? null,
+            ...(createdConversation ? { isConversationCreated: true } : {})
+          },
+          createdAt: message.timestamp
+        })
+        .returning()
+      for (const row of pendingAttachmentRows) await tx.insert(attachments).values(row)
+      await tx.insert(whatsappMessages).values({
         workspaceId,
+        connectionId,
         conversationId,
-        seqNum,
-        actorType: 'contact',
-        actorId: contactId,
-        actorName: phone,
-        eventType: 'message',
-        visibility: 'public',
-        bodyMarkdown: body,
-        attachmentsJson: storedAttachments,
-        channelMetaJson: {
-          channel: 'whatsapp',
-          waMessageId: message.waMessageId,
-          messageType: message.type,
-          mediaId: message.media?.id ?? null,
-          replyToMessageId: message.replyToMessageId ?? null,
-          serviceWindowExpiresAt: windowState.expiresAt?.toISOString() ?? null
-        },
-        createdAt: message.timestamp
-      })
-      .returning()
-    for (const row of pendingAttachmentRows) await tx.insert(attachments).values(row)
-    await tx.insert(whatsappMessages).values({
-      workspaceId,
-      connectionId,
-      conversationId,
-      timelineEventId: eventId,
-      direction: 'inbound',
-      waMessageId: message.waMessageId,
-      messageType: message.type,
-      mediaId: message.media?.id ?? null,
-      status: 'received',
-      createdAt: message.timestamp,
-      updatedAt: now
-    })
-    await tx
-      .update(conversations)
-      .set({
-        status: 'open',
-        resolvedAt: null,
-        lastEventId: eventId,
-        lastEventAt: message.timestamp,
-        lastEventPreview: body.replace(/\s+/g, ' ').slice(0, 140),
+        timelineEventId: eventId,
+        direction: 'inbound',
+        waMessageId: message.waMessageId,
+        messageType: message.type,
+        mediaId: message.media?.id ?? null,
+        status: 'received',
+        createdAt: message.timestamp,
         updatedAt: now
       })
-      .where(eq(conversations.id, conversationId))
-    const summaryRow = await loadConversationSummary({ tx, workspaceId, conversationId })
-    return { deduplicated: false as const, event, summary: summaryRow, conversationId }
-  })
+      await tx
+        .update(conversations)
+        .set({
+          status: 'open',
+          resolvedAt: null,
+          lastEventId: eventId,
+          lastEventAt: message.timestamp,
+          lastEventPreview: body.replace(/\s+/g, ' ').slice(0, 140),
+          updatedAt: now
+        })
+        .where(eq(conversations.id, conversationId))
+      const summaryRow = await loadConversationSummary({ tx, workspaceId, conversationId })
+      return { deduplicated: false as const, event, summary: summaryRow, conversationId }
+    })
+  } catch (error) {
+    if (stagedMedia) {
+      await storageDriver.deleteObject(stagedMedia.storageKey).catch(() => {})
+    }
+    throw error
+  }
+
+  if (result.deduplicated && stagedMedia) {
+    await storageDriver.deleteObject(stagedMedia.storageKey).catch(() => {})
+  }
 
   if (!result.deduplicated && result.event) {
     await realtimeHub.publishTimelineEvent({

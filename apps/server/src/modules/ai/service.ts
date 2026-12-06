@@ -477,8 +477,11 @@ export async function listAiUsage({
     return { ok: false, statusCode: 403, error: 'Forbidden' }
 
   const normalizedConversationId = conversationId
-    ? (safeParsePublicId('conversation', conversationId) ?? conversationId)
+    ? safeParsePublicId('conversation', conversationId)
     : null
+  if (conversationId && !normalizedConversationId) {
+    return { ok: true, data: { entries: [] } }
+  }
   const rows = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) =>
     tx
       .select()
@@ -546,11 +549,13 @@ async function loadRuntime({
 async function loadConversationMessages({
   dbClients,
   workspaceId,
-  conversationId
+  conversationId,
+  includeInternal = true
 }: {
   dbClients: DbClients
   workspaceId: string
   conversationId: string
+  includeInternal?: boolean
 }): Promise<AiConversationMessage[]> {
   const rows = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) =>
     tx
@@ -559,7 +564,8 @@ async function loadConversationMessages({
       .where(
         and(
           eq(timelineEvents.workspaceId, workspaceId),
-          eq(timelineEvents.conversationId, conversationId)
+          eq(timelineEvents.conversationId, conversationId),
+          ...(includeInternal ? [] : [eq(timelineEvents.visibility, 'public')])
         )
       )
       .orderBy(desc(timelineEvents.seqNum))
@@ -599,11 +605,13 @@ async function recordUsage({
   dbClients,
   workspaceId,
   conversationId,
+  timelineEventId,
   usage
 }: {
   dbClients: DbClients
   workspaceId: string
   conversationId: string | null
+  timelineEventId?: string | null | undefined
   usage: AiUsageDto[]
 }): Promise<void> {
   if (usage.length === 0) return
@@ -613,6 +621,7 @@ async function recordUsage({
         id: generateUuidV7(),
         workspaceId,
         conversationId,
+        timelineEventId: timelineEventId ?? null,
         provider: item.provider,
         model: item.model,
         tier: item.tier,
@@ -740,6 +749,14 @@ async function loadAvailableTools({
   )
 }
 
+function serverExposesTool(server: typeof mcpServers.$inferSelect, toolName: string): boolean {
+  return Array.isArray(server.toolsCacheJson)
+    ? server.toolsCacheJson.some(
+        (tool) => tool && typeof tool === 'object' && (tool as { name?: unknown }).name === toolName
+      )
+    : false
+}
+
 function findToolServer({
   servers,
   call
@@ -747,22 +764,22 @@ function findToolServer({
   servers: Array<typeof mcpServers.$inferSelect>
   call: RequestedToolCall
 }): typeof mcpServers.$inferSelect | null {
-  const requestedServerUuid = call.serverId
-    ? (safeParsePublicId('mcpServer', call.serverId) ?? call.serverId)
-    : null
-  if (requestedServerUuid)
-    return servers.find((server) => server.id === requestedServerUuid) ?? null
+  const requestedServerUuid = call.serverId ? safeParsePublicId('mcpServer', call.serverId) : null
+  if (call.serverId && !requestedServerUuid) return null
+  if (requestedServerUuid) {
+    return (
+      servers.find(
+        (server) =>
+          server.id === requestedServerUuid &&
+          server.healthStatus !== 'disabled' &&
+          serverExposesTool(server, call.toolName)
+      ) ?? null
+    )
+  }
 
   return (
-    servers.find((server) =>
-      Array.isArray(server.toolsCacheJson)
-        ? server.toolsCacheJson.some(
-            (tool) =>
-              tool &&
-              typeof tool === 'object' &&
-              (tool as { name?: unknown }).name === call.toolName
-          )
-        : false
+    servers.find(
+      (server) => server.healthStatus !== 'disabled' && serverExposesTool(server, call.toolName)
     ) ?? null
   )
 }
@@ -1012,7 +1029,12 @@ export async function processAiTurn({
   if (runtime.resolved.blockedReason) return { status: 'skipped' }
   if (!force && runtime.agent.autonomyMode !== 'autonomous') return { status: 'skipped' }
 
-  const messages = await loadConversationMessages({ dbClients, workspaceId, conversationId })
+  const messages = await loadConversationMessages({
+    dbClients,
+    workspaceId,
+    conversationId,
+    includeInternal: false
+  })
   if (messages.length === 0) return { status: 'skipped' }
 
   const result = await runSupportTurn({
@@ -1022,15 +1044,16 @@ export async function processAiTurn({
     workspaceAiConfig: runtime.workspaceAiConfig,
     pricingOverrides: runtime.resolved.pricingOverrides,
     billingSource: runtime.resolved.billingSource,
+    ssrfAllowlist: env.SUBIZA_SSRF_ALLOWLIST,
     attribution: { workspaceId, planTier: runtime.resolved.planTier },
     slotOverrides: runtime.resolved.slotOverrides,
     retrieveKnowledge: async (query) =>
       searchKnowledgeBase({
         dbClients,
-        encryptionKey: env.SUBIZA_ENCRYPTION_KEY,
+        keyConfig,
         env,
         workspaceId,
-        input: { query, limit: 8, includePrivate: true }
+        input: { query, limit: 8, includePrivate: false }
       }),
     handleToolCalls: async (toolCalls) =>
       handleRequestedToolCalls({
@@ -1051,8 +1074,7 @@ export async function processAiTurn({
     availableTools: await loadAvailableTools({ dbClients, workspaceId })
   })
 
-  await recordUsage({ dbClients, workspaceId, conversationId, usage: result.usage })
-  await insertAiTimelineEvent({
+  const { event: traceEvent } = await insertAiTimelineEvent({
     dbClients,
     realtimeHub,
     workspaceId,
@@ -1066,6 +1088,13 @@ export async function processAiTurn({
     conversationStatus: result.toolTraces.some((trace) => trace.status === 'approval_required')
       ? 'pending_ai'
       : undefined
+  })
+  await recordUsage({
+    dbClients,
+    workspaceId,
+    conversationId,
+    timelineEventId: traceEvent.id,
+    usage: result.usage
   })
 
   if (result.toolTraces.some((trace) => trace.status === 'approval_required'))
@@ -1140,7 +1169,13 @@ export async function createCopilotDraft({
   dbClients: DbClients
   realtimeHub: RealtimeHub
   keyConfig: KeyRingConfig
-  env: Pick<AppEnv, 'SUBIZA_ENCRYPTION_KEY' | 'SUBIZA_DEPLOYMENT_MODE' | 'AI_GATEWAY_API_KEY'>
+  env: Pick<
+    AppEnv,
+    | 'SUBIZA_ENCRYPTION_KEY'
+    | 'SUBIZA_DEPLOYMENT_MODE'
+    | 'AI_GATEWAY_API_KEY'
+    | 'SUBIZA_SSRF_ALLOWLIST'
+  >
   workspaceId: string
   conversationId: string
   userId: string
@@ -1161,8 +1196,16 @@ export async function createCopilotDraft({
   if (runtime.resolved.blockedReason) {
     return { ok: false, statusCode: 422, error: runtime.resolved.blockedReason }
   }
+  if (runtime.agent.autonomyMode === 'off') {
+    return { ok: false, statusCode: 403, error: 'AI agent is disabled for this workspace' }
+  }
 
-  const messages = await loadConversationMessages({ dbClients, workspaceId, conversationId })
+  const messages = await loadConversationMessages({
+    dbClients,
+    workspaceId,
+    conversationId,
+    includeInternal: true
+  })
   if (messages.length === 0) return { ok: false, statusCode: 404, error: 'Conversation not found' }
 
   const result = await runCopilotDraft({
@@ -1171,12 +1214,13 @@ export async function createCopilotDraft({
     workspaceAiConfig: runtime.workspaceAiConfig,
     pricingOverrides: runtime.resolved.pricingOverrides,
     billingSource: runtime.resolved.billingSource,
+    ssrfAllowlist: env.SUBIZA_SSRF_ALLOWLIST,
     attribution: { workspaceId, planTier: runtime.resolved.planTier },
     slotOverrides: runtime.resolved.slotOverrides,
     retrieveKnowledge: async (query) =>
       searchKnowledgeBase({
         dbClients,
-        encryptionKey: env.SUBIZA_ENCRYPTION_KEY,
+        keyConfig,
         env,
         workspaceId,
         input: { query, limit: 8, includePrivate: true }
@@ -1185,8 +1229,7 @@ export async function createCopilotDraft({
     includeCitations: input.includeCitations
   })
 
-  await recordUsage({ dbClients, workspaceId, conversationId, usage: result.usage })
-  await insertAiTimelineEvent({
+  const { event: traceEvent } = await insertAiTimelineEvent({
     dbClients,
     realtimeHub,
     workspaceId,
@@ -1197,6 +1240,13 @@ export async function createCopilotDraft({
     visibility: 'internal',
     bodyMarkdown: 'Copilot draft trace',
     channelMeta: { trace: result.trace satisfies AiTrace, copilotDraft: result.output }
+  })
+  await recordUsage({
+    dbClients,
+    workspaceId,
+    conversationId,
+    timelineEventId: traceEvent.id,
+    usage: result.usage
   })
 
   return { ok: true, data: { draft: result.output } }

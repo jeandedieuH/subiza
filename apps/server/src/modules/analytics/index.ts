@@ -137,8 +137,18 @@ export async function rollupWorkspaceAnalytics({
         ), resolved as (
           select date_trunc(${unitSql}, c.resolved_at) bucket, c.channel,
             count(*) n,
-            count(*) filter (where exists(select 1 from timeline_events te where te.conversation_id=c.id and te.actor_type='ai_agent')) ai_deflected,
-            count(*) filter (where not exists(select 1 from timeline_events te where te.conversation_id=c.id and te.actor_type='ai_agent')) human_escalated,
+            count(*) filter (
+              where exists(select 1 from timeline_events te where te.workspace_id=${workspaceId} and te.conversation_id=c.id and te.actor_type='ai_agent')
+                and not exists(select 1 from timeline_events te where te.workspace_id=${workspaceId} and te.conversation_id=c.id and te.actor_type='agent' and te.event_type='message')
+                and not exists(select 1 from timeline_events te where te.workspace_id=${workspaceId} and te.conversation_id=c.id and te.channel_meta_json->>'aiEscalated'='true')
+            ) ai_deflected,
+            count(*) filter (
+              where exists(select 1 from timeline_events te where te.workspace_id=${workspaceId} and te.conversation_id=c.id and te.channel_meta_json->>'aiEscalated'='true')
+                or (
+                  exists(select 1 from timeline_events te where te.workspace_id=${workspaceId} and te.conversation_id=c.id and te.actor_type='ai_agent')
+                  and exists(select 1 from timeline_events te where te.workspace_id=${workspaceId} and te.conversation_id=c.id and te.actor_type='agent' and te.event_type='message')
+                )
+            ) human_escalated,
             coalesce(sum(extract(epoch from (c.resolved_at-c.created_at))*1000),0)::bigint sum_ms,
             count(*) filter (where c.resolution_due_at is not null and c.resolved_at<=c.resolution_due_at) sla_met,
             count(*) filter (where c.resolution_due_at is not null and c.resolved_at>c.resolution_due_at) sla_breach
@@ -232,19 +242,40 @@ async function dashboard({
     query.granularity === 'hour'
       ? analyticsHourlyMetrics.bucketHour
       : analyticsDailyMetrics.bucketDay
-  const rows = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) =>
-    tx
-      .select()
-      .from(table)
-      .where(
-        and(
-          eq(table.workspaceId, workspaceId),
-          gte(bucketCol, from),
-          lte(bucketCol, to),
-          ...(query.channel ? [eq(table.channel, query.channel)] : [])
+  const { rows, p50FirstResponseMs, p95FirstResponseMs } = await withWorkspace(
+    { db: dbClients.appDb, workspaceId },
+    async (tx) => {
+      const metricRows = await tx
+        .select()
+        .from(table)
+        .where(
+          and(
+            eq(table.workspaceId, workspaceId),
+            gte(bucketCol, from),
+            lte(bucketCol, to),
+            ...(query.channel ? [eq(table.channel, query.channel)] : [])
+          )
         )
-      )
-      .orderBy(asc(bucketCol))
+        .orderBy(asc(bucketCol))
+
+      const percentileResult = await tx.execute(sql`
+        select
+          percentile_cont(0.5) within group (order by extract(epoch from (first_responded_at - created_at)) * 1000)::float8 as p50,
+          percentile_cont(0.95) within group (order by extract(epoch from (first_responded_at - created_at)) * 1000)::float8 as p95
+        from conversations
+        where workspace_id = ${workspaceId}
+          and first_responded_at is not null
+          and first_responded_at >= ${from}
+          and first_responded_at <= ${to}
+          ${query.channel ? sql`and channel = ${query.channel}` : sql``}
+      `)
+      const pctRow = percentileResult.rows[0] as { p50?: unknown; p95?: unknown } | undefined
+      return {
+        rows: metricRows,
+        p50FirstResponseMs: pctRow?.p50 != null ? Math.round(Number(pctRow.p50)) : null,
+        p95FirstResponseMs: pctRow?.p95 != null ? Math.round(Number(pctRow.p95)) : null
+      }
+    }
   )
   const totals = emptyTotals()
   const series = rows.map((row) => {
@@ -264,7 +295,11 @@ async function dashboard({
     ok: true as const,
     data: {
       range: { from: from.toISOString(), to: to.toISOString(), granularity: query.granularity },
-      totals: formatMetricTotals(totals),
+      totals: {
+        ...formatMetricTotals(totals),
+        p50FirstResponseMs,
+        p95FirstResponseMs
+      },
       series
     }
   }
@@ -328,8 +363,29 @@ export function createAnalyticsModule({
         return rollupWorkspaceAnalytics({ dbClients, workspaceId: params.workspaceId })
       }
     )
-    .get('/health', () => ({
-      ok: true,
-      exampleWorkspaceId: toPublicId('workspace', crypto.randomUUID())
-    }))
+    .get(
+      '/health',
+      {
+        requireAuth: true,
+        params: model.params,
+        response: {
+          200: z.object({ ok: z.boolean(), exampleWorkspaceId: z.string() }),
+          401: model.error,
+          403: model.error
+        }
+      },
+      async ({ params, user, status }) => {
+        const access = await requireWorkspaceAccess({
+          db: dbClients.appDb,
+          workspaceId: params.workspaceId,
+          userId: user.id,
+          requiredRole: 'viewer'
+        })
+        if (!access) return status(403, { error: 'Workspace access required' })
+        return {
+          ok: true,
+          exampleWorkspaceId: toPublicId('workspace', params.workspaceId)
+        }
+      }
+    )
 }

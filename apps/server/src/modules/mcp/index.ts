@@ -188,7 +188,8 @@ export function createMcpModule({
           401: McpModel.errorResponse,
           403: McpModel.errorResponse,
           404: McpModel.errorResponse,
-          409: McpModel.errorResponse
+          409: McpModel.errorResponse,
+          422: McpModel.errorResponse
         }
       },
       async ({ params, body, user, status }) => {
@@ -219,7 +220,8 @@ export function createMcpModule({
           401: McpModel.errorResponse,
           403: McpModel.errorResponse,
           404: McpModel.errorResponse,
-          409: McpModel.errorResponse
+          409: McpModel.errorResponse,
+          422: McpModel.errorResponse
         }
       },
       async ({ params, body, user, status }) => {

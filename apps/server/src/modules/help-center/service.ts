@@ -16,11 +16,60 @@ import { requireWorkspaceAccess } from '../workspaces/service'
 
 interface CacheEntry {
   body: string
+  etag: string
   expiresAt: number
 }
 
 const pageCache = new Map<string, CacheEntry>()
 const CACHE_TTL_MS = 10_000
+const MAX_CACHE_ENTRIES = 500
+const RTL_LOCALES = new Set(['ar', 'he', 'fa', 'ur'])
+let invalidationPublisher: ((workspaceId: string) => void) | null = null
+
+function getCachedPage(cacheKey: string): CacheEntry | null {
+  const entry = pageCache.get(cacheKey)
+  if (!entry) return null
+  if (entry.expiresAt <= Date.now()) {
+    pageCache.delete(cacheKey)
+    return null
+  }
+  pageCache.delete(cacheKey)
+  pageCache.set(cacheKey, entry)
+  return entry
+}
+
+function setCachedPage(cacheKey: string, entry: CacheEntry): void {
+  if (pageCache.has(cacheKey)) {
+    pageCache.delete(cacheKey)
+  } else if (pageCache.size >= MAX_CACHE_ENTRIES) {
+    const oldestKey = pageCache.keys().next().value
+    if (oldestKey !== undefined) pageCache.delete(oldestKey)
+  }
+  pageCache.set(cacheKey, entry)
+}
+
+function computeHelpEtag({
+  workspaceUpdatedAt,
+  collections,
+  articles,
+  cacheKey
+}: {
+  workspaceUpdatedAt: Date | null | undefined
+  collections: Array<{ updatedAt: Date }>
+  articles: Array<{ updatedAt: Date }>
+  cacheKey: string
+}): string {
+  let maxMs = workspaceUpdatedAt?.getTime?.() ?? 0
+  for (const collection of collections) {
+    const ms = collection.updatedAt.getTime()
+    if (ms > maxMs) maxMs = ms
+  }
+  for (const article of articles) {
+    const ms = article.updatedAt.getTime()
+    if (ms > maxMs) maxMs = ms
+  }
+  return `W/"${maxMs}:${cacheKey}"`
+}
 
 function escapeHtml(value: string): string {
   return value
@@ -33,15 +82,23 @@ function escapeHtml(value: string): string {
 function shell({
   title,
   children,
-  description
+  description,
+  lang = 'en',
+  ogUrl,
+  homeHref = '.'
 }: {
   title: string
   description?: string
+  lang?: string
+  ogUrl?: string
+  homeHref?: string
   children: React.ReactNode
 }) {
+  const baseLang = (lang || 'en').split('-')[0]?.toLowerCase() ?? 'en'
+  const dir = RTL_LOCALES.has(baseLang) ? 'rtl' : 'ltr'
   return React.createElement(
     'html',
-    { lang: 'en' },
+    { lang: lang || 'en', dir },
     React.createElement(
       'head',
       null,
@@ -54,6 +111,12 @@ function shell({
       description
         ? React.createElement('meta', { name: 'description', content: description })
         : null,
+      React.createElement('meta', { property: 'og:title', content: title }),
+      description
+        ? React.createElement('meta', { property: 'og:description', content: description })
+        : null,
+      React.createElement('meta', { property: 'og:type', content: 'website' }),
+      ogUrl ? React.createElement('meta', { property: 'og:url', content: ogUrl }) : null,
       React.createElement(
         'style',
         null,
@@ -63,7 +126,7 @@ function shell({
     React.createElement(
       'body',
       null,
-      React.createElement('header', null, React.createElement('a', { href: '.' }, title)),
+      React.createElement('header', null, React.createElement('a', { href: homeHref }, title)),
       React.createElement('main', null, children)
     )
   )
@@ -108,6 +171,10 @@ async function loadHelpData(dbClients: DbClients, workspaceId: string, includePr
       .from(kbCollections)
       .where(eq(kbCollections.workspaceId, workspaceId))
       .orderBy(asc(kbCollections.sortOrder), asc(kbCollections.title))
+    const visibleCollections = collections.filter(
+      (collection) => includePrivate || collection.visibility === 'public'
+    )
+    const visibleCollectionIds = new Set(visibleCollections.map((collection) => collection.id))
     const articles = await tx
       .select()
       .from(kbArticles)
@@ -115,10 +182,8 @@ async function loadHelpData(dbClients: DbClients, workspaceId: string, includePr
       .orderBy(desc(kbArticles.publishedAt))
       .limit(500)
     return {
-      collections: collections.filter(
-        (collection) => includePrivate || collection.visibility === 'public'
-      ),
-      articles
+      collections: visibleCollections,
+      articles: articles.filter((article) => visibleCollectionIds.has(article.collectionId))
     }
   })
 }
@@ -128,6 +193,8 @@ export interface HelpRenderResult {
   body: string
   contentType?: string
   etag?: string
+  cacheControl?: string
+  vary?: string
 }
 
 /** React SSR renderer with a short-lived compiled-page cache and strong tenant filtering. */
@@ -156,13 +223,30 @@ export async function renderHelpCenter({
   const url = new URL(request.url)
   const parts = url.pathname.split('/').filter(Boolean)
   const relevant = byDomain ? parts : parts.slice(2)
-  const cacheKey = `${workspace.id}:${relevant.join('/')}:${includePrivate}`
-  const cached = pageCache.get(cacheKey)
-  const etag = `"${workspace.updatedAt?.getTime?.() ?? Date.now()}:${relevant.join('/')}:${includePrivate}"`
-  if (request.headers.get('if-none-match') === etag) return { status: 304, body: '', etag }
-  if (cached && cached.expiresAt > Date.now()) return { status: 200, body: cached.body, etag }
+  const homeHref = byDomain ? '/' : `/help/${workspace.slug}`
+  const cacheControl = includePrivate
+    ? 'private, no-store'
+    : 'public, max-age=5, stale-while-revalidate=30'
+  const vary = includePrivate ? 'Cookie' : undefined
+  const cacheKey = `${workspace.id}:${byDomain ? 'domain' : 'slug'}:${relevant.join('/')}:${includePrivate}`
+  const cached = !includePrivate ? getCachedPage(cacheKey) : null
+  if (cached) {
+    if (request.headers.get('if-none-match') === cached.etag) {
+      return { status: 304, body: '', etag: cached.etag, cacheControl }
+    }
+    return { status: 200, body: cached.body, etag: cached.etag, cacheControl }
+  }
 
   const { collections, articles } = await loadHelpData(dbClients, workspace.id, includePrivate)
+  const etag = computeHelpEtag({
+    workspaceUpdatedAt: workspace.updatedAt,
+    collections,
+    articles,
+    cacheKey
+  })
+  if (request.headers.get('if-none-match') === etag) {
+    return { status: 304, body: '', etag, cacheControl, ...(vary ? { vary } : {}) }
+  }
   const first = relevant[0]
 
   if (first === 'robots.txt') {
@@ -170,32 +254,61 @@ export async function renderHelpCenter({
 Allow: /
 Sitemap: ${url.protocol}//${url.host}${byDomain ? '' : `/help/${workspace.slug}`}/sitemap.xml
 `
-    return { status: 200, body, contentType: 'text/plain; charset=utf-8' }
+    return {
+      status: 200,
+      body,
+      contentType: 'text/plain; charset=utf-8',
+      cacheControl,
+      ...(vary ? { vary } : {})
+    }
   }
 
   if (first === 'llms.txt') {
     const body = `# ${workspace.name} Help Center\n\n${articles.map((article) => `- [${article.title}](./articles/${article.slug}.md)`).join('\n')}\n`
-    return { status: 200, body, contentType: 'text/plain; charset=utf-8' }
+    return {
+      status: 200,
+      body,
+      contentType: 'text/plain; charset=utf-8',
+      etag,
+      cacheControl,
+      ...(vary ? { vary } : {})
+    }
   }
 
   if (first === 'sitemap.xml') {
     const origin = `${url.protocol}//${url.host}`
     const base = byDomain ? origin : `${origin}/help/${workspace.slug}`
     const body = `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${articles.map((article) => `<url><loc>${escapeHtml(`${base}/articles/${article.slug}`)}</loc><lastmod>${article.updatedAt.toISOString()}</lastmod></url>`).join('')}</urlset>`
-    return { status: 200, body, contentType: 'application/xml; charset=utf-8' }
+    return {
+      status: 200,
+      body,
+      contentType: 'application/xml; charset=utf-8',
+      etag,
+      cacheControl,
+      ...(vary ? { vary } : {})
+    }
   }
 
   if (first === 'articles' && relevant[1]) {
     const slug = relevant[1].replace(/\.md$/, '')
     const article = articles.find((item) => item.slug === slug)
-    if (!article) return { status: 404, body: '<h1>Article not found</h1>' }
+    if (!article) return { status: 404, body: '<h1>Article not found</h1>', cacheControl }
     const collection = collections.find((item) => item.id === article.collectionId)
-    if (!collection) return { status: 401, body: '<h1>Sign in required</h1>' }
+    if (!collection)
+      return {
+        status: 401,
+        body: '<h1>Sign in required</h1>',
+        cacheControl: 'private, no-store',
+        vary: 'Cookie'
+      }
     if (relevant[1].endsWith('.md'))
       return {
         status: 200,
         body: article.contentMarkdown,
-        contentType: 'text/markdown; charset=utf-8'
+        contentType: 'text/markdown; charset=utf-8',
+        etag,
+        cacheControl,
+        ...(vary ? { vary } : {})
       }
 
     const html =
@@ -204,6 +317,9 @@ Sitemap: ${url.protocol}//${url.host}${byDomain ? '' : `/help/${workspace.slug}`
       shell({
         title: `${article.title} | ${workspace.name}`,
         description: collection.description ?? '',
+        lang: article.locale || collection.locale || 'en',
+        ogUrl: url.toString(),
+        homeHref,
         children: React.createElement(
           'article',
           { className: 'article' },
@@ -214,8 +330,10 @@ Sitemap: ${url.protocol}//${url.host}${byDomain ? '' : `/help/${workspace.slug}`
         )
       })
     )}`
-    pageCache.set(cacheKey, { body, expiresAt: Date.now() + CACHE_TTL_MS })
-    return { status: 200, body, etag }
+    if (!includePrivate) {
+      setCachedPage(cacheKey, { body, etag, expiresAt: Date.now() + CACHE_TTL_MS })
+    }
+    return { status: 200, body, etag, cacheControl, ...(vary ? { vary } : {}) }
   }
 
   const grouped = collections.map((collection) => ({
@@ -223,13 +341,22 @@ Sitemap: ${url.protocol}//${url.host}${byDomain ? '' : `/help/${workspace.slug}`
     articles: articles.filter((article) => article.collectionId === collection.id).slice(0, 20)
   }))
   if (grouped.length === 0) {
-    return { status: includePrivate ? 404 : 401, body: '<h1>Sign in required</h1>' }
+    return {
+      status: includePrivate ? 404 : 401,
+      body: '<h1>Sign in required</h1>',
+      cacheControl: 'private, no-store',
+      vary: 'Cookie'
+    }
   }
 
+  const indexLang = collections[0]?.locale || 'en'
   const body = `<!doctype html>${renderToString(
     shell({
       title: `${workspace.name} Help Center`,
       description: `Help articles and documentation for ${workspace.name}`,
+      lang: indexLang,
+      ogUrl: url.toString(),
+      homeHref,
       children: React.createElement(
         React.Fragment,
         null,
@@ -268,12 +395,24 @@ Sitemap: ${url.protocol}//${url.host}${byDomain ? '' : `/help/${workspace.slug}`
       )
     })
   )}`
-  pageCache.set(cacheKey, { body, expiresAt: Date.now() + CACHE_TTL_MS })
-  return { status: 200, body, etag }
+  if (!includePrivate) {
+    setCachedPage(cacheKey, { body, etag, expiresAt: Date.now() + CACHE_TTL_MS })
+  }
+  return { status: 200, body, etag, cacheControl, ...(vary ? { vary } : {}) }
 }
 
-export function invalidateHelpCenterCache(workspaceId: string): void {
+export function registerHelpCenterInvalidationPublisher(
+  publisher: ((workspaceId: string) => void) | null
+): void {
+  invalidationPublisher = publisher
+}
+
+export function invalidateHelpCenterCache(
+  workspaceId: string,
+  options?: { broadcast?: boolean }
+): void {
   for (const key of pageCache.keys()) if (key.startsWith(`${workspaceId}:`)) pageCache.delete(key)
+  if (options?.broadcast !== false) invalidationPublisher?.(workspaceId)
 }
 
 export async function hasHelpCenterCustomDomain({

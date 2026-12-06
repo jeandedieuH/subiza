@@ -8,6 +8,29 @@ import { unified } from 'unified'
 
 let processor: { process(markdown: string): Promise<unknown> } | null = null
 
+interface HastNode {
+  type?: string
+  tagName?: string
+  properties?: Record<string, unknown>
+  children?: HastNode[]
+}
+
+function rehypeSafeLinks() {
+  return (tree: HastNode) => {
+    const stack: HastNode[] = [tree]
+    while (stack.length > 0) {
+      const node = stack.pop()
+      if (!node) continue
+      if (node.type === 'element' && node.tagName === 'a' && node.properties?.href) {
+        node.properties.rel = 'noopener noreferrer nofollow'
+      }
+      if (Array.isArray(node.children)) {
+        for (const child of node.children) stack.push(child)
+      }
+    }
+  }
+}
+
 function createProcessor() {
   const schema = {
     ...defaultSchema,
@@ -35,6 +58,7 @@ function createProcessor() {
       }
     })
     .use(rehypeSanitize, schema)
+    .use(rehypeSafeLinks)
     .use(rehypeStringify)
 }
 

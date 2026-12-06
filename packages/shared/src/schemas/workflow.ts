@@ -5,6 +5,7 @@ import {
   WORKFLOW_CONDITION_OPERATOR_VALUES,
   WORKFLOW_TRIGGER_VALUES
 } from '../constants'
+import { httpUrlSchema } from './url'
 
 export interface WorkflowConditionLeaf {
   field: string
@@ -90,7 +91,7 @@ export const workflowActionSchema = z.discriminatedUnion('type', [
   }),
   z.object({
     type: z.literal('send_webhook'),
-    url: z.string().url(),
+    url: httpUrlSchema,
     method: z.enum(['POST', 'PUT', 'PATCH']).default('POST'),
     headers: z.record(z.string(), z.string()).default({}),
     bodyTemplate: z.string().max(20_000).optional(),

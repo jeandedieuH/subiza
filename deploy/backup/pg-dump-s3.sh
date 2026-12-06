@@ -20,18 +20,27 @@ set -eu
 
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 TMPDIR="$(mktemp -d)"
-DUMP="$TMPDIR/subiza-$STAMP.dump"
+DUMP_GZ="$TMPDIR/subiza-$STAMP.dump.gz"
 RETENTION_DAYS="${RETENTION_DAYS:-30}"
 
-cleanup() { rm -rf "$TMPDIR"; }
+cleanup() {
+  unset PGPASSWORD
+  rm -rf "$TMPDIR"
+}
 trap cleanup EXIT
 
+# Extract credentials from DATABASE_ADMIN_URL so passwords never appear in `ps` argv.
+PGPASSWORD_EXTRACTED="$(printf '%s' "$DATABASE_ADMIN_URL" | sed -n 's|^[a-zA-Z0-9+.-]*://[^:/@]*:\([^@]*\)@.*|\1|p')"
+CLEAN_DB_URL="$(printf '%s' "$DATABASE_ADMIN_URL" | sed -E 's|^([a-zA-Z0-9+.-]*://[^:/@]*):[^@]*@|\1@|')"
+if [ -n "$PGPASSWORD_EXTRACTED" ]; then
+  export PGPASSWORD="$PGPASSWORD_EXTRACTED"
+fi
+
 echo "[$STAMP] starting backup"
-pg_dump --format=custom --compress=6 --no-owner --file "$DUMP" "$DATABASE_ADMIN_URL"
-gzip -9 "$DUMP"
+pg_dump --format=custom --compress=0 --no-owner "$CLEAN_DB_URL" | gzip -9 > "$DUMP_GZ"
 
 S3_PREFIX="${S3_PREFIX:-subiza}"
-aws s3 cp "$DUMP.gz" "s3://$S3_BUCKET/$S3_PREFIX/subiza-$STAMP.dump.gz" \
+aws s3 cp "$DUMP_GZ" "s3://$S3_BUCKET/$S3_PREFIX/subiza-$STAMP.dump.gz" \
   ${S3_ENDPOINT:+--endpoint-url "$S3_ENDPOINT"} --only-show-errors
 
 # Age-based pruning keeps the bucket bounded without external lifecycle tooling.

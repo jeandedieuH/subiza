@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import http from 'node:http'
 import {
   assertSafeOutboundUrl,
   decryptSecret,
@@ -10,6 +11,7 @@ import {
 
 const KEY_V1 = '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
 const KEY_V0 = 'fedcba9876543210fedcba9876543210fedcba9876543210fedcba9876543210'
+const KEY_V2 = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'
 
 describe('@subiza/auth AES-256-GCM & SSRF', () => {
   test('encrypts and decrypts secrets bound to workspace AAD', () => {
@@ -41,7 +43,7 @@ describe('@subiza/auth AES-256-GCM & SSRF', () => {
     ).toThrow()
   })
 
-  test('supports decrypting rotated envelopes via previousKeysRaw', () => {
+  test('supports rotating currentVersion without overwriting previous keys and empty plaintexts', () => {
     const workspaceId = '01950000-0000-7000-8000-000000000001'
     const legacy = encryptSecret({
       plaintext: 'legacy-secret',
@@ -49,31 +51,84 @@ describe('@subiza/auth AES-256-GCM & SSRF', () => {
       keyConfig: { currentKeyHex: KEY_V0 }
     }).replace(/^v1:/, 'v0:')
 
-    expect(needsReencryption({ ciphertext: legacy, currentVersion: 'v1' })).toBe(true)
+    expect(needsReencryption({ ciphertext: legacy, currentVersion: 'v2' })).toBe(true)
 
-    const decrypted = decryptSecret({
+    const decryptedLegacy = decryptSecret({
       ciphertext: legacy,
       workspaceId,
       keyConfig: {
-        currentKeyHex: KEY_V1,
-        previousKeysRaw: `v0:${KEY_V0}`
+        currentKeyHex: `v2:${KEY_V2}`,
+        previousKeysRaw: `v0:${KEY_V0},v1:${KEY_V1}`
       }
     })
-    expect(decrypted).toBe('legacy-secret')
+    expect(decryptedLegacy).toBe('legacy-secret')
+
+    const v2Cipher = encryptSecret({
+      plaintext: '',
+      workspaceId,
+      keyConfig: {
+        currentKeyHex: KEY_V2,
+        currentVersion: 'v2',
+        previousKeysRaw: `v1:${KEY_V1}`
+      }
+    })
+    expect(v2Cipher.startsWith('v2:')).toBe(true)
+    expect(
+      decryptSecret({
+        ciphertext: v2Cipher,
+        workspaceId,
+        keyConfig: {
+          currentKeyHex: `v2:${KEY_V2}`,
+          previousKeysRaw: `v1:${KEY_V1}`
+        }
+      })
+    ).toBe('')
+
+    // Colliding current version in previousKeysRaw must throw instead of silently overwriting
+    expect(() =>
+      encryptSecret({
+        plaintext: 'test',
+        workspaceId,
+        keyConfig: {
+          currentKeyHex: `v2:${KEY_V2}`,
+          previousKeysRaw: `v2:${KEY_V1}`
+        }
+      })
+    ).toThrow()
+
+    // Malformed IV length must fail explicitly
+    const parts = v2Cipher.split(':')
+    expect(() =>
+      decryptSecret({
+        ciphertext: `${parts[0]}:AA:${parts[2]}:${parts[3]}`,
+        workspaceId,
+        keyConfig: { currentKeyHex: `v2:${KEY_V2}` }
+      })
+    ).toThrow()
   })
 
-  test('blocks private, loopback, and metadata IPs unless allowlisted', async () => {
+  test('blocks private, loopback, IPv6-mapped hex, NAT64, and metadata IPs unless allowlisted', async () => {
     expect(isPrivateIp('127.0.0.1')).toBe(true)
     expect(isPrivateIp('10.20.30.40')).toBe(true)
     expect(isPrivateIp('169.254.169.254')).toBe(true)
     expect(isPrivateIp('::1')).toBe(true)
+    expect(isPrivateIp('[::1]')).toBe(true)
+    expect(isPrivateIp('0:0:0:0:0:0:0:1')).toBe(true)
     expect(isPrivateIp('::ffff:192.168.1.10')).toBe(true)
+    expect(isPrivateIp('::ffff:7f00:1')).toBe(true)
+    expect(isPrivateIp('::ffff:a9fe:a9fe')).toBe(true)
+    expect(isPrivateIp('64:ff9b::127.0.0.1')).toBe(true)
+    expect(isPrivateIp('2002:7f00:0001::')).toBe(true)
     expect(isPrivateIp('93.184.216.34')).toBe(false)
+    expect(isPrivateIp('2606:4700:4700::1111')).toBe(false)
 
     await expect(
       assertSafeOutboundUrl({ url: 'http://169.254.169.254/latest/meta-data/' })
     ).rejects.toThrow()
-
+    await expect(
+      assertSafeOutboundUrl({ url: 'http://[::ffff:169.254.169.254]/' })
+    ).rejects.toThrow()
+    await expect(assertSafeOutboundUrl({ url: 'http://[::1]:8080/mcp' })).rejects.toThrow()
     await expect(assertSafeOutboundUrl({ url: 'http://127.0.0.1:8080/mcp' })).rejects.toThrow()
 
     const allowed = await assertSafeOutboundUrl({
@@ -83,30 +138,63 @@ describe('@subiza/auth AES-256-GCM & SSRF', () => {
     expect(allowed.resolvedAddress).toBe('127.0.0.1')
   })
 
-  test('does not forward credentials across cross-origin safe-fetch redirects', async () => {
-    const originalFetch = globalThis.fetch
-    const seenHeaders: Array<Record<string, string>> = []
-    globalThis.fetch = (async (_input: unknown, init?: RequestInit) => {
-      seenHeaders.push({ ...((init?.headers ?? {}) as Record<string, string>) })
-      if (seenHeaders.length === 1) {
-        return new Response(null, {
-          status: 302,
-          headers: { location: 'http://8.8.8.8/redirected' }
-        })
+  test('strips sensitive headers and switches POST->GET across redirects while capping bytes', async () => {
+    const seenRequests: Array<{ method: string; headers: http.IncomingHttpHeaders }> = []
+    const targetServer = http.createServer((req, res) => {
+      seenRequests.push({ method: req.method ?? 'GET', headers: req.headers })
+      if (req.url === '/big') {
+        res.writeHead(200, { 'content-type': 'text/plain' })
+        res.end('x'.repeat(2048))
+        return
       }
-      return new Response('ok', { status: 200 })
-    }) as typeof fetch
+      res.writeHead(200, { 'content-type': 'text/plain' })
+      res.end('ok')
+    })
+
+    await new Promise<void>((resolve) => targetServer.listen(0, '127.0.0.1', () => resolve()))
+    const targetAddr = targetServer.address() as { port: number }
+
+    const redirectServer = http.createServer((req, res) => {
+      seenRequests.push({ method: req.method ?? 'GET', headers: req.headers })
+      res.writeHead(302, {
+        location: `http://127.0.0.1:${targetAddr.port}/final`
+      })
+      res.end()
+    })
+
+    await new Promise<void>((resolve) => redirectServer.listen(0, '127.0.0.1', () => resolve()))
+    const redirectAddr = redirectServer.address() as { port: number }
 
     try {
-      const result = await safeOutboundFetch('http://93.184.216.34/start', {
-        headers: { authorization: 'Bearer secret' }
+      const result = await safeOutboundFetch(`http://127.0.0.1:${redirectAddr.port}/start`, {
+        allowlist: '127.0.0.1',
+        method: 'POST',
+        body: 'secret-body',
+        headers: {
+          authorization: 'Bearer secret',
+          'x-api-key': 'k_123',
+          'x-custom': 'keep'
+        }
       })
       expect(new TextDecoder().decode(result.bytes)).toBe('ok')
-      expect(seenHeaders).toHaveLength(2)
-      expect(seenHeaders[0]?.authorization).toBe('Bearer secret')
-      expect(seenHeaders[1]?.authorization).toBeUndefined()
+      expect(seenRequests).toHaveLength(2)
+      expect(seenRequests[0]?.method).toBe('POST')
+      expect(seenRequests[0]?.headers.authorization).toBe('Bearer secret')
+      expect(seenRequests[0]?.headers['x-api-key']).toBe('k_123')
+      expect(seenRequests[1]?.method).toBe('GET')
+      expect(seenRequests[1]?.headers.authorization).toBeUndefined()
+      expect(seenRequests[1]?.headers['x-api-key']).toBeUndefined()
+      expect(seenRequests[1]?.headers['x-custom']).toBe('keep')
+
+      await expect(
+        safeOutboundFetch(`http://127.0.0.1:${targetAddr.port}/big`, {
+          allowlist: '127.0.0.1',
+          maxBytes: 512
+        })
+      ).rejects.toThrow(/safety limit/)
     } finally {
-      globalThis.fetch = originalFetch
+      redirectServer.close()
+      targetServer.close()
     }
   })
 })

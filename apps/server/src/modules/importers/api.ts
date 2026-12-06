@@ -40,11 +40,18 @@ function paginateItems(value: unknown): unknown[] {
   return []
 }
 
-function nextPageUrl(value: unknown): string | null {
+function nextPageUrl(value: unknown, expectedOrigin: string): string | null {
   const obj = value && typeof value === 'object' ? (value as Record<string, unknown>) : {}
   const pages =
     obj.pages && typeof obj.pages === 'object' ? (obj.pages as Record<string, unknown>) : {}
-  return typeof pages.next === 'string' ? pages.next : null
+  if (typeof pages.next !== 'string') return null
+  try {
+    const parsed = new URL(pages.next, expectedOrigin)
+    if (parsed.origin !== expectedOrigin) return null
+    return parsed.toString()
+  } catch {
+    return null
+  }
 }
 
 /** Fetches provider exports over their public APIs using the SSRF-safe outbound fetcher. */
@@ -59,6 +66,7 @@ export async function fetchMigrationApiPayload({
 }): Promise<unknown> {
   if (provider === 'intercom') {
     const baseUrl = config.baseUrl ?? 'https://api.intercom.io'
+    const expectedOrigin = new URL(baseUrl).origin
     const headers = { authorization: `Bearer ${config.accessToken}`, 'intercom-version': '2.14' }
     async function paged(path: string) {
       const items: unknown[] = []
@@ -66,17 +74,21 @@ export async function fetchMigrationApiPayload({
       for (let page = 0; url && page < config.maxPages; page += 1) {
         const body = await fetchJson({ url, headers, allowlist })
         items.push(...paginateItems(body))
-        url = nextPageUrl(body)
+        url = nextPageUrl(body, expectedOrigin)
       }
       return items
     }
     const conversations = await paged('/conversations?per_page=50')
     const detailedConversations = []
     for (const conversation of conversations.slice(0, 1000)) {
-      const id = (conversation as { id?: string }).id
-      if (!id) continue
+      const id = (conversation as { id?: string | number }).id
+      if (id === undefined || id === null || String(id).trim() === '') continue
       detailedConversations.push(
-        await fetchJson({ url: joinUrl(baseUrl, `/conversations/${id}`), headers, allowlist })
+        await fetchJson({
+          url: joinUrl(baseUrl, `/conversations/${encodeURIComponent(String(id))}`),
+          headers,
+          allowlist
+        })
       )
     }
     return {
@@ -91,6 +103,7 @@ export async function fetchMigrationApiPayload({
   const headers = { api_access_token: config.accessToken }
   async function paged(path: string) {
     const items: unknown[] = []
+    const seenIds = new Set<string>()
     for (let page = 1; page <= config.maxPages; page += 1) {
       const separator = path.includes('?') ? '&' : '?'
       const body = await fetchJson({
@@ -99,8 +112,20 @@ export async function fetchMigrationApiPayload({
         allowlist
       })
       const pageItems = paginateItems(body)
-      items.push(...pageItems)
-      if (pageItems.length < 25) break
+      if (pageItems.length === 0) break
+      let addedNew = false
+      for (const item of pageItems) {
+        const idVal =
+          item && typeof item === 'object' ? (item as { id?: string | number }).id : undefined
+        if (idVal !== undefined && idVal !== null) {
+          const key = String(idVal)
+          if (seenIds.has(key)) continue
+          seenIds.add(key)
+        }
+        items.push(item)
+        addedNew = true
+      }
+      if (!addedNew) break
     }
     return items
   }
@@ -110,10 +135,10 @@ export async function fetchMigrationApiPayload({
   const detailedConversations = []
   for (const conversation of conversations.slice(0, 1000)) {
     const id = (conversation as { id?: string | number }).id
-    if (!id) continue
+    if (id === undefined || id === null || String(id).trim() === '') continue
     detailedConversations.push(
       await fetchJson({
-        url: joinUrl(baseUrl, `${accountPath}/conversations/${id}`),
+        url: joinUrl(baseUrl, `${accountPath}/conversations/${encodeURIComponent(String(id))}`),
         headers,
         allowlist
       })

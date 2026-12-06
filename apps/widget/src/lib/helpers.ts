@@ -6,11 +6,19 @@ export function loadWidgetChunk<T>(moduleBaseUrl: string, file: string): Promise
   return import(url) as Promise<T>
 }
 
+export class HttpError extends Error {
+  status: number
+  constructor(status: number, message: string) {
+    super(message)
+    this.status = status
+  }
+}
+
 export async function apiJson<T>(url: string, init: RequestInit): Promise<T> {
   const res = await fetch(url, init)
   if (!res.ok) {
     const errBody = (await res.json().catch(() => null)) as { error?: string } | null
-    throw new Error(errBody?.error ?? `Request failed (${res.status})`)
+    throw new HttpError(res.status, errBody?.error ?? `Request failed (${res.status})`)
   }
   return (await res.json()) as T
 }

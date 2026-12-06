@@ -12,36 +12,51 @@ const DANGEROUS_VOID_REGEX =
 
 const ALLOWED_TAGS = new Set([
   'a',
+  'article',
+  'aside',
   'b',
   'blockquote',
   'br',
   'code',
   'del',
+  'details',
   'div',
   'em',
+  'figcaption',
+  'figure',
+  'footer',
   'h1',
   'h2',
   'h3',
   'h4',
   'h5',
   'h6',
+  'header',
   'hr',
   'i',
   'img',
+  'ins',
   'li',
+  'main',
+  'mark',
+  'nav',
   'ol',
   'p',
   'pre',
   's',
+  'section',
+  'small',
   'span',
   'strong',
   'sub',
+  'summary',
   'sup',
   'table',
   'tbody',
   'td',
   'th',
   'thead',
+  'time',
   'tr',
   'u',
   'ul'
@@ -233,18 +248,28 @@ export function htmlToPlainMarkdown(sanitizedHtml: string): string {
 }
 
 function renderInlineMarkdown(escapedText: string): string {
-  return escapedText
+  const codeSpans: string[] = []
+  const withCodePlaceholders = escapedText.replace(/`([^`]+)`/g, (_, inner: string) => {
+    const token = `\u0000CODE_${codeSpans.length}\u0000`
+    codeSpans.push(
+      `<code style="background:${EMAIL_TOKENS.codeBackground};padding:1px 4px;border-radius:3px;font-family:monospace;font-size:12px;">${inner}</code>`
+    )
+    return token
+  })
+
+  const formatted = withCodePlaceholders
     .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label: string, rawUrl: string) => {
       const safe = isSafeUrl(rawUrl, SAFE_LINK_SCHEMES)
       if (!safe) return label
       return `<a href="${escapeHtml(safe)}" rel="noopener noreferrer nofollow" target="_blank" style="color:${EMAIL_TOKENS.link};text-decoration:underline;">${label}</a>`
     })
-    .replace(
-      /`([^`]+)`/g,
-      `<code style="background:${EMAIL_TOKENS.codeBackground};padding:1px 4px;border-radius:3px;font-family:monospace;font-size:12px;">$1</code>`
-    )
     .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
     .replace(/\*([^*]+)\*/g, '<em>$1</em>')
+
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: NUL byte delimiters cannot appear in escaped text input.
+  return formatted.replace(/\u0000CODE_(\d+)\u0000/g, (_, indexText: string) => {
+    return codeSpans[Number(indexText)] ?? ''
+  })
 }
 
 /**

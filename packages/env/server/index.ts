@@ -1,11 +1,43 @@
 import { createEnv } from '@t3-oss/env-core'
 import { z } from 'zod'
 
-// Accepts boolean-ish strings ('true'/'1') so flags can be toggled from plain .env files.
-const booleanFlagSchema = z.union([z.boolean(), z.string()]).transform((value) => {
-  if (typeof value === 'boolean') return value
-  return value.trim().toLowerCase() === 'true' || value.trim() === '1'
-})
+// Accepts strict boolean-ish strings ('true'/'1'/'false'/'0') so typos fail fast.
+const booleanFlagSchema = z.union([
+  z.boolean(),
+  z
+    .string()
+    .transform((value) => value.trim().toLowerCase())
+    .refine((value) => ['true', '1', 'false', '0'].includes(value), {
+      message: 'Boolean environment flags must be true, false, 1, or 0'
+    })
+    .transform((value) => value === 'true' || value === '1')
+])
+
+const previousKeysSchema = z
+  .string()
+  .optional()
+  .default('')
+  .refine(
+    (raw) => {
+      const trimmed = raw.trim()
+      if (!trimmed) return true
+      return trimmed
+        .split(',')
+        .map((entry) => entry.trim())
+        .filter(Boolean)
+        .every((entry) => /^[a-zA-Z0-9_-]+:[0-9a-fA-F]{64}$/.test(entry))
+    },
+    { message: 'SUBIZA_ENCRYPTION_KEYS_PREVIOUS entries must use "<version>:<64-hex>" format' }
+  )
+
+const httpEndpointSchema = z.url().refine((raw) => {
+  try {
+    const u = new URL(raw)
+    return u.protocol === 'http:' || u.protocol === 'https:'
+  } catch {
+    return false
+  }
+}, 'URL must use http:// or https://')
 
 /**
  * Server environment schema for @subiza/server (Elysia/Bun).
@@ -15,9 +47,9 @@ const serverSchema = {
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   PORT: z.coerce.number().int().min(1).max(65535).default(3001),
   HOST: z.string().min(1).default('0.0.0.0'),
-  APP_URL: z.url().default('http://localhost:3001'),
-  PLATFORM_URL: z.url().default('http://localhost:3000'),
-  ADMIN_URL: z.url().default('http://localhost:3004'),
+  APP_URL: httpEndpointSchema.default('http://localhost:3001'),
+  PLATFORM_URL: httpEndpointSchema.default('http://localhost:3000'),
+  ADMIN_URL: httpEndpointSchema.default('http://localhost:3004'),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
   DATABASE_ADMIN_URL: z.string().min(1).optional(),
@@ -25,10 +57,14 @@ const serverSchema = {
   SUBIZA_ENCRYPTION_KEY: z
     .string()
     .regex(
-      /^[0-9a-fA-F]{64}$/,
-      'SUBIZA_ENCRYPTION_KEY must be a 64-character hex string (32 bytes)'
+      /^(?:[a-zA-Z0-9_-]+:)?[0-9a-fA-F]{64}$/,
+      'SUBIZA_ENCRYPTION_KEY must be a 64-character hex string (optionally prefixed with "<version>:")'
     ),
-  SUBIZA_ENCRYPTION_KEYS_PREVIOUS: z.string().optional().default(''),
+  SUBIZA_ENCRYPTION_KEY_VERSION: z
+    .string()
+    .regex(/^[a-zA-Z0-9_-]+$/)
+    .optional(),
+  SUBIZA_ENCRYPTION_KEYS_PREVIOUS: previousKeysSchema,
   BETTER_AUTH_SECRET: z.string().min(32, 'BETTER_AUTH_SECRET must be at least 32 characters'),
   // `self-hosted`: single-owner first-run wizard, public sign-up closed (invite-only).
   // `cloud`: open self-serve sign-up with mandatory email verification.
@@ -45,7 +81,7 @@ const serverSchema = {
   VALKEY_URL: z.string().min(1).default('redis://localhost:6379'),
   STORAGE_DRIVER: z.enum(['local', 's3']).default('local'),
   STORAGE_LOCAL_DIR: z.string().min(1).default('./data/uploads'),
-  S3_ENDPOINT: z.url().optional(),
+  S3_ENDPOINT: httpEndpointSchema.optional(),
   S3_BUCKET: z.string().min(1).optional(),
   S3_REGION: z.string().min(1).default('auto'),
   S3_ACCESS_KEY: z.string().min(1).optional(),
@@ -57,6 +93,11 @@ const serverSchema = {
     .default(10 * 1024 * 1024),
   SUBIZA_SSRF_ALLOWLIST: z.string().optional().default(''),
   SUBIZA_LICENSE_KEY: z.string().optional(),
+  SUBIZA_MIGRATIONS_DIR: z.string().min(1).optional(),
+  SUBIZA_EXPOSE_DOCS: booleanFlagSchema.default(false),
+  METRICS_BEARER_TOKEN: z.string().min(16).optional(),
+  TRUST_PROXY_HEADERS: booleanFlagSchema.default(false),
+  OTEL_EXPORTER_OTLP_ENDPOINT: httpEndpointSchema.optional(),
   // Cloud-managed Vercel AI Gateway key fallback (DB-encrypted key takes precedence)
   AI_GATEWAY_API_KEY: z.string().min(1).optional(),
   // Comma-separated email allowlist for bootstrapping platform super-admins
@@ -81,11 +122,34 @@ const serverSchema = {
  * override so tests can validate isolated configurations.
  */
 export function parseEnv(raw: Record<string, string | undefined> = process.env) {
-  return createEnv({
+  const parsed = createEnv({
     server: serverSchema,
     runtimeEnv: raw,
     emptyStringAsUndefined: true
   })
+
+  if (
+    parsed.STORAGE_DRIVER === 's3' &&
+    (!parsed.S3_ENDPOINT || !parsed.S3_BUCKET || !parsed.S3_ACCESS_KEY || !parsed.S3_SECRET_KEY)
+  ) {
+    throw new Error(
+      'STORAGE_DRIVER=s3 requires S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY, and S3_SECRET_KEY'
+    )
+  }
+
+  if (Boolean(parsed.GOOGLE_CLIENT_ID) !== Boolean(parsed.GOOGLE_CLIENT_SECRET)) {
+    throw new Error(
+      'GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET must both be set when using Google OAuth'
+    )
+  }
+
+  if (Boolean(parsed.GITHUB_CLIENT_ID) !== Boolean(parsed.GITHUB_CLIENT_SECRET)) {
+    throw new Error(
+      'GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET must both be set when using GitHub OAuth'
+    )
+  }
+
+  return parsed
 }
 
 export type AppEnv = ReturnType<typeof parseEnv>

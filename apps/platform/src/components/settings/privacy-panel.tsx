@@ -9,11 +9,11 @@ import { ConfirmDialog } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { PageContent, PageHeader, PageShell } from '@/components/ui/page-shell'
-import { fetchWorkspaceDetail, updateWorkspace } from '@/lib/api'
+import { buildApiUrl, fetchWorkspaceDetail, updateWorkspace } from '@/lib/api'
 import { toast } from '@/stores/toast-store'
 
 async function api(path: string, init?: RequestInit) {
-  const response = await fetch(path, { credentials: 'include', ...init })
+  const response = await fetch(buildApiUrl(path), { credentials: 'include', ...init })
   if (!response.ok)
     throw new Error(
       (await response.json().catch(() => ({}))).error ?? `Request failed (${response.status})`

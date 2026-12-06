@@ -27,6 +27,7 @@ import {
   type McpToolPolicy,
   mcpToolDefinitionSchema,
   type RejectMcpToolInput,
+  safeParsePublicId,
   toPublicId,
   type UpdateMcpServerInput
 } from '@subiza/shared'
@@ -386,14 +387,8 @@ export function policyForTool({
   const explicit = server.toolPoliciesJson[toolName]
   if (explicit) return explicit
 
-  const tool = Array.isArray(server.toolsCacheJson)
-    ? (server.toolsCacheJson.find(
-        (item) => item && typeof item === 'object' && (item as { name?: unknown }).name === toolName
-      ) as { annotations?: Record<string, unknown> } | undefined)
-    : undefined
-
-  // Read-only tools can auto-run by default; mutating or unknown tools fail closed.
-  return tool?.annotations?.readOnlyHint === true ? 'auto_allow' : 'require_approval'
+  // Always fail closed to explicit agent approval when no policy has been reviewed.
+  return 'require_approval'
 }
 
 export async function executeMcpTool({
@@ -553,6 +548,13 @@ export async function listMcpApprovals({
   if (!(await requireMcpAccess({ dbClients, workspaceId, userId, role: 'viewer' })))
     return { ok: false, statusCode: 403, error: 'Forbidden' }
 
+  const normalizedConversationId = conversationId
+    ? safeParsePublicId('conversation', conversationId)
+    : null
+  if (conversationId && !normalizedConversationId) {
+    return { ok: true, data: { approvals: [] } }
+  }
+
   const rows = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) =>
     tx
       .select({ approval: mcpToolApprovals, serverName: mcpServers.name })
@@ -561,7 +563,9 @@ export async function listMcpApprovals({
       .where(
         and(
           eq(mcpToolApprovals.workspaceId, workspaceId),
-          ...(conversationId ? [eq(mcpToolApprovals.conversationId, conversationId)] : [])
+          ...(normalizedConversationId
+            ? [eq(mcpToolApprovals.conversationId, normalizedConversationId)]
+            : [])
         )
       )
       .orderBy(desc(mcpToolApprovals.createdAt))
@@ -683,7 +687,7 @@ export async function resolveMcpApproval({
   approvalId: string
   decision: 'approve' | 'reject'
   input: ApproveMcpToolInput | RejectMcpToolInput
-}): Promise<McpServiceResult<{ approval: McpApprovalDto }, 403 | 404 | 409>> {
+}): Promise<McpServiceResult<{ approval: McpApprovalDto }, 403 | 404 | 409 | 422>> {
   if (!(await requireMcpAccess({ dbClients, workspaceId, userId, role: 'agent' })))
     return { ok: false, statusCode: 403, error: 'Agent role required' }
 
@@ -702,10 +706,32 @@ export async function resolveMcpApproval({
   if (loaded.approval.status !== 'pending')
     return { ok: false, statusCode: 409, error: 'Approval has already been resolved' }
 
-  const approvedArgs =
+  let approvedArgs =
     decision === 'approve' && 'arguments' in input && input.arguments
       ? input.arguments
       : loaded.approval.argumentsJson
+  if (decision === 'approve') {
+    if (loaded.server.healthStatus === 'disabled') {
+      return { ok: false, statusCode: 409, error: 'MCP server is currently disabled' }
+    }
+    if (
+      policyForTool({ server: loaded.server, toolName: loaded.approval.toolName }) === 'disabled'
+    ) {
+      return { ok: false, statusCode: 409, error: 'MCP tool is disabled by policy' }
+    }
+    const validation = validateMcpToolArguments({
+      toolName: loaded.approval.toolName,
+      args: approvedArgs,
+      guardrails: loaded.server.argGuardrailsJson as Record<
+        string,
+        Record<string, McpGuardrailRule> | undefined
+      >
+    })
+    if (!validation.ok) {
+      return { ok: false, statusCode: 422, error: validation.error }
+    }
+    approvedArgs = validation.arguments
+  }
   const now = new Date()
 
   // Atomically claim the pending row so two agents cannot execute the same mutating tool twice.

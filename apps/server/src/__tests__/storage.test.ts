@@ -63,6 +63,26 @@ describe('@subiza/server attachment validation & LocalDiskStorage', () => {
         maxBytes: 1024
       })
     ).toThrow()
+
+    // UTF-16 LE BOM must not pass as MP3 audio/mpeg, and active extensions must be rejected
+    const utf16BomHtml = new Uint8Array([0xff, 0xfe, 0x3c, 0x00, 0x73, 0x00])
+    expect(() =>
+      validateAttachmentUpload({
+        filename: 'payload.mp3',
+        mimeType: 'audio/mpeg',
+        bytes: utf16BomHtml,
+        maxBytes: 1024
+      })
+    ).toThrow()
+
+    expect(() =>
+      validateAttachmentUpload({
+        filename: 'payload.html',
+        mimeType: 'text/plain',
+        bytes: plainBytes,
+        maxBytes: 1024
+      })
+    ).toThrow()
   })
 
   test('accepts browser voice-note formats (WebM, OGG, WAV, M4A)', () => {

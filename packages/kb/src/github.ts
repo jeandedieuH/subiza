@@ -12,8 +12,12 @@ interface GithubTreeEntry {
   path: string
   type: string
   sha: string
+  size?: number
   url?: string
 }
+
+const MAX_GITHUB_JSON_BYTES = 5 * 1024 * 1024
+const MAX_GITHUB_DOC_BYTES = 2 * 1024 * 1024
 
 interface GithubTreeResponse {
   tree: GithubTreeEntry[]
@@ -43,9 +47,20 @@ async function githubFetch<T>({
   }
   if (config.token) headers.authorization = `Bearer ${config.token}`
 
-  const response = await fetch(`https://api.github.com${path}`, { headers })
+  const response = await fetch(`https://api.github.com${path}`, {
+    headers,
+    signal: AbortSignal.timeout(15_000)
+  })
   if (!response.ok) throw new Error(`GitHub API request failed (${response.status})`)
-  return (await response.json()) as T
+  const contentLength = Number(response.headers.get('content-length') ?? '0')
+  if (Number.isFinite(contentLength) && contentLength > MAX_GITHUB_JSON_BYTES) {
+    throw new Error('GitHub API response exceeded maximum allowed size')
+  }
+  const bytes = new Uint8Array(await response.arrayBuffer())
+  if (bytes.byteLength > MAX_GITHUB_JSON_BYTES) {
+    throw new Error('GitHub API response exceeded maximum allowed size')
+  }
+  return JSON.parse(new TextDecoder().decode(bytes)) as T
 }
 
 /** Reads a bounded docs folder from the public GitHub API using the configured branch. */
@@ -65,6 +80,7 @@ export async function fetchGithubMarkdownDocuments({
   const docsPrefix = config.docsPath.replace(/^\/+|\/+$/g, '')
   const candidates = tree.tree
     .filter((entry) => entry.type === 'blob' && /\.(md|mdx)$/i.test(entry.path))
+    .filter((entry) => entry.size === undefined || entry.size <= MAX_GITHUB_DOC_BYTES)
     .filter((entry) => !docsPrefix || entry.path.startsWith(`${docsPrefix}/`))
     .slice(0, maxFiles)
 
@@ -76,6 +92,7 @@ export async function fetchGithubMarkdownDocuments({
     })
     if (blob.encoding !== 'base64') continue
     const markdown = Buffer.from(blob.content.replace(/\n/g, ''), 'base64').toString('utf8')
+    if (Buffer.byteLength(markdown, 'utf8') > MAX_GITHUB_DOC_BYTES) continue
     documents.push({
       path: entry.path,
       title: titleFromPath(entry.path),

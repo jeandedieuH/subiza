@@ -10,7 +10,7 @@ export function verifyWhatsAppSignature({
   rawBody: string
   signatureHeader: string | null
 }): boolean {
-  if (!signatureHeader?.startsWith('sha256=')) return false
+  if (!appSecret || !signatureHeader?.startsWith('sha256=')) return false
   const expected = createHmac('sha256', appSecret).update(rawBody, 'utf8').digest('hex')
   const actual = signatureHeader.slice('sha256='.length)
   const a = Buffer.from(expected)

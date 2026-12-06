@@ -1,19 +1,26 @@
-import type { KeyRingConfig } from '@subiza/auth'
-import { safeOutboundFetch } from '@subiza/auth'
+import { createHmac } from 'node:crypto'
+import { decryptSecret, type KeyRingConfig, safeOutboundFetch } from '@subiza/auth'
 import {
   and,
+  asc,
+  contacts,
   conversations,
   type DbClients,
   desc,
   eq,
+  inArray,
   macros,
   slaPolicies,
+  sql,
+  teamMembers,
   teams,
   timelineEvents,
   users,
   withWorkspace,
   workflowDefinitions,
-  workflowRuns
+  workflowRuns,
+  workspaceMembers,
+  workspaces
 } from '@subiza/db'
 import {
   generateUuidV7,
@@ -262,6 +269,40 @@ export async function listWorkflowRuns({ dbClients, workspaceId, userId }: Acces
   return { ok: true as const, runs: rows.map(mapRun) }
 }
 
+const FORBIDDEN_TEMPLATE_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
+
+function resolveSafeTemplateValue(context: Record<string, unknown>, path: string): string {
+  let current: unknown = context
+  for (const part of path.split('.')) {
+    if (
+      !part ||
+      FORBIDDEN_TEMPLATE_KEYS.has(part) ||
+      !current ||
+      typeof current !== 'object' ||
+      !Object.hasOwn(current, part)
+    ) {
+      return ''
+    }
+    current = (current as Record<string, unknown>)[part]
+  }
+  if (current === null || current === undefined) return ''
+  if (typeof current === 'object') return JSON.stringify(current)
+  return String(current)
+}
+
+function interpolateTemplate(
+  template: string,
+  context: Record<string, unknown>,
+  asJsonValues = false
+): string {
+  return template.replace(/\{\{\s*([a-zA-Z0-9_.]+)\s*\}\}/g, (_, path: string) => {
+    const resolved = resolveSafeTemplateValue(context, path)
+    if (!asJsonValues) return resolved
+    const jsonEncoded = JSON.stringify(resolved)
+    return jsonEncoded.slice(1, -1)
+  })
+}
+
 async function insertSystemTimelineEvent({
   dbClients,
   realtimeHub,
@@ -270,7 +311,8 @@ async function insertSystemTimelineEvent({
   eventType,
   bodyMarkdown,
   visibility = 'internal',
-  channelMeta = {}
+  channelMeta = {},
+  depth = 0
 }: {
   dbClients: DbClients
   realtimeHub: RealtimeHub | null
@@ -280,6 +322,7 @@ async function insertSystemTimelineEvent({
   bodyMarkdown: string
   visibility?: 'public' | 'internal'
   channelMeta?: Record<string, unknown>
+  depth?: number
 }) {
   const result = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
     const seqNum = await allocateWorkspaceSeq({ tx, workspaceId })
@@ -298,7 +341,11 @@ async function insertSystemTimelineEvent({
         eventType,
         visibility,
         bodyMarkdown,
-        channelMetaJson: channelMeta,
+        channelMetaJson: {
+          ...channelMeta,
+          workflowOrigin: true,
+          workflowDepth: depth + 1
+        },
         createdAt: now
       })
       .returning()
@@ -338,6 +385,7 @@ async function executeWorkflowAction({
   workspaceId,
   conversationId,
   action,
+  context = {},
   depth = 0
 }: {
   dbClients: DbClients
@@ -348,6 +396,7 @@ async function executeWorkflowAction({
   workspaceId: string
   conversationId: string | null
   action: WorkflowAction
+  context?: Record<string, unknown>
   depth?: number
 }): Promise<string> {
   switch (action.type) {
@@ -398,20 +447,38 @@ async function executeWorkflowAction({
       const agentUuid = normalizeId('user', action.agentId)
       const userRow = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
         if (agentUuid) {
-          const [row] = await tx.select().from(users).where(eq(users.id, agentUuid)).limit(1)
-          return row
+          const [row] = await tx
+            .select({ id: users.id, email: users.email })
+            .from(users)
+            .innerJoin(
+              workspaceMembers,
+              and(
+                eq(workspaceMembers.userId, users.id),
+                eq(workspaceMembers.workspaceId, workspaceId)
+              )
+            )
+            .where(eq(users.id, agentUuid))
+            .limit(1)
+          return row ?? null
         }
         if (action.agentEmail) {
           const [row] = await tx
-            .select()
+            .select({ id: users.id, email: users.email })
             .from(users)
+            .innerJoin(
+              workspaceMembers,
+              and(
+                eq(workspaceMembers.userId, users.id),
+                eq(workspaceMembers.workspaceId, workspaceId)
+              )
+            )
             .where(eq(users.email, action.agentEmail))
             .limit(1)
-          return row
+          return row ?? null
         }
         return null
       })
-      if (!userRow) throw new Error('Assignable agent not found')
+      if (!userRow) throw new Error('Assignable workspace member not found')
       await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
         await tx
           .update(conversations)
@@ -425,31 +492,94 @@ async function executeWorkflowAction({
     case 'assign_team': {
       if (!conversationId) throw new Error('Action requires a conversation')
       const teamUuid = normalizeId('team', action.teamId)
-      const teamRow = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+      const routed = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
         const rows = await tx.select().from(teams).where(eq(teams.workspaceId, workspaceId))
-        return rows.find((row) => row.id === teamUuid || row.slug === action.teamSlug) ?? null
-      })
-      if (!teamRow) throw new Error('Team not found')
-      await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+        const teamRow =
+          rows.find((row) => row.id === teamUuid || row.slug === action.teamSlug) ?? null
+        if (!teamRow) return null
+
+        const strategy = action.strategy ?? teamRow.routingMode
+        let selectedAssigneeId: string | null = null
+        if (strategy === 'round_robin' || strategy === 'load_balanced') {
+          const members = await tx
+            .select({ userId: teamMembers.userId })
+            .from(teamMembers)
+            .where(
+              and(eq(teamMembers.workspaceId, workspaceId), eq(teamMembers.teamId, teamRow.id))
+            )
+            .orderBy(asc(teamMembers.createdAt))
+          if (members.length > 0) {
+            const memberIds = members.map((m) => m.userId)
+            const activeCounts = await tx
+              .select({
+                assigneeId: conversations.assigneeId,
+                openCount: sql<number>`count(*)::int`,
+                latestAssignedAt: sql<Date | null>`max(${conversations.updatedAt})`
+              })
+              .from(conversations)
+              .where(
+                and(
+                  eq(conversations.workspaceId, workspaceId),
+                  inArray(conversations.assigneeId, memberIds),
+                  sql`${conversations.status} IN ('open', 'snoozed', 'pending_ai')`
+                )
+              )
+              .groupBy(conversations.assigneeId)
+
+            const statsByMember = new Map(
+              activeCounts
+                .filter((row): row is typeof row & { assigneeId: string } =>
+                  Boolean(row.assigneeId)
+                )
+                .map((row) => [
+                  row.assigneeId,
+                  {
+                    openCount: Number(row.openCount ?? 0),
+                    latestMs: row.latestAssignedAt ? new Date(row.latestAssignedAt).getTime() : 0
+                  }
+                ])
+            )
+            const sorted = [...memberIds].sort((a, b) => {
+              const statA = statsByMember.get(a) ?? { openCount: 0, latestMs: 0 }
+              const statB = statsByMember.get(b) ?? { openCount: 0, latestMs: 0 }
+              if (strategy === 'load_balanced') {
+                return statA.openCount - statB.openCount || statA.latestMs - statB.latestMs
+              }
+              return statA.latestMs - statB.latestMs || statA.openCount - statB.openCount
+            })
+            selectedAssigneeId = sorted[0] ?? null
+          }
+        }
+
         await tx
           .update(conversations)
-          .set({ teamId: teamRow.id, updatedAt: new Date() })
+          .set({
+            teamId: teamRow.id,
+            ...(selectedAssigneeId ? { assigneeId: selectedAssigneeId } : {}),
+            updatedAt: new Date()
+          })
           .where(
             and(eq(conversations.workspaceId, workspaceId), eq(conversations.id, conversationId))
           )
+        return { teamName: teamRow.name, assignedUserId: selectedAssigneeId }
       })
-      return `Assigned team ${teamRow.name}`
+      if (!routed) throw new Error('Team not found')
+      return routed.assignedUserId
+        ? `Assigned team ${routed.teamName} (routed to agent)`
+        : `Assigned team ${routed.teamName}`
     }
     case 'reply_template': {
       if (!conversationId) throw new Error('Action requires a conversation')
+      const renderedBody = interpolateTemplate(action.bodyMarkdown, context, false)
       await insertSystemTimelineEvent({
         dbClients,
         realtimeHub,
         workspaceId,
         conversationId,
         eventType: action.visibility === 'public' ? 'message' : 'internal_note',
-        bodyMarkdown: action.bodyMarkdown,
-        visibility: action.visibility
+        bodyMarkdown: renderedBody,
+        visibility: action.visibility,
+        depth
       })
       return 'Inserted templated reply'
     }
@@ -463,14 +593,43 @@ async function executeWorkflowAction({
       return 'Queued AI agent turn'
     }
     case 'send_webhook': {
-      const body = action.bodyTemplate ?? JSON.stringify({ conversationId, workspaceId })
+      const body = action.bodyTemplate
+        ? interpolateTemplate(action.bodyTemplate, context, true)
+        : JSON.stringify({ conversationId, workspaceId, ...context })
+      const timestamp = String(Math.floor(Date.now() / 1000))
+      const [ws] = await dbClients.adminDb
+        .select({ hmacSecretEncrypted: workspaces.hmacSecretEncrypted })
+        .from(workspaces)
+        .where(eq(workspaces.id, workspaceId))
+        .limit(1)
+      let signatureHeader: string | undefined
+      if (ws?.hmacSecretEncrypted) {
+        try {
+          const secret = decryptSecret({
+            ciphertext: ws.hmacSecretEncrypted,
+            workspaceId,
+            keyConfig
+          })
+          const sig = createHmac('sha256', secret)
+            .update(`${timestamp}.${body}`, 'utf8')
+            .digest('hex')
+          signatureHeader = `sha256=${sig}`
+        } catch {
+          // Leave unsigned only if workspace HMAC secret could not be decrypted.
+        }
+      }
       const result = await safeOutboundFetch(action.url, {
         method: action.method,
         body,
         allowlist,
         timeoutMs: 8000,
         maxBytes: 64 * 1024,
-        headers: { 'content-type': 'application/json', ...action.headers }
+        headers: {
+          'content-type': 'application/json',
+          'x-subiza-timestamp': timestamp,
+          ...(signatureHeader ? { 'x-subiza-signature': signatureHeader } : {}),
+          ...action.headers
+        }
       })
       if (!result.response.ok)
         throw new Error(`Webhook action returned HTTP ${result.response.status}`)
@@ -507,6 +666,7 @@ async function executeWorkflowAction({
           workspaceId,
           conversationId,
           action: nested,
+          context,
           depth: depth + 1
         })
       }
@@ -580,9 +740,15 @@ export async function executeWorkflowsForEvent({
         )
       )
   )
+
+  // Always apply matching SLA policies on new conversations even if no workflows are configured.
+  if (triggerType === 'conversation.created' && conversationId) {
+    await applyMatchingSlaPolicy({ dbClients, workspaceId, conversationId })
+  }
+
   if (!workflows.length) return
 
-  const { conversation, event } = await withWorkspace(
+  const { conversation, event, contact } = await withWorkspace(
     { db: dbClients.appDb, workspaceId },
     async (tx) => {
       const conversationRow = conversationId
@@ -594,6 +760,20 @@ export async function executeWorkflowsForEvent({
                 and(
                   eq(conversations.workspaceId, workspaceId),
                   eq(conversations.id, conversationId)
+                )
+              )
+              .limit(1)
+          )[0]
+        : null
+      const contactRow = conversationRow?.contactId
+        ? (
+            await tx
+              .select()
+              .from(contacts)
+              .where(
+                and(
+                  eq(contacts.workspaceId, workspaceId),
+                  eq(contacts.id, conversationRow.contactId)
                 )
               )
               .limit(1)
@@ -613,13 +793,9 @@ export async function executeWorkflowsForEvent({
               .limit(1)
           )[0]
         : null
-      return { conversation: conversationRow, event: eventRow }
+      return { conversation: conversationRow, event: eventRow, contact: contactRow }
     }
   )
-
-  if (triggerType === 'conversation.created' && conversation) {
-    await applyMatchingSlaPolicy({ dbClients, workspaceId, conversationId: conversation.id })
-  }
 
   const context = {
     trigger: { type: triggerType, manualMacro },
@@ -637,6 +813,18 @@ export async function executeWorkflowsForEvent({
           metadata: conversation.metadataJson
         }
       : null,
+    contact: contact
+      ? {
+          id: toPublicId('contact', contact.id),
+          name: contact.name,
+          email: contact.primaryEmail,
+          phone: contact.phone,
+          locale: contact.locale,
+          timezone: contact.timezone,
+          attributes: contact.attributesJson
+        }
+      : null,
+    ai: event?.channelMetaJson ?? {},
     event: event
       ? {
           id: toPublicId('event', event.id),
@@ -673,7 +861,8 @@ export async function executeWorkflowsForEvent({
             allowlist,
             workspaceId,
             conversationId: conversation?.id ?? null,
-            action: plannedAction.action
+            action: plannedAction.action,
+            context
           })
           actionResults.push({ actionType: plannedAction.action.type, status: 'executed', detail })
         } catch (error) {
@@ -793,7 +982,15 @@ export async function scanSlaViolations({
     const convs = await tx
       .select()
       .from(conversations)
-      .where(eq(conversations.workspaceId, workspaceId))
+      .where(
+        and(
+          eq(conversations.workspaceId, workspaceId),
+          sql`${conversations.slaPolicyId} IS NOT NULL`,
+          sql`${conversations.status} NOT IN ('resolved', 'archived')`,
+          sql`((${conversations.firstRespondedAt} IS NULL AND ${conversations.firstResponseDueAt} IS NOT NULL) OR (${conversations.resolvedAt} IS NULL AND ${conversations.resolutionDueAt} IS NOT NULL))`
+        )
+      )
+      .limit(500)
     const policies = await tx
       .select()
       .from(slaPolicies)
@@ -966,6 +1163,24 @@ export async function upsertMacro({
     actionsJson: input.actions,
     visibility: input.visibility,
     updatedAt: new Date()
+  }
+  if (macroId) {
+    const existing = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+      const [found] = await tx
+        .select()
+        .from(macros)
+        .where(and(eq(macros.workspaceId, workspaceId), eq(macros.id, macroId)))
+        .limit(1)
+      return found ?? null
+    })
+    if (!existing) return { ok: false as const, statusCode: 404 as const, error: 'Macro not found' }
+    if (existing.visibility === 'personal' && existing.createdByUserId !== userId) {
+      return {
+        ok: false as const,
+        statusCode: 403 as const,
+        error: 'Cannot modify another user’s personal macro'
+      }
+    }
   }
   const row = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
     if (macroId) {

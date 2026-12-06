@@ -56,3 +56,15 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run db:migrate
       - run: bun run test:rls
+      - name: Run DB-backed server integration tests (PostgreSQL 19)
+        run: |
+          export SUBIZA_ENCRYPTION_KEY="$(openssl rand -hex 32)"
+          export BETTER_AUTH_SECRET="$(openssl rand -hex 24)"
+          bun test apps/server
+
+  docker-build:
+    name: Docker Build Verification
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --target build -t subiza:ci-check .

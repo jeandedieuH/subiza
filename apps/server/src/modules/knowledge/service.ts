@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { decryptSecret, encryptSecret } from '@subiza/auth'
+import { decryptSecret, encryptSecret, type KeyRingConfig } from '@subiza/auth'
 import {
   and,
   asc,
@@ -58,35 +58,56 @@ export const knowledgeJobNames = {
   reindex: KB_REINDEX_JOB
 } as const
 
+type KbKeyParams =
+  | { keyConfig: KeyRingConfig; encryptionKey?: string | undefined }
+  | { keyConfig?: KeyRingConfig | undefined; encryptionKey: string }
+
+function toKeyConfig(params: {
+  keyConfig?: KeyRingConfig | undefined
+  encryptionKey?: string | undefined
+}): KeyRingConfig {
+  if (params.keyConfig) return params.keyConfig
+  if (params.encryptionKey) return { currentKeyHex: params.encryptionKey }
+  throw new Error('Encryption key configuration is required')
+}
+
+function escapeLikePattern(value: string): string {
+  return value.replace(/[\\%_]/g, (character) => `\\${character}`)
+}
+
 function encryptKbJson({
   payload,
   workspaceId,
+  keyConfig,
   encryptionKey
 }: {
   payload: unknown
   workspaceId: string
-  encryptionKey: string
+  keyConfig?: KeyRingConfig | undefined
+  encryptionKey?: string | undefined
 }): string {
   return encryptSecret({
     plaintext: JSON.stringify(payload),
     workspaceId,
-    keyConfig: { currentKeyHex: encryptionKey }
+    keyConfig: toKeyConfig({ keyConfig, encryptionKey })
   })
 }
 
 function decryptKbJson<T>({
   encryptedPayload,
   workspaceId,
+  keyConfig,
   encryptionKey
 }: {
   encryptedPayload: string
   workspaceId: string
-  encryptionKey: string
+  keyConfig?: KeyRingConfig | undefined
+  encryptionKey?: string | undefined
 }): T {
   const plaintext = decryptSecret({
     ciphertext: encryptedPayload,
     workspaceId,
-    keyConfig: { currentKeyHex: encryptionKey }
+    keyConfig: toKeyConfig({ keyConfig, encryptionKey })
   })
   return JSON.parse(plaintext) as T
 }
@@ -154,13 +175,13 @@ function articleDto(
   }
 }
 
-function sourceDto(row: typeof kbSources.$inferSelect, encryptionKey: string): KbSourceDto {
+function sourceDto(row: typeof kbSources.$inferSelect, keyConfig: KeyRingConfig): KbSourceDto {
   let config: Record<string, unknown> = {}
   try {
     const decrypted = decryptKbJson<Record<string, unknown>>({
       encryptedPayload: row.configEncrypted,
       workspaceId: row.workspaceId,
-      encryptionKey
+      keyConfig
     })
     config = { ...decrypted }
     delete config.token
@@ -301,6 +322,7 @@ export async function updateKbCollection({
     return updated
   })
   if (!row) return { ok: false as const, statusCode: 404 as const, error: 'Collection not found' }
+  invalidateHelpCenterCache(workspaceId)
   return { ok: true as const, collection: collectionDto(row) }
 }
 
@@ -472,17 +494,18 @@ export async function deleteKbArticle({
 
 export async function listKbSources({
   dbClients,
+  keyConfig,
   encryptionKey,
   workspaceId,
   userId
 }: {
   dbClients: DbClients
-  encryptionKey: string
   workspaceId: string
   userId: string
-}) {
+} & KbKeyParams) {
   if (!(await requireKbAccess({ db: dbClients.appDb, workspaceId, userId, role: 'viewer' })))
     return { ok: false as const, statusCode: 403 as const, error: 'Forbidden' }
+  const resolvedKeys = toKeyConfig({ keyConfig, encryptionKey })
   const rows = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) =>
     tx
       .select()
@@ -490,11 +513,12 @@ export async function listKbSources({
       .where(eq(kbSources.workspaceId, workspaceId))
       .orderBy(desc(kbSources.createdAt))
   )
-  return { ok: true as const, sources: rows.map((row) => sourceDto(row, encryptionKey)) }
+  return { ok: true as const, sources: rows.map((row) => sourceDto(row, resolvedKeys)) }
 }
 
 export async function createKbSource({
   dbClients,
+  keyConfig,
   encryptionKey,
   jobQueue,
   workspaceId,
@@ -502,14 +526,14 @@ export async function createKbSource({
   input
 }: {
   dbClients: DbClients
-  encryptionKey: string
   jobQueue: JobQueue | null
   workspaceId: string
   userId: string
   input: CreateKbSourceInput
-}) {
+} & KbKeyParams) {
   if (!(await requireKbAccess({ db: dbClients.appDb, workspaceId, userId })))
     return { ok: false as const, statusCode: 403 as const, error: 'Forbidden' }
+  const resolvedKeys = toKeyConfig({ keyConfig, encryptionKey })
   const row = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
     const [created] = await tx
       .insert(kbSources)
@@ -517,7 +541,11 @@ export async function createKbSource({
         workspaceId,
         type: input.config.type,
         name: input.name,
-        configEncrypted: encryptKbJson({ payload: input.config, workspaceId, encryptionKey })
+        configEncrypted: encryptKbJson({
+          payload: input.config,
+          workspaceId,
+          keyConfig: resolvedKeys
+        })
       })
       .returning()
     return created
@@ -530,7 +558,7 @@ export async function createKbSource({
       { singletonKey: `${workspaceId}:${row.id}` }
     )
   }
-  return { ok: true as const, source: sourceDto(row, encryptionKey) }
+  return { ok: true as const, source: sourceDto(row, resolvedKeys) }
 }
 
 export async function queueKbSourceSync({
@@ -559,7 +587,7 @@ export async function queueKbSourceSync({
 async function readEmbeddingConfig(
   dbClients: DbClients,
   workspaceId: string,
-  encryptionKey: string
+  keyConfig: KeyRingConfig
 ): Promise<EmbeddingConfig | null> {
   const [workspace] = await dbClients.adminDb
     .select()
@@ -571,7 +599,7 @@ async function readEmbeddingConfig(
     const payload = decryptKbJson<{ knowledgeEmbedding?: EmbeddingConfig }>({
       encryptedPayload: workspace.aiConfigEncrypted,
       workspaceId,
-      encryptionKey
+      keyConfig
     })
     return payload.knowledgeEmbedding ?? null
   } catch {
@@ -581,27 +609,28 @@ async function readEmbeddingConfig(
 
 export async function getKbEmbeddingConfig({
   dbClients,
+  keyConfig,
   encryptionKey,
   env,
   workspaceId,
   userId
 }: {
   dbClients: DbClients
-  encryptionKey: string
   env?: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'AI_GATEWAY_API_KEY'> | undefined
   workspaceId: string
   userId: string
-}) {
+} & KbKeyParams) {
   if (!(await requireKbAccess({ db: dbClients.appDb, workspaceId, userId, role: 'viewer' })))
     return { ok: false as const, statusCode: 403 as const, error: 'Forbidden' }
+  const resolvedKeys = toKeyConfig({ keyConfig, encryptionKey })
   const resolved = env
     ? await resolveEffectiveEmbeddingConfig({
         dbClients,
-        keyConfig: { currentKeyHex: encryptionKey },
+        keyConfig: resolvedKeys,
         env,
         workspaceId
       })
-    : { config: await readEmbeddingConfig(dbClients, workspaceId, encryptionKey), managed: false }
+    : { config: await readEmbeddingConfig(dbClients, workspaceId, resolvedKeys), managed: false }
   const config = resolved.config
   return {
     ok: true as const,
@@ -620,21 +649,40 @@ export async function getKbEmbeddingConfig({
 
 export async function saveKbEmbeddingConfig({
   dbClients,
+  keyConfig,
   encryptionKey,
+  env,
   jobQueue,
   workspaceId,
   userId,
   input
 }: {
   dbClients: DbClients
-  encryptionKey: string
+  env?: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'AI_GATEWAY_API_KEY'> | undefined
   jobQueue: JobQueue | null
   workspaceId: string
   userId: string
   input: EmbeddingConfig
-}) {
+} & KbKeyParams) {
   if (!(await requireKbAccess({ db: dbClients.appDb, workspaceId, userId, role: 'admin' })))
     return { ok: false as const, statusCode: 403 as const, error: 'Admin role required' }
+  const resolvedKeys = toKeyConfig({ keyConfig, encryptionKey })
+  if (env) {
+    const resolved = await resolveEffectiveEmbeddingConfig({
+      dbClients,
+      keyConfig: resolvedKeys,
+      env,
+      workspaceId
+    })
+    if (resolved.managed) {
+      return {
+        ok: false as const,
+        statusCode: 403 as const,
+        error: 'Embedding configuration is managed by the platform'
+      }
+    }
+  }
+
   const [workspace] = await dbClients.adminDb
     .select()
     .from(workspaces)
@@ -643,13 +691,34 @@ export async function saveKbEmbeddingConfig({
   if (!workspace)
     return { ok: false as const, statusCode: 404 as const, error: 'Workspace not found' }
 
+  const activeReindex = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+    const [existingJob] = await tx
+      .select({ id: kbReindexJobs.id })
+      .from(kbReindexJobs)
+      .where(
+        and(
+          eq(kbReindexJobs.workspaceId, workspaceId),
+          sql`${kbReindexJobs.status} IN ('queued', 'running')`
+        )
+      )
+      .limit(1)
+    return existingJob
+  })
+  if (activeReindex) {
+    return {
+      ok: false as const,
+      statusCode: 409 as const,
+      error: 'A reindex job is already in progress'
+    }
+  }
+
   let existing: Record<string, unknown> = {}
   try {
     if (workspace.aiConfigEncrypted)
       existing = decryptKbJson<Record<string, unknown>>({
         encryptedPayload: workspace.aiConfigEncrypted,
         workspaceId,
-        encryptionKey
+        keyConfig: resolvedKeys
       })
   } catch {}
   const existingEmbedding = existing.knowledgeEmbedding as EmbeddingConfig | undefined
@@ -660,7 +729,7 @@ export async function saveKbEmbeddingConfig({
   const encrypted = encryptKbJson({
     payload: { ...existing, knowledgeEmbedding: effectiveInput },
     workspaceId,
-    encryptionKey
+    keyConfig: resolvedKeys
   })
   await dbClients.adminDb
     .update(workspaces)
@@ -681,7 +750,7 @@ export async function saveKbEmbeddingConfig({
         targetConfigEncrypted: encryptKbJson({
           payload: effectiveInput,
           workspaceId,
-          encryptionKey
+          keyConfig: resolvedKeys
         }),
         status: 'queued',
         totalChunks: countRows[0]?.count ?? 0
@@ -693,7 +762,7 @@ export async function saveKbEmbeddingConfig({
   await jobQueue?.send(
     KB_REINDEX_JOB,
     { workspaceId, jobId: job.id },
-    { singletonKey: `${workspaceId}:reindex` }
+    { singletonKey: `reindex:${job.id}` }
   )
   return { ok: true as const, job: reindexDto(job) }
 }
@@ -722,17 +791,20 @@ export async function listKbReindexJobs({
 
 export async function ingestKbArticle({
   dbClients,
+  keyConfig,
   encryptionKey,
   env,
   workspaceId,
   articleId
 }: {
   dbClients: DbClients
-  encryptionKey: string
-  env?: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'AI_GATEWAY_API_KEY'> | undefined
+  env?:
+    | Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'AI_GATEWAY_API_KEY' | 'SUBIZA_SSRF_ALLOWLIST'>
+    | undefined
   workspaceId: string
   articleId: string
-}) {
+} & KbKeyParams) {
+  const resolvedKeys = toKeyConfig({ keyConfig, encryptionKey })
   const article = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
     const [found] = await tx
       .select()
@@ -775,14 +847,17 @@ export async function ingestKbArticle({
   const resolved = env
     ? await resolveEffectiveEmbeddingConfig({
         dbClients,
-        keyConfig: { currentKeyHex: encryptionKey },
+        keyConfig: resolvedKeys,
         env,
         workspaceId
       })
-    : { config: await readEmbeddingConfig(dbClients, workspaceId, encryptionKey), managed: false }
+    : { config: await readEmbeddingConfig(dbClients, workspaceId, resolvedKeys), managed: false }
   const config = resolved.config
   if (!config || chunkRows.length === 0) return
-  const client = createEmbeddingClient(config)
+  const client = createEmbeddingClient(config, {
+    allowEnvGatewayFallback: resolved.managed,
+    allowlist: env?.SUBIZA_SSRF_ALLOWLIST || undefined
+  })
   const key = modelKey(config)
 
   for (let index = 0; index < chunkRows.length; index += 16) {
@@ -818,6 +893,7 @@ export async function ingestKbArticle({
 
 export async function uploadKbPdf({
   dbClients,
+  keyConfig,
   encryptionKey,
   jobQueue,
   workspaceId,
@@ -826,15 +902,17 @@ export async function uploadKbPdf({
   collectionId
 }: {
   dbClients: DbClients
-  encryptionKey: string
   jobQueue: JobQueue | null
   workspaceId: string
   userId: string
   file: File
   collectionId?: string | undefined
-}) {
+} & KbKeyParams) {
   if (!(await requireKbAccess({ db: dbClients.appDb, workspaceId, userId })))
     return { ok: false as const, statusCode: 403 as const, error: 'Forbidden' }
+  if (file.size > 10 * 1024 * 1024)
+    return { ok: false as const, statusCode: 422 as const, error: 'PDF exceeds 10 MiB limit' }
+  const resolvedKeys = toKeyConfig({ keyConfig, encryptionKey })
   const bytes = new Uint8Array(await file.arrayBuffer())
   if (bytes.length > 10 * 1024 * 1024)
     return { ok: false as const, statusCode: 422 as const, error: 'PDF exceeds 10 MiB limit' }
@@ -877,7 +955,7 @@ export async function uploadKbPdf({
         configEncrypted: encryptKbJson({
           payload: { type: 'pdf_upload', filename: file.name },
           workspaceId,
-          encryptionKey
+          keyConfig: resolvedKeys
         })
       })
       .returning()
@@ -909,17 +987,20 @@ export async function uploadKbPdf({
 
 export async function syncKbSource({
   dbClients,
+  keyConfig,
   encryptionKey,
+  env,
   jobQueue,
   workspaceId,
   sourceId
 }: {
   dbClients: DbClients
-  encryptionKey: string
+  env?: Pick<AppEnv, 'SUBIZA_SSRF_ALLOWLIST'> | undefined
   jobQueue: JobQueue | null
   workspaceId: string
   sourceId: string
-}) {
+} & KbKeyParams) {
+  const resolvedKeys = toKeyConfig({ keyConfig, encryptionKey })
   const source = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
     const [found] = await tx
       .select()
@@ -941,7 +1022,7 @@ export async function syncKbSource({
     const config = decryptKbJson<GithubKbSourceConfig | UrlCrawlerKbSourceConfig>({
       encryptedPayload: source.configEncrypted,
       workspaceId,
-      encryptionKey
+      keyConfig: resolvedKeys
     })
     const documents =
       config.type === 'github'
@@ -951,7 +1032,12 @@ export async function syncKbSource({
             markdown: doc.markdown,
             sourceUrl: doc.sourceUrl
           }))
-        : (await crawlKbSource({ config })).map((page) => ({
+        : (
+            await crawlKbSource({
+              config,
+              allowlist: env?.SUBIZA_SSRF_ALLOWLIST || undefined
+            })
+          ).map((page) => ({
             path: page.url,
             title: page.title,
             markdown: page.markdown,
@@ -1029,6 +1115,8 @@ export async function syncKbSource({
       await enqueueArticle(jobQueue, workspaceId, articleId)
     }
 
+    if (documents.length > 0) invalidateHelpCenterCache(workspaceId)
+
     await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
       await tx
         .update(kbSources)
@@ -1063,33 +1151,40 @@ function vectorLiteral(vector: number[]): string {
 
 export async function searchKnowledgeBase({
   dbClients,
+  keyConfig,
   encryptionKey,
   env,
   workspaceId,
   input
 }: {
   dbClients: DbClients
-  encryptionKey: string
-  env?: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'AI_GATEWAY_API_KEY'> | undefined
+  env?:
+    | Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'AI_GATEWAY_API_KEY' | 'SUBIZA_SSRF_ALLOWLIST'>
+    | undefined
   workspaceId: string
   input: KbSearchInput
-}): Promise<KbSearchResultDto[]> {
+} & KbKeyParams): Promise<KbSearchResultDto[]> {
+  const resolvedKeys = toKeyConfig({ keyConfig, encryptionKey })
   const resolved = env
     ? await resolveEffectiveEmbeddingConfig({
         dbClients,
-        keyConfig: { currentKeyHex: encryptionKey },
+        keyConfig: resolvedKeys,
         env,
         workspaceId
       })
-    : { config: await readEmbeddingConfig(dbClients, workspaceId, encryptionKey), managed: false }
+    : { config: await readEmbeddingConfig(dbClients, workspaceId, resolvedKeys), managed: false }
   const config = resolved.config
   const key = config ? modelKey(config) : null
   let queryVector: string | null = null
   if (config && key) {
-    const [vector] = await createEmbeddingClient(config).embed([input.query])
+    const [vector] = await createEmbeddingClient(config, {
+      allowEnvGatewayFallback: resolved.managed,
+      allowlist: env?.SUBIZA_SSRF_ALLOWLIST || undefined
+    }).embed([input.query])
     queryVector = vector ? vectorLiteral(vector) : null
   }
 
+  const likePattern = `%${escapeLikePattern(input.query)}%`
   const rows = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
     if (!queryVector || !config || !key) {
       const result = await tx.execute(sql`
@@ -1102,26 +1197,46 @@ export async function searchKnowledgeBase({
         WHERE c.workspace_id = ${workspaceId}
           AND a.status = 'published'
           AND (${input.includePrivate}::boolean OR col.visibility = 'public')
-          AND (c.search_tsv @@ plainto_tsquery('english', ${input.query}) OR c.content_text ILIKE '%' || ${input.query} || '%')
+          AND (c.search_tsv @@ plainto_tsquery('english', ${input.query}) OR c.content_text ILIKE ${likePattern} ESCAPE '\')
         ORDER BY score DESC
         LIMIT ${input.limit}
       `)
       return result.rows
     }
 
+    if (
+      !Number.isInteger(config.dimensions) ||
+      config.dimensions <= 0 ||
+      config.dimensions > 3072
+    ) {
+      throw new Error('Invalid embedding dimensions')
+    }
+    const dimSql = sql.raw(String(config.dimensions))
     const vectorSql = sql.raw(`'${queryVector}'::halfvec(${config.dimensions})`)
     const result = await tx.execute(sql`
       WITH semantic AS (
-        SELECT e.chunk_id, ROW_NUMBER() OVER (ORDER BY e.embedding <=> ${vectorSql}) AS rank
+        SELECT e.chunk_id, ROW_NUMBER() OVER (ORDER BY (e.embedding::halfvec(${dimSql})) <=> ${vectorSql}) AS rank
         FROM kb_chunk_embeddings e
-        WHERE e.workspace_id = ${workspaceId} AND e.model_id = ${key} AND e.is_active = true AND e.dimensions = ${config.dimensions}
-        ORDER BY e.embedding <=> ${vectorSql}
+        JOIN kb_chunks c ON c.id = e.chunk_id
+        JOIN kb_articles a ON a.id = c.article_id
+        JOIN kb_collections col ON col.id = a.collection_id
+        WHERE e.workspace_id = ${workspaceId}
+          AND e.model_id = ${key}
+          AND e.is_active = true
+          AND e.dimensions = ${dimSql}
+          AND a.status = 'published'
+          AND (${input.includePrivate}::boolean OR col.visibility = 'public')
+        ORDER BY (e.embedding::halfvec(${dimSql})) <=> ${vectorSql}
         LIMIT 100
       ), lexical AS (
         SELECT c.id AS chunk_id, ROW_NUMBER() OVER (ORDER BY ts_rank(c.search_tsv, plainto_tsquery('english', ${input.query})) DESC) AS rank
         FROM kb_chunks c
+        JOIN kb_articles a ON a.id = c.article_id
+        JOIN kb_collections col ON col.id = a.collection_id
         WHERE c.workspace_id = ${workspaceId}
-          AND (c.search_tsv @@ plainto_tsquery('english', ${input.query}) OR c.content_text ILIKE '%' || ${input.query} || '%')
+          AND a.status = 'published'
+          AND (${input.includePrivate}::boolean OR col.visibility = 'public')
+          AND (c.search_tsv @@ plainto_tsquery('english', ${input.query}) OR c.content_text ILIKE ${likePattern} ESCAPE '\')
         ORDER BY ts_rank(c.search_tsv, plainto_tsquery('english', ${input.query})) DESC
         LIMIT 100
       ), candidates AS (
@@ -1168,15 +1283,18 @@ export async function searchKnowledgeBase({
 
 export async function processKbReindexJob({
   dbClients,
+  keyConfig,
   encryptionKey,
+  env,
   workspaceId,
   jobId
 }: {
   dbClients: DbClients
-  encryptionKey: string
+  env?: Pick<AppEnv, 'SUBIZA_SSRF_ALLOWLIST'> | undefined
   workspaceId: string
   jobId: string
-}) {
+} & KbKeyParams) {
+  const resolvedKeys = toKeyConfig({ keyConfig, encryptionKey })
   const job = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
     const [found] = await tx
       .select()
@@ -1190,9 +1308,12 @@ export async function processKbReindexJob({
   const config = decryptKbJson<EmbeddingConfig>({
     encryptedPayload: job.targetConfigEncrypted,
     workspaceId,
-    encryptionKey
+    keyConfig: resolvedKeys
   })
-  const client = createEmbeddingClient(config)
+  const client = createEmbeddingClient(config, {
+    allowEnvGatewayFallback: false,
+    allowlist: env?.SUBIZA_SSRF_ALLOWLIST || undefined
+  })
   const targetModel = job.targetModelId
   await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
     await tx
@@ -1225,8 +1346,8 @@ export async function processKbReindexJob({
               modelId: targetModel,
               dimensions: config.dimensions,
               embedding,
-              // Progressive activation avoids a semantic-search outage while the reindex is running.
-              isActive: true
+              // Keep staged embeddings inactive until atomic cutover so active search stays consistent.
+              isActive: false
             })
             .onConflictDoUpdate({
               target: [
@@ -1234,7 +1355,7 @@ export async function processKbReindexJob({
                 kbChunkEmbeddings.chunkId,
                 kbChunkEmbeddings.modelId
               ],
-              set: { embedding, dimensions: config.dimensions, isActive: true }
+              set: { embedding, dimensions: config.dimensions, isActive: false }
             })
         }
         await tx
@@ -1247,17 +1368,8 @@ export async function processKbReindexJob({
       })
     }
 
-    // Atomic cutover: new vectors become active before old vectors are deactivated.
+    // Atomic cutover: swap active flag in one transaction before purging old inactive embeddings.
     await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
-      await tx
-        .update(kbChunkEmbeddings)
-        .set({ isActive: true })
-        .where(
-          and(
-            eq(kbChunkEmbeddings.workspaceId, workspaceId),
-            eq(kbChunkEmbeddings.modelId, targetModel)
-          )
-        )
       await tx
         .update(kbChunkEmbeddings)
         .set({ isActive: false })
@@ -1265,6 +1377,15 @@ export async function processKbReindexJob({
           and(
             eq(kbChunkEmbeddings.workspaceId, workspaceId),
             sql`${kbChunkEmbeddings.modelId} <> ${targetModel}`
+          )
+        )
+      await tx
+        .update(kbChunkEmbeddings)
+        .set({ isActive: true })
+        .where(
+          and(
+            eq(kbChunkEmbeddings.workspaceId, workspaceId),
+            eq(kbChunkEmbeddings.modelId, targetModel)
           )
         )
       await tx
@@ -1300,6 +1421,7 @@ export async function processKbReindexJob({
 
 export async function verifyGithubWebhookAndQueueSync({
   dbClients,
+  keyConfig,
   encryptionKey,
   jobQueue,
   workspaceId,
@@ -1308,13 +1430,13 @@ export async function verifyGithubWebhookAndQueueSync({
   payload
 }: {
   dbClients: DbClients
-  encryptionKey: string
   jobQueue: JobQueue | null
   workspaceId: string
   sourceId: string
   signature: string | null
   payload: string
-}): Promise<boolean> {
+} & KbKeyParams): Promise<boolean> {
+  const resolvedKeys = toKeyConfig({ keyConfig, encryptionKey })
   const source = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
     const [found] = await tx
       .select()
@@ -1327,7 +1449,7 @@ export async function verifyGithubWebhookAndQueueSync({
   const config = decryptKbJson<{ webhookSecret?: string }>({
     encryptedPayload: source.configEncrypted,
     workspaceId,
-    encryptionKey
+    keyConfig: resolvedKeys
   })
   if (!config.webhookSecret || !signature?.startsWith('sha256=')) return false
   const { createHmac, timingSafeEqual } = await import('node:crypto')

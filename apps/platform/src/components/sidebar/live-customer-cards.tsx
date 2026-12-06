@@ -1,4 +1,4 @@
-import type { LiveCardBlock, LiveCardResultDto } from '@subiza/shared'
+import { type LiveCardBlock, type LiveCardResultDto, safeHref } from '@subiza/shared'
 import { ExternalLink, RefreshCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
@@ -47,18 +47,21 @@ function LiveBlock({ block }: { block: LiveCardBlock }) {
       )
     case 'divider':
       return <hr className="border-border/70" />
-    case 'link_button':
+    case 'link_button': {
+      const safe = safeHref(block.url)
+      if (!safe) return null
       return (
         <a
-          href={block.url}
+          href={safe}
           target="_blank"
-          rel="noreferrer"
+          rel="noopener noreferrer"
           className="inline-flex items-center gap-1 text-xs font-medium text-primary-text hover:underline"
         >
           <ExternalLink className="h-3 w-3" />
           {block.label}
         </a>
       )
+    }
     case 'action_button':
       return null
   }

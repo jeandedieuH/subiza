@@ -36,14 +36,12 @@ function logMissingConfig({
   env,
   logger,
   subject,
-  to,
   devLogContext,
   requiredVars
 }: {
   env: Pick<AppEnv, 'NODE_ENV'>
   logger: AppLogger
   subject: string
-  to: string
   devLogContext: Record<string, unknown>
   requiredVars: string
 }): void {
@@ -51,8 +49,8 @@ function logMissingConfig({
     logger.info(devLogContext, `${subject} (configure ${requiredVars} to send)`)
     return
   }
-  // Never log devLogContext in production because it contains magic links and invite tokens.
-  logger.warn({ to, subject }, `System email skipped: configure ${requiredVars}`)
+  // Never log recipient email PII or devLogContext (magic links / invite tokens) in production.
+  logger.warn({ requiredVars }, `System email skipped: configure ${requiredVars}`)
 }
 
 /**
@@ -78,7 +76,6 @@ export async function sendSystemEmail({
         env,
         logger,
         subject,
-        to,
         devLogContext,
         requiredVars: 'EMAILIT_API_KEY & MAIL_FROM'
       })
@@ -105,7 +102,6 @@ export async function sendSystemEmail({
         env,
         logger,
         subject,
-        to,
         devLogContext,
         requiredVars: 'RESEND_API_KEY & MAIL_FROM'
       })
@@ -129,7 +125,6 @@ export async function sendSystemEmail({
       env,
       logger,
       subject,
-      to,
       devLogContext,
       requiredVars: 'SMTP_HOST & MAIL_FROM'
     })

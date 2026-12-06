@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge'
 import { EmptyState } from '@/components/ui/empty-state'
 import { PageContent, PageHeader, PageShell, StatCard } from '@/components/ui/page-shell'
 import { Skeleton } from '@/components/ui/skeleton'
+import { buildApiUrl } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
 interface AnalyticsDashboardProps {
@@ -14,7 +15,7 @@ interface AnalyticsDashboardProps {
 
 async function fetchAnalytics(workspaceId: string, granularity: 'hour' | 'day') {
   const response = await fetch(
-    `/api/v1/workspaces/${workspaceId}/analytics/dashboard?granularity=${granularity}`,
+    buildApiUrl(`/api/v1/workspaces/${workspaceId}/analytics/dashboard?granularity=${granularity}`),
     { credentials: 'include' }
   )
   if (!response.ok) throw new Error(`Analytics request failed (${response.status})`)

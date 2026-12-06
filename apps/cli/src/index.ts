@@ -32,7 +32,7 @@ export async function main(argv: string[]): Promise<number> {
 
   if (!command || flags.help === true) {
     console.log(USAGE)
-    return command ? 1 : 0
+    return 0
   }
 
   if (command === 'dev') return devCommand()

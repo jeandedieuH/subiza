@@ -68,9 +68,13 @@ export class ApiError extends Error {
 
 // VITE_SERVER_URL (validated in @subiza/env/platform) overrides the API origin;
 // otherwise fall back to same-origin, which the Vite dev proxy forwards to the server.
-const apiOrigin =
+export const apiOrigin =
   platformEnv.VITE_SERVER_URL ??
   (typeof window !== 'undefined' ? window.location.origin : 'http://localhost:3001')
+
+export function buildApiUrl(path: string): string {
+  return new URL(path, apiOrigin).toString()
+}
 
 /**
  * End-to-end typed Eden Treaty client inferred directly from @subiza/server's App type.

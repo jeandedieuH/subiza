@@ -35,6 +35,10 @@ import {
 
 export const PLATFORM_AI_ENCRYPTION_SCOPE = 'platform:ai'
 
+function isTestRuntime(env?: { NODE_ENV?: AppEnv['NODE_ENV'] | undefined }): boolean {
+  return env?.NODE_ENV === 'test' || process.env.NODE_ENV === 'test'
+}
+
 export function encryptPlatformAiSecret({
   payload,
   keyConfig
@@ -134,7 +138,7 @@ export async function loadPlatformAiState({
 }: {
   dbClients: DbClients
   keyConfig: KeyRingConfig
-  env: Pick<AppEnv, 'AI_GATEWAY_API_KEY'>
+  env: Pick<AppEnv, 'AI_GATEWAY_API_KEY'> & { NODE_ENV?: AppEnv['NODE_ENV'] | undefined }
   forceRefresh?: boolean
 }): Promise<PlatformAiRuntimeState> {
   if (!forceRefresh && cachedState && Date.now() - cachedState.loadedAt < CACHE_TTL_MS) {
@@ -215,7 +219,10 @@ export async function loadPlatformAiState({
         ...(typeof val.updatedAt === 'string' ? { updatedAt: val.updatedAt } : {})
       }
     }
-  } catch {
+  } catch (error) {
+    if (!isTestRuntime(env)) {
+      throw error
+    }
     if (env.AI_GATEWAY_API_KEY) {
       providers.gateway = { enabled: true, apiKey: env.AI_GATEWAY_API_KEY }
     }
@@ -252,10 +259,12 @@ export function resolveRoutingProfileForWorkspace({
 
 export async function getWorkspaceMonthlyUsage({
   dbClients,
-  workspaceId
+  workspaceId,
+  env
 }: {
   dbClients: DbClients
   workspaceId: string
+  env?: { NODE_ENV?: AppEnv['NODE_ENV'] | undefined } | undefined
 }): Promise<{ spendUsd: number; totalTokens: number }> {
   const monthStart = new Date()
   monthStart.setUTCDate(1)
@@ -269,21 +278,30 @@ export async function getWorkspaceMonthlyUsage({
       })
       .from(aiUsageLedger)
       .where(
-        and(eq(aiUsageLedger.workspaceId, workspaceId), gte(aiUsageLedger.createdAt, monthStart))
+        and(
+          eq(aiUsageLedger.workspaceId, workspaceId),
+          eq(aiUsageLedger.billingSource, 'managed'),
+          gte(aiUsageLedger.createdAt, monthStart)
+        )
       )
     return {
       spendUsd: Number(row?.spendUsd ?? 0),
       totalTokens: Number(row?.totalTokens ?? 0)
     }
-  } catch {
+  } catch (error) {
+    if (!isTestRuntime(env)) {
+      throw error
+    }
     return { spendUsd: 0, totalTokens: 0 }
   }
 }
 
 function hasAnyEnabledProvider(config: WorkspaceAiConfig): boolean {
-  return Object.values(config.providers).some((entry) =>
-    Boolean(entry?.enabled && (entry.apiKey || entry.baseUrl))
-  )
+  return Object.entries(config.providers).some(([provider, entry]) => {
+    if (!entry?.enabled) return false
+    if (provider === 'ollama' || provider === 'vllm') return true
+    return Boolean(entry.apiKey)
+  })
 }
 
 export function decryptWorkspaceAiPayload({
@@ -332,7 +350,9 @@ export async function resolveEffectiveWorkspaceAi({
 }: {
   dbClients: DbClients
   keyConfig: KeyRingConfig
-  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'AI_GATEWAY_API_KEY'>
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'AI_GATEWAY_API_KEY'> & {
+    NODE_ENV?: AppEnv['NODE_ENV'] | undefined
+  }
   workspaceId: string
   configuredAutonomyMode: 'off' | 'copilot_only' | 'autonomous'
   configuredModels: { routerModel: string; agentModel: string; copilotModel: string }
@@ -357,7 +377,10 @@ export async function resolveEffectiveWorkspaceAi({
       .where(eq(workspaces.id, workspaceId))
       .limit(1)
     workspaceRow = row ?? null
-  } catch {
+  } catch (error) {
+    if (!isTestRuntime(env)) {
+      throw error
+    }
     workspaceRow = null
   }
 
@@ -374,7 +397,7 @@ export async function resolveEffectiveWorkspaceAi({
 
   const state = await loadPlatformAiState({ dbClients, keyConfig, env })
   const monthlyUsage = isCloud
-    ? await getWorkspaceMonthlyUsage({ dbClients, workspaceId })
+    ? await getWorkspaceMonthlyUsage({ dbClients, workspaceId, env })
     : { spendUsd: 0, totalTokens: 0 }
 
   // Self-hosted instances always stay pure BYOK with workspace-selected models.
@@ -570,7 +593,9 @@ export async function resolveEffectiveEmbeddingConfig({
 }: {
   dbClients: DbClients
   keyConfig: KeyRingConfig
-  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'AI_GATEWAY_API_KEY'>
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'AI_GATEWAY_API_KEY'> & {
+    NODE_ENV?: AppEnv['NODE_ENV'] | undefined
+  }
   workspaceId: string
 }): Promise<{ config: EmbeddingConfig | null; managed: boolean }> {
   const isCloud = env.SUBIZA_DEPLOYMENT_MODE === 'cloud'
@@ -591,7 +616,10 @@ export async function resolveEffectiveEmbeddingConfig({
       .where(eq(workspaces.id, workspaceId))
       .limit(1)
     workspaceRow = row ?? null
-  } catch {
+  } catch (error) {
+    if (!isTestRuntime(env)) {
+      throw error
+    }
     workspaceRow = null
   }
 

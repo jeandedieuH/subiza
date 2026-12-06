@@ -77,6 +77,7 @@ describe('OpenAI-compatible provider integration', () => {
         }
       ],
       mode: 'autonomous',
+      ssrfAllowlist: '127.0.0.1',
       workspaceAiConfig: {
         providers: {
           ollama: { enabled: true, baseUrl: `http://127.0.0.1:${server.port}/v1` }

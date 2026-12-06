@@ -31,6 +31,7 @@ import { extractRequestIp, listPlatformAuditLogs } from './audit'
 import { AdminModel } from './model'
 import {
   createAdminImpersonationSession,
+  exchangeAdminImpersonationToken,
   getAdminWorkspaceDetail,
   listAdminUsers,
   listAdminWorkspaces,
@@ -63,6 +64,9 @@ export function createAdminModule({
   jobQueue: JobQueue | null
   pubsub?: RealtimePubSub | null | undefined
 }) {
+  const getIp = (headers: Headers) =>
+    extractRequestIp(headers, { trustProxyHeaders: env.TRUST_PROXY_HEADERS })
+
   return new Elysia({ name: 'module:admin', prefix: '/api/v1/admin' })
     .use(authPlugin)
     .get(
@@ -119,23 +123,30 @@ export function createAdminModule({
         response: {
           200: AdminModel.providerResponse,
           401: AdminModel.errorResponse,
-          403: AdminModel.errorResponse
+          403: AdminModel.errorResponse,
+          422: AdminModel.errorResponse
         }
       },
       async ({ params, body, user, platformRole, request, status }) => {
         if (!hasMinimumPlatformRole({ role: platformRole, required: 'platform_admin' })) {
           return status(403, { error: 'platform_admin role required' })
         }
-        return upsertAdminAiProvider({
-          dbClients,
-          keyConfig,
-          env,
-          pubsub,
-          provider: params.provider,
-          input: body,
-          actorUserId: user.id,
-          ipAddress: extractRequestIp(request.headers)
-        })
+        try {
+          return await upsertAdminAiProvider({
+            dbClients,
+            keyConfig,
+            env,
+            pubsub,
+            provider: params.provider,
+            input: body,
+            actorUserId: user.id,
+            ipAddress: getIp(request.headers)
+          })
+        } catch (err) {
+          return status(422, {
+            error: err instanceof Error ? err.message : 'Invalid provider config'
+          })
+        }
       }
     )
     .post(
@@ -149,15 +160,21 @@ export function createAdminModule({
           403: AdminModel.errorResponse
         }
       },
-      ({ params, user, request }) =>
-        testAdminAiProvider({
+      ({ params, user, platformRole, request, status }) => {
+        if (!hasMinimumPlatformRole({ role: platformRole, required: 'platform_admin' })) {
+          return status(403, { error: 'platform_admin role required' })
+        }
+        return testAdminAiProvider({
           dbClients,
           keyConfig,
           env,
           provider: params.provider,
           actorUserId: user.id,
-          ipAddress: extractRequestIp(request.headers)
+          ipAddress: extractRequestIp(request.headers, {
+            trustProxyHeaders: env.TRUST_PROXY_HEADERS
+          })
         })
+      }
     )
     .get(
       '/ai/gateway/credits',
@@ -192,7 +209,7 @@ export function createAdminModule({
           env,
           pubsub,
           actorUserId: user.id,
-          ipAddress: extractRequestIp(request.headers)
+          ipAddress: getIp(request.headers)
         })
         return result.ok ? result.data : status(result.statusCode, { error: result.error })
       }
@@ -230,7 +247,7 @@ export function createAdminModule({
           pubsub,
           input: body,
           actorUserId: user.id,
-          ipAddress: extractRequestIp(request.headers)
+          ipAddress: getIp(request.headers)
         })
         return result.ok
           ? status(201, { model: result.model })
@@ -260,7 +277,7 @@ export function createAdminModule({
           modelId: params.modelId,
           input: body,
           actorUserId: user.id,
-          ipAddress: extractRequestIp(request.headers)
+          ipAddress: getIp(request.headers)
         })
         return result.ok
           ? { model: result.model }
@@ -288,7 +305,7 @@ export function createAdminModule({
           pubsub,
           modelId: params.modelId,
           actorUserId: user.id,
-          ipAddress: extractRequestIp(request.headers)
+          ipAddress: getIp(request.headers)
         })
         return result.ok ? { ok: true } : status(result.statusCode, { error: result.error })
       }
@@ -328,7 +345,7 @@ export function createAdminModule({
           scopeKey: params.scopeKey,
           input: body,
           actorUserId: user.id,
-          ipAddress: extractRequestIp(request.headers)
+          ipAddress: getIp(request.headers)
         })
       }
     )
@@ -343,7 +360,21 @@ export function createAdminModule({
           403: AdminModel.errorResponse
         }
       },
-      ({ body }) => executeAdminPlayground({ dbClients, keyConfig, env, input: body })
+      async ({ body, user, platformRole, request, status }) => {
+        if (!hasMinimumPlatformRole({ role: platformRole, required: 'platform_admin' })) {
+          return status(403, { error: 'platform_admin role required' })
+        }
+        return executeAdminPlayground({
+          dbClients,
+          keyConfig,
+          env,
+          input: body,
+          actorUserId: user.id,
+          ipAddress: extractRequestIp(request.headers, {
+            trustProxyHeaders: env.TRUST_PROXY_HEADERS
+          })
+        })
+      }
     )
     .post(
       '/ai/kill-switch',
@@ -365,7 +396,7 @@ export function createAdminModule({
           pubsub,
           input: body,
           actorUserId: user.id,
-          ipAddress: extractRequestIp(request.headers)
+          ipAddress: getIp(request.headers)
         })
       }
     )
@@ -391,7 +422,7 @@ export function createAdminModule({
           jobQueue,
           actorUserId: user.id,
           reason: body.reason,
-          ipAddress: extractRequestIp(request.headers)
+          ipAddress: getIp(request.headers)
         })
         return status(202, data)
       }
@@ -466,7 +497,7 @@ export function createAdminModule({
           workspaceId: params.workspaceId,
           input: body,
           actorUserId: user.id,
-          ipAddress: extractRequestIp(request.headers)
+          ipAddress: getIp(request.headers)
         })
         return result.ok
           ? { workspace: result.workspace }
@@ -481,7 +512,8 @@ export function createAdminModule({
         response: {
           200: AdminModel.okResponse,
           401: AdminModel.errorResponse,
-          403: AdminModel.errorResponse
+          403: AdminModel.errorResponse,
+          404: AdminModel.errorResponse
         }
       },
       ({ params, user, request }) =>
@@ -489,7 +521,7 @@ export function createAdminModule({
           dbClients,
           workspaceId: params.workspaceId,
           actorUserId: user.id,
-          ipAddress: extractRequestIp(request.headers)
+          ipAddress: getIp(request.headers)
         })
     )
     .post(
@@ -514,7 +546,7 @@ export function createAdminModule({
           jobQueue,
           workspaceId: params.workspaceId,
           actorUserId: user.id,
-          ipAddress: extractRequestIp(request.headers)
+          ipAddress: getIp(request.headers)
         })
         return status(202, data)
       }
@@ -532,7 +564,15 @@ export function createAdminModule({
           404: AdminModel.errorResponse
         }
       },
-      async ({ params, body, user, request, status }) => {
+      async ({ params, body, user, platformRole, request, status }) => {
+        if (
+          !body.readOnly &&
+          !hasMinimumPlatformRole({ role: platformRole, required: 'platform_admin' })
+        ) {
+          return status(403, {
+            error: 'platform_admin role required for read-write impersonation'
+          })
+        }
         const result = await createAdminImpersonationSession({
           dbClients,
           env,
@@ -540,11 +580,42 @@ export function createAdminModule({
           adminUserId: user.id,
           reason: body.reason,
           readOnly: body.readOnly,
-          ipAddress: extractRequestIp(request.headers)
+          ipAddress: extractRequestIp(request.headers, {
+            trustProxyHeaders: env.TRUST_PROXY_HEADERS
+          })
         })
         return result.ok
           ? status(201, { session: result.session })
           : status(result.statusCode, { error: result.error })
+      }
+    )
+    .post(
+      '/impersonation/exchange',
+      {
+        requirePlatformAdmin: true,
+        body: AdminModel.impersonationExchangeBody,
+        response: {
+          200: zImpersonationExchangeResponse,
+          401: AdminModel.errorResponse,
+          403: AdminModel.errorResponse,
+          404: AdminModel.errorResponse
+        }
+      },
+      async ({ body, user, set, status }) => {
+        const result = await exchangeAdminImpersonationToken({
+          dbClients,
+          token: body.token,
+          actorUserId: user.id
+        })
+        if (!result.ok) return status(result.statusCode, { error: result.error })
+        const secureAttr = env.NODE_ENV === 'production' ? '; Secure' : ''
+        set.headers['set-cookie'] =
+          `subiza_impersonation=${encodeURIComponent(body.token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${result.maxAgeSeconds}${secureAttr}`
+        return {
+          ok: true,
+          workspaceId: result.workspaceId,
+          readOnly: result.readOnly
+        }
       }
     )
     .delete(
@@ -555,16 +626,22 @@ export function createAdminModule({
         response: {
           200: AdminModel.okResponse,
           401: AdminModel.errorResponse,
-          403: AdminModel.errorResponse
+          403: AdminModel.errorResponse,
+          404: AdminModel.errorResponse
         }
       },
-      ({ params, user, request }) =>
-        revokeAdminImpersonationSession({
+      async ({ params, user, platformRole, request, status }) => {
+        const result = await revokeAdminImpersonationSession({
           dbClients,
           sessionId: params.sessionId,
           actorUserId: user.id,
-          ipAddress: extractRequestIp(request.headers)
+          actorPlatformRole: platformRole,
+          ipAddress: extractRequestIp(request.headers, {
+            trustProxyHeaders: env.TRUST_PROXY_HEADERS
+          })
         })
+        return result.ok ? { ok: true } : status(result.statusCode, { error: result.error })
+      }
     )
     .get(
       '/users',
@@ -609,7 +686,7 @@ export function createAdminModule({
           input: body,
           actorUserId: user.id,
           actorPlatformRole: platformRole,
-          ipAddress: extractRequestIp(request.headers)
+          ipAddress: getIp(request.headers)
         })
         return result.ok
           ? { user: result.user }
@@ -624,19 +701,24 @@ export function createAdminModule({
         response: {
           200: AdminModel.okResponse,
           401: AdminModel.errorResponse,
-          403: AdminModel.errorResponse
+          403: AdminModel.errorResponse,
+          404: AdminModel.errorResponse
         }
       },
       async ({ params, user, platformRole, request, status }) => {
         if (!hasMinimumPlatformRole({ role: platformRole, required: 'platform_admin' })) {
           return status(403, { error: 'platform_admin role required' })
         }
-        return revokeAdminUserSessions({
+        const result = await revokeAdminUserSessions({
           dbClients,
           userId: params.userId,
           actorUserId: user.id,
-          ipAddress: extractRequestIp(request.headers)
+          actorPlatformRole: platformRole,
+          ipAddress: extractRequestIp(request.headers, {
+            trustProxyHeaders: env.TRUST_PROXY_HEADERS
+          })
         })
+        return result.ok ? { ok: true } : status(result.statusCode, { error: result.error })
       }
     )
     .get(
@@ -681,7 +763,7 @@ export function createAdminModule({
           403: AdminModel.errorResponse
         }
       },
-      () => getAdminSystemHealth({ dbClients, env })
+      ({ platformRole }) => getAdminSystemHealth({ dbClients, env, platformRole })
     )
     .post(
       '/system/jobs/:jobId/retry',
@@ -691,7 +773,8 @@ export function createAdminModule({
         response: {
           200: AdminModel.okResponse,
           401: AdminModel.errorResponse,
-          403: AdminModel.errorResponse
+          403: AdminModel.errorResponse,
+          404: AdminModel.errorResponse
         }
       },
       async ({ params, user, platformRole, request, status }) => {
@@ -702,7 +785,7 @@ export function createAdminModule({
           dbClients,
           jobId: params.jobId,
           actorUserId: user.id,
-          ipAddress: extractRequestIp(request.headers)
+          ipAddress: getIp(request.headers)
         })
       }
     )
@@ -714,7 +797,8 @@ export function createAdminModule({
         response: {
           200: AdminModel.okResponse,
           401: AdminModel.errorResponse,
-          403: AdminModel.errorResponse
+          403: AdminModel.errorResponse,
+          404: AdminModel.errorResponse
         }
       },
       async ({ params, user, platformRole, request, status }) => {
@@ -725,7 +809,7 @@ export function createAdminModule({
           dbClients,
           jobId: params.jobId,
           actorUserId: user.id,
-          ipAddress: extractRequestIp(request.headers)
+          ipAddress: getIp(request.headers)
         })
       }
     )
@@ -763,7 +847,7 @@ export function createAdminModule({
           input: flagsInput,
           reason,
           actorUserId: user.id,
-          ipAddress: extractRequestIp(request.headers)
+          ipAddress: getIp(request.headers)
         })
       }
     )
@@ -790,3 +874,7 @@ export function createAdminModule({
 }
 
 const zSettingsUpdateResponse = AdminModel.settingsResponse.pick({ flags: true })
+const zImpersonationExchangeResponse = AdminModel.okResponse.extend({
+  workspaceId: AdminModel.impersonateResponse.shape.session.shape.workspaceId,
+  readOnly: AdminModel.impersonateBody.shape.readOnly
+})

@@ -11,7 +11,9 @@ import type { AppEnv } from '@subiza/env/server'
 import {
   type AdminSystemHealthDto,
   type AiKillSwitchState,
+  hasMinimumPlatformRole,
   type PlatformFlagsState,
+  type PlatformRole,
   platformFlagsSchema,
   toPublicId
 } from '@subiza/shared'
@@ -22,10 +24,12 @@ const PROCESS_STARTED_AT = Date.now()
 
 export async function getAdminSystemHealth({
   dbClients,
-  env
+  env,
+  platformRole = 'platform_admin'
 }: {
   dbClients: DbClients
   env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'PUBSUB_DRIVER' | 'STORAGE_DRIVER' | 'MAIL_DRIVER'>
+  platformRole?: PlatformRole | undefined
 }): Promise<AdminSystemHealthDto> {
   const dbStart = Date.now()
   let dbOk = false
@@ -80,11 +84,15 @@ export async function getAdminSystemHealth({
       ORDER BY created_on DESC
       LIMIT 30
     `)
+    const includePayloads = hasMinimumPlatformRole({
+      role: platformRole,
+      required: 'platform_admin'
+    })
     failedJobs = failedRes.rows.map((r) => ({
       id: String(r.id),
       name: String(r.name),
-      data: r.data ?? null,
-      output: r.output ?? null,
+      data: includePayloads ? (r.data ?? null) : null,
+      output: includePayloads ? (r.output ?? null) : null,
       retryCount: Number(r.retry_count ?? 0),
       createdOn: r.created_on instanceof Date ? r.created_on.toISOString() : String(r.created_on)
     }))

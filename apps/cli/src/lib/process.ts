@@ -31,7 +31,7 @@ export function runCommand({
       cwd,
       env: env ?? process.env,
       stdio: 'inherit',
-      shell: process.platform === 'win32'
+      shell: false
     })
     child.on('error', rejectPromise)
     child.on('close', (code) => resolvePromise(code ?? 1))
@@ -43,7 +43,7 @@ export function captureCommand(command: string, args: string[]): Promise<string 
   return new Promise((resolvePromise) => {
     const child = spawn(command, args, {
       stdio: ['ignore', 'pipe', 'ignore'],
-      shell: process.platform === 'win32'
+      shell: false
     })
     let output = ''
     child.stdout.on('data', (chunk) => {

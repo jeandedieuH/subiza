@@ -4,6 +4,7 @@ import {
   type LIVE_CARD_BLOCK_TYPE_VALUES,
   STANDARD_WEBHOOK_EVENT_VALUES
 } from '../constants'
+import { httpUrlSchema } from './url'
 
 export const createApiKeyInputSchema = z.object({
   name: z.string().trim().min(1).max(120),
@@ -30,7 +31,7 @@ export type ApiKeySummaryDto = z.infer<typeof apiKeySummarySchema>
 export const webhookEndpointSchema = z.object({
   id: z.string(),
   workspaceId: z.string(),
-  url: z.string().url(),
+  url: httpUrlSchema,
   events: z.array(z.enum(STANDARD_WEBHOOK_EVENT_VALUES)),
   enabled: z.boolean(),
   failureCount: z.number().int().nonnegative(),
@@ -42,7 +43,7 @@ export const webhookEndpointSchema = z.object({
 export type WebhookEndpointDto = z.infer<typeof webhookEndpointSchema>
 
 export const upsertWebhookEndpointInputSchema = z.object({
-  url: z.string().url(),
+  url: httpUrlSchema,
   events: z.array(z.enum(STANDARD_WEBHOOK_EVENT_VALUES)).min(1).max(30),
   enabled: z.boolean().default(true),
   signingSecret: z.string().trim().min(12).max(256).optional()
@@ -72,7 +73,7 @@ export const liveCardEndpointSchema = z.object({
   id: z.string(),
   workspaceId: z.string(),
   name: z.string(),
-  webhookUrl: z.string().url(),
+  webhookUrl: httpUrlSchema,
   cacheTtlSeconds: z.number().int().positive(),
   timeoutMs: z.number().int().positive(),
   enabled: z.boolean(),
@@ -84,7 +85,7 @@ export type LiveCardEndpointDto = z.infer<typeof liveCardEndpointSchema>
 
 export const upsertLiveCardEndpointInputSchema = z.object({
   name: z.string().trim().min(1).max(160),
-  webhookUrl: z.string().url(),
+  webhookUrl: httpUrlSchema,
   signingSecret: z.string().trim().min(12).max(256).optional(),
   cacheTtlSeconds: z.coerce.number().int().min(5).max(3600).default(60),
   timeoutMs: z.coerce.number().int().min(250).max(10_000).default(3000),
@@ -118,7 +119,7 @@ export const liveCardBlockSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('link_button'),
     label: z.string().trim().min(1).max(120),
-    url: z.string().url(),
+    url: httpUrlSchema,
     variant: z.enum(['default', 'secondary']).default('secondary')
   }),
   z.object({

@@ -10,8 +10,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@subiza/shared": "workspace:*",
-    "preact": "^10.26.4"
+    "@subiza/shared": "workspace:*"
   },
   "devDependencies": {
     "@types/bun": "^1.4.5",

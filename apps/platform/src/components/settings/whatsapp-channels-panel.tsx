@@ -8,10 +8,11 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { EmptyState } from '@/components/ui/empty-state'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { buildApiUrl } from '@/lib/api'
 import { toast } from '@/stores/toast-store'
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(path, { credentials: 'include', ...init })
+  const response = await fetch(buildApiUrl(path), { credentials: 'include', ...init })
   if (!response.ok) throw new Error(`Request failed (${response.status})`)
   return (await response.json()) as T
 }

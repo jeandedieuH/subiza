@@ -3,6 +3,8 @@ import { decryptSecret, encryptSecret, type KeyRingConfig, safeOutboundFetch } f
 import {
   and,
   apiKeys,
+  contacts,
+  conversations,
   type DbClient,
   type DbClients,
   desc,
@@ -11,7 +13,8 @@ import {
   liveCardEndpoints,
   webhookDeliveries,
   webhookEndpoints,
-  withWorkspace
+  withWorkspace,
+  workspaces
 } from '@subiza/db'
 import {
   type ApiKeyScope,
@@ -119,7 +122,12 @@ function hashApiKey(plaintext: string) {
 }
 
 function signStandardWebhook(secret: string, id: string, timestamp: string, body: string) {
-  const digest = createHmac('sha256', secret).update(`${id}.${timestamp}.${body}`).digest('base64')
+  const keyBytes = secret.startsWith('whsec_')
+    ? Buffer.from(secret.slice('whsec_'.length), 'base64')
+    : Buffer.from(secret, 'utf8')
+  const digest = createHmac('sha256', keyBytes)
+    .update(`${id}.${timestamp}.${body}`)
+    .digest('base64')
   return `v1,${digest}`
 }
 
@@ -216,6 +224,13 @@ export async function authenticateWorkspaceApiKey({
   const keyHash = hashApiKey(token)
 
   return withWorkspace({ db, workspaceId }, async (tx) => {
+    const [wsRow] = await tx
+      .select({ status: workspaces.status })
+      .from(workspaces)
+      .where(eq(workspaces.id, workspaceId))
+      .limit(1)
+    if (wsRow?.status !== 'active') return null
+
     const [row] = await tx
       .select()
       .from(apiKeys)
@@ -230,7 +245,8 @@ export async function authenticateWorkspaceApiKey({
 
     const scopes = row.scopesJson as ApiKeyScope[]
     if (!scopes.includes('*') && !scopes.includes(scope)) return null
-    tx.update(apiKeys)
+    await tx
+      .update(apiKeys)
       .set({ lastUsedAt: new Date() })
       .where(eq(apiKeys.id, row.id))
       .catch(() => undefined)
@@ -398,7 +414,21 @@ export async function queueStandardWebhookEvent({
 
   const deliveryIds: string[] = []
   await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+    // Deduplicate webhook delivery creation across multi-node pub/sub subscribers.
+    const existingRows = await tx
+      .select({ endpointId: webhookDeliveries.endpointId })
+      .from(webhookDeliveries)
+      .where(
+        and(
+          eq(webhookDeliveries.workspaceId, workspaceId),
+          eq(webhookDeliveries.eventId, eventId),
+          eq(webhookDeliveries.eventType, eventType)
+        )
+      )
+    const existingEndpointIds = new Set(existingRows.map((r) => r.endpointId))
+
     for (const endpoint of matching) {
+      if (existingEndpointIds.has(endpoint.id)) continue
       const deliveryId = generateUuidV7()
       await tx.insert(webhookDeliveries).values({
         id: deliveryId,
@@ -415,7 +445,11 @@ export async function queueStandardWebhookEvent({
 
   await Promise.all(
     deliveryIds.map((deliveryId) =>
-      jobQueue.send(developerJobNames.webhookDeliver, { workspaceId, deliveryId })
+      jobQueue.send(
+        developerJobNames.webhookDeliver,
+        { workspaceId, deliveryId },
+        { singletonKey: `wh-deliver:${deliveryId}` }
+      )
     )
   )
 }
@@ -496,6 +530,9 @@ export async function processWebhookDelivery({
   const retryDelaySeconds = Math.min(3600, 15 * 2 ** Math.max(0, attemptCount - 1))
   const nextStatus = success ? 'delivered' : exhausted ? 'dlq' : 'pending'
 
+  const nextFailureCount = success ? 0 : loaded.endpoint.failureCount + 1
+  const tripCircuitBreaker = !success && nextFailureCount >= 10
+
   await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
     await tx
       .update(webhookDeliveries)
@@ -513,7 +550,8 @@ export async function processWebhookDelivery({
     await tx
       .update(webhookEndpoints)
       .set({
-        failureCount: success ? 0 : loaded.endpoint.failureCount + 1,
+        failureCount: nextFailureCount,
+        ...(tripCircuitBreaker ? { enabled: false } : {}),
         lastDeliveryAt: success ? new Date() : loaded.endpoint.lastDeliveryAt,
         updatedAt: new Date()
       })
@@ -542,7 +580,13 @@ export async function replayWebhookDelivery({
   const row = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
     const [updated] = await tx
       .update(webhookDeliveries)
-      .set({ status: 'pending', nextRetryAt: null, lastError: null, updatedAt: new Date() })
+      .set({
+        status: 'pending',
+        attemptCount: 0,
+        nextRetryAt: null,
+        lastError: null,
+        updatedAt: new Date()
+      })
       .where(
         and(eq(webhookDeliveries.workspaceId, workspaceId), eq(webhookDeliveries.id, deliveryId))
       )
@@ -550,7 +594,11 @@ export async function replayWebhookDelivery({
     return updated
   })
   if (!row) return { ok: false as const, statusCode: 404 as const, error: 'Delivery not found' }
-  await jobQueue.send(developerJobNames.webhookDeliver, { workspaceId, deliveryId })
+  await jobQueue.send(
+    developerJobNames.webhookDeliver,
+    { workspaceId, deliveryId },
+    { singletonKey: `wh-deliver:${deliveryId}` }
+  )
   return { ok: true as const, delivery: mapDelivery(row) }
 }
 
@@ -657,10 +705,48 @@ function emptyCard(
   }
 }
 
+interface LiveCardContactContext {
+  contactId: string | null
+  externalId: string | null
+  email: string | null
+}
+
+async function loadLiveCardContactContext({
+  dbClients,
+  workspaceId,
+  conversationId
+}: {
+  dbClients: DbClients
+  workspaceId: string
+  conversationId: string
+}): Promise<LiveCardContactContext> {
+  return withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+    const [row] = await tx
+      .select({
+        contactId: contacts.id,
+        attributesJson: contacts.attributesJson,
+        email: contacts.primaryEmail
+      })
+      .from(conversations)
+      .innerJoin(contacts, eq(conversations.contactId, contacts.id))
+      .where(and(eq(conversations.workspaceId, workspaceId), eq(conversations.id, conversationId)))
+      .limit(1)
+    if (!row) return { contactId: null, externalId: null, email: null }
+    const attrExternalId =
+      typeof row.attributesJson?.externalId === 'string' ? row.attributesJson.externalId : null
+    return {
+      contactId: toPublicId('contact', row.contactId),
+      externalId: attrExternalId,
+      email: row.email
+    }
+  })
+}
+
 async function fetchLiveCard({
   endpoint,
   workspaceId,
   conversationId,
+  contactContext,
   keyConfig,
   allowlist,
   action
@@ -668,6 +754,7 @@ async function fetchLiveCard({
   endpoint: typeof liveCardEndpoints.$inferSelect
   workspaceId: string
   conversationId: string
+  contactContext: LiveCardContactContext
   keyConfig: KeyRingConfig
   allowlist?: string | undefined
   action?: { action: string; payload: Record<string, unknown> } | undefined
@@ -680,6 +767,9 @@ async function fetchLiveCard({
   const body = JSON.stringify({
     workspaceId: toPublicId('workspace', workspaceId),
     conversationId: toPublicId('conversation', conversationId),
+    contactId: contactContext.contactId,
+    externalId: contactContext.externalId,
+    email: contactContext.email,
     ...(action ? { action } : {})
   })
   const timestamp = Math.floor(Date.now() / 1000).toString()
@@ -700,6 +790,50 @@ async function fetchLiveCard({
   return liveCardRemotePayloadSchema.parse(JSON.parse(new TextDecoder().decode(result.bytes)))
 }
 
+async function upsertLiveCardCacheEntry({
+  dbClients,
+  endpoint,
+  workspaceId,
+  conversationId,
+  payload
+}: {
+  dbClients: DbClients
+  endpoint: typeof liveCardEndpoints.$inferSelect
+  workspaceId: string
+  conversationId: string
+  payload: LiveCardRemotePayload
+}) {
+  const fetchedAt = new Date()
+  const expiresAt = new Date(fetchedAt.getTime() + endpoint.cacheTtlSeconds * 1000)
+  const staleAt = new Date(fetchedAt.getTime() + Math.max(endpoint.cacheTtlSeconds * 5, 300) * 1000)
+  await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+    await tx
+      .insert(liveCardCache)
+      .values({
+        workspaceId,
+        endpointId: endpoint.id,
+        conversationId,
+        payloadJson: payload,
+        fetchedAt,
+        expiresAt,
+        staleAt,
+        lastError: null
+      })
+      .onConflictDoUpdate({
+        target: [liveCardCache.endpointId, liveCardCache.conversationId],
+        set: {
+          payloadJson: payload,
+          fetchedAt,
+          expiresAt,
+          staleAt,
+          lastError: null,
+          updatedAt: new Date()
+        }
+      })
+  })
+  return { fetchedAt, payload }
+}
+
 export async function getLiveCardsForConversation({
   dbClients,
   keyConfig,
@@ -716,14 +850,17 @@ export async function getLiveCardsForConversation({
     return { ok: false as const, statusCode: 403 as const, error: 'Forbidden' }
   }
 
-  const endpoints = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) =>
-    tx
-      .select()
-      .from(liveCardEndpoints)
-      .where(
-        and(eq(liveCardEndpoints.workspaceId, workspaceId), eq(liveCardEndpoints.enabled, true))
-      )
-  )
+  const [endpoints, contactContext] = await Promise.all([
+    withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) =>
+      tx
+        .select()
+        .from(liveCardEndpoints)
+        .where(
+          and(eq(liveCardEndpoints.workspaceId, workspaceId), eq(liveCardEndpoints.enabled, true))
+        )
+    ),
+    loadLiveCardContactContext({ dbClients, workspaceId, conversationId })
+  ])
 
   const cards = await Promise.all(
     endpoints.map(async (endpoint) => {
@@ -753,51 +890,49 @@ export async function getLiveCardsForConversation({
         )
       }
 
-      // SWR: fetch in-band with a bounded timeout, but fall back to stale cached content if the remote side fails.
+      // True async SWR: return cached card immediately within stale window and refresh in background.
+      if (cached && cached.staleAt > now) {
+        void fetchLiveCard({
+          endpoint,
+          workspaceId,
+          conversationId,
+          contactContext,
+          keyConfig,
+          allowlist
+        })
+          .then((payload) =>
+            upsertLiveCardCacheEntry({ dbClients, endpoint, workspaceId, conversationId, payload })
+          )
+          .catch(() => {})
+        return emptyCard(
+          endpoint,
+          'stale',
+          cached.lastError,
+          cached.payloadJson,
+          cached.fetchedAt,
+          true
+        )
+      }
+
       try {
         const payload = await fetchLiveCard({
           endpoint,
           workspaceId,
           conversationId,
+          contactContext,
           keyConfig,
           allowlist
         })
-        const fetchedAt = new Date()
-        const expiresAt = new Date(fetchedAt.getTime() + endpoint.cacheTtlSeconds * 1000)
-        const staleAt = new Date(
-          fetchedAt.getTime() + Math.max(endpoint.cacheTtlSeconds * 5, 300) * 1000
-        )
-        await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
-          if (cached) {
-            await tx
-              .update(liveCardCache)
-              .set({
-                payloadJson: payload,
-                fetchedAt,
-                expiresAt,
-                staleAt,
-                lastError: null,
-                updatedAt: new Date()
-              })
-              .where(eq(liveCardCache.id, cached.id))
-          } else {
-            await tx.insert(liveCardCache).values({
-              workspaceId,
-              endpointId: endpoint.id,
-              conversationId,
-              payloadJson: payload,
-              fetchedAt,
-              expiresAt,
-              staleAt
-            })
-          }
+        const { fetchedAt } = await upsertLiveCardCacheEntry({
+          dbClients,
+          endpoint,
+          workspaceId,
+          conversationId,
+          payload
         })
         return emptyCard(endpoint, 'ok', null, payload, fetchedAt, false)
       } catch (error) {
         const message = error instanceof Error ? error.message : String(error)
-        if (cached && cached.staleAt > now) {
-          return emptyCard(endpoint, 'stale', message, cached.payloadJson, cached.fetchedAt, true)
-        }
         const isTimeout = /timeout|timed out|abort/i.test(message)
         return emptyCard(endpoint, isTimeout ? 'timeout' : 'error', message)
       }
@@ -828,23 +963,57 @@ export async function performLiveCardAction({
   if (!(await requireAgent({ dbClients, workspaceId, userId }))) {
     return { ok: false as const, statusCode: 403 as const, error: 'Forbidden' }
   }
-  const endpoint = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
-    const [row] = await tx
+  const loaded = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+    const [endpoint] = await tx
       .select()
       .from(liveCardEndpoints)
       .where(
         and(eq(liveCardEndpoints.workspaceId, workspaceId), eq(liveCardEndpoints.id, liveCardId))
       )
       .limit(1)
-    return row
+    if (!endpoint) return null
+    const [cached] = await tx
+      .select()
+      .from(liveCardCache)
+      .where(
+        and(
+          eq(liveCardCache.workspaceId, workspaceId),
+          eq(liveCardCache.endpointId, endpoint.id),
+          eq(liveCardCache.conversationId, conversationId)
+        )
+      )
+      .limit(1)
+    return { endpoint, cached: cached ?? null }
   })
-  if (!endpoint)
+  if (!loaded?.endpoint.enabled)
     return { ok: false as const, statusCode: 404 as const, error: 'Live card endpoint not found' }
+  if (loaded.cached) {
+    const declaredActions = new Set(
+      loaded.cached.payloadJson.blocks
+        .filter((block): block is Extract<typeof block, { type: 'action_button' }> => {
+          return block.type === 'action_button'
+        })
+        .map((block) => block.action)
+    )
+    if (declaredActions.size > 0 && !declaredActions.has(action)) {
+      return {
+        ok: false as const,
+        statusCode: 422 as const,
+        error: 'Action is not declared on this Live Card'
+      }
+    }
+  }
+  const contactContext = await loadLiveCardContactContext({
+    dbClients,
+    workspaceId,
+    conversationId
+  })
   try {
     const remotePayload = await fetchLiveCard({
-      endpoint,
+      endpoint: loaded.endpoint,
       workspaceId,
       conversationId,
+      contactContext,
       keyConfig,
       allowlist,
       action: { action, payload }
@@ -855,19 +1024,23 @@ export async function performLiveCardAction({
         .where(
           and(
             eq(liveCardCache.workspaceId, workspaceId),
-            eq(liveCardCache.endpointId, endpoint.id),
+            eq(liveCardCache.endpointId, loaded.endpoint.id),
             eq(liveCardCache.conversationId, conversationId)
           )
         )
     })
     return {
       ok: true as const,
-      card: emptyCard(endpoint, 'ok', null, remotePayload, new Date(), false)
+      card: emptyCard(loaded.endpoint, 'ok', null, remotePayload, new Date(), false)
     }
   } catch (error) {
     return {
       ok: true as const,
-      card: emptyCard(endpoint, 'error', error instanceof Error ? error.message : String(error))
+      card: emptyCard(
+        loaded.endpoint,
+        'error',
+        error instanceof Error ? error.message : String(error)
+      )
     }
   }
 }

@@ -1,10 +1,6 @@
 import type { KeyRingConfig } from '@subiza/auth'
 import type { DbClients } from '@subiza/db'
-import {
-  createMigrationImportInputSchema,
-  flexibleIdSchema,
-  safeParsePublicId
-} from '@subiza/shared'
+import { createMigrationImportInputSchema, flexibleIdSchema } from '@subiza/shared'
 import { Elysia } from 'elysia'
 import { z } from 'zod'
 import type { JobQueue } from '../../libs/job-queue'
@@ -14,7 +10,7 @@ import { getMigrationImport, listMigrationImports, queueMigrationImport } from '
 const workspaceParamsSchema = z.object({ workspaceId: flexibleIdSchema('workspace') })
 const importParamsSchema = z.object({
   workspaceId: flexibleIdSchema('workspace'),
-  importId: z.string().min(1)
+  importId: flexibleIdSchema('migrationImport')
 })
 
 /** API-key authenticated migration import surface (Intercom/Chatwoot → Subiza). */
@@ -79,11 +75,10 @@ export function createImportersModule({
         if (!(await authorize(params.workspaceId, request.headers.get('authorization')))) {
           return status(401, { error: 'Invalid or insufficient API key' })
         }
-        const uuid = safeParsePublicId('migrationImport', params.importId) ?? params.importId
         const found = await getMigrationImport({
           dbClients,
           workspaceId: params.workspaceId,
-          importId: uuid
+          importId: params.importId
         })
         if (!found) return status(404, { error: 'Migration import not found' })
         return found

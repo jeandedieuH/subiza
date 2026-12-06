@@ -67,7 +67,7 @@ export async function getInstanceInfo({
 }
 
 export type InitializeSetupResult =
-  | { ok: true; data: InitializeSetupDto; setCookieHeader: string | null }
+  | { ok: true; data: InitializeSetupDto; setCookies: string[] }
   | { ok: false; statusCode: 400 | 404 | 409 | 500; error: string }
 
 export interface InitializeSetupServiceInput {
@@ -180,7 +180,7 @@ export async function initializeSetup({
 
         return {
           ok: true,
-          setCookieHeader: signUpResponse.headers.get('set-cookie'),
+          setCookies: signUpResponse.headers.getSetCookie(),
           data: {
             workspace: {
               id: workspace.id,

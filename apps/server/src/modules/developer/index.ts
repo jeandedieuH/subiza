@@ -1,6 +1,7 @@
 import type { KeyRingConfig } from '@subiza/auth'
 import type { DbClients } from '@subiza/db'
 import type { AppEnv } from '@subiza/env/server'
+import { flexibleIdSchema } from '@subiza/shared'
 import { Elysia } from 'elysia'
 import { z } from 'zod'
 import type { JobQueue } from '../../libs/job-queue'
@@ -188,17 +189,19 @@ export function createDeveloperModule({
       {
         requireAuth: true,
         params: M.workspaceParams,
-        query: z.object({ status: z.string().optional(), endpointId: z.string().optional() }),
+        query: z.object({
+          status: z.string().optional(),
+          endpointId: flexibleIdSchema('webhook').optional()
+        }),
         response: { 200: M.deliveriesResponse, 401: M.errorResponse, 403: M.errorResponse }
       },
       async ({ params, query, user, status }) => {
-        const endpointUuid = query.endpointId ? query.endpointId.replace(/^wh_/, '') : undefined
         const result = await listWebhookDeliveries({
           dbClients,
           workspaceId: params.workspaceId,
           userId: user.id,
           statusFilter: query.status,
-          endpointId: endpointUuid
+          endpointId: query.endpointId
         })
         if (!result.ok) return status(result.statusCode, { error: result.error })
         return { deliveries: result.deliveries }
@@ -340,7 +343,8 @@ export function createDeveloperModule({
           200: M.liveCardActionResponse,
           401: M.errorResponse,
           403: M.errorResponse,
-          404: M.errorResponse
+          404: M.errorResponse,
+          422: M.errorResponse
         }
       },
       async ({ params, body, user, status }) => {

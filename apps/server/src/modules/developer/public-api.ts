@@ -1,13 +1,22 @@
 import {
   and,
+  contacts,
   conversations,
   type DbClients,
   desc,
   eq,
   timelineEvents,
+  users,
   withWorkspace
 } from '@subiza/db'
-import { flexibleIdSchema, generateUuidV7 } from '@subiza/shared'
+import {
+  type ConversationChannel,
+  type ConversationPriority,
+  type ConversationStatus,
+  flexibleIdSchema,
+  generateUuidV7,
+  toPublicId
+} from '@subiza/shared'
 import { Elysia } from 'elysia'
 import { z } from 'zod'
 import type { RealtimeHub } from '../../libs/realtime-hub'
@@ -58,21 +67,39 @@ export function createDeveloperPublicApiModule({
           { db: dbClients.appDb, workspaceId: params.workspaceId },
           async (tx) => {
             const base = await tx
-              .select()
+              .select({
+                conv: conversations,
+                contactName: contacts.name,
+                contactEmail: contacts.primaryEmail,
+                assigneeName: users.name
+              })
               .from(conversations)
+              .innerJoin(contacts, eq(conversations.contactId, contacts.id))
+              .leftJoin(users, eq(conversations.assigneeId, users.id))
               .where(eq(conversations.workspaceId, params.workspaceId))
               .orderBy(desc(conversations.lastEventAt))
               .limit(100)
-            const summaries = []
-            for (const row of base) {
-              const summary = await loadConversationSummary({
-                tx,
-                workspaceId: params.workspaceId,
-                conversationId: row.id
-              })
-              if (summary) summaries.push(summary)
-            }
-            return summaries
+            return base.map((row) => ({
+              id: toPublicId('conversation', row.conv.id),
+              workspaceId: toPublicId('workspace', row.conv.workspaceId),
+              contactId: toPublicId('contact', row.conv.contactId),
+              contactName: row.contactName,
+              contactEmail: row.contactEmail,
+              channel: row.conv.channel as ConversationChannel,
+              status: row.conv.status as ConversationStatus,
+              priority: row.conv.priority as ConversationPriority,
+              assigneeId: row.conv.assigneeId ? toPublicId('user', row.conv.assigneeId) : null,
+              assigneeName: row.assigneeName ?? null,
+              teamId: row.conv.teamId ? toPublicId('team', row.conv.teamId) : null,
+              subject: row.conv.subject,
+              tags: row.conv.tagsText ?? [],
+              snoozedUntil: row.conv.snoozedUntil ? row.conv.snoozedUntil.toISOString() : null,
+              lastEventId: row.conv.lastEventId ? toPublicId('event', row.conv.lastEventId) : null,
+              lastEventAt: row.conv.lastEventAt ? row.conv.lastEventAt.toISOString() : null,
+              lastEventPreview: row.conv.lastEventPreview,
+              createdAt: row.conv.createdAt.toISOString(),
+              updatedAt: row.conv.updatedAt.toISOString()
+            }))
           }
         )
         return { conversations: rows }
@@ -138,6 +165,17 @@ export function createDeveloperPublicApiModule({
         const created = await withWorkspace(
           { db: dbClients.appDb, workspaceId: params.workspaceId },
           async (tx) => {
+            const [conv] = await tx
+              .select({ id: conversations.id, lastEventPreview: conversations.lastEventPreview })
+              .from(conversations)
+              .where(
+                and(
+                  eq(conversations.workspaceId, params.workspaceId),
+                  eq(conversations.id, params.conversationId)
+                )
+              )
+              .limit(1)
+            if (!conv) return null
             const seqNum = await allocateWorkspaceSeq({ tx, workspaceId: params.workspaceId })
             const eventId = generateUuidV7()
             const now = new Date()
@@ -158,9 +196,18 @@ export function createDeveloperPublicApiModule({
                 createdAt: now
               })
               .returning()
+            const nextPreview =
+              body.visibility === 'public'
+                ? body.bodyMarkdown.replace(/\s+/g, ' ').trim().slice(0, 140)
+                : conv.lastEventPreview
             await tx
               .update(conversations)
-              .set({ lastEventId: eventId, lastEventAt: now, updatedAt: now })
+              .set({
+                lastEventId: eventId,
+                lastEventAt: now,
+                lastEventPreview: nextPreview,
+                updatedAt: now
+              })
               .where(
                 and(
                   eq(conversations.workspaceId, params.workspaceId),
@@ -175,7 +222,7 @@ export function createDeveloperPublicApiModule({
             return { event, summary }
           }
         )
-        if (!created.event) return status(404, { error: 'Conversation not found' })
+        if (!created?.event) return status(404, { error: 'Conversation not found' })
         const event = mapTimelineEventRow(created.event)
         await realtimeHub.publishTimelineEvent({ workspaceId: params.workspaceId, event })
         if (created.summary)

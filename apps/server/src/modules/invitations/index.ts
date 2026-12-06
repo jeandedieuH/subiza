@@ -137,6 +137,7 @@ export interface CreatePublicInvitationsModuleInput {
   dbClients: DbClients
   auth: SubizaAuth
   authPlugin: ReturnType<typeof createAuthPlugin>
+  env?: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'> | undefined
   logger: AppLogger
 }
 
@@ -144,6 +145,7 @@ export function createPublicInvitationsModule({
   dbClients,
   auth,
   authPlugin,
+  env,
   logger
 }: CreatePublicInvitationsModuleInput) {
   return new Elysia({ name: 'module:public-invitations', prefix: '/api/v1/invitations' })
@@ -179,9 +181,11 @@ export function createPublicInvitationsModule({
       async ({ params, user, status }) => {
         const result = await acceptWorkspaceInvitation({
           dbClients,
+          env,
           token: params.token,
           userId: user.id,
-          userEmail: user.email
+          userEmail: user.email,
+          userEmailVerified: Boolean(user.emailVerified)
         })
         if (!result.ok) return status(result.statusCode, { error: result.error })
         return result.data
@@ -211,8 +215,8 @@ export function createPublicInvitationsModule({
           headers: request.headers
         })
         if (!result.ok) return status(result.statusCode, { error: result.error })
-        if (result.setCookieHeader) {
-          set.headers['set-cookie'] = result.setCookieHeader
+        if (result.setCookies.length > 0) {
+          set.headers['set-cookie'] = result.setCookies
         }
         return status(201, result.data)
       }

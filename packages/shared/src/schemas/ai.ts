@@ -8,12 +8,13 @@ import {
   MCP_TOOL_POLICY_VALUES,
   MCP_TRANSPORT_VALUES
 } from '../constants'
+import { httpUrlSchema } from './url'
 
 export const aiProviderSchema = z.enum(AI_PROVIDER_VALUES)
 
 export const aiProviderConfigSchema = z.object({
   apiKey: z.string().min(1).optional(),
-  baseUrl: z.string().url().optional(),
+  baseUrl: httpUrlSchema.optional(),
   teamIdOrSlug: z.string().trim().min(1).max(160).optional(),
   enabled: z.boolean().default(true)
 })
@@ -279,7 +280,7 @@ export const mcpArgGuardrailsSchema = z.record(z.string(), mcpGuardrailRuleSchem
 export const createMcpServerInputSchema = z.object({
   name: z.string().trim().min(2).max(120),
   transport: z.enum(MCP_TRANSPORT_VALUES).default('streamable_http'),
-  endpointUrl: z.string().url(),
+  endpointUrl: httpUrlSchema,
   authHeaders: z.record(z.string(), z.string()).default({}),
   toolPolicies: z.record(z.string(), z.enum(MCP_TOOL_POLICY_VALUES)).default({}),
   argGuardrails: z.record(z.string(), mcpArgGuardrailsSchema).default({})

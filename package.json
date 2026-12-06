@@ -30,9 +30,6 @@
     "test:e2e": "bun scripts/run-e2e.ts",
     "db:migrate": "bun --filter @subiza/db migrate"
   },
-  "dependencies": {
-    "cn": "^0.5.2"
-  },
   "devDependencies": {
     "@biomejs/biome": "^2.6.9",
     "@playwright/test": "^1.52.0",

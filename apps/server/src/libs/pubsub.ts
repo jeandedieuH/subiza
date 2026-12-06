@@ -1,5 +1,5 @@
 import { createPgClient, type DbClients, type PgClient, sql } from '@subiza/db'
-import type { ConversationSummaryDto, TimelineEventDto } from '@subiza/shared'
+import type { ConversationSummaryDto, PresenceUserDto, TimelineEventDto } from '@subiza/shared'
 import { createClient } from 'redis'
 import type { AppLogger } from './logger'
 
@@ -17,6 +17,46 @@ export type RealtimePubSubEnvelope =
       conversation: ConversationSummaryDto
     }
   | {
+      kind: 'sync.required'
+      workspaceId: string
+      reason: string
+    }
+  | {
+      kind: 'presence.viewing'
+      workspaceId: string
+      conversationId: string
+      viewers: PresenceUserDto[]
+    }
+  | {
+      kind: 'presence.typing'
+      workspaceId: string
+      conversationId: string
+      contactId?: string | undefined
+      typers: PresenceUserDto[]
+      notifyWidget: boolean
+    }
+  | {
+      kind: 'ai.token.delta'
+      workspaceId: string
+      conversationId: string
+      turnId: string
+      delta: string
+      done?: boolean | undefined
+    }
+  | {
+      kind: 'tool.approval.requested'
+      workspaceId: string
+      conversationId: string
+      approvalId: string
+      toolName: string
+      serverName?: string | undefined
+    }
+  | {
+      kind: 'help_center.invalidated'
+      workspaceId: string
+      updatedAt: string
+    }
+  | {
       kind: 'platform.ai.config.updated'
       updatedAt: string
     }
@@ -29,16 +69,19 @@ export type RealtimePubSubEnvelope =
 export type PubSubListener = (envelope: RealtimePubSubEnvelope) => void
 
 export interface RealtimePubSub {
+  readonly driver: 'memory' | 'postgres' | 'valkey'
   publish(envelope: RealtimePubSubEnvelope): Promise<void>
   subscribe(listener: PubSubListener): () => void
   start(): Promise<void>
   close(): Promise<void>
+  ping?: () => Promise<boolean>
 }
 
 export function createInMemoryPubSub(): RealtimePubSub {
   const listeners = new Set<PubSubListener>()
 
   return {
+    driver: 'memory',
     async publish(envelope) {
       for (const listener of listeners) {
         listener(envelope)
@@ -73,6 +116,7 @@ export function createValkeyPubSub({
   const subscriber = publisher.duplicate()
   let isConnected = false
   let isClosed = false
+  let subscribed = false
 
   function dispatchLocal(envelope: RealtimePubSubEnvelope): void {
     for (const listener of listeners) {
@@ -92,8 +136,14 @@ export function createValkeyPubSub({
     isConnected = false
     logger.warn({ err: err.message }, 'Valkey subscriber error')
   })
+  subscriber.on('ready', () => {
+    if (!isClosed && subscribed) {
+      isConnected = true
+    }
+  })
 
   return {
+    driver: 'valkey',
     async start() {
       if (isClosed || isConnected) return
       try {
@@ -109,6 +159,7 @@ export function createValkeyPubSub({
             )
           }
         })
+        subscribed = true
         isConnected = true
       } catch (err) {
         logger.warn(
@@ -145,6 +196,7 @@ export function createValkeyPubSub({
     async close() {
       isClosed = true
       isConnected = false
+      subscribed = false
       listeners.clear()
       for (const client of [subscriber, publisher]) {
         try {
@@ -153,13 +205,22 @@ export function createValkeyPubSub({
           client.destroy()
         }
       }
+    },
+
+    async ping() {
+      if (isClosed || !isConnected || !publisher.isOpen) return false
+      try {
+        return (await publisher.ping()) === 'PONG'
+      } catch {
+        return false
+      }
     }
   }
 }
 
 /**
  * Postgres LISTEN/NOTIFY pub/sub bridge for single-node and multi-worker deployments
- * sharing PostgreSQL. Falls back to in-memory delivery if the listener connection is unavailable.
+ * sharing PostgreSQL. Automatically reconnects on transient connection loss.
  */
 export function createPostgresPubSub({
   connectionString,
@@ -174,6 +235,8 @@ export function createPostgresPubSub({
   let client: PgClient | null = null
   let isListening = false
   let isClosed = false
+  let reconnectTimer: ReturnType<typeof setTimeout> | null = null
+  let reconnectAttempts = 0
 
   function dispatchLocal(envelope: RealtimePubSubEnvelope): void {
     for (const listener of listeners) {
@@ -188,39 +251,69 @@ export function createPostgresPubSub({
     }
   }
 
-  return {
-    async start() {
-      if (isClosed || isListening) return
-      try {
-        const pgClient = createPgClient(connectionString)
-        pgClient.on('notification', (msg) => {
-          if (msg.channel !== CHANNEL_NAME || !msg.payload) return
-          try {
-            const parsed = JSON.parse(msg.payload) as RealtimePubSubEnvelope
-            dispatchLocal(parsed)
-          } catch (err) {
-            logger.warn(
-              { err: err instanceof Error ? err.message : String(err) },
-              'Ignoring malformed NOTIFY payload'
-            )
-          }
-        })
-        pgClient.on('error', (err) => {
-          logger.warn({ err: err.message }, 'Postgres LISTEN client error; falling back locally')
-          isListening = false
-        })
+  function scheduleReconnect(): void {
+    if (isClosed || reconnectTimer) return
+    const delayMs = Math.min(30_000, 1_000 * 2 ** Math.min(reconnectAttempts, 5))
+    reconnectAttempts += 1
+    reconnectTimer = setTimeout(() => {
+      reconnectTimer = null
+      void connectAndListen()
+    }, delayMs)
+  }
 
-        await pgClient.connect()
-        await pgClient.query(`LISTEN ${CHANNEL_NAME}`)
-        client = pgClient
-        isListening = true
-      } catch (err) {
-        logger.warn(
-          { err: err instanceof Error ? err.message : String(err) },
-          'Could not start Postgres LISTEN client; using local pub/sub delivery'
-        )
+  async function connectAndListen(): Promise<void> {
+    if (isClosed || isListening) return
+    const previous = client
+    client = null
+    if (previous) {
+      await previous.end().catch(() => undefined)
+    }
+
+    try {
+      const pgClient = createPgClient(connectionString)
+      pgClient.on('notification', (msg) => {
+        if (msg.channel !== CHANNEL_NAME || !msg.payload) return
+        try {
+          const parsed = JSON.parse(msg.payload) as RealtimePubSubEnvelope
+          dispatchLocal(parsed)
+        } catch (err) {
+          logger.warn(
+            { err: err instanceof Error ? err.message : String(err) },
+            'Ignoring malformed NOTIFY payload'
+          )
+        }
+      })
+      pgClient.on('error', (err) => {
+        logger.warn({ err: err.message }, 'Postgres LISTEN client error; scheduling reconnect')
         isListening = false
-      }
+        scheduleReconnect()
+      })
+      pgClient.on('end', () => {
+        if (isClosed) return
+        logger.warn('Postgres LISTEN client ended; scheduling reconnect')
+        isListening = false
+        scheduleReconnect()
+      })
+
+      await pgClient.connect()
+      await pgClient.query(`LISTEN ${CHANNEL_NAME}`)
+      client = pgClient
+      isListening = true
+      reconnectAttempts = 0
+    } catch (err) {
+      logger.warn(
+        { err: err instanceof Error ? err.message : String(err) },
+        'Could not start Postgres LISTEN client; scheduling reconnect'
+      )
+      isListening = false
+      scheduleReconnect()
+    }
+  }
+
+  return {
+    driver: 'postgres',
+    async start() {
+      await connectAndListen()
     },
 
     async publish(envelope) {
@@ -231,9 +324,18 @@ export function createPostgresPubSub({
       }
 
       try {
-        // pg_notify payload limit is 8000 bytes; dispatch locally if oversized.
+        // pg_notify payload limit is 8000 bytes; dispatch locally AND notify other nodes
+        // via a compact sync.required envelope when an event payload exceeds 7500 bytes.
         if (Buffer.byteLength(payload, 'utf8') > 7500) {
           dispatchLocal(envelope)
+          if ('workspaceId' in envelope && typeof envelope.workspaceId === 'string') {
+            const syncPayload = JSON.stringify({
+              kind: 'sync.required',
+              workspaceId: envelope.workspaceId,
+              reason: 'Oversized realtime payload'
+            } satisfies RealtimePubSubEnvelope)
+            await dbClients.appDb.execute(sql`SELECT pg_notify(${CHANNEL_NAME}, ${syncPayload})`)
+          }
           return
         }
         await dbClients.appDb.execute(sql`SELECT pg_notify(${CHANNEL_NAME}, ${payload})`)
@@ -252,6 +354,10 @@ export function createPostgresPubSub({
     async close() {
       isClosed = true
       isListening = false
+      if (reconnectTimer) {
+        clearTimeout(reconnectTimer)
+        reconnectTimer = null
+      }
       listeners.clear()
       if (client) {
         try {

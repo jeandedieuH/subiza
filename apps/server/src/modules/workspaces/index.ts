@@ -2,6 +2,7 @@ import type { KeyRingConfig } from '@subiza/auth'
 import type { DbClients } from '@subiza/db'
 import type { AppEnv } from '@subiza/env/server'
 import { Elysia } from 'elysia'
+import type { StorageDriver } from '../../libs/storage'
 import type { createAuthPlugin } from '../../plugins/auth'
 import { WorkspaceModel } from './model'
 import {
@@ -31,13 +32,15 @@ export interface CreateWorkspacesModuleInput {
   authPlugin: ReturnType<typeof createAuthPlugin>
   env: AppEnv
   keyConfig: KeyRingConfig
+  storageDriver?: StorageDriver | undefined
 }
 
 export function createWorkspacesModule({
   dbClients,
   authPlugin,
   env,
-  keyConfig
+  keyConfig,
+  storageDriver
 }: CreateWorkspacesModuleInput) {
   return new Elysia({ name: 'module:workspaces', prefix: '/api/v1/workspaces' })
     .use(authPlugin)
@@ -145,6 +148,7 @@ export function createWorkspacesModule({
       async ({ params, body, user, status }) => {
         const result = await updateWorkspaceSettings({
           dbClients,
+          env,
           workspaceId: params.workspaceId,
           userId: user.id,
           input: body
@@ -170,6 +174,7 @@ export function createWorkspacesModule({
         const result = await deleteWorkspace({
           dbClients,
           env,
+          storageDriver,
           workspaceId: params.workspaceId,
           userId: user.id
         })

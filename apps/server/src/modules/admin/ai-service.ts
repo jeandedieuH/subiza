@@ -4,7 +4,7 @@ import {
   pingAiLanguageModel,
   runAiPlaygroundTest
 } from '@subiza/ai'
-import { encryptSecret, type KeyRingConfig } from '@subiza/auth'
+import { assertSafeOutboundUrl, encryptSecret, type KeyRingConfig } from '@subiza/auth'
 import {
   asc,
   type DbClients,
@@ -123,7 +123,7 @@ export async function upsertAdminAiProvider({
 }: {
   dbClients: DbClients
   keyConfig: KeyRingConfig
-  env: Pick<AppEnv, 'AI_GATEWAY_API_KEY'>
+  env: Pick<AppEnv, 'AI_GATEWAY_API_KEY'> & Partial<Pick<AppEnv, 'SUBIZA_SSRF_ALLOWLIST'>>
   pubsub?: RealtimePubSub | null | undefined
   provider: AiProvider
   input: UpsertPlatformAiProviderInput
@@ -152,6 +152,9 @@ export async function upsertAdminAiProvider({
       : input.baseUrl !== undefined
         ? input.baseUrl
         : (existing?.baseUrl ?? null)
+  if (nextBaseUrl) {
+    await assertSafeOutboundUrl({ url: nextBaseUrl, allowlist: env.SUBIZA_SSRF_ALLOWLIST })
+  }
   const nextTeam =
     input.teamIdOrSlug === ''
       ? null
@@ -703,19 +706,40 @@ export async function executeAdminPlayground({
   dbClients,
   keyConfig,
   env,
-  input
+  input,
+  actorUserId,
+  ipAddress
 }: {
   dbClients: DbClients
   keyConfig: KeyRingConfig
   env: Pick<AppEnv, 'AI_GATEWAY_API_KEY'>
   input: AiPlaygroundInput
+  actorUserId?: string | undefined
+  ipAddress?: string | null | undefined
 }): Promise<AiPlaygroundResult> {
   const state = await loadPlatformAiState({ dbClients, keyConfig, env })
-  return runAiPlaygroundTest({
+  const result = await runAiPlaygroundTest({
     workspaceAiConfig: state.providersConfig,
     input,
     pricingOverrides: state.pricingOverrides
   })
+  if (actorUserId) {
+    await recordPlatformAuditLog({
+      dbClients,
+      actorUserId,
+      action: 'platform.ai_playground.executed',
+      targetType: 'ai_model',
+      targetId: input.modelRef,
+      after: {
+        mode: input.mode,
+        ok: result.ok,
+        modelUsed: result.modelUsed,
+        estimatedCostUsd: result.estimatedCostUsd
+      },
+      ipAddress: ipAddress ?? null
+    })
+  }
+  return result
 }
 
 export async function updateAdminKillSwitch({
@@ -841,7 +865,7 @@ export async function queueFleetOrWorkspaceReindex({
       targetConfigEncrypted: encryptSecret({
         plaintext: JSON.stringify(targetConfig),
         workspaceId: ws.id,
-        keyConfig: { currentKeyHex: env.SUBIZA_ENCRYPTION_KEY }
+        keyConfig
       }),
       status: 'queued',
       totalChunks: countRows[0]?.count ?? 0
@@ -850,7 +874,7 @@ export async function queueFleetOrWorkspaceReindex({
     await jobQueue?.send(
       knowledgeJobNames.reindex,
       { workspaceId: ws.id, jobId },
-      { singletonKey: `${ws.id}:reindex` }
+      { singletonKey: `reindex:${jobId}` }
     )
     queued += 1
   }

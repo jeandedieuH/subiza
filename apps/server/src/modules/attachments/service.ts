@@ -1,4 +1,12 @@
-import { and, attachments, type DbClients, eq, withWorkspace } from '@subiza/db'
+import {
+  and,
+  attachments,
+  conversations,
+  type DbClients,
+  eq,
+  timelineEvents,
+  withWorkspace
+} from '@subiza/db'
 import { generateUuidV7, toPublicId } from '@subiza/shared'
 import { type StorageDriver, validateAttachmentUpload } from '../../libs/storage'
 import { requireWorkspaceAccess } from '../workspaces/service'
@@ -37,6 +45,17 @@ export async function uploadWorkspaceAttachment({
       requiredRole: 'agent'
     })
     if (!access) return { ok: false, statusCode: 403, error: 'Agent role required to upload' }
+  }
+
+  if (file.size === 0) {
+    return { ok: false, statusCode: 422, error: 'Attachment cannot be empty' }
+  }
+  if (file.size > maxBytes) {
+    return {
+      ok: false,
+      statusCode: 422,
+      error: `Attachment exceeds maximum size of ${maxBytes} bytes`
+    }
   }
 
   const rawBytes = new Uint8Array(await file.arrayBuffer())
@@ -107,13 +126,15 @@ export async function fetchStoredAttachment({
   storageDriver,
   workspaceId,
   attachmentId,
-  userId
+  userId,
+  contactId
 }: {
   dbClients: DbClients
   storageDriver: StorageDriver
   workspaceId: string
   attachmentId: string
   userId?: string | undefined
+  contactId?: string | undefined
 }): Promise<FetchAttachmentResult> {
   if (userId) {
     const access = await requireWorkspaceAccess({
@@ -131,7 +152,41 @@ export async function fetchStoredAttachment({
       .from(attachments)
       .where(and(eq(attachments.workspaceId, workspaceId), eq(attachments.id, attachmentId)))
       .limit(1)
-    return row ?? null
+    if (!row) return null
+
+    if (contactId) {
+      const isUploader = row.uploadedByType === 'contact' && row.uploadedById === contactId
+      if (!isUploader) {
+        if (!row.conversationId) return null
+        const [conv] = await tx
+          .select({ contactId: conversations.contactId })
+          .from(conversations)
+          .where(
+            and(
+              eq(conversations.workspaceId, workspaceId),
+              eq(conversations.id, row.conversationId)
+            )
+          )
+          .limit(1)
+        if (!conv || conv.contactId !== contactId) return null
+
+        if (row.timelineEventId) {
+          const [evt] = await tx
+            .select({ visibility: timelineEvents.visibility })
+            .from(timelineEvents)
+            .where(
+              and(
+                eq(timelineEvents.workspaceId, workspaceId),
+                eq(timelineEvents.id, row.timelineEventId)
+              )
+            )
+            .limit(1)
+          if (evt?.visibility !== 'public') return null
+        }
+      }
+    }
+
+    return row
   })
 
   if (!record) return { ok: false, statusCode: 404, error: 'Attachment not found' }

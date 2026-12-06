@@ -6,6 +6,7 @@ import {
   type DbClients,
   desc,
   eq,
+  gt,
   isNull,
   lte,
   sql,
@@ -563,7 +564,8 @@ async function applyInvitationAcceptance({
         and(
           eq(workspaceInvitations.id, invite.id),
           isNull(workspaceInvitations.acceptedAt),
-          isNull(workspaceInvitations.revokedAt)
+          isNull(workspaceInvitations.revokedAt),
+          gt(workspaceInvitations.expiresAt, new Date())
         )
       )
       .returning({ id: workspaceInvitations.id })
@@ -603,15 +605,26 @@ export type AcceptInvitationResult =
 
 export async function acceptWorkspaceInvitation({
   dbClients,
+  env,
   token,
   userId,
-  userEmail
+  userEmail,
+  userEmailVerified = true
 }: {
   dbClients: DbClients
+  env?: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'> | undefined
   token: string
   userId: string
   userEmail: string
+  userEmailVerified?: boolean | undefined
 }): Promise<AcceptInvitationResult> {
+  if (env?.SUBIZA_DEPLOYMENT_MODE === 'cloud' && !userEmailVerified) {
+    return {
+      ok: false,
+      statusCode: 403,
+      error: 'Verify your email address before accepting a workspace invitation.'
+    }
+  }
   const found = await findInvitationByToken({ dbClients, token })
   const check = validatePendingInvite(found)
   if (!check.ok) return check
@@ -644,7 +657,7 @@ export async function acceptWorkspaceInvitation({
 }
 
 export type InvitationSignupResult =
-  | { ok: true; data: InvitationSignupDto; setCookieHeader: string | null }
+  | { ok: true; data: InvitationSignupDto; setCookies: string[] }
   | { ok: false; statusCode: 400 | 404 | 409 | 410 | 500; error: string }
 
 export async function signupWithWorkspaceInvitation({
@@ -711,7 +724,7 @@ export async function signupWithWorkspaceInvitation({
     user: { id: string; email: string; name: string; emailVerified?: boolean }
   }
 
-  let setCookieHeader = signUpResponse.headers.get('set-cookie')
+  let setCookies = signUpResponse.headers.getSetCookie()
 
   try {
     // Clicking the emailed invitation link already proves control of the email address.
@@ -722,7 +735,7 @@ export async function signupWithWorkspaceInvitation({
         .where(eq(users.id, signUpData.user.id))
     }
 
-    if (!setCookieHeader) {
+    if (setCookies.length === 0) {
       const signInResponse = await auth.api.signInEmail({
         body: {
           email: normalizedEmail,
@@ -732,7 +745,7 @@ export async function signupWithWorkspaceInvitation({
         asResponse: true
       })
       if (signInResponse.ok) {
-        setCookieHeader = signInResponse.headers.get('set-cookie')
+        setCookies = signInResponse.headers.getSetCookie()
       }
     }
 
@@ -752,7 +765,7 @@ export async function signupWithWorkspaceInvitation({
 
     return {
       ok: true,
-      setCookieHeader,
+      setCookies,
       data: {
         workspace: {
           id: toPublicId('workspace', invite.workspace_id),

@@ -4,6 +4,7 @@ import {
   type ConversationStatus,
   type ConversationSummaryDto,
   type InboxView,
+  safeHref,
   type TimelineEventDto,
   type WorkspaceMemberSummaryDto
 } from '@subiza/shared'
@@ -33,12 +34,14 @@ import {
   CitationList,
   ToolApprovalCard
 } from '@/components/inbox/ai-timeline-items'
+import { MarkdownContent } from '@/components/inbox/markdown-content'
 import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { MenuItem, MenuLabel, MenuSeparator, PopoverMenu } from '@/components/ui/dropdown-menu'
 import { EmptyState } from '@/components/ui/empty-state'
 import { Skeleton } from '@/components/ui/skeleton'
+import { buildApiUrl } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { useInboxStore } from '@/stores/inbox-store'
 
@@ -465,6 +468,50 @@ export function TimelinePane({
                     <span className="h-px flex-1 bg-border/70" />
                   </div>
                 )
+              } else if (evt.eventType === 'sla_warning' || evt.eventType === 'sla_breach') {
+                const isBreach = evt.eventType === 'sla_breach'
+                node = (
+                  <div className="flex items-center justify-center gap-3 py-1 type-caption">
+                    <span className="h-px flex-1 bg-border/70" />
+                    <span
+                      className={cn(
+                        'rounded-full border px-2.5 py-0.5 type-micro font-medium',
+                        isBreach
+                          ? 'border-destructive/40 bg-destructive-subtle/60 text-destructive'
+                          : 'border-warning/40 bg-warning-subtle/60 text-warning'
+                      )}
+                    >
+                      {isBreach ? 'SLA Breached' : 'SLA Warning'}: {evt.bodyMarkdown} ·{' '}
+                      <span className="font-mono">{formatTimestamp(evt.createdAt)}</span>
+                    </span>
+                    <span className="h-px flex-1 bg-border/70" />
+                  </div>
+                )
+              } else if (evt.eventType === 'issue_link') {
+                const issueUrl =
+                  typeof evt.channelMeta?.externalUrl === 'string'
+                    ? safeHref(evt.channelMeta.externalUrl)
+                    : null
+                node = (
+                  <div className="flex items-center justify-center gap-3 py-1 type-caption text-subtle-foreground">
+                    <span className="h-px flex-1 bg-border/70" />
+                    <span className="inline-flex items-center gap-1.5 rounded-full border border-border/80 bg-card px-2.5 py-0.5 type-micro">
+                      <span>{evt.bodyMarkdown}</span>
+                      {issueUrl ? (
+                        <a
+                          href={issueUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="font-mono text-primary-text underline"
+                        >
+                          Open issue
+                        </a>
+                      ) : null}
+                      <span className="font-mono">· {formatTimestamp(evt.createdAt)}</span>
+                    </span>
+                    <span className="h-px flex-1 bg-border/70" />
+                  </div>
+                )
               } else {
                 const isContact = evt.actorType === 'contact'
                 const isAi = evt.actorType === 'ai_agent'
@@ -528,9 +575,7 @@ export function TimelinePane({
                       ) : null}
 
                       {evt.bodyMarkdown.trim().length > 0 ? (
-                        <p className="whitespace-pre-wrap wrap-break-word text-[13px] leading-relaxed">
-                          {evt.bodyMarkdown}
-                        </p>
+                        <MarkdownContent markdown={evt.bodyMarkdown} />
                       ) : null}
 
                       {isAi && Array.isArray(evt.channelMeta?.citations) ? (
@@ -540,7 +585,9 @@ export function TimelinePane({
                       {evt.attachments.length > 0 ? (
                         <div className="mt-2.5 flex flex-wrap gap-2">
                           {evt.attachments.map((att) => {
-                            const attUrl = `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/attachments/${encodeURIComponent(att.id)}`
+                            const attUrl = buildApiUrl(
+                              `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/attachments/${encodeURIComponent(att.id)}`
+                            )
                             if (att.mimeType.startsWith('audio/')) {
                               return (
                                 <div
@@ -644,6 +691,7 @@ export function TimelinePane({
         conversationId={conversation.id}
         channel={conversation.channel}
         defaultSubject={conversation.subject}
+        members={members}
         isSending={isSending}
         onSend={onSendMessage}
         onTypingChange={onTypingChange}

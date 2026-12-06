@@ -1,4 +1,4 @@
-import type { KbArticleSummaryDto, KbCollectionDto } from '@subiza/shared'
+import { type KbArticleSummaryDto, type KbCollectionDto, safeHref } from '@subiza/shared'
 import { useMutation } from '@tanstack/react-query'
 import { ExternalLink, FileText, Send } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
@@ -173,11 +173,11 @@ export function ArticlesCard({
                         <Badge pill tone={article.status === 'published' ? 'success' : 'neutral'}>
                           {article.status}
                         </Badge>
-                        {previewHref && article.status === 'published' ? (
+                        {safeHref(previewHref) && article.status === 'published' ? (
                           <a
-                            href={previewHref}
+                            href={safeHref(previewHref) ?? undefined}
                             target="_blank"
-                            rel="noreferrer"
+                            rel="noopener noreferrer"
                             className="inline-flex h-7 w-7 items-center justify-center rounded-md text-subtle-foreground transition-colors hover:bg-accent hover:text-foreground"
                             aria-label={`Preview ${article.title}`}
                           >

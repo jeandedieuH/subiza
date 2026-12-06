@@ -6,7 +6,7 @@ import { getTrustedSignup } from './signup-context'
 
 export interface CreateServerSignupPolicyInput {
   dbClients: DbClients
-  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'>
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'> & Partial<Pick<AppEnv, 'NODE_ENV'>>
 }
 
 const SELF_HOSTED_SIGNUP_DENIED_REASON =
@@ -40,7 +40,13 @@ export function createServerSignupPolicy({
           signupEnabledOverride = platformFlagsSchema.parse(row.valueJson).signupEnabledOverride
         }
       } catch {
-        // Fallback when platform_settings is unavailable
+        // Only fall open in unit test doubles without platform_settings
+        if (env.NODE_ENV !== 'test' && process.env.NODE_ENV !== 'test') {
+          return {
+            allowed: false,
+            reason: 'Sign-up verification is temporarily unavailable. Please try again shortly.'
+          }
+        }
       }
       if (signupEnabledOverride === false) {
         return {

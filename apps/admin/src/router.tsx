@@ -1,4 +1,4 @@
-import { createRootRoute, createRoute, createRouter } from '@tanstack/react-router'
+import { createRootRoute, createRoute, createRouter, Link } from '@tanstack/react-router'
 import { AiStudioPage } from '@/components/ai/ai-studio-page'
 import { AnalyticsPage } from '@/components/analytics/analytics-page'
 import { AuditLogsPage } from '@/components/audit/audit-logs-page'
@@ -82,7 +82,24 @@ const routeTree = rootRoute.addChildren([
 
 export const router = createRouter({
   routeTree,
-  defaultPreload: 'intent'
+  defaultPreload: 'intent',
+  defaultNotFoundComponent: function AdminNotFound() {
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center gap-3 p-8 text-center">
+        <p className="font-mono text-xs uppercase tracking-wider text-muted-foreground">404</p>
+        <h1 className="text-base font-semibold text-foreground">Admin route not found</h1>
+        <p className="max-w-sm text-xs text-muted-foreground">
+          The requested control-plane route does not exist.
+        </p>
+        <Link
+          to="/"
+          className="rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground hover:bg-primary-hover"
+        >
+          Back to Command Center
+        </Link>
+      </div>
+    )
+  }
 })
 
 declare module '@tanstack/react-router' {

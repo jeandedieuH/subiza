@@ -1,4 +1,4 @@
-import type { AttachmentDto, ConversationChannel } from '@subiza/shared'
+import type { AttachmentDto, ConversationChannel, WorkspaceMemberSummaryDto } from '@subiza/shared'
 import { Placeholder } from '@tiptap/extensions'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
@@ -17,20 +17,28 @@ import {
   StickyNote,
   X
 } from 'lucide-react'
-import { type DragEvent, useCallback, useEffect, useRef, useState } from 'react'
+import { type DragEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { EmailComposerFields } from '@/components/composer/email-composer-fields'
 import { EmailPreviewPane } from '@/components/composer/email-preview-pane'
 import { Button } from '@/components/ui/button'
-import { createCopilotDraft, uploadAttachment } from '@/lib/api'
+import { buildApiUrl, createCopilotDraft, fetchAutomationData, uploadAttachment } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { type ComposerMode, useInboxStore } from '@/stores/inbox-store'
 import { toast } from '@/stores/toast-store'
+
+interface MacroOption {
+  id: string
+  title: string
+  shortcut: string | null
+  bodyMarkdown: string
+}
 
 interface TiptapComposerProps {
   workspaceId: string
   conversationId: string
   channel: ConversationChannel
   defaultSubject?: string | null
+  members?: WorkspaceMemberSummaryDto[]
   isSending: boolean
   onSend: (input: {
     bodyMarkdown: string
@@ -44,9 +52,73 @@ interface TiptapComposerProps {
   onTypingChange: (isTyping: boolean) => void
 }
 
-function htmlToPlainText(html: string): string {
+function serializeNodeToMarkdown(node: ChildNode): string {
+  if (node.nodeType === Node.TEXT_NODE) {
+    return node.textContent ?? ''
+  }
+  if (node.nodeType !== Node.ELEMENT_NODE) return ''
+  const el = node as HTMLElement
+  const tag = el.tagName.toLowerCase()
+  const children = Array.from(el.childNodes).map(serializeNodeToMarkdown).join('')
+
+  if (tag === 'br') return '\n'
+  if (tag === 'strong' || tag === 'b') return children ? `**${children}**` : ''
+  if (tag === 'em' || tag === 'i') return children ? `*${children}*` : ''
+  if (tag === 'code') {
+    if (el.parentElement?.tagName.toLowerCase() === 'pre') return children
+    return children ? `\`${children}\`` : ''
+  }
+  if (tag === 'pre') return `\n\`\`\`\n${children.replace(/\n$/, '')}\n\`\`\`\n\n`
+  if (tag === 'blockquote') {
+    const quoted = children
+      .trim()
+      .split('\n')
+      .map((line) => `> ${line}`)
+      .join('\n')
+    return quoted ? `${quoted}\n\n` : ''
+  }
+  if (tag === 'ul') {
+    const items = Array.from(el.children)
+      .map((li) => `- ${Array.from(li.childNodes).map(serializeNodeToMarkdown).join('').trim()}`)
+      .join('\n')
+    return items ? `${items}\n\n` : ''
+  }
+  if (tag === 'ol') {
+    const items = Array.from(el.children)
+      .map(
+        (li, idx) =>
+          `${idx + 1}. ${Array.from(li.childNodes).map(serializeNodeToMarkdown).join('').trim()}`
+      )
+      .join('\n')
+    return items ? `${items}\n\n` : ''
+  }
+  if (tag === 'a') {
+    const href = el.getAttribute('href')
+    return href ? `[${children || href}](${href})` : children
+  }
+  if (tag === 'p' || tag === 'div' || tag === 'h1' || tag === 'h2' || tag === 'h3') {
+    const clean = children.trim()
+    return clean ? `${clean}\n\n` : ''
+  }
+  return children
+}
+
+function htmlToMarkdown(html: string): string {
   const doc = new DOMParser().parseFromString(html, 'text/html')
-  return (doc.body.textContent ?? '').trim()
+  return Array.from(doc.body.childNodes)
+    .map(serializeNodeToMarkdown)
+    .join('')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+}
+
+function markdownToEditorHtml(markdown: string): string {
+  const escapeHtml = (value: string) =>
+    value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
+  return markdown
+    .split(/\n{2,}/)
+    .map((paragraph) => `<p>${escapeHtml(paragraph).replaceAll('\n', '<br>')}</p>`)
+    .join('')
 }
 
 export function TiptapComposer({
@@ -54,6 +126,7 @@ export function TiptapComposer({
   conversationId,
   channel,
   defaultSubject,
+  members = [],
   isSending,
   onSend,
   onTypingChange
@@ -78,12 +151,18 @@ export function TiptapComposer({
   const [isGeneratingCopilot, setIsGeneratingCopilot] = useState(false)
   const [copilotError, setCopilotError] = useState<string | null>(null)
   const [isDraggingFile, setIsDraggingFile] = useState(false)
+  const [macros, setMacros] = useState<MacroOption[]>([])
+  const [macrosLoadedFor, setMacrosLoadedFor] = useState<string | null>(null)
+  const [slashQuery, setSlashQuery] = useState<string | null>(null)
+  const [mentionQuery, setMentionQuery] = useState<string | null>(null)
+
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const typingTimeoutRef = useRef<number | null>(null)
   const isTypingRef = useRef(false)
   const onTypingChangeRef = useRef(onTypingChange)
   onTypingChangeRef.current = onTypingChange
   const submitRef = useRef<(resolveAfterSend?: boolean) => void>(() => {})
+  const uploadFilesRef = useRef<(files: File[]) => void>(() => {})
 
   const stopTyping = useCallback(() => {
     if (typingTimeoutRef.current !== null) {
@@ -109,7 +188,36 @@ export function TiptapComposer({
     setEmailCc([])
     setEmailBcc([])
     setIsPreviewMode(false)
+    setPendingAttachments([])
+    setUploadError(null)
+    setCopilotError(null)
+    setSlashQuery(null)
+    setMentionQuery(null)
   }, [conversationId, defaultSubject])
+
+  const uploadFiles = useCallback(
+    async (files: File[]) => {
+      if (files.length === 0) return
+      setUploadError(null)
+      setIsUploading(true)
+      try {
+        for (const file of files) {
+          const res = await uploadAttachment({ workspaceId, file })
+          setPendingAttachments((prev) => [...prev, res.attachment])
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Upload failed'
+        setUploadError(msg)
+        toast.error('Attachment upload failed', msg)
+      } finally {
+        setIsUploading(false)
+      }
+    },
+    [workspaceId]
+  )
+  uploadFilesRef.current = (files) => {
+    void uploadFiles(files)
+  }
 
   const currentDraft =
     composerMode === 'reply'
@@ -123,8 +231,8 @@ export function TiptapComposer({
         Placeholder.configure({
           placeholder:
             composerMode === 'note'
-              ? 'Add an internal note visible only to teammates... (⌘Enter to post)'
-              : 'Write a public reply... (⌘Enter to send, ⇧⌘Enter to send & resolve)'
+              ? 'Add an internal note... (@ to mention teammate, ⌘Enter to post)'
+              : 'Write a public reply... (/ for macros, ⌘Enter to send, ⇧⌘Enter to resolve)'
         })
       ],
       content: currentDraft,
@@ -133,7 +241,18 @@ export function TiptapComposer({
           class:
             'min-h-[82px] max-h-44 overflow-y-auto px-3.5 py-2.5 text-[13px] leading-relaxed text-foreground focus:outline-none'
         },
+        handlePaste: (_view, event) => {
+          const files = Array.from(event.clipboardData?.files ?? [])
+          if (files.length === 0) return false
+          event.preventDefault()
+          uploadFilesRef.current(files)
+          return true
+        },
         handleKeyDown: (_view, event) => {
+          if (event.key === 'Escape') {
+            setSlashQuery(null)
+            setMentionQuery(null)
+          }
           if ((event.metaKey || event.ctrlKey) && event.key === 'Enter') {
             event.preventDefault()
             submitRef.current(event.shiftKey && composerMode === 'reply')
@@ -146,7 +265,20 @@ export function TiptapComposer({
         const html = activeEditor.getHTML()
         setDraft(conversationId, composerMode, html)
 
-        const hasText = activeEditor.getText().trim().length > 0
+        const rawText = activeEditor.getText()
+        const cursorPos = activeEditor.state.selection.from
+        const textBeforeCursor = activeEditor.state.doc.textBetween(
+          Math.max(0, cursorPos - 48),
+          cursorPos,
+          '\n'
+        )
+        const slashMatch = /(?:^|\s)\/([a-zA-Z0-9_-]*)$/.exec(textBeforeCursor)
+        setSlashQuery(slashMatch ? (slashMatch[1] ?? '') : null)
+
+        const mentionMatch = /(?:^|\s)@([a-zA-Z0-9._-]*)$/.exec(textBeforeCursor)
+        setMentionQuery(mentionMatch ? (mentionMatch[1] ?? '') : null)
+
+        const hasText = rawText.trim().length > 0
         const nextTyping = composerMode === 'reply' && hasText
         isTypingRef.current = nextTyping
         onTypingChangeRef.current(nextTyping)
@@ -167,47 +299,85 @@ export function TiptapComposer({
   )
 
   useEffect(() => {
+    if (slashQuery === null || macrosLoadedFor === workspaceId || !workspaceId) return
+    setMacrosLoadedFor(workspaceId)
+    void fetchAutomationData(workspaceId)
+      .then((res) => {
+        const loaded = (res.macros as MacroOption[]) ?? []
+        setMacros(loaded)
+      })
+      .catch(() => {
+        setMacrosLoadedFor(null)
+      })
+  }, [macrosLoadedFor, slashQuery, workspaceId])
+
+  useEffect(() => {
     if (composerFocusTick > 0 && editor) {
       editor.commands.focus('end')
     }
   }, [composerFocusTick, editor])
 
+  const filteredMacros = useMemo(() => {
+    if (slashQuery === null) return []
+    const q = slashQuery.toLowerCase()
+    return macros
+      .filter(
+        (m) => m.title.toLowerCase().includes(q) || (m.shortcut?.toLowerCase().includes(q) ?? false)
+      )
+      .slice(0, 6)
+  }, [macros, slashQuery])
+
+  const filteredMembers = useMemo(() => {
+    if (mentionQuery === null) return []
+    const q = mentionQuery.toLowerCase()
+    return members
+      .filter((m) => m.name.toLowerCase().includes(q) || m.email.toLowerCase().includes(q))
+      .slice(0, 6)
+  }, [members, mentionQuery])
+
+  function insertTriggerReplacement(triggerLen: number, replacement: string) {
+    if (!editor) return
+    const to = editor.state.selection.from
+    const from = Math.max(1, to - triggerLen)
+    editor.chain().focus().deleteRange({ from, to }).insertContent(replacement).run()
+    setSlashQuery(null)
+    setMentionQuery(null)
+  }
+
   async function handleSubmit(resolveAfterSend = false) {
     if (!editor || isSending) return
-    const text = editor.getText().trim() || htmlToPlainText(editor.getHTML())
-    if (!text) return
+    const markdown = htmlToMarkdown(editor.getHTML())
+    if (!markdown && pendingAttachments.length === 0) return
 
     stopTyping()
-    await onSend({
-      bodyMarkdown: text,
-      visibility: composerMode === 'note' ? 'internal' : 'public',
-      attachmentIds: pendingAttachments.map((a) => a.id),
-      ...(resolveAfterSend ? { resolveAfterSend: true } : {}),
-      ...(isEmailChannel && composerMode === 'reply'
-        ? {
-            ...(emailSubject.trim() ? { emailSubject: emailSubject.trim() } : {}),
-            ...(emailCc.length > 0 ? { emailCc } : {}),
-            ...(emailBcc.length > 0 ? { emailBcc } : {})
-          }
-        : {})
-    })
-    editor.commands.clearContent()
-    clearDraft(conversationId, composerMode)
-    setPendingAttachments([])
-    setIsPreviewMode(false)
+    try {
+      await onSend({
+        bodyMarkdown: markdown || '(attachment)',
+        visibility: composerMode === 'note' ? 'internal' : 'public',
+        attachmentIds: pendingAttachments.map((a) => a.id),
+        ...(resolveAfterSend ? { resolveAfterSend: true } : {}),
+        ...(isEmailChannel && composerMode === 'reply'
+          ? {
+              ...(emailSubject.trim() ? { emailSubject: emailSubject.trim() } : {}),
+              ...(emailCc.length > 0 ? { emailCc } : {}),
+              ...(emailBcc.length > 0 ? { emailBcc } : {})
+            }
+          : {})
+      })
+      editor.commands.clearContent()
+      clearDraft(conversationId, composerMode)
+      setPendingAttachments([])
+      setIsPreviewMode(false)
+    } catch (error) {
+      toast.error(
+        'Failed to send message',
+        error instanceof Error ? error.message : 'Please try again.'
+      )
+    }
   }
 
   submitRef.current = (resolveAfterSend = false) => {
     void handleSubmit(resolveAfterSend)
-  }
-
-  function markdownToEditorHtml(markdown: string): string {
-    const escapeHtml = (value: string) =>
-      value.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;')
-    return markdown
-      .split(/\n{2,}/)
-      .map((paragraph) => `<p>${escapeHtml(paragraph).replaceAll('\n', '<br>')}</p>`)
-      .join('')
   }
 
   async function handleCopilotDraft() {
@@ -228,26 +398,11 @@ export function TiptapComposer({
     }
   }
 
-  async function handleFileSelect(file: File) {
-    setUploadError(null)
-    setIsUploading(true)
-    try {
-      const res = await uploadAttachment({ workspaceId, file })
-      setPendingAttachments((prev) => [...prev, res.attachment])
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'Upload failed'
-      setUploadError(msg)
-      toast.error('Attachment upload failed', msg)
-    } finally {
-      setIsUploading(false)
-    }
-  }
-
   function handleDrop(event: DragEvent<HTMLDivElement>) {
     event.preventDefault()
     setIsDraggingFile(false)
-    const file = event.dataTransfer.files?.[0]
-    if (file) void handleFileSelect(file)
+    const files = Array.from(event.dataTransfer.files ?? [])
+    if (files.length > 0) void uploadFiles(files)
   }
 
   function switchMode(mode: ComposerMode) {
@@ -269,7 +424,7 @@ export function TiptapComposer({
           onDragLeave={() => setIsDraggingFile(false)}
           onDrop={handleDrop}
           className={cn(
-            'relative overflow-hidden rounded-xl border transition-[border-color,background-color] duration-150 surface-elevated',
+            'relative overflow-visible rounded-xl border transition-[border-color,background-color] duration-150 surface-elevated',
             isDraggingFile
               ? 'border-primary bg-primary-subtle/30'
               : isNote
@@ -277,6 +432,61 @@ export function TiptapComposer({
                 : 'border-border/90 bg-card'
           )}
         >
+          {/* Macro & Mention Popovers */}
+          {slashQuery !== null && filteredMacros.length > 0 ? (
+            <div
+              role="listbox"
+              aria-label="Insert macro"
+              className="absolute bottom-full left-3 z-20 mb-2 w-80 overflow-hidden rounded-xl border border-border/90 bg-popover p-1 shadow-overlay"
+            >
+              <p className="px-2 py-1 type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
+                Macros
+              </p>
+              {filteredMacros.map((macro) => (
+                <button
+                  key={macro.id}
+                  type="button"
+                  onClick={() =>
+                    insertTriggerReplacement((slashQuery?.length ?? 0) + 1, macro.bodyMarkdown)
+                  }
+                  className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-foreground hover:bg-accent"
+                >
+                  <span className="truncate font-medium">{macro.title}</span>
+                  {macro.shortcut ? (
+                    <span className="font-mono type-micro text-subtle-foreground">
+                      /{macro.shortcut}
+                    </span>
+                  ) : null}
+                </button>
+              ))}
+            </div>
+          ) : mentionQuery !== null && filteredMembers.length > 0 ? (
+            <div
+              role="listbox"
+              aria-label="Mention teammate"
+              className="absolute bottom-full left-3 z-20 mb-2 w-72 overflow-hidden rounded-xl border border-border/90 bg-popover p-1 shadow-overlay"
+            >
+              <p className="px-2 py-1 type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
+                Mention Teammate
+              </p>
+              {filteredMembers.map((member) => (
+                <button
+                  key={member.userId}
+                  type="button"
+                  onClick={() =>
+                    insertTriggerReplacement((mentionQuery?.length ?? 0) + 1, `@${member.name} `)
+                  }
+                  className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-foreground hover:bg-accent"
+                >
+                  <span className="truncate font-medium">{member.name}</span>
+                  <span className="truncate font-mono type-micro text-subtle-foreground">
+                    {member.role}
+                  </span>
+                </button>
+              ))}
+            </div>
+          ) : null}
+
           {/* Mode + Delivery Header */}
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border/70 px-3 py-2">
             <div className="flex items-center gap-1 rounded-lg border border-border/80 bg-background/80 p-0.5">
@@ -364,7 +574,9 @@ export function TiptapComposer({
             <EmailPreviewPane
               workspaceId={workspaceId}
               subject={emailSubject}
-              bodyMarkdown={editor?.getText().trim() || htmlToPlainText(currentDraft)}
+              bodyMarkdown={
+                editor ? htmlToMarkdown(editor.getHTML()) : htmlToMarkdown(currentDraft)
+              }
             />
           ) : (
             <EditorContent editor={editor} />
@@ -379,12 +591,12 @@ export function TiptapComposer({
                 >
                   {att.mimeType.startsWith('image/') ? (
                     <img
-                      src={att.url}
+                      src={buildApiUrl(att.url)}
                       alt={att.filename}
                       className="h-4 w-4 rounded object-cover"
                     />
                   ) : null}
-                  <span className="max-w-[160px] truncate">{att.filename}</span>
+                  <span className="max-w-40 truncate">{att.filename}</span>
                   <button
                     type="button"
                     onClick={() =>
@@ -406,10 +618,11 @@ export function TiptapComposer({
               <input
                 ref={fileInputRef}
                 type="file"
+                multiple
                 hidden
                 onChange={(e) => {
-                  const file = e.target.files?.[0]
-                  if (file) void handleFileSelect(file)
+                  const files = Array.from(e.target.files ?? [])
+                  if (files.length > 0) void uploadFiles(files)
                   e.target.value = ''
                 }}
               />

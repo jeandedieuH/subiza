@@ -64,6 +64,46 @@ function htmlToMarkdown(
   }
 }
 
+async function discoverSitemapUrls({
+  origin,
+  includePathPrefix,
+  maxUrls,
+  allowlist,
+  fetchImpl
+}: {
+  origin: string
+  includePathPrefix?: string | undefined
+  maxUrls: number
+  allowlist?: string | undefined
+  fetchImpl: typeof safeOutboundFetch
+}): Promise<string[]> {
+  try {
+    const { response, bytes } = await fetchImpl(`${origin}/sitemap.xml`, {
+      allowlist,
+      maxBytes: 1024 * 1024
+    })
+    if (!response.ok) return []
+    const xml = new TextDecoder().decode(bytes)
+    const urls: string[] = []
+    for (const match of xml.matchAll(/<loc>\s*([^<\s]+)\s*<\/loc>/gi)) {
+      if (urls.length >= maxUrls) break
+      const raw = match[1]
+      if (!raw) continue
+      try {
+        const parsed = new URL(raw)
+        if (parsed.origin !== origin) continue
+        if (includePathPrefix && !parsed.pathname.startsWith(includePathPrefix)) continue
+        urls.push(normalizeUrl(parsed))
+      } catch {
+        // Ignore invalid sitemap URL entries.
+      }
+    }
+    return urls
+  } catch {
+    return []
+  }
+}
+
 /**
  * Bounded same-origin crawler used only by explicitly configured public sources.
  * Every request and redirect is passed through the SSRF guard.
@@ -79,10 +119,26 @@ export async function crawlKbSource({
 }): Promise<CrawledPage[]> {
   const start = new URL(config.startUrl)
   const queue: Array<{ url: string; depth: number }> = [{ url: normalizeUrl(start), depth: 0 }]
+  const queued = new Set<string>([normalizeUrl(start)])
+  const sitemapUrls = await discoverSitemapUrls({
+    origin: start.origin,
+    includePathPrefix: config.includePathPrefix,
+    maxUrls: config.maxPages,
+    allowlist,
+    fetchImpl
+  })
+  for (const url of sitemapUrls) {
+    if (queue.length >= config.maxPages) break
+    if (queued.has(url)) continue
+    queued.add(url)
+    queue.push({ url, depth: 1 })
+  }
+
   const visited = new Set<string>()
   const pages: CrawledPage[] = []
+  const maxVisits = config.maxPages * 3
 
-  while (queue.length > 0 && pages.length < config.maxPages) {
+  while (queue.length > 0 && pages.length < config.maxPages && visited.size < maxVisits) {
     const item = queue.shift()
     if (!item || visited.has(item.url)) continue
     visited.add(item.url)
@@ -102,13 +158,16 @@ export async function crawlKbSource({
     if (item.depth >= config.maxDepth) continue
     const finalOrigin = new URL(finalUrl).origin
     for (const link of parsed.links) {
-      if (visited.has(link) || queue.length + pages.length >= config.maxPages) continue
+      if (visited.has(link) || queued.has(link) || queue.length + pages.length >= config.maxPages)
+        continue
       const target = new URL(link)
       const allowedPath = config.includePathPrefix
         ? target.pathname.startsWith(config.includePathPrefix)
         : true
-      if (target.origin === finalOrigin && allowedPath)
+      if (target.origin === finalOrigin && allowedPath) {
+        queued.add(link)
         queue.push({ url: link, depth: item.depth + 1 })
+      }
     }
   }
 

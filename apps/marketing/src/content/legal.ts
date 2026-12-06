@@ -16,7 +16,7 @@ export const PRIVACY_SECTIONS: ReadonlyArray<LegalSection> = [
     id: 'scope',
     heading: '1. Scope & Self-Hosted Distinction',
     paragraphs: [
-      'This Privacy Policy applies to the Subiza marketing site (example.com) and the managed Subiza Cloud platform (platform.example.com).',
+      'This Privacy Policy applies to the Subiza marketing site (subiza.io) and the managed Subiza Cloud platform (app.subiza.io).',
       'If you run the Apache-2.0 self-hosted edition on your own servers, all conversation timelines, contact identities, attachments, and knowledge base embeddings remain solely under your control and never touch Subiza infrastructure.'
     ]
   },
@@ -49,7 +49,7 @@ export const PRIVACY_SECTIONS: ReadonlyArray<LegalSection> = [
     id: 'contact',
     heading: '5. Privacy Inquiries',
     paragraphs: [
-      'To request data access, deletion, or a Data Processing Addendum (DPA), contact privacy@example.com or open an inquiry via our Enterprise Contact dialog.'
+      'To request data access, deletion, or a Data Processing Addendum (DPA), contact privacy@subiza.io or open an inquiry via our Enterprise Contact dialog.'
     ]
   }
 ]
@@ -66,7 +66,7 @@ export const TERMS_SECTIONS: ReadonlyArray<LegalSection> = [
     id: 'acceptance',
     heading: '1. Agreement & Deployment Models',
     paragraphs: [
-      'By accessing Subiza Cloud (platform.example.com) or related websites (example.com), you agree to these Terms of Service on behalf of yourself or the organization you represent.',
+      'By accessing Subiza Cloud (app.subiza.io) or related websites (subiza.io), you agree to these Terms of Service on behalf of yourself or the organization you represent.',
       'Self-hosted core packages in the Subiza open-source repository remain governed by the Apache License, Version 2.0. Commercial /ee enterprise features require an active Subiza Cloud Enterprise plan or valid SUBIZA_LICENSE_KEY.'
     ]
   },
@@ -98,7 +98,7 @@ export const TERMS_SECTIONS: ReadonlyArray<LegalSection> = [
     id: 'questions',
     heading: '5. Legal Questions',
     paragraphs: [
-      'Questions regarding licensing, enterprise MSAs, or these Terms can be sent to legal@example.com.'
+      'Questions regarding licensing, enterprise MSAs, or these Terms can be sent to legal@subiza.io.'
     ]
   }
 ]

@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { EMAIL_WEBHOOK_PROVIDER_VALUES } from '../constants'
+import { httpUrlSchema } from './url'
 
 export const emailWebhookConfigSchema = z.object({
   webhookProvider: z.enum(EMAIL_WEBHOOK_PROVIDER_VALUES),
@@ -8,7 +9,7 @@ export const emailWebhookConfigSchema = z.object({
   replyDomain: z.string().trim().min(3).max(253),
   apiKey: z.string().trim().min(1),
   webhookSecret: z.string().trim().min(1),
-  apiBaseUrl: z.string().url().optional(),
+  apiBaseUrl: httpUrlSchema.optional(),
   mailgunDomain: z.string().trim().min(1).max(253).optional()
 })
 

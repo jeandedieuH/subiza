@@ -3,16 +3,22 @@ WORKDIR /app
 
 FROM base AS deps
 COPY package.json bun.lock* ./
-COPY apps/server/package.json ./apps/server/
+COPY apps/admin/package.json ./apps/admin/
+COPY apps/cli/package.json ./apps/cli/
+COPY apps/marketing/package.json ./apps/marketing/
 COPY apps/platform/package.json ./apps/platform/
+COPY apps/server/package.json ./apps/server/
 COPY apps/widget/package.json ./apps/widget/
-COPY packages/shared/package.json ./packages/shared/
-COPY packages/db/package.json ./packages/db/
+COPY packages/ai/package.json ./packages/ai/
 COPY packages/auth/package.json ./packages/auth/
 COPY packages/channels/package.json ./packages/channels/
+COPY packages/db/package.json ./packages/db/
+COPY packages/env/package.json ./packages/env/
 COPY packages/kb/package.json ./packages/kb/
-COPY packages/ai/package.json ./packages/ai/
 COPY packages/sdk-react/package.json ./packages/sdk-react/
+COPY packages/sdk-react-native/package.json ./packages/sdk-react-native/
+COPY packages/shared/package.json ./packages/shared/
+COPY packages/workflows/package.json ./packages/workflows/
 RUN bun install --frozen-lockfile
 
 FROM deps AS build

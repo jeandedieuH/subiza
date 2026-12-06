@@ -3,7 +3,7 @@ import { createHeader } from './components/header'
 import { createMessageItem } from './components/message-item'
 import { EN_STRINGS, isRtlLocale, loadLocaleStrings } from './i18n'
 import { el } from './lib/dom'
-import { apiJson, formatDayLabel, loadWidgetChunk } from './lib/helpers'
+import { apiJson, formatDayLabel, HttpError, loadWidgetChunk } from './lib/helpers'
 import { appendSheet } from './lib/sheet'
 import { CHAT_CSS } from './styles/chat'
 import type {
@@ -126,6 +126,7 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
 
   const bodyEl = el('div', {
     class: 'sbz-body',
+    attrs: { 'aria-live': 'polite' },
     on: {
       scroll: () => {
         if (bodyEl.scrollHeight - bodyEl.scrollTop - bodyEl.clientHeight < 60) {
@@ -170,6 +171,24 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
     isSupportTyping = false
   }
 
+  const withTokenRetry = async <T>(run: (token: string) => Promise<T>): Promise<T> => {
+    if (!sessionToken) {
+      await initSession(settings)
+    }
+    const token = sessionToken
+    if (!token) throw new Error('Widget session unavailable')
+    try {
+      return await run(token)
+    } catch (err) {
+      if (err instanceof HttpError && err.status === 401) {
+        await initSession(settings)
+        if (!sessionToken) throw err
+        return run(sessionToken)
+      }
+      throw err
+    }
+  }
+
   const uploadFile = async (file: File): Promise<AttachmentItem | null> => {
     if (!sessionToken) return null
     const form = new FormData()
@@ -178,13 +197,12 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
     errorText = null
     renderFoot()
     try {
-      const data = await apiJson<{ attachment: AttachmentItem }>(
-        `${apiUrl}/api/v1/widget/attachments`,
-        {
+      const data = await withTokenRetry((tok) =>
+        apiJson<{ attachment: AttachmentItem }>(`${apiUrl}/api/v1/widget/attachments`, {
           method: 'POST',
-          headers: { Authorization: `Bearer ${sessionToken}` },
+          headers: { Authorization: `Bearer ${tok}` },
           body: form
-        }
+        })
       )
       if (!file.name.startsWith('voice-note-')) {
         pendingAttachments = [...pendingAttachments, data.attachment]
@@ -211,20 +229,22 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
     renderFoot()
 
     try {
-      const data = await apiJson<{ conversationId: string; message: WidgetMessage }>(
-        `${apiUrl}/api/v1/widget/messages`,
-        {
-          method: 'POST',
-          headers: {
-            'Content-Type': 'application/json',
-            Authorization: `Bearer ${sessionToken}`
-          },
-          body: JSON.stringify({
-            ...(conversationId ? { conversationId } : {}),
-            bodyMarkdown: bodyText,
-            ...(attachmentIds.length > 0 ? { attachmentIds } : {})
-          })
-        }
+      const data = await withTokenRetry((tok) =>
+        apiJson<{ conversationId: string; message: WidgetMessage }>(
+          `${apiUrl}/api/v1/widget/messages`,
+          {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+              Authorization: `Bearer ${tok}`
+            },
+            body: JSON.stringify({
+              ...(conversationId ? { conversationId } : {}),
+              bodyMarkdown: bodyText,
+              ...(attachmentIds.length > 0 ? { attachmentIds } : {})
+            })
+          }
+        )
       )
       conversationId = data.conversationId
       lastSeq = Math.max(lastSeq, data.message.seqNum)
@@ -483,6 +503,30 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
     renderPanel()
   }
 
+  const resyncMessages = async () => {
+    if (!conversationId) {
+      await initSession(settings)
+      return
+    }
+    const targetConvId = conversationId
+    try {
+      const data = await withTokenRetry((tok) =>
+        apiJson<{ messages: WidgetMessage[]; lastSeq: number }>(
+          `${apiUrl}/api/v1/widget/conversations/${encodeURIComponent(targetConvId)}/messages`,
+          {
+            headers: { Authorization: `Bearer ${tok}` }
+          }
+        )
+      )
+      messages = data.messages
+      lastSeq = Math.max(lastSeq, data.lastSeq)
+      renderBody()
+      renderHeader()
+    } catch {
+      // Non-fatal; next WS sync or reconnect will retry
+    }
+  }
+
   const connectWs = () => {
     ws?.close()
     if (reconnectTimer !== null) window.clearTimeout(reconnectTimer)
@@ -501,6 +545,10 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
       ws = socket
 
       socket.addEventListener('open', () => {
+        if (ws !== socket) {
+          socket.close()
+          return
+        }
         attempt = 0
         wsConnected = true
         renderHeader()
@@ -513,6 +561,7 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
       })
 
       socket.addEventListener('message', (evt) => {
+        if (ws !== socket) return
         try {
           const data = JSON.parse(String(evt.data)) as {
             type: string
@@ -526,6 +575,7 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
 
           if (data.type === 'timeline.event.created' && data.message) {
             const incoming = data.message
+            if (conversationId && incoming.conversationId !== conversationId) return
             lastSeq = Math.max(lastSeq, incoming.seqNum)
             if (!conversationId) conversationId = incoming.conversationId
             if (!messages.some((m) => m.id === incoming.id)) {
@@ -545,16 +595,21 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
             renderHeader()
           } else if (data.type === 'sync.batch' && Array.isArray(data.events)) {
             if (typeof data.lastSeq === 'number') lastSeq = Math.max(lastSeq, data.lastSeq)
-            if (data.events.length > 0) {
+            const scoped = conversationId
+              ? data.events.filter((item) => item.conversationId === conversationId)
+              : data.events
+            if (scoped.length > 0) {
               const seen = new Set(messages.map((m) => m.id))
               const next = [...messages]
-              for (const item of data.events) {
+              for (const item of scoped) {
                 if (!seen.has(item.id)) next.push(item)
               }
               messages = next.sort((a, b) => a.seqNum - b.seqNum)
               renderBody()
               renderHeader()
             }
+          } else if (data.type === 'sync.required') {
+            void resyncMessages()
           } else if (data.type === 'presence.support') {
             supportOnline = Boolean(data.online)
             if (!supportOnline && isSupportTyping) {
@@ -583,7 +638,8 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
         }
       })
 
-      socket.addEventListener('close', () => {
+      socket.addEventListener('close', (evt) => {
+        if (ws !== socket) return
         if (pingTimer !== null) {
           window.clearInterval(pingTimer)
           pingTimer = null
@@ -593,6 +649,10 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
         ws = null
         renderHeader()
         renderBody()
+        if (evt.code === 1008) {
+          void initSession(settings)
+          return
+        }
         const delay = Math.min(15_000, 500 * 2 ** attempt) + Math.floor(Math.random() * 400)
         attempt += 1
         reconnectTimer = window.setTimeout(openSocket, delay)
@@ -649,7 +709,10 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
   const initSession = async (active: SubizaWidgetSettings) => {
     try {
       errorText = null
-      const storedAnon = localStorage.getItem(anonKey) ?? undefined
+      let storedAnon: string | undefined
+      try {
+        storedAnon = localStorage.getItem(anonKey) ?? undefined
+      } catch {}
       const data = await apiJson<InitResponse>(`${apiUrl}/api/v1/widget/init`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -664,7 +727,9 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
           ...(active.attributes ? { attributes: active.attributes } : {})
         })
       })
-      localStorage.setItem(anonKey, data.anonymousToken)
+      try {
+        localStorage.setItem(anonKey, data.anonymousToken)
+      } catch {}
       sessionToken = data.sessionToken
       conversationId = data.conversationId
       csatUrl = data.csatUrl ?? null

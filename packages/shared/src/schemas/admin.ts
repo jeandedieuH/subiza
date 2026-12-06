@@ -11,6 +11,7 @@ import {
 } from '../constants'
 import { aiModelRefSchema } from './ai'
 import { platformAnnouncementSchema } from './onboarding'
+import { isHttpUrl } from './url'
 
 export const workspaceAiPolicySchema = z.object({
   allowByokOverride: z.boolean().default(false),
@@ -48,7 +49,13 @@ export const upsertPlatformAiProviderInputSchema = z.object({
   displayName: z.string().trim().min(1).max(120).optional(),
   apiKey: z.string().trim().min(1).optional(),
   clearApiKey: z.boolean().optional(),
-  baseUrl: z.union([z.string().trim().url(), z.literal(''), z.null()]).optional(),
+  baseUrl: z
+    .union([
+      z.string().trim().url().refine(isHttpUrl, { message: 'URL must use http:// or https://' }),
+      z.literal(''),
+      z.null()
+    ])
+    .optional(),
   teamIdOrSlug: z.union([z.string().trim().min(1).max(160), z.literal(''), z.null()]).optional(),
   enabled: z.boolean(),
   priority: z.number().int().min(0).max(1000).optional()

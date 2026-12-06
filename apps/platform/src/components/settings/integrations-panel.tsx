@@ -1,4 +1,5 @@
 /* biome-ignore-all lint/suspicious/noExplicitAny: Admin panels render newly added dynamic Eden routes before generated route types stabilize. */
+import { safeHref } from '@subiza/shared'
 import { GitBranch, Link2, Plus } from 'lucide-react'
 import { useState } from 'react'
 import { Badge } from '@/components/ui/badge'
@@ -237,7 +238,9 @@ export function IntegrationsPanel({ workspaceId }: PanelProps) {
                         <Badge pill>{link.provider}</Badge>
                         <a
                           className="font-mono text-primary-text hover:underline"
-                          href={link.externalUrl ?? '#'}
+                          href={safeHref(link.externalUrl) ?? '#'}
+                          target="_blank"
+                          rel="noopener noreferrer"
                         >
                           {link.externalId}
                         </a>

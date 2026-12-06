@@ -1,7 +1,7 @@
 import type { ConversationChannel, ConversationSummaryDto, InboxView } from '@subiza/shared'
 import { Link } from '@tanstack/react-router'
-import { Globe, Inbox, Mail, MessageCircle, Search, X } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { Bot, Globe, Inbox, Mail, MessageCircle, Search, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { EmptyState } from '@/components/ui/empty-state'
@@ -18,6 +18,10 @@ interface ConversationListProps {
 }
 
 type ChannelFilter = 'all' | ConversationChannel
+
+const ROW_HEIGHT = 82
+const VIRTUAL_THRESHOLD = 60
+const OVERSCAN = 6
 
 const CHANNEL_FILTERS: ReadonlyArray<{ id: ChannelFilter; label: string }> = [
   { id: 'all', label: 'All' },
@@ -66,19 +70,63 @@ export function ConversationList({
   selectedConversationId
 }: ConversationListProps) {
   const { searchQuery, setSearchQuery } = useInboxStore()
+  const [draftSearch, setDraftSearch] = useState(searchQuery)
   const [channelFilter, setChannelFilter] = useState<ChannelFilter>('all')
+  const [scrollTop, setScrollTop] = useState(0)
+  const [viewportHeight, setViewportHeight] = useState(640)
+  const listRef = useRef<HTMLDivElement | null>(null)
+
+  useEffect(() => {
+    setDraftSearch(searchQuery)
+  }, [searchQuery])
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      if (draftSearch !== searchQuery) {
+        setSearchQuery(draftSearch)
+      }
+    }, 250)
+    return () => window.clearTimeout(timer)
+  }, [draftSearch, searchQuery, setSearchQuery])
+
+  useEffect(() => {
+    const el = listRef.current
+    if (!el) return
+    setViewportHeight(el.clientHeight || 640)
+    if (typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver((entries) => {
+      const h = entries[0]?.contentRect.height
+      if (h) setViewportHeight(h)
+    })
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
 
   const filteredConversations = useMemo(() => {
     if (channelFilter === 'all') return conversations
     return conversations.filter((conv) => conv.channel === channelFilter)
   }, [channelFilter, conversations])
 
+  const shouldVirtualize = filteredConversations.length > VIRTUAL_THRESHOLD
+  const startIndex = shouldVirtualize
+    ? Math.max(0, Math.floor(scrollTop / ROW_HEIGHT) - OVERSCAN)
+    : 0
+  const endIndex = shouldVirtualize
+    ? Math.min(
+        filteredConversations.length,
+        Math.ceil((scrollTop + viewportHeight) / ROW_HEIGHT) + OVERSCAN
+      )
+    : filteredConversations.length
+  const visibleConversations = filteredConversations.slice(startIndex, endIndex)
+  const topSpacerPx = startIndex * ROW_HEIGHT
+  const bottomSpacerPx = (filteredConversations.length - endIndex) * ROW_HEIGHT
+
   return (
     <section
       aria-label="Conversations"
       className={cn(
         'shrink-0 flex-col border-r border-border/80 bg-background',
-        selectedConversationId ? 'hidden md:flex md:w-[328px]' : 'flex w-full md:w-[328px]'
+        selectedConversationId ? 'hidden md:flex md:w-82' : 'flex w-full md:w-82'
       )}
     >
       <header className="space-y-2.5 border-b border-border/80 bg-card/40 px-3.5 py-3">
@@ -95,16 +143,19 @@ export function ConversationList({
         <div className="relative">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-subtle-foreground" />
           <Input
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
+            value={draftSearch}
+            onChange={(e) => setDraftSearch(e.target.value)}
             placeholder="Search contact or subject..."
             className="h-8 pl-8 pr-7 text-xs"
           />
-          {searchQuery ? (
+          {draftSearch ? (
             <button
               type="button"
               aria-label="Clear search"
-              onClick={() => setSearchQuery('')}
+              onClick={() => {
+                setDraftSearch('')
+                setSearchQuery('')
+              }}
               className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-subtle-foreground hover:text-foreground"
             >
               <X className="h-3 w-3" />
@@ -134,7 +185,13 @@ export function ConversationList({
         </div>
       </header>
 
-      <div className="flex-1 overflow-y-auto divide-y divide-border/60">
+      <div
+        ref={listRef}
+        onScroll={(e) => {
+          if (shouldVirtualize) setScrollTop(e.currentTarget.scrollTop)
+        }}
+        className="flex-1 overflow-y-auto divide-y divide-border/60"
+      >
         {isLoading ? (
           <div className="space-y-1 p-2">
             {[0, 1, 2, 3, 4, 5].map((item) => (
@@ -164,86 +221,116 @@ export function ConversationList({
             />
           </div>
         ) : (
-          filteredConversations.map((conv) => {
-            const isSelected = conv.id === selectedConversationId
-            const displayName = conv.contactName ?? conv.contactEmail ?? 'Visitor'
-            return (
-              <Link
-                key={conv.id}
-                to="/inbox/$view/{-$conversationId}"
-                params={{ view: activeView, conversationId: conv.id }}
-                className={cn(
-                  'group relative flex w-full items-start gap-2.5 px-3.5 py-3 text-left transition-colors',
-                  isSelected
-                    ? 'bg-accent/85 before:absolute before:inset-y-0 before:left-0 before:w-[2.5px] before:bg-primary'
-                    : 'hover:bg-accent/45'
-                )}
-              >
-                <div className="relative mt-0.5 shrink-0">
-                  <Avatar name={displayName} size="md" />
-                  <span
-                    className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full border border-border bg-card shadow-sm"
-                    title={conv.channel}
-                  >
-                    <ChannelMiniIcon channel={conv.channel} />
-                  </span>
-                </div>
+          <>
+            {topSpacerPx > 0 ? <div style={{ height: topSpacerPx }} aria-hidden="true" /> : null}
+            {visibleConversations.map((conv) => {
+              const isSelected = conv.id === selectedConversationId
+              const displayName = conv.contactName ?? conv.contactEmail ?? 'Visitor'
+              const hasSlaBreach = conv.tags.includes('sla:breached')
+              const hasSlaWarning = !hasSlaBreach && conv.tags.includes('sla:warning')
 
-                <div className="min-w-0 flex-1 space-y-1">
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex min-w-0 items-center gap-1.5">
-                      <span
-                        className={cn(
-                          'h-1.5 w-1.5 shrink-0 rounded-full',
-                          priorityDotClass(conv.priority)
-                        )}
-                        title={`Priority: ${conv.priority}`}
-                      />
-                      <span
-                        className={cn(
-                          'truncate text-xs text-foreground',
-                          isSelected ? 'font-semibold' : 'font-medium'
-                        )}
-                      >
-                        {displayName}
-                      </span>
-                    </div>
-                    <span className="shrink-0 font-mono type-micro tabular-nums text-subtle-foreground">
-                      {formatRelativeTime(conv.lastEventAt ?? conv.createdAt)}
+              return (
+                <Link
+                  key={conv.id}
+                  to="/inbox/$view/{-$conversationId}"
+                  params={{ view: activeView, conversationId: conv.id }}
+                  className={cn(
+                    'group relative flex w-full items-start gap-2.5 px-3.5 py-3 text-left transition-colors',
+                    isSelected
+                      ? 'bg-accent/85 before:absolute before:inset-y-0 before:left-0 before:w-[2.5px] before:bg-primary'
+                      : 'hover:bg-accent/45'
+                  )}
+                >
+                  <div className="relative mt-0.5 shrink-0">
+                    <Avatar name={displayName} size="md" />
+                    <span
+                      className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full border border-border bg-card shadow-sm"
+                      title={conv.channel}
+                    >
+                      <ChannelMiniIcon channel={conv.channel} />
                     </span>
                   </div>
 
-                  <p className="truncate type-caption font-medium text-muted-foreground">
-                    {conv.subject ?? 'Support conversation'}
-                  </p>
-
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="truncate type-caption text-subtle-foreground">
-                      {conv.lastEventPreview ?? 'No messages yet'}
-                    </p>
-                    <div className="flex shrink-0 items-center gap-1">
-                      {conv.tags.slice(0, 1).map((tag) => (
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-1.5">
                         <span
-                          key={tag}
-                          className="rounded border border-border/80 bg-card px-1.5 py-0.5 font-mono text-[9px] text-subtle-foreground"
-                        >
-                          {tag}
-                        </span>
-                      ))}
-                      {conv.assigneeName ? (
-                        <Avatar
-                          name={conv.assigneeName}
-                          size="xs"
-                          tone="gold"
-                          className="h-4 w-4 text-[8px]"
+                          className={cn(
+                            'h-1.5 w-1.5 shrink-0 rounded-full',
+                            priorityDotClass(conv.priority)
+                          )}
+                          title={`Priority: ${conv.priority}`}
                         />
-                      ) : null}
+                        <span
+                          className={cn(
+                            'truncate text-xs text-foreground',
+                            isSelected ? 'font-semibold' : 'font-medium'
+                          )}
+                        >
+                          {displayName}
+                        </span>
+                      </div>
+                      <span className="shrink-0 font-mono type-micro tabular-nums text-subtle-foreground">
+                        {formatRelativeTime(conv.lastEventAt ?? conv.createdAt)}
+                      </span>
+                    </div>
+
+                    <p className="truncate type-caption font-medium text-muted-foreground">
+                      {conv.subject ?? 'Support conversation'}
+                    </p>
+
+                    <div className="flex items-center justify-between gap-2">
+                      <p className="truncate type-caption text-subtle-foreground">
+                        {conv.lastEventPreview ?? 'No messages yet'}
+                      </p>
+                      <div className="flex shrink-0 items-center gap-1">
+                        {conv.status === 'pending_ai' ? (
+                          <span
+                            title="AI active"
+                            className="inline-flex items-center gap-0.5 rounded border border-info/40 bg-info-subtle/60 px-1 py-0.5 font-mono text-[9px] text-info"
+                          >
+                            <Bot className="h-2.5 w-2.5" />
+                            AI
+                          </span>
+                        ) : null}
+                        {hasSlaBreach ? (
+                          <span className="rounded border border-destructive/40 bg-destructive-subtle/60 px-1 py-0.5 font-mono text-[9px] text-destructive">
+                            SLA!
+                          </span>
+                        ) : hasSlaWarning ? (
+                          <span className="rounded border border-warning/40 bg-warning-subtle/60 px-1 py-0.5 font-mono text-[9px] text-warning">
+                            SLA
+                          </span>
+                        ) : null}
+                        {conv.tags
+                          .filter((tag) => !tag.startsWith('sla:'))
+                          .slice(0, 1)
+                          .map((tag) => (
+                            <span
+                              key={tag}
+                              className="rounded border border-border/80 bg-card px-1.5 py-0.5 font-mono text-[9px] text-subtle-foreground"
+                            >
+                              {tag}
+                            </span>
+                          ))}
+                        {conv.assigneeName ? (
+                          <Avatar
+                            name={conv.assigneeName}
+                            size="xs"
+                            tone="gold"
+                            className="h-4 w-4 text-[8px]"
+                          />
+                        ) : null}
+                      </div>
                     </div>
                   </div>
-                </div>
-              </Link>
-            )
-          })
+                </Link>
+              )
+            })}
+            {bottomSpacerPx > 0 ? (
+              <div style={{ height: bottomSpacerPx }} aria-hidden="true" />
+            ) : null}
+          </>
         )}
       </div>
     </section>

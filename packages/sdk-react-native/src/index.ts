@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 
 export interface NativeWidgetMessage {
   id: string
@@ -44,6 +44,7 @@ export function createSubizaMobileClient({ apiUrl, fetcher = fetch }: SubizaMobi
     return (await response.json()) as T
   }
   return {
+    apiUrl: baseUrl,
     initWidgetSession(input: {
       workspaceId: string
       anonymousToken?: string
@@ -236,19 +237,27 @@ export function useSubizaPushRegistration(
     pushToken: null,
     error: null
   })
-  const { client, notifications, widgetToken, platform, projectId, appVersion, locale, timezone } =
-    input
+  const clientRef = useRef(input.client)
+  const notificationsRef = useRef(input.notifications)
+  clientRef.current = input.client
+  notificationsRef.current = input.notifications
+  const lastRegisteredKeyRef = useRef<string | null>(null)
+  const { widgetToken, platform, projectId, appVersion, locale, timezone } = input
 
   useEffect(() => {
     if (!widgetToken) {
+      lastRegisteredKeyRef.current = null
       setState({ status: 'idle', pushToken: null, error: null })
       return
     }
+    const registrationKey = `${widgetToken}|${platform}|${projectId ?? ''}|${appVersion ?? ''}`
+    if (lastRegisteredKeyRef.current === registrationKey) return
+
     let cancelled = false
     setState((current) => ({ ...current, status: 'registering', error: null }))
     registerExpoPushDevice({
-      client,
-      notifications,
+      client: clientRef.current,
+      notifications: notificationsRef.current,
       widgetToken,
       platform,
       projectId,
@@ -258,6 +267,9 @@ export function useSubizaPushRegistration(
     })
       .then((result) => {
         if (cancelled) return
+        if (result.registered) {
+          lastRegisteredKeyRef.current = registrationKey
+        }
         setState(
           result.registered
             ? { status: 'registered', pushToken: result.pushToken, error: null }
@@ -275,7 +287,7 @@ export function useSubizaPushRegistration(
     return () => {
       cancelled = true
     }
-  }, [client, notifications, widgetToken, platform, projectId, appVersion, locale, timezone])
+  }, [widgetToken, platform, projectId, appVersion, locale, timezone])
 
   return state
 }

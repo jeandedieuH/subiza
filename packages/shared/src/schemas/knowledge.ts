@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { httpUrlSchema } from './url'
 
 export const KB_SOURCE_TYPE_VALUES = [
   'native_kb',
@@ -102,7 +103,7 @@ export const githubKbSourceConfigSchema = z.object({
 
 export const urlCrawlerKbSourceConfigSchema = z.object({
   type: z.literal('url_crawler'),
-  startUrl: z.string().url(),
+  startUrl: httpUrlSchema,
   includePathPrefix: z.string().trim().max(240).optional(),
   maxPages: z.number().int().min(1).max(250).default(50),
   maxDepth: z.number().int().min(0).max(6).default(2)
@@ -158,7 +159,7 @@ export const embeddingConfigSchema = z.object({
   model: z.string().trim().min(1).max(160),
   dimensions: z.union([z.literal(768), z.literal(1024), z.literal(1536), z.literal(3072)]),
   apiKey: z.string().min(1).optional(),
-  baseUrl: z.string().url().optional()
+  baseUrl: httpUrlSchema.optional()
 })
 
 export const publicEmbeddingConfigSchema = embeddingConfigSchema.omit({ apiKey: true }).extend({

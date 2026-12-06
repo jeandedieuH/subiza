@@ -289,6 +289,7 @@ export async function syncWorkflowDefinitions({
       .where(eq(workflowDefinitions.workspaceId, workspaceId))
     const now = new Date()
     const seenNames = new Set<string>()
+    const existingByName = new Map(existingRows.map((row) => [row.name, row]))
     const results: WorkflowSyncResult['workflows'] = []
     let createdCount = 0
     let updatedCount = 0
@@ -298,7 +299,7 @@ export async function syncWorkflowDefinitions({
       const definition = item.definition
       const yamlSource = workflowToYaml(definition)
       seenNames.add(definition.name)
-      const existing = existingRows.find((row) => row.name === definition.name)
+      const existing = existingByName.get(definition.name)
       if (!existing) {
         const [created] = await tx
           .insert(workflowDefinitions)
@@ -313,8 +314,9 @@ export async function syncWorkflowDefinitions({
             createdAt: now,
             updatedAt: now
           })
-          .returning({ id: workflowDefinitions.id })
+          .returning()
         if (!created) throw new Error(`Unable to create workflow ${definition.name}`)
+        existingByName.set(definition.name, created)
         results.push({ id: created.id, name: definition.name, action: 'created' })
         createdCount += 1
         continue

@@ -2,9 +2,13 @@ import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { generateUuidV7 } from '@subiza/shared'
 import { eq } from 'drizzle-orm'
 import {
+  aiAgents,
+  aiUsageLedger,
   analyticsDailyMetrics,
   analyticsHourlyMetrics,
+  apiKeys,
   attachments,
+  auditLogs,
   channelConnections,
   contactIdentities,
   contacts,
@@ -20,15 +24,27 @@ import {
   kbCollections,
   kbReindexJobs,
   kbSources,
+  liveCardEndpoints,
+  macros,
+  mcpServers,
+  mcpToolApprovals,
+  migrationImports,
   mobileDevices,
+  platformAiProviders,
   proactiveWidgetTriggers,
   runMigrations,
+  slaPolicies,
   teams,
   timelineEvents,
+  users,
+  webhookEndpoints,
   whatsappMessages,
   whatsappTemplates,
+  withUser,
   withWorkspace,
+  workflowDefinitions,
   workspaceInvitations,
+  workspaceMembers,
   workspaceSequences,
   workspaces
 } from '../index'
@@ -591,5 +607,190 @@ describe.skipIf(!hasDbEnv)('PostgreSQL Row-Level Security (subiza_app)', () => {
       tx.select().from(workspaceInvitations)
     )
     expect(visibleToA.map((row) => row.workspaceId)).toEqual([wsA])
+  })
+
+  test('enforces RLS isolation across M4 AI/MCP, M5 automation, and M7 importer tables', async () => {
+    const convA = generateUuidV7()
+    const contactA = generateUuidV7()
+    const serverA = generateUuidV7()
+    const approvalA = generateUuidV7()
+    const workflowA = generateUuidV7()
+
+    await withWorkspace({ db: clients.appDb, workspaceId: wsA }, async (tx) => {
+      await tx.insert(contacts).values({ id: contactA, workspaceId: wsA, name: 'M4 Contact' })
+      await tx.insert(conversations).values({ id: convA, workspaceId: wsA, contactId: contactA })
+      await tx.insert(aiAgents).values({
+        workspaceId: wsA,
+        name: 'Agent A',
+        routerModel: 'gpt-4o-mini',
+        agentModel: 'gpt-4o-mini',
+        copilotModel: 'gpt-4o-mini'
+      })
+      await tx.insert(aiUsageLedger).values({
+        workspaceId: wsA,
+        conversationId: convA,
+        provider: 'openai',
+        model: 'gpt-4o-mini',
+        tier: 'support_agent'
+      })
+      await tx.insert(mcpServers).values({
+        id: serverA,
+        workspaceId: wsA,
+        name: 'MCP A',
+        endpointUrl: 'https://mcp.example.com'
+      })
+      await tx.insert(mcpToolApprovals).values({
+        id: approvalA,
+        workspaceId: wsA,
+        conversationId: convA,
+        serverId: serverA,
+        toolName: 'lookup'
+      })
+      await tx.insert(apiKeys).values({
+        workspaceId: wsA,
+        name: 'Key A',
+        keyPrefix: 'szk_a',
+        keyHash: `hash-${wsA}`
+      })
+      await tx.insert(webhookEndpoints).values({
+        workspaceId: wsA,
+        url: 'https://hook.example.com',
+        eventsText: ['message.created'],
+        signingSecretEncrypted: 'v1:test:test:test'
+      })
+      await tx.insert(liveCardEndpoints).values({
+        workspaceId: wsA,
+        name: 'Card A',
+        webhookUrl: 'https://card.example.com',
+        signingSecretEncrypted: 'v1:test:test:test'
+      })
+      await tx.insert(workflowDefinitions).values({
+        id: workflowA,
+        workspaceId: wsA,
+        name: 'Workflow A',
+        triggerType: 'conversation.created',
+        yamlSource: 'version: 1',
+        definitionJson: {
+          version: 1,
+          name: 'Workflow A',
+          enabled: true,
+          trigger: 'conversation.created',
+          actions: [],
+          branches: []
+        }
+      })
+      await tx.insert(slaPolicies).values({
+        workspaceId: wsA,
+        name: 'SLA A',
+        targetsByPriorityJson: {
+          urgent: { firstResponseMinutes: 15, resolutionMinutes: 60 },
+          high: { firstResponseMinutes: 30, resolutionMinutes: 120 },
+          normal: { firstResponseMinutes: 60, resolutionMinutes: 240 },
+          low: { firstResponseMinutes: 120, resolutionMinutes: 480 }
+        },
+        businessHoursJson: {
+          timezone: 'UTC',
+          schedule: {
+            mon: [{ start: '09:00', end: '17:00' }],
+            tue: [],
+            wed: [],
+            thu: [],
+            fri: [],
+            sat: [],
+            sun: []
+          },
+          holidays: []
+        }
+      })
+      await tx.insert(macros).values({ workspaceId: wsA, title: 'Macro A' })
+      await tx.insert(migrationImports).values({
+        workspaceId: wsA,
+        provider: 'intercom',
+        sourceType: 'json',
+        configEncrypted: ''
+      })
+    })
+
+    const visibleToB = await withWorkspace({ db: clients.appDb, workspaceId: wsB }, async (tx) => ({
+      agents: await tx.select().from(aiAgents),
+      usage: await tx.select().from(aiUsageLedger),
+      mcpServers: await tx.select().from(mcpServers),
+      approvals: await tx.select().from(mcpToolApprovals),
+      apiKeys: await tx.select().from(apiKeys),
+      webhooks: await tx.select().from(webhookEndpoints),
+      liveCards: await tx.select().from(liveCardEndpoints),
+      workflows: await tx.select().from(workflowDefinitions),
+      slas: await tx.select().from(slaPolicies),
+      macros: await tx.select().from(macros),
+      imports: await tx.select().from(migrationImports)
+    }))
+
+    expect(visibleToB.agents).toHaveLength(0)
+    expect(visibleToB.usage).toHaveLength(0)
+    expect(visibleToB.mcpServers).toHaveLength(0)
+    expect(visibleToB.approvals).toHaveLength(0)
+    expect(visibleToB.apiKeys).toHaveLength(0)
+    expect(visibleToB.webhooks).toHaveLength(0)
+    expect(visibleToB.liveCards).toHaveLength(0)
+    expect(visibleToB.workflows).toHaveLength(0)
+    expect(visibleToB.slas).toHaveLength(0)
+    expect(visibleToB.macros).toHaveLength(0)
+    expect(visibleToB.imports).toHaveLength(0)
+  })
+
+  test('blocks subiza_app from platform admin tables, audit_logs mutation, and withUser deletes', async () => {
+    await expect(clients.appDb.select().from(platformAiProviders).execute()).rejects.toThrow()
+
+    const userId = generateUuidV7()
+    await clients.adminDb.insert(users).values({
+      id: userId,
+      name: 'Member User',
+      email: `member-${userId}@example.com`
+    })
+    await withWorkspace({ db: clients.appDb, workspaceId: wsA }, async (tx) => {
+      await tx.insert(workspaceMembers).values({
+        workspaceId: wsA,
+        userId,
+        role: 'viewer'
+      })
+      await tx.insert(auditLogs).values({
+        workspaceId: wsA,
+        actorUserId: userId,
+        action: 'test.event',
+        targetType: 'workspace',
+        targetId: wsA
+      })
+    })
+
+    // withUser() can SELECT workspaces but cannot DELETE workspaces
+    const userWorkspaces = await withUser({ db: clients.appDb, userId }, async (tx) =>
+      tx.select({ id: workspaces.id }).from(workspaces)
+    )
+    expect(userWorkspaces.map((w) => w.id)).toEqual([wsA])
+
+    // withUser() can SELECT workspaces but cannot DELETE workspaces (RLS filters out non-workspace deletes)
+    const deletedWorkspaces = await withUser({ db: clients.appDb, userId }, async (tx) =>
+      tx.delete(workspaces).where(eq(workspaces.id, wsA)).returning({ id: workspaces.id })
+    )
+    expect(deletedWorkspaces).toHaveLength(0)
+    const stillExists = await clients.adminDb
+      .select({ id: workspaces.id })
+      .from(workspaces)
+      .where(eq(workspaces.id, wsA))
+    expect(stillExists).toHaveLength(1)
+
+    // Append-only audit_logs cannot be updated or deleted by subiza_app
+    await expect(
+      withWorkspace({ db: clients.appDb, workspaceId: wsA }, async (tx) => {
+        await tx.update(auditLogs).set({ action: 'tampered' })
+      })
+    ).rejects.toThrow()
+    await expect(
+      withWorkspace({ db: clients.appDb, workspaceId: wsA }, async (tx) => {
+        await tx.delete(auditLogs)
+      })
+    ).rejects.toThrow()
+
+    await clients.adminDb.delete(users).where(eq(users.id, userId))
   })
 })

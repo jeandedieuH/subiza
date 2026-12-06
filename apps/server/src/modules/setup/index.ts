@@ -58,8 +58,8 @@ export function createSetupModule({
           return status(result.statusCode, { error: result.error })
         }
 
-        if (result.setCookieHeader) {
-          set.headers['set-cookie'] = result.setCookieHeader
+        if (result.setCookies.length > 0) {
+          set.headers['set-cookie'] = result.setCookies
         }
 
         return status(201, result.data)

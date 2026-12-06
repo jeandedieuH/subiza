@@ -3,7 +3,7 @@ import { sql } from 'drizzle-orm'
 import type { DbClient, DbTransaction } from './client'
 
 export interface WithWorkspaceInput {
-  db: DbClient
+  db: DbClient | DbTransaction
   workspaceId: string
 }
 
@@ -27,7 +27,7 @@ export async function withWorkspace<T>(
 }
 
 export interface WithUserInput {
-  db: DbClient
+  db: DbClient | DbTransaction
   userId: string
 }
 

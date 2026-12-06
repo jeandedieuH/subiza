@@ -62,4 +62,18 @@ describe('@subiza/env server', () => {
       })
     ).toThrow()
   })
+
+  test('rejects invalid boolean flags, incomplete S3/OAuth config, and malformed previous keys', () => {
+    expect(() => parseEnv({ ...validBase, AUTO_MIGRATE: 'yes' })).toThrow()
+    expect(() => parseEnv({ ...validBase, STORAGE_DRIVER: 's3' })).toThrow()
+    expect(() => parseEnv({ ...validBase, GOOGLE_CLIENT_ID: 'only-id' })).toThrow()
+    expect(() => parseEnv({ ...validBase, SUBIZA_ENCRYPTION_KEYS_PREVIOUS: 'badkey' })).toThrow()
+
+    const rotated = parseEnv({
+      ...validBase,
+      SUBIZA_ENCRYPTION_KEY: `v2:${validBase.SUBIZA_ENCRYPTION_KEY}`,
+      SUBIZA_ENCRYPTION_KEYS_PREVIOUS: `v1:${validBase.SUBIZA_ENCRYPTION_KEY}`
+    })
+    expect(rotated.SUBIZA_ENCRYPTION_KEY).toBe(`v2:${validBase.SUBIZA_ENCRYPTION_KEY}`)
+  })
 })

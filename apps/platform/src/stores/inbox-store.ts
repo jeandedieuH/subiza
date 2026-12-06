@@ -10,6 +10,21 @@ export interface ConversationPresenceState {
   typers: PresenceUserDto[]
 }
 
+const MAX_DRAFT_CONVERSATIONS = 50
+
+function pruneDrafts(
+  drafts: Record<string, { replyHtml: string; noteHtml: string }>
+): Record<string, { replyHtml: string; noteHtml: string }> {
+  const keys = Object.keys(drafts)
+  if (keys.length <= MAX_DRAFT_CONVERSATIONS) return drafts
+  const next: Record<string, { replyHtml: string; noteHtml: string }> = {}
+  for (const key of keys.slice(-MAX_DRAFT_CONVERSATIONS)) {
+    const val = drafts[key]
+    if (val) next[key] = val
+  }
+  return next
+}
+
 interface InboxState {
   searchQuery: string
   isInspectorOpen: boolean
@@ -19,7 +34,7 @@ interface InboxState {
   isSnoozeMenuOpen: boolean
   composerMode: ComposerMode
   composerFocusTick: number
-  lastSeq: number
+  lastSeqByWorkspace: Record<string, number>
   wsStatus: WsConnectionStatus
   draftsByConversation: Record<string, { replyHtml: string; noteHtml: string }>
   presenceByConversation: Record<string, ConversationPresenceState>
@@ -32,12 +47,13 @@ interface InboxState {
   setSnoozeMenuOpen: (open: boolean) => void
   setComposerMode: (mode: ComposerMode) => void
   focusComposer: (mode: ComposerMode) => void
-  setLastSeq: (seq: number) => void
+  setLastSeq: (workspaceId: string, seq: number) => void
   setWsStatus: (status: WsConnectionStatus) => void
   setDraft: (conversationId: string, mode: ComposerMode, html: string) => void
   clearDraft: (conversationId: string, mode: ComposerMode) => void
   setViewers: (conversationId: string, viewers: PresenceUserDto[]) => void
   setTypers: (conversationId: string, typers: PresenceUserDto[]) => void
+  resetStore: () => void
 }
 
 export const useInboxStore = create<InboxState>()(
@@ -51,7 +67,7 @@ export const useInboxStore = create<InboxState>()(
       isSnoozeMenuOpen: false,
       composerMode: 'reply',
       composerFocusTick: 0,
-      lastSeq: 0,
+      lastSeqByWorkspace: {},
       wsStatus: 'disconnected',
       draftsByConversation: {},
       presenceByConversation: {},
@@ -65,27 +81,45 @@ export const useInboxStore = create<InboxState>()(
       setComposerMode: (composerMode) => set({ composerMode }),
       focusComposer: (composerMode) =>
         set((s) => ({ composerMode, composerFocusTick: s.composerFocusTick + 1 })),
-      setLastSeq: (seq) => set((s) => ({ lastSeq: Math.max(s.lastSeq, seq) })),
+      setLastSeq: (workspaceId, seq) =>
+        set((s) => {
+          const prev = s.lastSeqByWorkspace[workspaceId] ?? 0
+          return {
+            lastSeqByWorkspace: {
+              ...s.lastSeqByWorkspace,
+              [workspaceId]: Math.max(prev, seq)
+            }
+          }
+        }),
       setWsStatus: (wsStatus) => set({ wsStatus }),
       setDraft: (conversationId, mode, html) =>
         set((s) => {
           const prev = s.draftsByConversation[conversationId] ?? { replyHtml: '', noteHtml: '' }
+          const nextEntry =
+            mode === 'reply' ? { ...prev, replyHtml: html } : { ...prev, noteHtml: html }
+          // Re-insert at the tail so LRU bounds keep actively edited drafts.
+          const { [conversationId]: _removed, ...rest } = s.draftsByConversation
           return {
-            draftsByConversation: {
-              ...s.draftsByConversation,
-              [conversationId]:
-                mode === 'reply' ? { ...prev, replyHtml: html } : { ...prev, noteHtml: html }
-            }
+            draftsByConversation: pruneDrafts({
+              ...rest,
+              [conversationId]: nextEntry
+            })
           }
         }),
       clearDraft: (conversationId, mode) =>
         set((s) => {
-          const prev = s.draftsByConversation[conversationId] ?? { replyHtml: '', noteHtml: '' }
+          const prev = s.draftsByConversation[conversationId]
+          if (!prev) return s
+          const nextEntry =
+            mode === 'reply' ? { ...prev, replyHtml: '' } : { ...prev, noteHtml: '' }
+          if (!nextEntry.replyHtml && !nextEntry.noteHtml) {
+            const { [conversationId]: _removed, ...rest } = s.draftsByConversation
+            return { draftsByConversation: rest }
+          }
           return {
             draftsByConversation: {
               ...s.draftsByConversation,
-              [conversationId]:
-                mode === 'reply' ? { ...prev, replyHtml: '' } : { ...prev, noteHtml: '' }
+              [conversationId]: nextEntry
             }
           }
         }),
@@ -108,13 +142,25 @@ export const useInboxStore = create<InboxState>()(
               [conversationId]: { ...prev, typers }
             }
           }
+        }),
+      resetStore: () =>
+        set({
+          searchQuery: '',
+          isCommandPaletteOpen: false,
+          isShortcutsModalOpen: false,
+          isAssignMenuOpen: false,
+          isSnoozeMenuOpen: false,
+          lastSeqByWorkspace: {},
+          wsStatus: 'disconnected',
+          draftsByConversation: {},
+          presenceByConversation: {}
         })
     }),
     {
       name: 'subiza-inbox-state',
       partialize: (state) => ({
         isInspectorOpen: state.isInspectorOpen,
-        draftsByConversation: state.draftsByConversation
+        draftsByConversation: pruneDrafts(state.draftsByConversation)
       })
     }
   )

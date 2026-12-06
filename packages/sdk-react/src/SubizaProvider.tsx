@@ -1,4 +1,12 @@
-import { createContext, type ReactNode, useCallback, useContext, useEffect } from 'react'
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef
+} from 'react'
 
 export interface SubizaProviderProps {
   workspaceId: string
@@ -47,6 +55,7 @@ interface SubizaWindow extends Window {
   Subiza?: SubizaQueueFn
 }
 
+const SCRIPT_ID = 'subiza-widget-loader-script'
 const SubizaContext = createContext<SubizaContextValue | null>(null)
 
 function dispatchWidgetCommand(cmd: 'open' | 'close' | 'toggle' | 'identify', payload?: unknown) {
@@ -62,6 +71,29 @@ function dispatchWidgetCommand(cmd: 'open' | 'close' | 'toggle' | 'identify', pa
   }
   queued.q = [[cmd, payload]]
   win.Subiza = queued
+}
+
+function buildSettingsRecord(
+  props: Omit<SubizaProviderProps, 'children'>
+): Record<string, unknown> {
+  return {
+    workspaceId: props.workspaceId,
+    apiUrl: props.apiUrl,
+    ...(props.brandColor ? { brandColor: props.brandColor } : {}),
+    ...(props.locale ? { locale: props.locale } : {}),
+    ...(props.userId ? { userId: props.userId } : {}),
+    ...(props.userHash ? { userHash: props.userHash } : {}),
+    ...(props.name ? { name: props.name } : {}),
+    ...(props.email ? { email: props.email } : {}),
+    ...(props.attributes ? { attributes: props.attributes } : {}),
+    ...(props.theme ? { theme: props.theme } : {}),
+    ...(props.position ? { position: props.position } : {}),
+    ...(props.greeting ? { greeting: props.greeting } : {}),
+    ...(props.subtitle ? { subtitle: props.subtitle } : {}),
+    ...(props.quickPrompts ? { quickPrompts: props.quickPrompts } : {}),
+    ...(props.voiceNotes !== undefined ? { voiceNotes: props.voiceNotes } : {}),
+    ...(props.sound !== undefined ? { sound: props.sound } : {})
+  }
 }
 
 export function SubizaProvider({
@@ -83,61 +115,88 @@ export function SubizaProvider({
   sound,
   children
 }: SubizaProviderProps) {
+  const lastIdentifyKeyRef = useRef<string | null>(null)
+  const settingsPayload = useMemo(
+    () =>
+      buildSettingsRecord({
+        workspaceId,
+        apiUrl,
+        brandColor,
+        locale,
+        userId,
+        userHash,
+        name,
+        email,
+        attributes,
+        theme,
+        position,
+        greeting,
+        subtitle,
+        quickPrompts,
+        voiceNotes,
+        sound
+      }),
+    [
+      workspaceId,
+      apiUrl,
+      brandColor,
+      locale,
+      userId,
+      userHash,
+      name,
+      email,
+      attributes,
+      theme,
+      position,
+      greeting,
+      subtitle,
+      quickPrompts,
+      voiceNotes,
+      sound
+    ]
+  )
+
+  const settingsPayloadRef = useRef(settingsPayload)
+  settingsPayloadRef.current = settingsPayload
+
+  useEffect(() => {
+    if (typeof window !== 'undefined') {
+      ;(window as SubizaWindow).SubizaSettings = settingsPayload
+    }
+  }, [settingsPayload])
+
   useEffect(() => {
     if (typeof document === 'undefined' || !workspaceId) return
 
     const win = window as SubizaWindow
-    win.SubizaSettings = {
-      workspaceId,
-      apiUrl,
-      ...(brandColor ? { brandColor } : {}),
-      ...(locale ? { locale } : {}),
-      ...(userId ? { userId } : {}),
-      ...(userHash ? { userHash } : {}),
-      ...(name ? { name } : {}),
-      ...(email ? { email } : {}),
-      ...(attributes ? { attributes } : {}),
-      ...(theme ? { theme } : {}),
-      ...(position ? { position } : {}),
-      ...(greeting ? { greeting } : {}),
-      ...(subtitle ? { subtitle } : {}),
-      ...(quickPrompts ? { quickPrompts } : {}),
-      ...(voiceNotes !== undefined ? { voiceNotes } : {}),
-      ...(sound !== undefined ? { sound } : {})
-    }
+    win.SubizaSettings = settingsPayloadRef.current
 
-    const scriptId = 'subiza-widget-loader-script'
-    if (document.getElementById(scriptId)) {
-      if (userId && userHash) {
-        dispatchWidgetCommand('identify', { userId, userHash, name, email, attributes })
-      }
-      return
-    }
+    document.getElementById(SCRIPT_ID)?.remove()
+    document.getElementById('subiza-widget-root')?.remove()
 
     const script = document.createElement('script')
-    script.id = scriptId
+    script.id = SCRIPT_ID
     script.type = 'module'
     script.async = true
     script.src = `${apiUrl.replace(/\/+$/, '')}/widget/loader.js`
     document.body.appendChild(script)
-  }, [
-    workspaceId,
-    apiUrl,
-    brandColor,
-    locale,
-    userId,
-    userHash,
-    name,
-    email,
-    attributes,
-    theme,
-    position,
-    greeting,
-    subtitle,
-    quickPrompts,
-    voiceNotes,
-    sound
-  ])
+
+    return () => {
+      script.remove()
+      document.getElementById('subiza-widget-root')?.remove()
+      delete win.SubizaSettings
+      delete win.Subiza
+      lastIdentifyKeyRef.current = null
+    }
+  }, [workspaceId, apiUrl])
+
+  useEffect(() => {
+    if (!userId || !userHash) return
+    const key = `${workspaceId}:${userId}:${userHash}:${name ?? ''}:${email ?? ''}:${JSON.stringify(attributes ?? {})}`
+    if (lastIdentifyKeyRef.current === key) return
+    lastIdentifyKeyRef.current = key
+    dispatchWidgetCommand('identify', { userId, userHash, name, email, attributes })
+  }, [workspaceId, userId, userHash, name, email, attributes])
 
   const open = useCallback(() => dispatchWidgetCommand('open'), [])
   const close = useCallback(() => dispatchWidgetCommand('close'), [])
@@ -147,11 +206,12 @@ export function SubizaProvider({
     []
   )
 
-  return (
-    <SubizaContext.Provider value={{ open, close, toggle, identify }}>
-      {children}
-    </SubizaContext.Provider>
+  const contextValue = useMemo<SubizaContextValue>(
+    () => ({ open, close, toggle, identify }),
+    [open, close, toggle, identify]
   )
+
+  return <SubizaContext.Provider value={contextValue}>{children}</SubizaContext.Provider>
 }
 
 export function useSubiza(): SubizaContextValue {

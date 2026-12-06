@@ -393,9 +393,8 @@ export async function ingestInboundEmail({
   const finalBodyMarkdown = stripped.body || '(Empty email body)'
   const subjectNormalized = normalizeEmailSubject(email.subject) || '(No subject)'
 
-  const txResult = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
-    // 1. Idempotent deduplication on (workspace_id, message_id_header)
-    const [existingRef] = await tx
+  const preExistingRef = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+    const [row] = await tx
       .select({ conversationId: emailThreadRefs.conversationId })
       .from(emailThreadRefs)
       .where(
@@ -405,240 +404,302 @@ export async function ingestInboundEmail({
         )
       )
       .limit(1)
-
-    if (existingRef) {
-      return { deduplicated: true as const, conversationId: existingRef.conversationId }
+    return row ?? null
+  })
+  if (preExistingRef) {
+    return {
+      ok: true,
+      deduplicated: true,
+      conversationId: toPublicId('conversation', preExistingRef.conversationId)
     }
+  }
 
-    const [workspace] = await tx
-      .select({ hmacSecretEncrypted: workspaces.hmacSecretEncrypted })
-      .from(workspaces)
-      .where(eq(workspaces.id, workspaceId))
-      .limit(1)
-    if (!workspace) {
-      throw new Error('Workspace not found')
-    }
-
-    const hmacSecret = decryptSecret({
-      ciphertext: workspace.hmacSecretEncrypted,
-      workspaceId,
-      keyConfig
-    })
-
-    // 2. Multi-heuristic threading: In-Reply-To -> References -> signed reply+<token>@
-    const resolvedThread = await resolveThreadFromCandidates({
-      inReplyTo: email.inReplyTo,
-      references: email.references,
-      toAddresses: [...email.to, ...(email.replyTo ?? [])],
-      workspaceId,
-      hmacSecret,
-      lookupByMessageId: async (msgId) => {
-        const [ref] = await tx
-          .select({ conversationId: emailThreadRefs.conversationId })
-          .from(emailThreadRefs)
-          .where(
-            and(
-              eq(emailThreadRefs.workspaceId, workspaceId),
-              eq(emailThreadRefs.messageIdHeader, msgId)
-            )
-          )
-          .limit(1)
-        return ref?.conversationId ?? null
-      },
-      verifyConversationExists: async (convId) => {
-        const [conv] = await tx
-          .select({ id: conversations.id })
-          .from(conversations)
-          .where(and(eq(conversations.workspaceId, workspaceId), eq(conversations.id, convId)))
-          .limit(1)
-        return Boolean(conv)
-      }
-    })
-
-    // 3. Upsert Contact + Email Identity
-    const senderEmail = email.from.email.trim().toLowerCase()
-    const [existingIdentity] = await tx
-      .select({ contactId: contactIdentities.contactId })
-      .from(contactIdentities)
-      .where(
-        and(
-          eq(contactIdentities.workspaceId, workspaceId),
-          eq(contactIdentities.provider, 'email'),
-          eq(contactIdentities.identifier, senderEmail)
-        )
+  // Stage validated inbound attachments to object storage before opening the DB transaction.
+  const wsPublicId = toPublicId('workspace', workspaceId)
+  const stagedAttachments: Array<{
+    attId: string
+    attPublicId: string
+    storageKey: string
+    safeFilename: string
+    mimeType: string
+    sizeBytes: number
+  }> = []
+  for (const att of email.attachments) {
+    try {
+      const validated = validateAttachmentUpload({
+        filename: att.filename,
+        mimeType: att.mimeType,
+        bytes: att.content,
+        maxBytes: env.UPLOAD_MAX_BYTES
+      })
+      const attId = generateUuidV7()
+      const storageKey = `${workspaceId}/${attId}-${validated.safeFilename}`
+      await storageDriver.putObject({
+        key: storageKey,
+        bytes: att.content,
+        contentType: validated.mimeType
+      })
+      stagedAttachments.push({
+        attId,
+        attPublicId: toPublicId('attachment', attId),
+        storageKey,
+        safeFilename: validated.safeFilename,
+        mimeType: validated.mimeType,
+        sizeBytes: validated.sizeBytes
+      })
+    } catch (err) {
+      logger?.warn(
+        {
+          workspaceId,
+          filename: att.filename,
+          err: err instanceof Error ? err.message : String(err)
+        },
+        'Skipped unsupported or unsafe inbound email attachment'
       )
-      .limit(1)
+    }
+  }
 
-    const now = new Date()
-    let contactId = existingIdentity?.contactId
-    if (!contactId) {
-      const [contactByPrimary] = await tx
-        .select({ id: contacts.id })
-        .from(contacts)
-        .where(and(eq(contacts.workspaceId, workspaceId), eq(contacts.primaryEmail, senderEmail)))
+  let txResult:
+    | { deduplicated: true; conversationId: string }
+    | {
+        deduplicated: false
+        event: typeof timelineEvents.$inferSelect | undefined
+        summary: Awaited<ReturnType<typeof loadConversationSummary>>
+      }
+  try {
+    txResult = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+      // 1. Idempotent deduplication on (workspace_id, message_id_header)
+      const [existingRef] = await tx
+        .select({ conversationId: emailThreadRefs.conversationId })
+        .from(emailThreadRefs)
+        .where(
+          and(
+            eq(emailThreadRefs.workspaceId, workspaceId),
+            eq(emailThreadRefs.messageIdHeader, normalizedMessageId)
+          )
+        )
         .limit(1)
 
-      if (contactByPrimary) {
-        contactId = contactByPrimary.id
-      } else {
-        contactId = generateUuidV7()
-        await tx.insert(contacts).values({
-          id: contactId,
+      if (existingRef) {
+        return { deduplicated: true as const, conversationId: existingRef.conversationId }
+      }
+
+      const [workspace] = await tx
+        .select({ hmacSecretEncrypted: workspaces.hmacSecretEncrypted })
+        .from(workspaces)
+        .where(eq(workspaces.id, workspaceId))
+        .limit(1)
+      if (!workspace) {
+        throw new Error('Workspace not found')
+      }
+
+      const hmacSecret = decryptSecret({
+        ciphertext: workspace.hmacSecretEncrypted,
+        workspaceId,
+        keyConfig
+      })
+
+      // 2. Multi-heuristic threading: In-Reply-To -> References -> signed reply+<token>@
+      const resolvedThread = await resolveThreadFromCandidates({
+        inReplyTo: email.inReplyTo,
+        references: email.references,
+        toAddresses: [...email.to, ...(email.replyTo ?? [])],
+        workspaceId,
+        hmacSecret,
+        lookupByMessageId: async (msgId) => {
+          const [ref] = await tx
+            .select({ conversationId: emailThreadRefs.conversationId })
+            .from(emailThreadRefs)
+            .where(
+              and(
+                eq(emailThreadRefs.workspaceId, workspaceId),
+                eq(emailThreadRefs.messageIdHeader, msgId)
+              )
+            )
+            .limit(1)
+          return ref?.conversationId ?? null
+        },
+        verifyConversationExists: async (convId) => {
+          const [conv] = await tx
+            .select({ id: conversations.id })
+            .from(conversations)
+            .where(and(eq(conversations.workspaceId, workspaceId), eq(conversations.id, convId)))
+            .limit(1)
+          return Boolean(conv)
+        }
+      })
+
+      // 3. Upsert Contact + Email Identity
+      const senderEmail = email.from.email.trim().toLowerCase()
+      const [existingIdentity] = await tx
+        .select({ contactId: contactIdentities.contactId })
+        .from(contactIdentities)
+        .where(
+          and(
+            eq(contactIdentities.workspaceId, workspaceId),
+            eq(contactIdentities.provider, 'email'),
+            eq(contactIdentities.identifier, senderEmail)
+          )
+        )
+        .limit(1)
+
+      const now = new Date()
+      let contactId = existingIdentity?.contactId
+      if (!contactId) {
+        const [contactByPrimary] = await tx
+          .select({ id: contacts.id })
+          .from(contacts)
+          .where(and(eq(contacts.workspaceId, workspaceId), eq(contacts.primaryEmail, senderEmail)))
+          .limit(1)
+
+        if (contactByPrimary) {
+          contactId = contactByPrimary.id
+        } else {
+          contactId = generateUuidV7()
+          await tx.insert(contacts).values({
+            id: contactId,
+            workspaceId,
+            name: email.from.name ?? senderEmail,
+            primaryEmail: senderEmail,
+            firstSeenAt: now,
+            lastSeenAt: now,
+            createdAt: now,
+            updatedAt: now
+          })
+        }
+
+        await tx.insert(contactIdentities).values({
+          id: generateUuidV7(),
           workspaceId,
-          name: email.from.name ?? senderEmail,
-          primaryEmail: senderEmail,
-          firstSeenAt: now,
-          lastSeenAt: now,
+          contactId,
+          provider: 'email',
+          identifier: senderEmail,
+          verifiedAt: now,
+          createdAt: now
+        })
+      } else {
+        await tx
+          .update(contacts)
+          .set({ lastSeenAt: now, updatedAt: now })
+          .where(and(eq(contacts.workspaceId, workspaceId), eq(contacts.id, contactId)))
+      }
+
+      // 4. Create or reopen Conversation
+      const createdConversation = !resolvedThread?.conversationId
+      let conversationId = resolvedThread?.conversationId
+      if (!conversationId) {
+        conversationId = generateUuidV7()
+        await tx.insert(conversations).values({
+          id: conversationId,
+          workspaceId,
+          contactId,
+          channel: 'email',
+          status: 'open',
+          priority: 'normal',
+          subject: email.subject.trim() || '(No subject)',
           createdAt: now,
           updatedAt: now
         })
       }
 
-      await tx.insert(contactIdentities).values({
-        id: generateUuidV7(),
-        workspaceId,
-        contactId,
-        provider: 'email',
-        identifier: senderEmail,
-        verifiedAt: now,
-        createdAt: now
-      })
-    } else {
-      await tx
-        .update(contacts)
-        .set({ lastSeenAt: now, updatedAt: now })
-        .where(and(eq(contacts.workspaceId, workspaceId), eq(contacts.id, contactId)))
-    }
+      // 5. Link staged inbound attachments inside DB transaction
+      const eventId = generateUuidV7()
+      const storedAttachments: AttachmentDto[] = stagedAttachments.map((staged) => ({
+        id: staged.attPublicId,
+        filename: staged.safeFilename,
+        mimeType: staged.mimeType,
+        sizeBytes: staged.sizeBytes,
+        url: `/api/v1/workspaces/${wsPublicId}/attachments/${staged.attPublicId}`
+      }))
 
-    // 4. Create or reopen Conversation
-    let conversationId = resolvedThread?.conversationId
-    if (!conversationId) {
-      conversationId = generateUuidV7()
-      await tx.insert(conversations).values({
-        id: conversationId,
-        workspaceId,
-        contactId,
-        channel: 'email',
-        status: 'open',
-        priority: 'normal',
-        subject: email.subject.trim() || '(No subject)',
-        createdAt: now,
-        updatedAt: now
-      })
-    }
+      // 6. Insert Timeline Event & Thread Reference (before attachments so timeline_event_id FK exists)
+      const seqNum = await allocateWorkspaceSeq({ tx, workspaceId })
+      const [insertedEvent] = await tx
+        .insert(timelineEvents)
+        .values({
+          id: eventId,
+          workspaceId,
+          conversationId,
+          seqNum,
+          actorType: 'contact',
+          actorId: contactId,
+          actorName: email.from.name ?? senderEmail,
+          eventType: 'message',
+          visibility: 'public',
+          bodyMarkdown: finalBodyMarkdown,
+          bodyHtmlSanitized: sanitizedHtml,
+          attachmentsJson: storedAttachments,
+          channelMetaJson: {
+            channel: 'email',
+            provider: email.provider,
+            messageId: normalizedMessageId,
+            subject: email.subject,
+            from: senderEmail,
+            to: email.to.map((t) => t.email),
+            cc: email.cc.map((c) => c.email),
+            matchedBy: resolvedThread?.matchedBy ?? 'new_thread',
+            ...(createdConversation ? { isConversationCreated: true } : {})
+          },
+          createdAt: now
+        })
+        .returning()
 
-    // 5. Persist validated inbound attachments
-    const wsPublicId = toPublicId('workspace', workspaceId)
-    const eventId = generateUuidV7()
-    const storedAttachments: AttachmentDto[] = []
-    for (const att of email.attachments) {
-      try {
-        const validated = validateAttachmentUpload({
-          filename: att.filename,
-          mimeType: att.mimeType,
-          bytes: att.content,
-          maxBytes: env.UPLOAD_MAX_BYTES
-        })
-        const attId = generateUuidV7()
-        const storageKey = `${workspaceId}/${attId}-${validated.safeFilename}`
-        await storageDriver.putObject({
-          key: storageKey,
-          bytes: att.content,
-          contentType: validated.mimeType
-        })
+      for (const staged of stagedAttachments) {
         await tx.insert(attachments).values({
-          id: attId,
+          id: staged.attId,
           workspaceId,
           conversationId,
           timelineEventId: eventId,
-          storageKey,
-          filename: validated.safeFilename,
-          mimeType: validated.mimeType,
-          sizeBytes: validated.sizeBytes,
+          storageKey: staged.storageKey,
+          filename: staged.safeFilename,
+          mimeType: staged.mimeType,
+          sizeBytes: staged.sizeBytes,
           uploadedByType: 'contact',
           uploadedById: contactId
         })
-        const attPublicId = toPublicId('attachment', attId)
-        storedAttachments.push({
-          id: attPublicId,
-          filename: validated.safeFilename,
-          mimeType: validated.mimeType,
-          sizeBytes: validated.sizeBytes,
-          url: `/api/v1/workspaces/${wsPublicId}/attachments/${attPublicId}`
-        })
-      } catch (err) {
-        logger?.warn(
-          {
-            workspaceId,
-            filename: att.filename,
-            err: err instanceof Error ? err.message : String(err)
-          },
-          'Skipped unsupported or unsafe inbound email attachment'
-        )
       }
+
+      await tx
+        .insert(emailThreadRefs)
+        .values({
+          id: generateUuidV7(),
+          workspaceId,
+          conversationId,
+          messageIdHeader: normalizedMessageId,
+          inReplyTo: email.inReplyTo ?? null,
+          referencesHeaders: email.references,
+          subjectNormalized,
+          createdAt: now
+        })
+        .onConflictDoNothing()
+
+      await tx
+        .update(conversations)
+        .set({
+          status: 'open',
+          lastEventId: eventId,
+          lastEventAt: now,
+          lastEventPreview: finalBodyMarkdown.replace(/\s+/g, ' ').trim().slice(0, 140),
+          updatedAt: now
+        })
+        .where(
+          and(eq(conversations.workspaceId, workspaceId), eq(conversations.id, conversationId))
+        )
+
+      const summary = await loadConversationSummary({ tx, workspaceId, conversationId })
+      return { deduplicated: false as const, event: insertedEvent, summary }
+    })
+  } catch (error) {
+    for (const staged of stagedAttachments) {
+      await storageDriver.deleteObject(staged.storageKey).catch(() => {})
     }
-
-    // 6. Insert Timeline Event & Thread Reference
-    const seqNum = await allocateWorkspaceSeq({ tx, workspaceId })
-    const [insertedEvent] = await tx
-      .insert(timelineEvents)
-      .values({
-        id: eventId,
-        workspaceId,
-        conversationId,
-        seqNum,
-        actorType: 'contact',
-        actorId: contactId,
-        actorName: email.from.name ?? senderEmail,
-        eventType: 'message',
-        visibility: 'public',
-        bodyMarkdown: finalBodyMarkdown,
-        bodyHtmlSanitized: sanitizedHtml,
-        attachmentsJson: storedAttachments,
-        channelMetaJson: {
-          channel: 'email',
-          provider: email.provider,
-          messageId: normalizedMessageId,
-          subject: email.subject,
-          from: senderEmail,
-          to: email.to.map((t) => t.email),
-          cc: email.cc.map((c) => c.email),
-          matchedBy: resolvedThread?.matchedBy ?? 'new_thread'
-        },
-        createdAt: now
-      })
-      .returning()
-
-    await tx
-      .insert(emailThreadRefs)
-      .values({
-        id: generateUuidV7(),
-        workspaceId,
-        conversationId,
-        messageIdHeader: normalizedMessageId,
-        inReplyTo: email.inReplyTo ?? null,
-        referencesHeaders: email.references,
-        subjectNormalized,
-        createdAt: now
-      })
-      .onConflictDoNothing()
-
-    await tx
-      .update(conversations)
-      .set({
-        status: 'open',
-        lastEventId: eventId,
-        lastEventAt: now,
-        lastEventPreview: finalBodyMarkdown.replace(/\s+/g, ' ').trim().slice(0, 140),
-        updatedAt: now
-      })
-      .where(and(eq(conversations.workspaceId, workspaceId), eq(conversations.id, conversationId)))
-
-    const summary = await loadConversationSummary({ tx, workspaceId, conversationId })
-    return { deduplicated: false as const, event: insertedEvent, summary }
-  })
+    throw error
+  }
 
   if (txResult.deduplicated) {
+    for (const staged of stagedAttachments) {
+      await storageDriver.deleteObject(staged.storageKey).catch(() => {})
+    }
     return {
       ok: true,
       deduplicated: true,

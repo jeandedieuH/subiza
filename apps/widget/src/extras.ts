@@ -57,7 +57,7 @@ export const EXTRAS_CSS = `
 .sbz-csat-btn{border:none;border-radius:var(--sbz-radius-md);padding:5px 10px;background:var(--sbz-brand);color:var(--sbz-brand-fg);font-size:12px;font-weight:600;cursor:pointer}
 .sbz-lightbox{position:fixed;inset:0;background:rgb(0 0 0 / .82);z-index:2147483001;display:flex;align-items:center;justify-content:center;padding:20px}
 .sbz-lightbox img{max-width:92vw;max-height:88vh;border-radius:var(--sbz-radius-lg);box-shadow:0 20px 60px rgb(0 0 0 / .5)}
-.sbz-lightbox-x{position:absolute;top:16px;right:16px;width:36px;height:36px;border-radius:50%;border:none;background:rgb(255 255 255 / .18);color:#fff;font-size:20px;cursor:pointer}
+.sbz-lightbox-x{position:absolute;top:16px;inset-inline-end:16px;width:36px;height:36px;border-radius:50%;border:none;background:rgb(255 255 255 / .18);color:#fff;font-size:20px;cursor:pointer}
 `
 
 export function wrapSelection(
@@ -529,7 +529,9 @@ export function startProactivePoller(opts: {
   const started = Date.now()
   const key = `subiza_proactive_${opts.workspaceId}`
   const timer = window.setInterval(async () => {
-    if (localStorage.getItem(key)) return
+    try {
+      if (localStorage.getItem(key)) return
+    } catch {}
     try {
       const res = await fetch(`${opts.apiUrl}/api/v1/widget/proactive/evaluate`, {
         method: 'POST',
@@ -548,7 +550,9 @@ export function startProactivePoller(opts: {
         trigger: { id: string; messageMarkdown: string; delaySeconds: number } | null
       }
       if (!data.trigger) return
-      localStorage.setItem(key, data.trigger.id)
+      try {
+        localStorage.setItem(key, data.trigger.id)
+      } catch {}
       window.clearInterval(timer)
       opts.onTrigger(data.trigger)
     } catch {}

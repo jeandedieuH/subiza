@@ -6,6 +6,8 @@ import { SignupForm } from '@/components/auth/signup-form'
 import { BrandIcon } from '@/components/brand/brand-logo'
 import { AcceptInvitePage } from '@/components/onboarding/accept-invite-page'
 import { SetupWizard } from '@/components/setup/setup-wizard'
+import { Button } from '@/components/ui/button'
+import { ErrorBoundary } from '@/components/ui/error-boundary'
 import { Toaster } from '@/components/ui/toast'
 import { fetchInstanceInfo } from '@/lib/api'
 import { AppAuthProvider } from '@/lib/app-auth-context'
@@ -77,6 +79,27 @@ function SubizaRoot() {
         <p className="relative z-10 font-mono type-caption tracking-wider text-muted-foreground">
           Connecting to Subiza...
         </p>
+      </div>
+    )
+  }
+
+  if (instanceQuery.isError) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-background px-4 text-center">
+        <div className="w-full max-w-md space-y-4 rounded-2xl border border-border/80 bg-card p-6 surface-elevated">
+          <BrandIcon className="mx-auto h-8 w-8" />
+          <div className="space-y-1">
+            <p className="text-sm font-semibold text-foreground">Unable to reach Subiza server</p>
+            <p className="text-xs text-muted-foreground">
+              {instanceQuery.error instanceof Error
+                ? instanceQuery.error.message
+                : 'Check that the API server is running and reachable.'}
+            </p>
+          </div>
+          <Button type="button" size="sm" onClick={refreshView}>
+            Retry connection
+          </Button>
+        </div>
       </div>
     )
   }
@@ -155,9 +178,11 @@ function SubizaRoot() {
 
 export function App() {
   return (
-    <QueryClientProvider client={queryClient}>
-      <SubizaRoot />
-      <Toaster />
-    </QueryClientProvider>
+    <ErrorBoundary>
+      <QueryClientProvider client={queryClient}>
+        <SubizaRoot />
+        <Toaster />
+      </QueryClientProvider>
+    </ErrorBoundary>
   )
 }

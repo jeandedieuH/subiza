@@ -79,6 +79,10 @@ function extractHeaderRecord(rawHeaders: unknown): Record<string, string> {
   if (Array.isArray(rawHeaders)) {
     for (const item of rawHeaders) {
       if (item && typeof item === 'object') {
+        if (Array.isArray(item) && typeof item[0] === 'string' && typeof item[1] === 'string') {
+          result[item[0].toLowerCase()] = item[1]
+          continue
+        }
         const rec = item as { Name?: unknown; name?: unknown; Value?: unknown; value?: unknown }
         const name =
           typeof rec.Name === 'string' ? rec.Name : typeof rec.name === 'string' ? rec.name : null
@@ -102,6 +106,16 @@ function extractHeaderRecord(rawHeaders: unknown): Record<string, string> {
   return result
 }
 
+const MAX_WEBHOOK_AGE_SECONDS = 300
+
+function isFreshEpochTimestamp(rawTimestamp: string | number | undefined): boolean {
+  const num = typeof rawTimestamp === 'number' ? rawTimestamp : Number(rawTimestamp)
+  if (!Number.isFinite(num) || num <= 0) return false
+  const seconds = num > 1e12 ? Math.floor(num / 1000) : Math.floor(num)
+  const ageSeconds = Math.abs(Math.floor(Date.now() / 1000) - seconds)
+  return ageSeconds <= MAX_WEBHOOK_AGE_SECONDS
+}
+
 function verifyResendSignature(
   headers: Record<string, string>,
   rawBody: string,
@@ -111,6 +125,7 @@ function verifyResendSignature(
   const svixTimestamp = headers['svix-timestamp'] ?? headers['webhook-timestamp']
   const svixSignature = headers['svix-signature'] ?? headers['webhook-signature']
   if (!svixId || !svixTimestamp || !svixSignature) return false
+  if (!isFreshEpochTimestamp(svixTimestamp)) return false
 
   const secretBody = secret.startsWith('whsec_') ? secret.slice('whsec_'.length) : secret
   let keyBytes: Buffer
@@ -140,6 +155,8 @@ function verifyEmailitSignature(
 ): boolean {
   const sigHeader = headers['x-emailit-signature'] ?? headers['x-signature']
   if (!sigHeader) return false
+  const timestamp = headers['x-emailit-timestamp'] ?? headers['x-timestamp']
+  if (timestamp && !isFreshEpochTimestamp(timestamp)) return false
   const cleaned = sigHeader.replace(/^sha256=/i, '').trim()
   const expected = createHmac('sha256', secret).update(rawBody, 'utf8').digest('hex')
   return safeEqualHexOrBase64(cleaned.toLowerCase(), expected.toLowerCase())
@@ -156,6 +173,7 @@ function verifyMailgunSignature(body: Record<string, unknown>, secret: string): 
   const token = typeof sigObj.token === 'string' ? sigObj.token : ''
   const signature = typeof sigObj.signature === 'string' ? sigObj.signature : ''
   if (!timestamp || !token || !signature) return false
+  if (!isFreshEpochTimestamp(timestamp)) return false
 
   const expected = createHmac('sha256', secret).update(`${timestamp}${token}`, 'utf8').digest('hex')
   return safeEqualHexOrBase64(signature.toLowerCase(), expected.toLowerCase())

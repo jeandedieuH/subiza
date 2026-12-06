@@ -86,6 +86,7 @@ async function updateImportRow({
   importId: string
   patch: Partial<{
     status: 'queued' | 'running' | 'completed' | 'failed'
+    configEncrypted: string
     statsJson: MigrationImportStats
     error: string | null
     startedAt: Date | null
@@ -606,6 +607,9 @@ export async function processMigrationImport({
     return found
   })
   if (!row) throw new Error('Migration import not found')
+  if (row.status === 'completed' && !row.configEncrypted) {
+    return
+  }
 
   await updateImportRow({
     dbClients,
@@ -691,7 +695,12 @@ export async function processMigrationImport({
       dbClients,
       workspaceId,
       importId,
-      patch: { status: 'completed', statsJson: stats, completedAt: new Date() }
+      patch: {
+        status: 'completed',
+        configEncrypted: '',
+        statsJson: stats,
+        completedAt: new Date()
+      }
     })
   } catch (error) {
     await updateImportRow({
@@ -700,6 +709,7 @@ export async function processMigrationImport({
       importId,
       patch: {
         status: 'failed',
+        configEncrypted: '',
         statsJson: stats,
         error: error instanceof Error ? error.message : String(error),
         completedAt: new Date()

@@ -1,8 +1,9 @@
 # Fly.io deployment template for Subiza.
 # Prerequisites:
 #   fly launch --copy-config   (or use this file directly with fly deploy)
-#   fly postgres create --name subiza-db --image-ref flyio/postgres-flex:16
-#     → then enable pgvector: fly pg connect -a subiza-db → CREATE EXTENSION vector;
+#   Provision PostgreSQL 19 with pgvector (`pgvector/pgvector:pg19` or Fly MPG / external PG 19 cluster)
+#     → enable pgvector & create the non-superuser subiza_app role (see deploy/postgres/init-roles.sh):
+#       CREATE EXTENSION IF NOT EXISTS vector;
 #   fly secrets set SUBIZA_ENCRYPTION_KEY=<64-hex> BETTER_AUTH_SECRET=<random-32+>
 app = "subiza"
 primary_region = "ams"
@@ -19,8 +20,8 @@ primary_region = "ams"
   PUBSUB_DRIVER = "postgres"
   STORAGE_DRIVER = "s3" # Fly volumes are per-machine; use Tigris/S3 for uploads
 
-# DATABASE_URL / DATABASE_ADMIN_URL must be set as secrets pointing at the Fly Postgres
-# cluster (the runtime role must be non-superuser for RLS — see deploy/postgres/init-roles.sql).
+# DATABASE_URL / DATABASE_ADMIN_URL must be set as secrets pointing at the PostgreSQL 19
+# cluster (the runtime role must be non-superuser for RLS — see deploy/postgres/init-roles.sh).
 
 [http_service]
   internal_port = 3000

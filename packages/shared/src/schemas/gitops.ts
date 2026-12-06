@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { KB_ARTICLE_STATUS_VALUES, KB_VISIBILITY_VALUES, kbSlugSchema } from './knowledge'
+import { httpUrlSchema } from './url'
 
 export const gitopsCollectionSchema = z.object({
   slug: kbSlugSchema,
@@ -17,7 +18,7 @@ export const gitopsDocumentSchema = z.object({
   contentMarkdown: z.string().trim().min(1).max(500_000),
   status: z.enum(KB_ARTICLE_STATUS_VALUES).default('published'),
   locale: z.string().trim().min(2).max(20).default('en'),
-  sourceUrl: z.string().url().optional()
+  sourceUrl: httpUrlSchema.optional()
 })
 
 export const docsSyncInputSchema = z.object({

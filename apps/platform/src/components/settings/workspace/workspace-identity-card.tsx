@@ -1,4 +1,4 @@
-import type { WorkspaceDetail } from '@subiza/shared'
+import { safeHref, type WorkspaceDetail } from '@subiza/shared'
 import { Check, Copy, ExternalLink, Fingerprint, Layers, Shield, Users } from 'lucide-react'
 import { useState } from 'react'
 import { Badge } from '@/components/ui/badge'
@@ -94,9 +94,9 @@ export function WorkspaceIdentityCard({ workspace }: WorkspaceIdentityCardProps)
               )}
             </Button>
             <a
-              href={helpCenterUrl}
+              href={safeHref(helpCenterUrl) ?? '#'}
               target="_blank"
-              rel="noreferrer"
+              rel="noopener noreferrer"
               aria-label="Open Help Center in new tab"
               className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
             >
@@ -123,9 +123,9 @@ export function WorkspaceIdentityCard({ workspace }: WorkspaceIdentityCardProps)
                 )}
               </Button>
               <a
-                href={customDomainUrl}
+                href={safeHref(customDomainUrl) ?? '#'}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 aria-label="Open custom domain Help Center"
                 className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
               >

@@ -4,6 +4,7 @@ import type {
   PlanTier,
   WorkspaceAiPolicy
 } from '@subiza/shared'
+import { safeHref } from '@subiza/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams } from '@tanstack/react-router'
 import {
@@ -527,17 +528,24 @@ export function WorkspaceDetailPage() {
                 size="sm"
                 variant="destructive"
                 onClick={async () => {
-                  await revokeImpersonation(activeImpersonation.id)
-                  setActiveImpersonation(null)
-                  toast.success('Support session revoked')
+                  try {
+                    await revokeImpersonation(activeImpersonation.id)
+                    setActiveImpersonation(null)
+                    toast.success('Support session revoked')
+                  } catch (error) {
+                    toast.error(
+                      'Failed to revoke support session',
+                      error instanceof Error ? error.message : 'Request failed'
+                    )
+                  }
                 }}
               >
                 Revoke Session
               </Button>
               <a
-                href={activeImpersonation.launchUrl}
+                href={safeHref(activeImpersonation.launchUrl) ?? '#'}
                 target="_blank"
-                rel="noreferrer"
+                rel="noopener noreferrer"
                 className="inline-flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 font-medium text-primary-foreground hover:bg-primary-hover"
               >
                 Open Workspace <ExternalLink className="h-3.5 w-3.5" />

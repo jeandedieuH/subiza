@@ -1,3 +1,4 @@
+import { createSsrfSafeFetch } from '@subiza/auth'
 import nodemailer from 'nodemailer'
 import type {
   EmailAddressInfo,
@@ -6,6 +7,13 @@ import type {
   OutboundEmailPayload,
   OutboundEmailResult
 } from './types'
+
+function getSafeOutboundEmailFetch(): typeof fetch {
+  return createSsrfSafeFetch({
+    allowlist: process.env.SUBIZA_SSRF_ALLOWLIST,
+    maxRedirects: 0
+  }) as typeof fetch
+}
 
 export function generateRfcMessageId(domain: string): string {
   const cleanDomain = domain.trim().replace(/^@/, '').toLowerCase() || 'subiza.local'
@@ -67,7 +75,7 @@ export interface SystemResendEmailInput {
 
 export async function sendSystemResendEmail(input: SystemResendEmailInput): Promise<void> {
   const endpoint = input.apiBaseUrl ?? 'https://api.resend.com/emails'
-  const fetchFn = input.fetchImpl ?? globalThis.fetch
+  const fetchFn = input.fetchImpl ?? getSafeOutboundEmailFetch()
   const res = await fetchFn(endpoint, {
     method: 'POST',
     headers: {
@@ -160,9 +168,11 @@ export async function sendViaWebhookApi(
     headers.References = payload.references.join(' ')
   }
 
+  const fetchFn = getSafeOutboundEmailFetch()
+
   if (config.webhookProvider === 'resend') {
     const endpoint = config.apiBaseUrl ?? 'https://api.resend.com/emails'
-    const res = await fetch(endpoint, {
+    const res = await fetchFn(endpoint, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${config.apiKey}`,
@@ -197,7 +207,7 @@ export async function sendViaWebhookApi(
 
   if (config.webhookProvider === 'postmark') {
     const endpoint = config.apiBaseUrl ?? 'https://api.postmarkapp.com/email'
-    const res = await fetch(endpoint, {
+    const res = await fetchFn(endpoint, {
       method: 'POST',
       headers: {
         'X-Postmark-Server-Token': config.apiKey,
@@ -259,7 +269,7 @@ export async function sendViaWebhookApi(
       form.append('attachment', new Blob([buf], { type: att.mimeType }), att.filename)
     }
     const authToken = Buffer.from(`api:${config.apiKey}`).toString('base64')
-    const res = await fetch(endpoint, {
+    const res = await fetchFn(endpoint, {
       method: 'POST',
       headers: { Authorization: `Basic ${authToken}` },
       body: form
@@ -273,7 +283,7 @@ export async function sendViaWebhookApi(
 
   if (config.webhookProvider === 'emailit') {
     const endpoint = config.apiBaseUrl ?? 'https://api.emailit.com/v1/emails'
-    const res = await fetch(endpoint, {
+    const res = await fetchFn(endpoint, {
       method: 'POST',
       headers: {
         Authorization: `Bearer ${config.apiKey}`,
@@ -311,7 +321,7 @@ export async function sendViaWebhookApi(
   if (!config.apiBaseUrl) {
     throw new Error('SES outbound requires apiBaseUrl relay or use SMTP connection mode')
   }
-  const res = await fetch(config.apiBaseUrl, {
+  const res = await fetchFn(config.apiBaseUrl, {
     method: 'POST',
     headers: {
       Authorization: `Bearer ${config.apiKey}`,

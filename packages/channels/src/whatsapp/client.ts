@@ -1,6 +1,8 @@
+import { createSsrfSafeFetch, safeOutboundFetch } from '@subiza/auth'
 import type { WhatsAppCloudConfig, WhatsAppSendResult, WhatsAppTemplateSummary } from './types'
 
 type Fetcher = typeof fetch
+const MAX_WHATSAPP_MEDIA_BYTES = 25 * 1024 * 1024
 
 function extractVariables(text: string): string[] {
   return [
@@ -15,11 +17,17 @@ function extractVariables(text: string): string[] {
 /** Small dependency-free Meta Cloud API client; fetch is injectable for deterministic tests. */
 export function createWhatsAppCloudClient({
   config,
-  fetcher = fetch
+  fetcher,
+  allowlist
 }: {
   config: WhatsAppCloudConfig
   fetcher?: Fetcher
+  allowlist?: string | undefined
 }) {
+  const effectiveAllowlist = allowlist ?? process.env.SUBIZA_SSRF_ALLOWLIST
+  const resolvedFetcher: Fetcher =
+    fetcher ?? (createSsrfSafeFetch({ allowlist: effectiveAllowlist, maxRedirects: 0 }) as Fetcher)
+
   async function request<T>(
     path: string,
     init: { method?: string; body?: unknown } = {}
@@ -30,10 +38,11 @@ export function createWhatsAppCloudClient({
       headers: {
         authorization: `Bearer ${config.accessToken}`,
         ...(init.body !== undefined ? { 'content-type': 'application/json' } : {})
-      }
+      },
+      signal: AbortSignal.timeout(15_000)
     }
     if (init.body !== undefined) requestInit.body = JSON.stringify(init.body)
-    const res = await fetcher(
+    const res = await resolvedFetcher(
       `${base}/${config.apiVersion}/${path.replace(/^\/+/, '')}`,
       requestInit
     )
@@ -97,14 +106,40 @@ export function createWhatsAppCloudClient({
     ): Promise<{ bytes: Uint8Array; mimeType: string; filename: string }> {
       const meta = await request<{ url?: string; mime_type?: string }>(mediaId)
       if (!meta.url) throw new Error('WhatsApp media metadata did not include a download URL')
-      const mediaRes = await fetcher(meta.url, {
-        headers: { authorization: `Bearer ${config.accessToken}` }
+      if (fetcher) {
+        const mediaRes = await fetcher(meta.url, {
+          headers: { authorization: `Bearer ${config.accessToken}` },
+          redirect: 'error',
+          signal: AbortSignal.timeout(15_000)
+        })
+        if (!mediaRes.ok) throw new Error(`WhatsApp media download failed (${mediaRes.status})`)
+        const contentLength = Number(mediaRes.headers.get('content-length') ?? '0')
+        if (Number.isFinite(contentLength) && contentLength > MAX_WHATSAPP_MEDIA_BYTES) {
+          throw new Error('WhatsApp media exceeds maximum allowed size')
+        }
+        const bytes = new Uint8Array(await mediaRes.arrayBuffer())
+        if (bytes.byteLength > MAX_WHATSAPP_MEDIA_BYTES) {
+          throw new Error('WhatsApp media exceeds maximum allowed size')
+        }
+        return {
+          bytes,
+          mimeType:
+            meta.mime_type ?? mediaRes.headers.get('content-type') ?? 'application/octet-stream',
+          filename: mediaId
+        }
+      }
+      const { response, bytes } = await safeOutboundFetch(meta.url, {
+        headers: { authorization: `Bearer ${config.accessToken}` },
+        allowlist: effectiveAllowlist,
+        maxBytes: MAX_WHATSAPP_MEDIA_BYTES,
+        maxRedirects: 2,
+        timeoutMs: 15_000
       })
-      if (!mediaRes.ok) throw new Error(`WhatsApp media download failed (${mediaRes.status})`)
+      if (!response.ok) throw new Error(`WhatsApp media download failed (${response.status})`)
       return {
-        bytes: new Uint8Array(await mediaRes.arrayBuffer()),
+        bytes,
         mimeType:
-          meta.mime_type ?? mediaRes.headers.get('content-type') ?? 'application/octet-stream',
+          meta.mime_type ?? response.headers.get('content-type') ?? 'application/octet-stream',
         filename: mediaId
       }
     },

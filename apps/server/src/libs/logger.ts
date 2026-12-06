@@ -8,10 +8,26 @@ export function createLogger(level = 'info') {
       paths: [
         'req.headers.authorization',
         'req.headers.cookie',
+        'req.headers["x-api-key"]',
+        'password',
         '*.password',
+        '*.*.password',
+        'token',
+        '*.token',
+        '*.*.token',
+        'secret',
         '*.secret',
+        '*.*.secret',
+        'apiKey',
         '*.apiKey',
-        '*.token'
+        '*.*.apiKey',
+        'rawKey',
+        '*.rawKey',
+        'signingSecret',
+        '*.signingSecret',
+        'inviteUrl',
+        '*.inviteUrl',
+        'url'
       ],
       censor: '[REDACTED]'
     }

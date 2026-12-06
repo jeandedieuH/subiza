@@ -6,6 +6,7 @@ import { Elysia } from 'elysia'
 import type { JobQueue } from '../../libs/job-queue'
 import type { RealtimeHub } from '../../libs/realtime-hub'
 import type { createAuthPlugin } from '../../plugins/auth'
+import { requireWorkspaceAccess } from '../workspaces/service'
 import { AutomationModel as M } from './model'
 import {
   deleteWorkflow,
@@ -97,7 +98,16 @@ export function createAutomationModule({
     .post(
       '/:workspaceId/workflows/validate',
       { requireAuth: true, params: M.workspaceParams, body: M.validateWorkflowBody },
-      async ({ body }) => validateWorkflowInput(body)
+      async ({ params, body, user, status }) => {
+        const access = await requireWorkspaceAccess({
+          db: dbClients.appDb,
+          workspaceId: params.workspaceId,
+          userId: user.id,
+          requiredRole: 'agent'
+        })
+        if (!access) return status(403, { error: 'Forbidden' })
+        return validateWorkflowInput(body)
+      }
     )
     .get(
       '/:workspaceId/workflows/:workflowId/export',

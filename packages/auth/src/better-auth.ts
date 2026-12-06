@@ -1,14 +1,5 @@
-import { apiKey } from '@better-auth/api-key'
 import { drizzleAdapter } from '@better-auth/drizzle-adapter'
-import {
-  accounts,
-  apikeys,
-  type DbClient,
-  sessions,
-  twoFactors,
-  users,
-  verifications
-} from '@subiza/db'
+import { accounts, type DbClient, sessions, twoFactors, users, verifications } from '@subiza/db'
 import type { AppEnv } from '@subiza/env/server'
 import { generateUuidV7 } from '@subiza/shared'
 import { betterAuth } from 'better-auth'
@@ -107,8 +98,7 @@ export function createAuth({
         session: sessions,
         account: accounts,
         verification: verifications,
-        twoFactor: twoFactors,
-        apikey: apikeys
+        twoFactor: twoFactors
       }
     }),
     emailAndPassword: {
@@ -154,8 +144,7 @@ export function createAuth({
       expiresIn: 60 * 60 * 24 * 7,
       updateAge: 60 * 60 * 24,
       cookieCache: {
-        enabled: true,
-        maxAge: 60 * 5
+        enabled: false
       }
     },
     rateLimit: {
@@ -166,7 +155,9 @@ export function createAuth({
         '/sign-up/email': { window: 60, max: 5 },
         '/sign-in/email': { window: 60, max: 10 },
         '/sign-in/magic-link': { window: 60, max: 5 },
-        '/send-verification-email': { window: 60, max: 3 }
+        '/send-verification-email': { window: 60, max: 3 },
+        '/two-factor/verify-totp': { window: 60, max: 5 },
+        '/two-factor/verify-backup-code': { window: 60, max: 5 }
       }
     },
     databaseHooks: {
@@ -204,9 +195,6 @@ export function createAuth({
             console.info(`[Subiza Magic Link] ${email}: ${url}`)
           }
         }
-      }),
-      apiKey({
-        defaultPrefix: 'subiza_'
       })
     ]
   })

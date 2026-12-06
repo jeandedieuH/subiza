@@ -97,8 +97,16 @@ export async function parseRawMimeMessage(
 
   const rawHeaders: Record<string, string> = {}
   parsed.headers.forEach((value, key) => {
+    const lowerKey = key.toLowerCase()
     if (typeof value === 'string') {
-      rawHeaders[key.toLowerCase()] = value
+      rawHeaders[lowerKey] = value
+    } else if (
+      value &&
+      typeof value === 'object' &&
+      'text' in value &&
+      typeof (value as { text?: unknown }).text === 'string'
+    ) {
+      rawHeaders[lowerKey] = (value as { text: string }).text
     }
   })
 
@@ -163,55 +171,66 @@ export class ImapPollingWorker {
     let lastUid = target.state.lastUid ?? 0
     let uidValidityReset = false
 
-    const lock = await client.getMailboxLock(target.config.imapMailbox || 'INBOX')
     try {
-      const mailboxUidValidity = Number(client.mailbox ? (client.mailbox.uidValidity ?? 0) : 0)
-      if (mailboxUidValidity > 0 && uidValidity > 0 && mailboxUidValidity !== uidValidity) {
-        uidValidityReset = true
-        lastUid = 0
-        this.options.logger?.warn(
-          {
+      const lock = await client.getMailboxLock(target.config.imapMailbox || 'INBOX')
+      try {
+        const mailboxUidValidity = Number(client.mailbox ? (client.mailbox.uidValidity ?? 0) : 0)
+        if (mailboxUidValidity > 0 && uidValidity > 0 && mailboxUidValidity !== uidValidity) {
+          uidValidityReset = true
+          lastUid = 0
+          this.options.logger?.warn(
+            {
+              connectionId: target.connectionId,
+              previousUidValidity: uidValidity,
+              nextUidValidity: mailboxUidValidity
+            },
+            'IMAP UIDVALIDITY changed; resetting cursor to 0 with Message-ID deduplication'
+          )
+        }
+        if (mailboxUidValidity > 0) {
+          uidValidity = mailboxUidValidity
+        }
+
+        const fetchRange = `${lastUid + 1}:*`
+        for await (const msg of client.fetch(
+          fetchRange,
+          { uid: true, source: true },
+          { uid: true }
+        )) {
+          if (msg.uid <= lastUid) continue
+          const normalized = await parseRawMimeMessage(msg.source)
+          if (normalized) {
+            await this.options.onEmail({
+              workspaceId: target.workspaceId,
+              email: normalized
+            })
+            processedCount += 1
+          }
+          if (msg.uid > lastUid) {
+            lastUid = msg.uid
+            await this.options.saveState({
+              connectionId: target.connectionId,
+              workspaceId: target.workspaceId,
+              uidValidity,
+              lastUid
+            })
+          }
+        }
+
+        if (processedCount === 0 || uidValidityReset) {
+          await this.options.saveState({
             connectionId: target.connectionId,
-            previousUidValidity: uidValidity,
-            nextUidValidity: mailboxUidValidity
-          },
-          'IMAP UIDVALIDITY changed; resetting cursor to 0 with Message-ID deduplication'
-        )
-      }
-      if (mailboxUidValidity > 0) {
-        uidValidity = mailboxUidValidity
-      }
-
-      const fetchRange = `${lastUid + 1}:*`
-      for await (const msg of client.fetch(
-        fetchRange,
-        { uid: true, source: true },
-        { uid: true }
-      )) {
-        if (msg.uid <= lastUid) continue
-        const normalized = await parseRawMimeMessage(msg.source)
-        if (normalized) {
-          await this.options.onEmail({
             workspaceId: target.workspaceId,
-            email: normalized
+            uidValidity,
+            lastUid
           })
-          processedCount += 1
         }
-        if (msg.uid > lastUid) {
-          lastUid = msg.uid
-        }
+
+        return { processedCount, uidValidity, lastUid, uidValidityReset }
+      } finally {
+        lock.release()
       }
-
-      await this.options.saveState({
-        connectionId: target.connectionId,
-        workspaceId: target.workspaceId,
-        uidValidity,
-        lastUid
-      })
-
-      return { processedCount, uidValidity, lastUid, uidValidityReset }
     } finally {
-      lock.release()
       await client.logout().catch(() => undefined)
     }
   }

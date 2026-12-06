@@ -1,5 +1,6 @@
 import { z } from 'zod'
 import { ENGINEERING_PROVIDER_VALUES } from '../constants'
+import { httpUrlSchema } from './url'
 
 export const slackConnectionConfigSchema = z.object({
   botToken: z.string().trim().min(1),
@@ -92,7 +93,7 @@ export const linkExistingIssueInputSchema = z.object({
   conversationId: z.string().trim().min(1),
   connectionId: z.string().trim().min(1).optional(),
   externalId: z.string().trim().min(1).max(240),
-  externalUrl: z.string().url().optional()
+  externalUrl: httpUrlSchema.optional()
 })
 
 export type LinkExistingIssueInput = z.infer<typeof linkExistingIssueInputSchema>

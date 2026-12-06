@@ -9,9 +9,10 @@ services:
       POSTGRES_USER: subiza
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set-in-dokploy}
       POSTGRES_DB: subiza
+      SUBIZA_APP_DB_PASSWORD: ${SUBIZA_APP_DB_PASSWORD:?set-in-dokploy}
     volumes:
       - subiza_pgdata:/var/lib/postgresql
-      - ../postgres/init-roles.sql:/docker-entrypoint-initdb.d/01-init-roles.sql:ro
+      - ../postgres/init-roles.sh:/docker-entrypoint-initdb.d/01-init-roles.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U subiza -d subiza"]
       interval: 5s
@@ -33,10 +34,10 @@ services:
       APP_URL: ${APP_URL}
       PLATFORM_URL: ${PLATFORM_URL:-${APP_URL}}
       AUTO_MIGRATE: "true"
-      DATABASE_URL: postgres://subiza_app:subiza_app_dev@subiza-db:5432/subiza
-      DATABASE_ADMIN_URL: postgres://subiza:${POSTGRES_PASSWORD}@subiza-db:5432/subiza
-      SUBIZA_ENCRYPTION_KEY: ${SUBIZA_ENCRYPTION_KEY}
-      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
+      DATABASE_URL: postgres://subiza_app:${SUBIZA_APP_DB_PASSWORD:?set-in-dokploy}@subiza-db:5432/subiza
+      DATABASE_ADMIN_URL: postgres://subiza:${POSTGRES_PASSWORD:?set-in-dokploy}@subiza-db:5432/subiza
+      SUBIZA_ENCRYPTION_KEY: ${SUBIZA_ENCRYPTION_KEY:?set-in-dokploy}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set-in-dokploy}
       SUBIZA_ROLE: all
       PUBSUB_DRIVER: postgres
       STORAGE_DRIVER: local

@@ -24,6 +24,8 @@ const MODEL_PRICING: Record<string, ModelPricePerMillion> = {
   'text-embedding-3-large': { input: 0.13, output: 0 }
 }
 
+const SORTED_PRICING_KEYS = Object.keys(MODEL_PRICING).sort((a, b) => b.length - a.length)
+
 function lookupPricing(
   model: string,
   pricingOverrides?: Record<string, ModelPricePerMillion>
@@ -31,13 +33,13 @@ function lookupPricing(
   const normalized = model.toLowerCase()
   if (pricingOverrides) {
     if (pricingOverrides[normalized]) return pricingOverrides[normalized]
-    const overrideKey = Object.keys(pricingOverrides).find((candidate) =>
-      normalized.endsWith(candidate.toLowerCase())
-    )
+    const overrideKey = Object.keys(pricingOverrides)
+      .sort((a, b) => b.length - a.length)
+      .find((candidate) => normalized.endsWith(candidate.toLowerCase()))
     if (overrideKey) return pricingOverrides[overrideKey] ?? null
   }
 
-  const key = Object.keys(MODEL_PRICING).find((candidate) => normalized.includes(candidate))
+  const key = SORTED_PRICING_KEYS.find((candidate) => normalized.includes(candidate))
   return key ? (MODEL_PRICING[key] ?? null) : null
 }
 

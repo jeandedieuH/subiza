@@ -175,7 +175,7 @@ export function InteractiveInboxHero() {
               <span className="h-2.5 w-2.5 rounded-full bg-border" />
             </div>
             <span className="font-mono type-caption text-muted-foreground">
-              platform.example.com / inbox
+              app.subiza.io / inbox
             </span>
           </div>
 

@@ -43,10 +43,10 @@ export function InboxPage({
   })
 
   useEffect(() => {
-    if (conversationsQuery.data?.lastSeq) {
-      setLastSeq(conversationsQuery.data.lastSeq)
+    if (workspaceId && conversationsQuery.data?.lastSeq) {
+      setLastSeq(workspaceId, conversationsQuery.data.lastSeq)
     }
-  }, [conversationsQuery.data?.lastSeq, setLastSeq])
+  }, [conversationsQuery.data?.lastSeq, setLastSeq, workspaceId])
 
   const conversations = conversationsQuery.data?.conversations ?? []
   const selectedConversation = conversations.find((c) => c.id === conversationId) ?? null

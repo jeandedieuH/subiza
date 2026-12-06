@@ -1,5 +1,10 @@
 import type { WorkflowConditionLeaf, WorkflowConditionNode } from '@subiza/shared'
 
+const FORBIDDEN_PATH_SEGMENTS = new Set(['__proto__', 'constructor', 'prototype'])
+const MAX_CONDITION_DEPTH = 10
+const NESTED_QUANTIFIER_RE =
+  /\((?:[^()\\]|\\.)*(?:[+*]|\{\d+,?\d*\})(?:[^()\\]|\\.)*\)(?:[+*?]|\{\d+,?\d*\})/
+
 function isGroup(
   node: WorkflowConditionNode
 ): node is Exclude<WorkflowConditionNode, WorkflowConditionLeaf> {
@@ -9,7 +14,16 @@ function isGroup(
 function getPathValue(input: Record<string, unknown>, path: string): unknown {
   let current: unknown = input
   for (const part of path.split('.')) {
-    if (!current || typeof current !== 'object' || Array.isArray(current)) return undefined
+    if (
+      !part ||
+      FORBIDDEN_PATH_SEGMENTS.has(part) ||
+      !current ||
+      typeof current !== 'object' ||
+      Array.isArray(current) ||
+      !Object.hasOwn(current, part)
+    ) {
+      return undefined
+    }
     current = (current as Record<string, unknown>)[part]
   }
   return current
@@ -38,7 +52,15 @@ function compare(left: unknown, leaf: WorkflowConditionLeaf): boolean {
     case 'lte':
       return typeof left === 'number' && typeof right === 'number' ? left <= right : false
     case 'matches':
-      if (typeof left !== 'string' || typeof right !== 'string') return false
+      if (
+        typeof left !== 'string' ||
+        typeof right !== 'string' ||
+        left.length > 50_000 ||
+        right.length > 256 ||
+        NESTED_QUANTIFIER_RE.test(right)
+      ) {
+        return false
+      }
       try {
         return new RegExp(right).test(left)
       } catch {
@@ -57,22 +79,38 @@ function compare(left: unknown, leaf: WorkflowConditionLeaf): boolean {
   }
 }
 
+class ConditionDepthExceededError extends Error {}
+
+function evaluateNode(
+  node: WorkflowConditionNode,
+  context: Record<string, unknown>,
+  depth: number
+): boolean {
+  if (depth > MAX_CONDITION_DEPTH) throw new ConditionDepthExceededError()
+
+  if (isGroup(node)) {
+    if (node.all?.length && !node.all.every((child) => evaluateNode(child, context, depth + 1))) {
+      return false
+    }
+    if (node.any?.length && !node.any.some((child) => evaluateNode(child, context, depth + 1))) {
+      return false
+    }
+    if (node.not && evaluateNode(node.not, context, depth + 1)) return false
+    return true
+  }
+
+  return compare(getPathValue(context, node.field), node)
+}
+
 export function evaluateWorkflowCondition(
   node: WorkflowConditionNode | undefined,
   context: Record<string, unknown>
 ): boolean {
   if (!node) return true
-
-  if (isGroup(node)) {
-    if (node.all?.length && !node.all.every((child) => evaluateWorkflowCondition(child, context))) {
-      return false
-    }
-    if (node.any?.length && !node.any.some((child) => evaluateWorkflowCondition(child, context))) {
-      return false
-    }
-    if (node.not && evaluateWorkflowCondition(node.not, context)) return false
-    return true
+  try {
+    return evaluateNode(node, context, 0)
+  } catch (error) {
+    if (error instanceof ConditionDepthExceededError) return false
+    throw error
   }
-
-  return compare(getPathValue(context, node.field), node)
 }

@@ -96,7 +96,7 @@ function normalizePriority(value: unknown): ImportedConversation['priority'] {
 
 function authorType(value: unknown): ImportedMessage['authorType'] {
   const type = (str(value) ?? '').toLowerCase()
-  if (['admin', 'agent', 'teammate', 'user'].includes(type)) return 'agent'
+  if (['admin', 'agent', 'teammate'].includes(type)) return 'agent'
   if (['bot', 'system', 'automation'].includes(type)) return 'system'
   return 'contact'
 }

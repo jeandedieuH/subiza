@@ -1,11 +1,12 @@
 import { z } from 'zod'
+import { httpUrlSchema } from './url'
 
 export const MIGRATION_PROVIDER_VALUES = ['intercom', 'chatwoot'] as const
 export const MIGRATION_SOURCE_TYPE_VALUES = ['json', 'api'] as const
 export const MIGRATION_IMPORT_STATUS_VALUES = ['queued', 'running', 'completed', 'failed'] as const
 
 export const migrationApiConfigSchema = z.object({
-  baseUrl: z.string().url().optional(),
+  baseUrl: httpUrlSchema.optional(),
   accessToken: z.string().min(1),
   accountId: z.string().trim().min(1).optional(),
   since: z.string().datetime().optional(),

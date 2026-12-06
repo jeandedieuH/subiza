@@ -15,8 +15,14 @@ import {
   timelineEvents,
   withWorkspace
 } from '@subiza/db'
-import { type ContactIdentityProvider, generateUuidV7, toPublicId } from '@subiza/shared'
+import {
+  type ContactIdentityProvider,
+  generateUuidV7,
+  type TimelineEventDto,
+  toPublicId
+} from '@subiza/shared'
 import { allocateWorkspaceSeq } from '../conversations/sequence'
+import { mapTimelineEventRow } from '../conversations/service'
 import { requireWorkspaceAccess } from '../workspaces/service'
 import type { ContactDetailResponseDto, ContactListDto } from './model'
 
@@ -43,9 +49,12 @@ export async function mergeContactsTransactional({
   sourceContactId,
   targetContactId,
   updatedFields
-}: MergeContactsInput): Promise<{ mergedConversationIds: string[] }> {
+}: MergeContactsInput): Promise<{
+  mergedConversationIds: string[]
+  createdEvents: TimelineEventDto[]
+}> {
   if (sourceContactId === targetContactId) {
-    return { mergedConversationIds: [] }
+    return { mergedConversationIds: [], createdEvents: [] }
   }
 
   // Deterministic UUID sort guarantees consistent row lock acquisition order.
@@ -66,22 +75,51 @@ export async function mergeContactsTransactional({
   if (!sourceRow || !targetRow) {
     throw new Error('Both source and target contacts must exist within workspace for merge')
   }
+  if (targetRow.mergedIntoContactId !== null) {
+    throw new Error('Cannot merge into an already-merged contact')
+  }
 
-  // Re-point conversations from anonymous source contact to canonical target contact
-  const movedConversations = await tx
-    .update(conversations)
-    .set({
-      contactId: targetContactId,
-      updatedAt: new Date()
-    })
+  // Pre-allocate workspace sequence numbers BEFORE locking/updating conversations so
+  // lock acquisition matches workspace_sequences -> conversations order across all writers.
+  const sourceConversationRows = await tx
+    .select({ id: conversations.id })
+    .from(conversations)
     .where(
       and(eq(conversations.workspaceId, workspaceId), eq(conversations.contactId, sourceContactId))
     )
-    .returning({ id: conversations.id })
+    .orderBy(conversations.id)
 
-  // Re-point non-conflicting identities, deleting duplicates that target already owns
+  const preallocatedSeqs: number[] = []
+  for (let i = 0; i < sourceConversationRows.length; i += 1) {
+    preallocatedSeqs.push(await allocateWorkspaceSeq({ tx, workspaceId }))
+  }
+
+  // Re-point conversations from anonymous source contact to canonical target contact
+  const movedConversations =
+    sourceConversationRows.length > 0
+      ? await tx
+          .update(conversations)
+          .set({
+            contactId: targetContactId,
+            updatedAt: new Date()
+          })
+          .where(
+            and(
+              eq(conversations.workspaceId, workspaceId),
+              inArray(
+                conversations.id,
+                sourceConversationRows.map((c) => c.id)
+              )
+            )
+          )
+          .returning({ id: conversations.id })
+      : []
+
+  // Re-point non-conflicting non-anonymous identities; remove anonymous_token identities so
+  // unauthenticated tokens can never regain access to an authenticated contact.
   const targetIdentities = await tx
     .select({
+      id: contactIdentities.id,
       provider: contactIdentities.provider,
       identifier: contactIdentities.identifier
     })
@@ -93,7 +131,17 @@ export async function mergeContactsTransactional({
       )
     )
 
-  const targetIdentityKeys = new Set(targetIdentities.map((i) => `${i.provider}:${i.identifier}`))
+  for (const targetIdentity of targetIdentities) {
+    if (targetIdentity.provider === 'anonymous_token') {
+      await tx.delete(contactIdentities).where(eq(contactIdentities.id, targetIdentity.id))
+    }
+  }
+
+  const targetIdentityKeys = new Set(
+    targetIdentities
+      .filter((i) => i.provider !== 'anonymous_token')
+      .map((i) => `${i.provider}:${i.identifier}`)
+  )
 
   const sourceIdentities = await tx
     .select()
@@ -107,7 +155,7 @@ export async function mergeContactsTransactional({
 
   for (const identity of sourceIdentities) {
     const key = `${identity.provider}:${identity.identifier}`
-    if (targetIdentityKeys.has(key)) {
+    if (identity.provider === 'anonymous_token' || targetIdentityKeys.has(key)) {
       await tx.delete(contactIdentities).where(eq(contactIdentities.id, identity.id))
     } else {
       await tx
@@ -162,28 +210,34 @@ export async function mergeContactsTransactional({
     .where(and(eq(contacts.workspaceId, workspaceId), eq(contacts.id, sourceContactId)))
 
   // Emit an internal system audit timeline event on each migrated conversation
-  for (const moved of movedConversations) {
-    const seqNum = await allocateWorkspaceSeq({ tx, workspaceId })
+  const createdEvents: TimelineEventDto[] = []
+  for (let i = 0; i < movedConversations.length; i += 1) {
+    const moved = movedConversations[i]
+    if (!moved) continue
+    const seqNum = preallocatedSeqs[i] ?? (await allocateWorkspaceSeq({ tx, workspaceId }))
     const eventId = generateUuidV7()
     const now = new Date()
-    await tx.insert(timelineEvents).values({
-      id: eventId,
-      workspaceId,
-      conversationId: moved.id,
-      seqNum,
-      actorType: 'system',
-      actorId: null,
-      actorName: 'System',
-      eventType: 'status_change',
-      visibility: 'internal',
-      bodyMarkdown: `Merged anonymous contact ${toPublicId('contact', sourceContactId)} into authenticated contact ${toPublicId('contact', targetContactId)}.`,
-      channelMetaJson: {
-        action: 'contact_merged',
-        sourceContactId: toPublicId('contact', sourceContactId),
-        targetContactId: toPublicId('contact', targetContactId)
-      },
-      createdAt: now
-    })
+    const [inserted] = await tx
+      .insert(timelineEvents)
+      .values({
+        id: eventId,
+        workspaceId,
+        conversationId: moved.id,
+        seqNum,
+        actorType: 'system',
+        actorId: null,
+        actorName: 'System',
+        eventType: 'status_change',
+        visibility: 'internal',
+        bodyMarkdown: `Merged anonymous contact ${toPublicId('contact', sourceContactId)} into authenticated contact ${toPublicId('contact', targetContactId)}.`,
+        channelMetaJson: {
+          action: 'contact_merged',
+          sourceContactId: toPublicId('contact', sourceContactId),
+          targetContactId: toPublicId('contact', targetContactId)
+        },
+        createdAt: now
+      })
+      .returning()
 
     await tx
       .update(conversations)
@@ -193,9 +247,13 @@ export async function mergeContactsTransactional({
         updatedAt: now
       })
       .where(and(eq(conversations.workspaceId, workspaceId), eq(conversations.id, moved.id)))
+
+    if (inserted) {
+      createdEvents.push(mapTimelineEventRow(inserted))
+    }
   }
 
-  return { mergedConversationIds: movedConversations.map((c) => c.id) }
+  return { mergedConversationIds: movedConversations.map((c) => c.id), createdEvents }
 }
 
 export type ListContactsResult =

@@ -1,7 +1,7 @@
+import type { KeyRingConfig } from '@subiza/auth'
 import type { DbClients } from '@subiza/db'
 import type { AppEnv } from '@subiza/env/server'
 import { Elysia } from 'elysia'
-import { z } from 'zod'
 import type { JobQueue } from '../../libs/job-queue'
 import type { createAuthPlugin } from '../../plugins/auth'
 import { KnowledgeModel } from './model'
@@ -29,14 +29,16 @@ export function createKnowledgeModule({
   dbClients,
   authPlugin,
   jobQueue,
-  env
+  env,
+  keyConfig
 }: {
   dbClients: DbClients
   authPlugin: ReturnType<typeof createAuthPlugin>
   jobQueue: JobQueue | null
   env: AppEnv
+  keyConfig?: KeyRingConfig | undefined
 }) {
-  const key = env.SUBIZA_ENCRYPTION_KEY
+  const keys = keyConfig ?? { currentKeyHex: env.SUBIZA_ENCRYPTION_KEY }
   return new Elysia({ name: 'module:knowledge' })
     .use(authPlugin)
     .get(
@@ -247,7 +249,7 @@ export function createKnowledgeModule({
       async ({ params, body, user, status }) => {
         const result = await uploadKbPdf({
           dbClients,
-          encryptionKey: key,
+          keyConfig: keys,
           jobQueue,
           workspaceId: params.workspaceId,
           userId: user.id,
@@ -273,7 +275,7 @@ export function createKnowledgeModule({
       async ({ params, user, status }) => {
         const result = await listKbSources({
           dbClients,
-          encryptionKey: key,
+          keyConfig: keys,
           workspaceId: params.workspaceId,
           userId: user.id
         })
@@ -297,7 +299,7 @@ export function createKnowledgeModule({
       async ({ params, body, user, status }) => {
         const result = await createKbSource({
           dbClients,
-          encryptionKey: key,
+          keyConfig: keys,
           jobQueue,
           workspaceId: params.workspaceId,
           userId: user.id,
@@ -335,7 +337,7 @@ export function createKnowledgeModule({
     .post(
       '/api/v1/webhooks/github/:workspaceId/:sourceId',
       {
-        params: z.object({ workspaceId: z.string(), sourceId: z.string() }),
+        params: KnowledgeModel.sourceParams,
         response: {
           202: KnowledgeModel.acceptedResponse,
           401: KnowledgeModel.errorResponse
@@ -345,7 +347,7 @@ export function createKnowledgeModule({
         const payload = await request.text()
         const ok = await verifyGithubWebhookAndQueueSync({
           dbClients,
-          encryptionKey: key,
+          keyConfig: keys,
           jobQueue,
           workspaceId: params.workspaceId,
           sourceId: params.sourceId,
@@ -371,7 +373,7 @@ export function createKnowledgeModule({
       async ({ params, user, status }) => {
         const result = await getKbEmbeddingConfig({
           dbClients,
-          encryptionKey: key,
+          keyConfig: keys,
           env,
           workspaceId: params.workspaceId,
           userId: user.id
@@ -391,13 +393,15 @@ export function createKnowledgeModule({
           202: KnowledgeModel.reindexResponse,
           401: KnowledgeModel.errorResponse,
           403: KnowledgeModel.errorResponse,
-          404: KnowledgeModel.errorResponse
+          404: KnowledgeModel.errorResponse,
+          409: KnowledgeModel.errorResponse
         }
       },
       async ({ params, body, user, status }) => {
         const result = await saveKbEmbeddingConfig({
           dbClients,
-          encryptionKey: key,
+          keyConfig: keys,
+          env,
           jobQueue,
           workspaceId: params.workspaceId,
           userId: user.id,
@@ -451,7 +455,7 @@ export function createKnowledgeModule({
           return status(403, { error: 'Forbidden' })
         const results = await searchKnowledgeBase({
           dbClients,
-          encryptionKey: key,
+          keyConfig: keys,
           env,
           workspaceId: params.workspaceId,
           input: body

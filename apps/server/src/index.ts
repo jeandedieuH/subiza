@@ -14,6 +14,18 @@ const dbClients = createDbClients({
   adminUrl: env.DATABASE_ADMIN_URL
 })
 
+if (env.NODE_ENV === 'production') {
+  const roleCheck = await dbClients.appPool.query<{ rolsuper: boolean; rolbypassrls: boolean }>(
+    'SELECT rolsuper, rolbypassrls FROM pg_roles WHERE rolname = current_user'
+  )
+  const role = roleCheck.rows[0]
+  if (!role || role.rolsuper || role.rolbypassrls) {
+    throw new Error(
+      'Production runtime DATABASE_URL must connect as a non-superuser role with NOBYPASSRLS for RLS enforcement'
+    )
+  }
+}
+
 if (env.AUTO_MIGRATE) {
   logger.info('Running startup database migrations (advisory-locked)...')
   await runMigrations({ adminPool: dbClients.adminPool })

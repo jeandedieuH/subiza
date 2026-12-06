@@ -1,28 +1,82 @@
 import type { BusinessHoursConfig } from '@subiza/shared'
 
 const dayKeys = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'] as const
-
-function minutes(time: string) {
-  const [hours = '0', mins = '0'] = time.split(':')
-  return Number(hours) * 60 + Number(mins)
+const weekdayMap: Record<string, (typeof dayKeys)[number]> = {
+  Sun: 'sun',
+  Mon: 'mon',
+  Tue: 'tue',
+  Wed: 'wed',
+  Thu: 'thu',
+  Fri: 'fri',
+  Sat: 'sat'
 }
 
-function dateKey(date: Date) {
-  return date.toISOString().slice(0, 10)
+interface ParsedPeriod {
+  start: number
+  end: number
 }
 
-function zonedDate(date: Date, timezone: string) {
-  return new Date(date.toLocaleString('en-US', { timeZone: timezone }))
+function parseMinute(time: string): number | null {
+  const match = /^([01]\d|2[0-3]):([0-5]\d)$|^24:00$/.exec(time.trim())
+  if (!match) return null
+  if (time.trim() === '24:00') return 1440
+  return Number(match[1]) * 60 + Number(match[2])
 }
 
-function isBusinessMoment(config: BusinessHoursConfig, date: Date) {
-  const zoned = zonedDate(date, config.timezone)
-  if (config.holidays.includes(dateKey(zoned))) return false
-  const periods = config.schedule[dayKeys[zoned.getDay()] ?? 'mon'] ?? []
-  const minuteOfDay = zoned.getHours() * 60 + zoned.getMinutes()
-  return periods.some(
-    (period) => minuteOfDay >= minutes(period.start) && minuteOfDay < minutes(period.end)
-  )
+function getZonedParts(date: Date, formatter: Intl.DateTimeFormat) {
+  const parts = formatter.formatToParts(date)
+  let year = '1970'
+  let month = '01'
+  let day = '01'
+  let weekday = 'Mon'
+  let hour = 0
+  let minute = 0
+  for (const part of parts) {
+    if (part.type === 'year') year = part.value
+    else if (part.type === 'month') month = part.value
+    else if (part.type === 'day') day = part.value
+    else if (part.type === 'weekday') weekday = part.value
+    else if (part.type === 'hour') hour = Number(part.value) % 24
+    else if (part.type === 'minute') minute = Number(part.value)
+  }
+  return {
+    dateKey: `${year}-${month}-${day}`,
+    dayKey: weekdayMap[weekday.slice(0, 3)] ?? 'mon',
+    minuteOfDay: hour * 60 + minute
+  }
+}
+
+function normalizePeriods(
+  periods: Array<{ start: string; end: string }> | undefined
+): ParsedPeriod[] {
+  if (!periods?.length) return []
+  const valid: ParsedPeriod[] = []
+  for (const period of periods) {
+    const start = parseMinute(period.start)
+    const end = parseMinute(period.end)
+    if (start !== null && end !== null && start < end) {
+      valid.push({ start, end })
+    }
+  }
+  valid.sort((a, b) => a.start - b.start)
+  return valid
+}
+
+function assertValidTimezone(timezone: string): Intl.DateTimeFormat {
+  try {
+    return new Intl.DateTimeFormat('en-US', {
+      timeZone: timezone,
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+      weekday: 'short',
+      hour: '2-digit',
+      minute: '2-digit',
+      hourCycle: 'h23'
+    })
+  } catch {
+    throw new Error(`Invalid IANA timezone: ${timezone}`)
+  }
 }
 
 export function addBusinessMinutes(
@@ -30,17 +84,51 @@ export function addBusinessMinutes(
   durationMinutes: number,
   config: BusinessHoursConfig
 ) {
+  const formatter = assertValidTimezone(config.timezone)
   if (durationMinutes <= 0) return new Date(startedAt)
 
-  // Minute-granularity is deliberate: deterministic, cheap enough for SLA horizons, and easy to audit.
-  const cursor = new Date(startedAt)
-  let remainingSeconds = durationMinutes * 60
-  const maxIterations = Math.max(durationMinutes + 2, 100_000)
-  for (let i = 0; i < maxIterations && remainingSeconds > 0; i++) {
-    if (isBusinessMoment(config, cursor)) remainingSeconds -= 60
-    cursor.setMinutes(cursor.getMinutes() + 1)
+  const scheduleByDay = Object.fromEntries(
+    dayKeys.map((key) => [key, normalizePeriods(config.schedule[key])])
+  ) as Record<(typeof dayKeys)[number], ParsedPeriod[]>
+  const hasAnyPeriods = dayKeys.some((key) => scheduleByDay[key].length > 0)
+  if (!hasAnyPeriods) {
+    return new Date(startedAt.getTime() + durationMinutes * 60_000)
   }
-  return cursor
+
+  const holidaySet = new Set(config.holidays)
+  let remainingMinutes = durationMinutes
+  let cursorMs = startedAt.getTime()
+  const maxDays = Math.max(366, Math.ceil(durationMinutes / 30) + 60)
+
+  for (let dayStep = 0; dayStep < maxDays && remainingMinutes > 0; dayStep += 1) {
+    const zoned = getZonedParts(new Date(cursorMs), formatter)
+    const periods = holidaySet.has(zoned.dateKey) ? [] : scheduleByDay[zoned.dayKey]
+
+    for (const period of periods) {
+      if (period.end <= zoned.minuteOfDay) continue
+      const currentMinute = getZonedParts(new Date(cursorMs), formatter).minuteOfDay
+      if (currentMinute >= period.end) continue
+
+      const waitMinutes = Math.max(0, period.start - currentMinute)
+      cursorMs += waitMinutes * 60_000
+
+      const activeMinute = Math.max(currentMinute, period.start)
+      const available = period.end - activeMinute
+      const consume = Math.min(remainingMinutes, available)
+      cursorMs += consume * 60_000
+      remainingMinutes -= consume
+      if (remainingMinutes <= 0) {
+        return new Date(cursorMs)
+      }
+    }
+
+    // Advance cleanly past the end of the current local day; recomputing parts handles DST shifts.
+    const latestParts = getZonedParts(new Date(cursorMs), formatter)
+    const minutesUntilNextDay = Math.max(1, 1440 - latestParts.minuteOfDay)
+    cursorMs += minutesUntilNextDay * 60_000
+  }
+
+  return new Date(cursorMs)
 }
 
 export function calculateSlaDueDates(input: {

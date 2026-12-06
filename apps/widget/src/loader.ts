@@ -116,8 +116,24 @@ function bootstrapWidget(): void {
   launcher.type = 'button'
   launcher.className = 'sbz-launcher'
   launcher.setAttribute('aria-label', 'Open support chat')
-  launcher.innerHTML =
-    '<svg class="sbz-ic-chat" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>'
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
+  for (const [k, v] of [
+    ['class', 'sbz-ic-chat'],
+    ['width', '24'],
+    ['height', '24'],
+    ['viewBox', '0 0 24 24'],
+    ['fill', 'none'],
+    ['stroke', 'currentColor'],
+    ['stroke-width', '2'],
+    ['stroke-linecap', 'round'],
+    ['stroke-linejoin', 'round']
+  ] as const) {
+    svg.setAttribute(k, v)
+  }
+  const path = document.createElementNS(svg.namespaceURI, 'path')
+  path.setAttribute('d', 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z')
+  svg.appendChild(path)
+  launcher.appendChild(svg)
 
   wrap.appendChild(panelMount)
   wrap.appendChild(launcher)

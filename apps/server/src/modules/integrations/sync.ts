@@ -21,7 +21,8 @@ import { loadConversationSummary, mapTimelineEventRow } from '../conversations/s
 import { sendMobilePushNotifications } from '../engagement'
 
 export const integrationJobNames = {
-  echoExternalMessage: 'integrations.echo-external-message'
+  echoExternalMessage: 'integrations.echo-external-message',
+  discordPoll: 'integrations.discord-poll'
 } as const
 
 type ConnectionRow = typeof channelConnections.$inferSelect
@@ -226,6 +227,7 @@ export async function ingestExternalMessage({
       .limit(1)
 
     let conversationId = link?.conversationId ?? null
+    const createdConversation = !conversationId
     if (!conversationId) {
       conversationId = generateUuidV7()
       await tx.insert(conversations).values({
@@ -286,7 +288,8 @@ export async function ingestExternalMessage({
           connectionId,
           externalMessageId: messageId,
           externalChannelId: channelId,
-          externalThreadId: threadId ?? null
+          externalThreadId: threadId ?? null,
+          ...(createdConversation ? { isConversationCreated: true } : {})
         },
         createdAt: now
       })

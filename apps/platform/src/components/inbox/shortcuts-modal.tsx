@@ -25,7 +25,9 @@ const SHORTCUT_GROUPS: ReadonlyArray<{
       { keys: ['⇧', '⌘/Ctrl', '↵'], label: 'Send reply and resolve' },
       { keys: ['E'], label: 'Resolve selected conversation' },
       { keys: ['H'], label: 'Snooze selected conversation (1h)' },
-      { keys: ['A'], label: 'Open Assign menu' }
+      { keys: ['A'], label: 'Open Assign menu' },
+      { keys: ['L'], label: 'Add label to conversation' },
+      { keys: ['Esc'], label: 'Close active menu or modal' }
     ]
   }
 ]

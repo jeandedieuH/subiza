@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto'
 import type { KeyRingConfig } from '@subiza/auth'
 import {
   createWhatsAppCloudClient,
@@ -175,7 +176,14 @@ export function createWhatsappModule({
       const verifyToken =
         typeof query['hub.verify_token'] === 'string' ? query['hub.verify_token'] : ''
       const challenge = typeof query['hub.challenge'] === 'string' ? query['hub.challenge'] : ''
-      const matches = configs.some(({ config }) => config.webhookVerifyToken === verifyToken)
+      const providedBuf = Buffer.from(verifyToken, 'utf8')
+      const matches = configs.some(({ config }) => {
+        if (!config.webhookVerifyToken || providedBuf.length === 0) return false
+        const expectedBuf = Buffer.from(config.webhookVerifyToken, 'utf8')
+        return (
+          providedBuf.length === expectedBuf.length && timingSafeEqual(providedBuf, expectedBuf)
+        )
+      })
       if (!matches || !challenge)
         return status(403, { error: 'WhatsApp webhook verification failed' })
       return new Response(challenge, { headers: { 'content-type': 'text/plain' } })
@@ -212,7 +220,10 @@ export function createWhatsappModule({
           return status(401, { error: 'Invalid WhatsApp webhook JSON' })
         }
         const normalized = parseWhatsAppWebhookPayload(payload)
-        const client = createWhatsAppCloudClient({ config: verified.config })
+        const client = createWhatsAppCloudClient({
+          config: verified.config,
+          allowlist: env.SUBIZA_SSRF_ALLOWLIST || undefined
+        })
         let deduplicated = false
         await updateWhatsappMessageStatuses({
           dbClients,

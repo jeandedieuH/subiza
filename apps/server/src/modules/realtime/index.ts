@@ -1,5 +1,5 @@
 import { type SubizaAuth, verifyWidgetToken } from '@subiza/auth'
-import { and, conversations, type DbClients, eq, withWorkspace } from '@subiza/db'
+import { and, conversations, type DbClients, eq, withWorkspace, workspaces } from '@subiza/db'
 import type { AppEnv } from '@subiza/env/server'
 import {
   flexibleIdSchema,
@@ -12,7 +12,7 @@ import {
 import { Elysia } from 'elysia'
 import { websocket } from 'elysia/websocket'
 import { z } from 'zod'
-import type { RealtimeHub, RealtimeSocket } from '../../libs/realtime-hub'
+import { type RealtimeHub, type RealtimeSocket, toWidgetMessage } from '../../libs/realtime-hub'
 import { getEventsSinceSeq } from '../conversations/service'
 import { requireWorkspaceAccess } from '../workspaces/service'
 
@@ -73,13 +73,13 @@ export function createRealtimeModule({
   async function resolveConversationContact(
     workspaceId: string,
     rawConversationId: string
-  ): Promise<{ conversationId: string; contactId: string | null }> {
+  ): Promise<{ conversationId: string; contactId: string | null; exists: boolean }> {
     const { uuid, publicId } = normalizeConversationId(rawConversationId)
-    if (!uuid) return { conversationId: publicId, contactId: null }
+    if (!uuid) return { conversationId: publicId, contactId: null, exists: false }
 
     const cacheKey = `${workspaceId}:${uuid}`
     const cached = conversationContactCache.get(cacheKey)
-    if (cached) return { conversationId: publicId, contactId: cached }
+    if (cached) return { conversationId: publicId, contactId: cached, exists: true }
 
     const contactId = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
       const [row] = await tx
@@ -96,9 +96,10 @@ export function createRealtimeModule({
         if (oldestKey) conversationContactCache.delete(oldestKey)
       }
       conversationContactCache.set(cacheKey, contactId)
+      return { conversationId: publicId, contactId, exists: true }
     }
 
-    return { conversationId: publicId, contactId }
+    return { conversationId: publicId, contactId: null, exists: false }
   }
 
   return new Elysia({ name: 'module:realtime' })
@@ -179,7 +180,9 @@ export function createRealtimeModule({
         }
 
         if (msg.type === 'conversation.subscribe') {
-          realtimeHub.subscribeConversation(ws.id, msg.conversationId)
+          const resolved = await resolveConversationContact(meta.workspaceId, msg.conversationId)
+          if (!resolved.exists) return
+          realtimeHub.subscribeConversation(ws.id, resolved.conversationId)
           return
         }
 
@@ -189,26 +192,30 @@ export function createRealtimeModule({
         }
 
         if (msg.type === 'presence.viewing') {
+          if (msg.conversationId === null) {
+            realtimeHub.setAgentViewing({ socketId: ws.id, conversationId: null })
+            return
+          }
+          const resolved = await resolveConversationContact(meta.workspaceId, msg.conversationId)
+          if (!resolved.exists) return
           realtimeHub.setAgentViewing({
             socketId: ws.id,
-            conversationId: msg.conversationId
+            conversationId: resolved.conversationId
           })
           return
         }
 
         if (msg.type === 'presence.typing') {
-          const { conversationId, contactId } = await resolveConversationContact(
-            meta.workspaceId,
-            msg.conversationId
-          )
+          const resolved = await resolveConversationContact(meta.workspaceId, msg.conversationId)
+          if (!resolved.exists) return
           realtimeHub.setTyping({
             workspaceId: meta.workspaceId,
-            conversationId,
+            conversationId: resolved.conversationId,
             userId: meta.userId,
             name: meta.userName,
             actorType: 'agent',
             isTyping: msg.isTyping,
-            contactId: contactId ?? undefined
+            contactId: resolved.contactId ?? undefined
           })
           return
         }
@@ -238,9 +245,22 @@ export function createRealtimeModule({
       query: z.object({
         token: z.string().min(1)
       }),
-      beforeHandle({ query, status }) {
+      async beforeHandle({ query, status }) {
         const claims = verifyWidgetToken({ secret: env.BETTER_AUTH_SECRET, token: query.token })
         if (!claims) return status(401, { error: 'Invalid or expired widget token' })
+
+        const active = await withWorkspace(
+          { db: dbClients.appDb, workspaceId: claims.workspaceId },
+          async (tx) => {
+            const [wsRow] = await tx
+              .select({ status: workspaces.status })
+              .from(workspaces)
+              .where(eq(workspaces.id, claims.workspaceId))
+              .limit(1)
+            return wsRow?.status === 'active'
+          }
+        )
+        if (!active) return status(403, { error: 'Workspace is suspended' })
       },
       open(ws) {
         const token = ws.query.token
@@ -290,7 +310,12 @@ export function createRealtimeModule({
         }
 
         if (msg.type === 'presence.typing') {
-          const { publicId: conversationId } = normalizeConversationId(msg.conversationId)
+          const { uuid, publicId: conversationId } = normalizeConversationId(msg.conversationId)
+          if (!uuid) return
+          const resolved = await resolveConversationContact(meta.workspaceId, uuid)
+          const contactPublicId = toPublicId('contact', meta.contactId)
+          if (!resolved.exists || resolved.contactId !== contactPublicId) return
+
           realtimeHub.setTyping({
             workspaceId: meta.workspaceId,
             conversationId,
@@ -303,6 +328,8 @@ export function createRealtimeModule({
         }
 
         if (msg.type === 'sync') {
+          // Clear cached contact lookups on sync so merged contacts reflect their canonical ID
+          conversationContactCache.clear()
           const syncResult = await getEventsSinceSeq({
             dbClients,
             workspaceId: meta.workspaceId,
@@ -315,7 +342,7 @@ export function createRealtimeModule({
             ws.send(
               JSON.stringify({
                 type: 'sync.batch',
-                events: syncResult.events,
+                events: syncResult.events.map(toWidgetMessage),
                 lastSeq: syncResult.lastSeq
               })
             )

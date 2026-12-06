@@ -1,5 +1,5 @@
 import { AlertTriangle, X } from 'lucide-react'
-import { type ReactNode, useEffect } from 'react'
+import { type ReactNode, useEffect, useRef } from 'react'
 import { Button } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
@@ -18,6 +18,9 @@ const MAX_WIDTH_CLASSES: Record<NonNullable<DialogProps['maxWidth']>, string> = 
   lg: 'max-w-lg'
 }
 
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])'
+
 export function Dialog({
   open,
   onClose,
@@ -26,14 +29,52 @@ export function Dialog({
   maxWidth = 'md',
   children
 }: DialogProps) {
+  const panelRef = useRef<HTMLDivElement | null>(null)
+  const onCloseRef = useRef(onClose)
+  onCloseRef.current = onClose
+
   useEffect(() => {
     if (!open) return
-    function handleKeyDown(event: KeyboardEvent) {
-      if (event.key === 'Escape') onClose()
+    const previousFocus =
+      document.activeElement instanceof HTMLElement ? document.activeElement : null
+    const panel = panelRef.current
+    if (panel) {
+      const firstFocusable = panel.querySelector<HTMLElement>(FOCUSABLE_SELECTOR)
+      ;(firstFocusable ?? panel).focus()
     }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [open, onClose])
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        event.stopPropagation()
+        onCloseRef.current()
+        return
+      }
+      if (event.key !== 'Tab' || !panelRef.current) return
+      const focusable = Array.from(
+        panelRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
+      ).filter((el) => el.offsetParent !== null)
+      if (focusable.length === 0) {
+        event.preventDefault()
+        return
+      }
+      const first = focusable[0]
+      const last = focusable[focusable.length - 1]
+      if (!first || !last) return
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+      }
+    }
+
+    window.addEventListener('keydown', handleKeyDown, true)
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown, true)
+      previousFocus?.focus()
+    }
+  }, [open])
 
   if (!open) return null
 
@@ -46,11 +87,13 @@ export function Dialog({
         className="fixed inset-0 bg-black/60 backdrop-blur-xs"
       />
       <div
+        ref={panelRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label={title}
         className={cn(
-          'dialog-enter relative z-10 w-full overflow-hidden rounded-2xl border border-border/90 bg-popover text-popover-foreground shadow-overlay',
+          'dialog-enter relative z-10 w-full overflow-hidden rounded-2xl border border-border/90 bg-popover text-popover-foreground shadow-overlay focus:outline-none',
           MAX_WIDTH_CLASSES[maxWidth]
         )}
       >

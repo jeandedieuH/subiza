@@ -1,12 +1,21 @@
-import type { ConversationSummaryDto, TimelineEventDto, WsServerMessage } from '@subiza/shared'
+import {
+  type ConversationSummaryDto,
+  type TimelineEventDto,
+  wsServerMessageSchema
+} from '@subiza/shared'
 import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef } from 'react'
-import type { ConversationDetailResponse, ConversationListResponse } from '@/lib/api'
+import {
+  apiOrigin,
+  type ConversationDetailResponse,
+  type ConversationListResponse
+} from '@/lib/api'
 import { useInboxStore } from '@/stores/inbox-store'
 
 function buildAgentWsUrl(workspaceId: string): string {
-  const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-  return `${protocol}//${window.location.host}/ws/agent?workspaceId=${encodeURIComponent(workspaceId)}`
+  const base = new URL(apiOrigin)
+  const protocol = base.protocol === 'https:' ? 'wss:' : 'ws:'
+  return `${protocol}//${base.host}/ws/agent?workspaceId=${encodeURIComponent(workspaceId)}`
 }
 
 export function useRealtimeSync(workspaceId: string | null, selectedConversationId: string | null) {
@@ -24,8 +33,8 @@ export function useRealtimeSync(workspaceId: string | null, selectedConversation
 
   const applyTimelineEvent = useCallback(
     (event: TimelineEventDto) => {
-      setLastSeq(event.seqNum)
       if (!workspaceId) return
+      setLastSeq(workspaceId, event.seqNum)
 
       queryClient.setQueryData<ConversationDetailResponse>(
         ['conversation', workspaceId, event.conversationId],
@@ -53,19 +62,23 @@ export function useRealtimeSync(workspaceId: string | null, selectedConversation
         (prev) => (prev ? { ...prev, conversation } : prev)
       )
 
+      let updatedInCache = false
       queryClient.setQueriesData<ConversationListResponse>(
         { queryKey: ['conversations', workspaceId] },
         (prev) => {
           if (!prev) return prev
           const idx = prev.conversations.findIndex((c) => c.id === conversation.id)
           if (idx === -1) return prev
+          updatedInCache = true
           const nextList = [...prev.conversations]
           nextList[idx] = conversation
           return { ...prev, conversations: nextList }
         }
       )
 
-      void queryClient.invalidateQueries({ queryKey: ['conversations', workspaceId] })
+      if (!updatedInCache) {
+        void queryClient.invalidateQueries({ queryKey: ['conversations', workspaceId] })
+      }
     },
     [queryClient, workspaceId]
   )
@@ -80,6 +93,7 @@ export function useRealtimeSync(workspaceId: string | null, selectedConversation
     let attempt = 0
     let reconnectTimer: number | null = null
     let pingTimer: number | null = null
+    let lastActivityAt = Date.now()
 
     const connect = () => {
       if (disposed) return
@@ -88,9 +102,14 @@ export function useRealtimeSync(workspaceId: string | null, selectedConversation
       wsRef.current = ws
 
       ws.addEventListener('open', () => {
+        if (disposed || wsRef.current !== ws) {
+          ws.close()
+          return
+        }
         attempt = 0
+        lastActivityAt = Date.now()
         setWsStatus('connected')
-        const currentSeq = useInboxStore.getState().lastSeq
+        const currentSeq = useInboxStore.getState().lastSeqByWorkspace[workspaceId] ?? 0
         ws.send(JSON.stringify({ type: 'sync', lastSeq: currentSeq }))
 
         const currentConv = selectedConversationIdRef.current
@@ -99,15 +118,24 @@ export function useRealtimeSync(workspaceId: string | null, selectedConversation
         }
 
         pingTimer = window.setInterval(() => {
-          if (ws.readyState === WebSocket.OPEN) {
-            ws.send(JSON.stringify({ type: 'ping' }))
+          if (ws.readyState !== WebSocket.OPEN) return
+          if (Date.now() - lastActivityAt > 65_000) {
+            ws.close()
+            return
           }
+          ws.send(JSON.stringify({ type: 'ping' }))
         }, 25_000)
       })
 
       ws.addEventListener('message', (evt) => {
+        if (wsRef.current !== ws) return
+        lastActivityAt = Date.now()
         try {
-          const msg = JSON.parse(String(evt.data)) as WsServerMessage
+          const rawJson: unknown = JSON.parse(String(evt.data))
+          const parsed = wsServerMessageSchema.safeParse(rawJson)
+          if (!parsed.success) return
+
+          const msg = parsed.data
           if (msg.type === 'timeline.event.created') {
             applyTimelineEvent(msg.event)
           } else if (msg.type === 'conversation.updated') {
@@ -117,7 +145,7 @@ export function useRealtimeSync(workspaceId: string | null, selectedConversation
           } else if (msg.type === 'presence.typing') {
             setTypers(msg.conversationId, msg.typers)
           } else if (msg.type === 'sync.batch') {
-            setLastSeq(msg.lastSeq)
+            setLastSeq(workspaceId, msg.lastSeq)
             for (const event of msg.events) {
               applyTimelineEvent(event)
             }
@@ -143,12 +171,10 @@ export function useRealtimeSync(workspaceId: string | null, selectedConversation
           window.clearInterval(pingTimer)
           pingTimer = null
         }
+        if (wsRef.current !== ws) return
         wsRef.current = null
-        if (disposed) {
-          setWsStatus('disconnected')
-          return
-        }
         setWsStatus('disconnected')
+        if (disposed) return
         const delay = Math.min(15_000, 500 * 2 ** attempt) + Math.floor(Math.random() * 400)
         attempt += 1
         reconnectTimer = window.setTimeout(connect, delay)
@@ -161,8 +187,9 @@ export function useRealtimeSync(workspaceId: string | null, selectedConversation
       disposed = true
       if (reconnectTimer !== null) window.clearTimeout(reconnectTimer)
       if (pingTimer !== null) window.clearInterval(pingTimer)
-      wsRef.current?.close()
+      const current = wsRef.current
       wsRef.current = null
+      current?.close()
     }
   }, [
     applyConversationUpdate,

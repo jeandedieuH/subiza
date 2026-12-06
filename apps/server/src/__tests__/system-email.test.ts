@@ -156,8 +156,9 @@ describe('sendSystemEmail', () => {
     expect(requests).toHaveLength(0)
     expect(infoCalls).toHaveLength(0)
     expect(warnCalls).toHaveLength(1)
-    expect(warnCalls[0]?.obj).toEqual({ to: 'user@example.com', subject: 'Sign in to Subiza' })
+    expect(warnCalls[0]?.obj).toEqual({ requiredVars: 'EMAILIT_API_KEY & MAIL_FROM' })
     expect(JSON.stringify(warnCalls[0])).not.toContain(secretUrl)
+    expect(JSON.stringify(warnCalls[0])).not.toContain('user@example.com')
   })
 
   test('self-hosted resend driver sends via Resend API', async () => {

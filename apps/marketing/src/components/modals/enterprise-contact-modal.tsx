@@ -55,7 +55,7 @@ function buildMailtoHref(values: ContactFormValues): string {
     values.notes ? `\nNotes:\n${values.notes}` : ''
   ].join('\n')
 
-  return `mailto:sales@example.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+  return `mailto:sales@subiza.io?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
 }
 
 export function EnterpriseContactModal() {

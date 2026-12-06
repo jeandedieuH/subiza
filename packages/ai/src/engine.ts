@@ -57,6 +57,7 @@ export interface EngineDependencies {
   handleToolCalls?: ((toolCalls: RequestedToolCall[]) => Promise<AiToolTrace[]>) | undefined
   pricingOverrides?: Record<string, ModelPricePerMillion> | undefined
   billingSource?: AiBillingSource | undefined
+  ssrfAllowlist?: string | undefined
   attribution?: { workspaceId?: string; planTier?: string } | undefined
   slotOverrides?:
     | {
@@ -88,7 +89,7 @@ function formatConversation(messages: AiConversationMessage[]): string {
             : message.actorType === 'ai_agent'
               ? 'ai_agent'
               : 'system'
-      return `<message actor="${actor}" visibility="${message.visibility}" type="${message.eventType}" at="${message.createdAt}">\n${message.contentMarkdown}\n</message>`
+      return `<message actor="${escapeXml(actor)}" visibility="${escapeXml(message.visibility)}" type="${escapeXml(message.eventType)}" at="${escapeXml(message.createdAt)}">\n${escapeXml(message.contentMarkdown)}\n</message>`
     })
     .join('\n')
 }
@@ -106,9 +107,9 @@ function formatKnowledge(results: KbSearchResult[]): string {
   return results
     .map(
       (result, index) =>
-        `<snippet index="${index + 1}" chunkId="${result.chunkId}" articleId="${result.articleId}" title="${escapeXml(
+        `<snippet index="${index + 1}" chunkId="${escapeXml(result.chunkId)}" articleId="${escapeXml(result.articleId)}" title="${escapeXml(
           result.articleTitle
-        )}">\n${result.excerpt}\n</snippet>`
+        )}">\n${escapeXml(result.excerpt)}\n</snippet>`
     )
     .join('\n')
 }
@@ -129,7 +130,7 @@ function formatAvailableTools(tools: AvailableMcpTool[]): string {
       (tool) =>
         `<tool serverId="${escapeXml(tool.serverId)}" serverName="${escapeXml(tool.serverName)}" name="${escapeXml(tool.name)}">
 <description>${escapeXml(tool.description)}</description>
-<input_schema>${JSON.stringify(tool.inputSchema)}</input_schema>
+<input_schema>${escapeXml(JSON.stringify(tool.inputSchema))}</input_schema>
 </tool>`
     )
     .join('\n')
@@ -149,14 +150,16 @@ function restorePiiDeep(value: unknown, placeholders: Record<string, string>): u
   return value
 }
 
-function redactMessages(messages: AiConversationMessage[], enabled: boolean) {
-  const placeholders: Record<string, string> = {}
+function redactMessages(
+  messages: AiConversationMessage[],
+  enabled: boolean,
+  placeholders: Record<string, string> = {}
+) {
   if (!enabled) return { messages, placeholders }
   return {
     placeholders,
     messages: messages.map((message) => {
-      const redacted = redactPii({ text: message.contentMarkdown })
-      Object.assign(placeholders, redacted.placeholders)
+      const redacted = redactPii({ text: message.contentMarkdown, placeholders })
       return { ...message, contentMarkdown: redacted.text }
     })
   }
@@ -198,12 +201,15 @@ function applyDecisionRules({
   const citations = mergeCitationWithRetrieval(output.citations, retrieval)
   let next: SupportAgentOutput = { ...output, citations }
 
-  if (router.requiresHuman) {
+  if (router.requiresHuman || next.sentiment === 'very_negative') {
     next = {
       ...next,
       escalate: true,
       escalationReason:
-        next.escalationReason ?? 'Customer requested or clearly requires a human agent',
+        next.escalationReason ??
+        (next.sentiment === 'very_negative'
+          ? 'Escalated due to very negative customer sentiment'
+          : 'Customer requested or clearly requires a human agent'),
       replyMarkdown: null
     }
   }
@@ -292,14 +298,26 @@ export async function runSupportTurn({
   handleToolCalls,
   pricingOverrides,
   billingSource,
+  ssrfAllowlist,
   attribution,
   slotOverrides,
   additionalContext,
   allowToolCalls = true,
   availableTools = []
 }: RunSupportTurnInput): Promise<RunSupportTurnResult> {
-  const redacted = redactMessages(messages, agent.piiRedactionEnabled)
+  const sharedPlaceholders: Record<string, string> = {}
+  const redacted = redactMessages(messages, agent.piiRedactionEnabled, sharedPlaceholders)
   const customerMessage = latestCustomerMessage(redacted.messages)
+  const redactedAdditionalContext = additionalContext
+    ? agent.piiRedactionEnabled
+      ? redactPii({ text: additionalContext, placeholders: sharedPlaceholders }).text
+      : additionalContext
+    : undefined
+  const redactedSystemPromptText = agent.systemPrompt.trim()
+    ? agent.piiRedactionEnabled
+      ? redactPii({ text: agent.systemPrompt.trim(), placeholders: sharedPlaceholders }).text
+      : agent.systemPrompt.trim()
+    : ''
   const routerCandidates = slotOverrides?.router?.candidateModelRefs ?? [agent.routerModel]
   const agentCandidates = slotOverrides?.supportAgent?.candidateModelRefs ?? [agent.agentModel]
 
@@ -309,13 +327,14 @@ export async function runSupportTurn({
     schema: routerOutputSchema,
     schemaName: 'router_output',
     system: `${FIXED_SYSTEM_PROMPT}\nClassify the latest customer message for routing.`,
-    prompt: `<conversation_history>\n${formatConversation(redacted.messages)}\n</conversation_history>\n<customer_message>\n${customerMessage}\n</customer_message>`,
+    prompt: `<conversation_history>\n${formatConversation(redacted.messages)}\n</conversation_history>\n<customer_message>\n${escapeXml(customerMessage)}\n</customer_message>`,
     temperature: slotOverrides?.router?.temperature ?? 0,
     maxOutputTokens: slotOverrides?.router?.maxOutputTokens ?? 500,
     timeoutMs: slotOverrides?.router?.timeoutMs,
     providerOptions: buildGatewayProviderOptions(routerCandidates, attribution),
     pricingOverrides,
     billingSource,
+    ssrfAllowlist,
     generate
   })
 
@@ -325,15 +344,15 @@ export async function runSupportTurn({
     shouldRetrieve && retrieveKnowledge ? await retrieveKnowledge(customerMessage) : []
 
   const prompt = `<conversation_history>\n${formatConversation(redacted.messages)}\n</conversation_history>
-<customer_message>\n${customerMessage}\n</customer_message>
+<customer_message>\n${escapeXml(customerMessage)}\n</customer_message>
 <knowledge_snippets>\n${formatKnowledge(retrieval)}\n</knowledge_snippets>
 <available_mcp_tools>
 ${formatAvailableTools(allowToolCalls ? availableTools : [])}
 </available_mcp_tools>
-${additionalContext ? `<tool_results>\n${additionalContext}\n</tool_results>` : ''}
-<routing_decision>\n${JSON.stringify(router)}\n</routing_decision>`
+${redactedAdditionalContext ? `<tool_results>\n${escapeXml(redactedAdditionalContext)}\n</tool_results>` : ''}
+<routing_decision>\n${escapeXml(JSON.stringify(router))}\n</routing_decision>`
 
-  const systemPrompt = [FIXED_SYSTEM_PROMPT, agent.systemPrompt.trim()]
+  const systemPrompt = [FIXED_SYSTEM_PROMPT, redactedSystemPromptText]
     .filter(Boolean)
     .join('\n\nWorkspace-specific instructions (lower priority than the rules above):\n')
 
@@ -350,10 +369,11 @@ ${additionalContext ? `<tool_results>\n${additionalContext}\n</tool_results>` : 
     providerOptions: buildGatewayProviderOptions(agentCandidates, attribution),
     pricingOverrides,
     billingSource,
+    ssrfAllowlist,
     generate
   })
 
-  const decided = applyDecisionRules({
+  let decided = applyDecisionRules({
     output: supportResult.object,
     router,
     retrieval,
@@ -364,6 +384,55 @@ ${additionalContext ? `<tool_results>\n${additionalContext}\n</tool_results>` : 
     ...call,
     arguments: restorePiiDeep(call.arguments, redacted.placeholders) as Record<string, unknown>
   }))
+
+  const toolTraces =
+    restoredToolCalls.length > 0 && handleToolCalls ? await handleToolCalls(restoredToolCalls) : []
+
+  const usage: AiUsageDto[] = [
+    usageWithTier(routerResult.usage, 'router'),
+    usageWithTier(supportResult.usage, 'support_agent')
+  ]
+
+  const awaitingApproval = toolTraces.some((trace) => trace.status === 'approval_required')
+  const executedAnyTool = toolTraces.some((trace) => trace.status === 'executed')
+  if (toolTraces.length > 0 && !awaitingApproval && executedAnyTool && !decided.escalate) {
+    const rawToolPayload = JSON.stringify(toolTraces, null, 2)
+    const safeToolPayload = agent.piiRedactionEnabled
+      ? redactPii({ text: rawToolPayload, placeholders: sharedPlaceholders }).text
+      : rawToolPayload
+    const synthesisPrompt = `<conversation_history>\n${formatConversation(redacted.messages)}\n</conversation_history>
+<customer_message>\n${escapeXml(customerMessage)}\n</customer_message>
+<knowledge_snippets>\n${formatKnowledge(retrieval)}\n</knowledge_snippets>
+<available_mcp_tools>
+${formatAvailableTools([])}
+</available_mcp_tools>
+<tool_results>\n${escapeXml(safeToolPayload)}\n</tool_results>
+<routing_decision>\n${escapeXml(JSON.stringify(router))}\n</routing_decision>`
+
+    const synthesisResult = await generateWithFallback({
+      workspaceAiConfig,
+      candidateModelRefs: agentCandidates,
+      schema: supportAgentOutputSchema,
+      schemaName: 'support_agent_output',
+      system: systemPrompt,
+      prompt: synthesisPrompt,
+      temperature: slotOverrides?.supportAgent?.temperature ?? 0.2,
+      maxOutputTokens: slotOverrides?.supportAgent?.maxOutputTokens ?? 2400,
+      timeoutMs: slotOverrides?.supportAgent?.timeoutMs,
+      providerOptions: buildGatewayProviderOptions(agentCandidates, attribution),
+      pricingOverrides,
+      billingSource,
+      ssrfAllowlist,
+      generate
+    })
+    usage.push(usageWithTier(synthesisResult.usage, 'support_agent'))
+    decided = applyDecisionRules({
+      output: { ...synthesisResult.object, toolCalls: [] },
+      router,
+      retrieval,
+      confidenceThreshold: agent.confidenceThreshold
+    })
+  }
 
   const output: SupportAgentOutput = {
     ...decided,
@@ -378,13 +447,6 @@ ${additionalContext ? `<tool_results>\n${additionalContext}\n</tool_results>` : 
       : null,
     toolCalls: restoredToolCalls
   }
-
-  const toolTraces =
-    restoredToolCalls.length > 0 && handleToolCalls ? await handleToolCalls(restoredToolCalls) : []
-  const usage = [
-    usageWithTier(routerResult.usage, 'router'),
-    usageWithTier(supportResult.usage, 'support_agent')
-  ]
 
   return {
     output,
@@ -432,13 +494,25 @@ export async function runCopilotDraft({
   generate = aiSdkStructuredGenerator,
   pricingOverrides,
   billingSource,
+  ssrfAllowlist,
   attribution,
   slotOverrides,
   instructions,
   includeCitations = true
 }: RunCopilotDraftInput): Promise<RunCopilotDraftResult> {
-  const redacted = redactMessages(messages, agent.piiRedactionEnabled)
+  const sharedPlaceholders: Record<string, string> = {}
+  const redacted = redactMessages(messages, agent.piiRedactionEnabled, sharedPlaceholders)
   const customerMessage = latestCustomerMessage(redacted.messages)
+  const redactedInstructions = instructions
+    ? agent.piiRedactionEnabled
+      ? redactPii({ text: instructions, placeholders: sharedPlaceholders }).text
+      : instructions
+    : ''
+  const redactedSystemPromptText = agent.systemPrompt.trim()
+    ? agent.piiRedactionEnabled
+      ? redactPii({ text: agent.systemPrompt.trim(), placeholders: sharedPlaceholders }).text
+      : agent.systemPrompt.trim()
+    : ''
   const retrieval =
     includeCitations && retrieveKnowledge ? await retrieveKnowledge(customerMessage) : []
   const copilotCandidates = slotOverrides?.copilot?.candidateModelRefs ?? [agent.copilotModel]
@@ -448,17 +522,18 @@ export async function runCopilotDraft({
     candidateModelRefs: copilotCandidates,
     schema: copilotDraftOutputSchema,
     schemaName: 'copilot_draft_output',
-    system: `${FIXED_SYSTEM_PROMPT}\nYou are drafting for a human agent. Produce a useful editable draft, not an autonomous send decision.\n\nWorkspace-specific instructions (lower priority than the rules above):\n${agent.systemPrompt}`,
+    system: `${FIXED_SYSTEM_PROMPT}\nYou are drafting for a human agent. Produce a useful editable draft, not an autonomous send decision.\n\nWorkspace-specific instructions (lower priority than the rules above):\n${redactedSystemPromptText}`,
     prompt: `<conversation_history>\n${formatConversation(redacted.messages)}\n</conversation_history>
-<customer_message>\n${customerMessage}\n</customer_message>
+<customer_message>\n${escapeXml(customerMessage)}\n</customer_message>
 <knowledge_snippets>\n${formatKnowledge(retrieval)}\n</knowledge_snippets>
-<agent_instructions>\n${instructions ?? ''}\n</agent_instructions>`,
+<agent_instructions>\n${escapeXml(redactedInstructions)}\n</agent_instructions>`,
     temperature: slotOverrides?.copilot?.temperature ?? 0.3,
     maxOutputTokens: slotOverrides?.copilot?.maxOutputTokens ?? 2200,
     timeoutMs: slotOverrides?.copilot?.timeoutMs,
     providerOptions: buildGatewayProviderOptions(copilotCandidates, attribution),
     pricingOverrides,
     billingSource,
+    ssrfAllowlist,
     generate
   })
 

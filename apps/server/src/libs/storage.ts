@@ -1,6 +1,6 @@
 import { createHash, createHmac } from 'node:crypto'
 import { mkdir, unlink } from 'node:fs/promises'
-import { dirname, relative, resolve } from 'node:path'
+import { dirname, isAbsolute, relative, resolve } from 'node:path'
 import type { AppEnv } from '@subiza/env/server'
 
 export interface PutObjectInput {
@@ -35,6 +35,28 @@ export interface ValidatedAttachment {
 
 const ALLOWED_TEXT_MIMES = new Set(['text/plain', 'text/csv', 'application/json'])
 const AUDIO_MP4_MIMES = new Set(['audio/mp4', 'audio/x-m4a', 'audio/m4a', 'audio/aac'])
+const ALLOWED_EXTENSIONS = new Set([
+  'png',
+  'jpg',
+  'jpeg',
+  'gif',
+  'webp',
+  'pdf',
+  'mp3',
+  'ogg',
+  'oga',
+  'opus',
+  'webm',
+  'wav',
+  'm4a',
+  'mp4',
+  'aac',
+  'txt',
+  'csv',
+  'json',
+  'log',
+  'md'
+])
 
 const MAGIC_SIGNATURES: ReadonlyArray<{
   mimeType: string
@@ -91,7 +113,11 @@ const MAGIC_SIGNATURES: ReadonlyArray<{
     match: (b) =>
       b.length >= 3 &&
       ((b[0] === 0x49 && b[1] === 0x44 && b[2] === 0x33) ||
-        (b[0] === 0xff && ((b[1] ?? 0) & 0xe0) === 0xe0))
+        (b[0] === 0xff &&
+          ((b[1] ?? 0) & 0xe0) === 0xe0 &&
+          ((b[1] ?? 0) & 0x18) !== 0x08 &&
+          ((b[1] ?? 0) & 0x06) === 0x02 &&
+          ((b[2] ?? 0) & 0xf0) !== 0xf0))
   },
   {
     mimeType: 'audio/ogg',
@@ -133,7 +159,7 @@ function sanitizeFilename(rawName: string): string {
 }
 
 function isLikelyPlainText(bytes: Uint8Array): boolean {
-  const sampleLength = Math.min(bytes.length, 4096)
+  const sampleLength = Math.min(bytes.length, 65_536)
   for (let i = 0; i < sampleLength; i += 1) {
     const byte = bytes[i]
     if (byte === undefined) continue
@@ -143,6 +169,14 @@ function isLikelyPlainText(bytes: Uint8Array): boolean {
     }
   }
   return true
+}
+
+function assertAllowedExtension(safeFilename: string): void {
+  const match = /\.([a-zA-Z0-9]+)$/.exec(safeFilename)
+  if (!match?.[1]) return
+  if (!ALLOWED_EXTENSIONS.has(match[1].toLowerCase())) {
+    throw new Error(`Unsupported or unsafe attachment file extension: .${match[1]}`)
+  }
 }
 
 /**
@@ -162,6 +196,9 @@ export function validateAttachmentUpload({
     throw new Error(`Attachment exceeds maximum size of ${maxBytes} bytes`)
   }
 
+  const safeFilename = sanitizeFilename(filename)
+  assertAllowedExtension(safeFilename)
+
   const normalizedMime = mimeType.split(';')[0]?.trim().toLowerCase() ?? ''
   if (
     normalizedMime === 'image/svg+xml' ||
@@ -175,10 +212,10 @@ export function validateAttachmentUpload({
   const detectedMagic = MAGIC_SIGNATURES.find((sig) => sig.match(bytes))
   if (detectedMagic) {
     const resolvedMime = detectedMagic.resolveMime
-      ? detectedMagic.resolveMime(normalizedMime, filename)
+      ? detectedMagic.resolveMime(normalizedMime, safeFilename)
       : detectedMagic.mimeType
     return {
-      safeFilename: sanitizeFilename(filename),
+      safeFilename,
       mimeType: resolvedMime,
       sizeBytes: bytes.byteLength
     }
@@ -186,7 +223,7 @@ export function validateAttachmentUpload({
 
   if (ALLOWED_TEXT_MIMES.has(normalizedMime) && isLikelyPlainText(bytes)) {
     return {
-      safeFilename: sanitizeFilename(filename),
+      safeFilename,
       mimeType: normalizedMime,
       sizeBytes: bytes.byteLength
     }
@@ -206,9 +243,12 @@ export class LocalDiskStorage implements StorageDriver {
 
   private resolveSafePath(key: string): string {
     const normalizedKey = key.replace(/^\/+/, '')
+    if (isAbsolute(normalizedKey)) {
+      throw new Error('Invalid storage key path traversal attempt')
+    }
     const target = resolve(this.baseDir, normalizedKey)
     const rel = relative(this.baseDir, target)
-    if (!rel || rel.startsWith('..') || resolve(this.baseDir, rel) !== target) {
+    if (!rel || isAbsolute(rel) || rel.startsWith('..') || resolve(this.baseDir, rel) !== target) {
       throw new Error('Invalid storage key path traversal attempt')
     }
     return target
@@ -341,7 +381,8 @@ export class S3Storage implements StorageDriver {
     const response = await fetch(url, {
       method: 'PUT',
       headers,
-      body: bodyBuffer
+      body: bodyBuffer,
+      signal: AbortSignal.timeout(15_000)
     })
     if (!response.ok) {
       throw new Error(`S3 putObject failed (${response.status})`)
@@ -353,7 +394,11 @@ export class S3Storage implements StorageDriver {
     const payloadHash = sha256Hex('')
     const headers = this.signHeaders({ method: 'GET', url, payloadHash })
 
-    const response = await fetch(url, { method: 'GET', headers })
+    const response = await fetch(url, {
+      method: 'GET',
+      headers,
+      signal: AbortSignal.timeout(15_000)
+    })
     if (response.status === 404) return null
     if (!response.ok) {
       throw new Error(`S3 getObject failed (${response.status})`)
@@ -369,7 +414,11 @@ export class S3Storage implements StorageDriver {
     const payloadHash = sha256Hex('')
     const headers = this.signHeaders({ method: 'DELETE', url, payloadHash })
 
-    const response = await fetch(url, { method: 'DELETE', headers })
+    const response = await fetch(url, {
+      method: 'DELETE',
+      headers,
+      signal: AbortSignal.timeout(15_000)
+    })
     if (!response.ok && response.status !== 404) {
       throw new Error(`S3 deleteObject failed (${response.status})`)
     }

@@ -2,7 +2,9 @@ import { randomBytes } from 'node:crypto'
 import { encryptSecret, type KeyRingConfig } from '@subiza/auth'
 import {
   auditLogs,
+  type DbClient,
   type DbClients,
+  type DbTransaction,
   sql,
   withWorkspace,
   workspaceMembers,
@@ -41,6 +43,7 @@ export async function isWorkspaceSlugAvailable({
 
 export interface ProvisionWorkspaceInput {
   dbClients: DbClients
+  db?: DbClient | DbTransaction | undefined
   keyConfig: KeyRingConfig
   ownerUserId: string
   name: string
@@ -54,6 +57,7 @@ export interface ProvisionWorkspaceInput {
  */
 export async function provisionWorkspace({
   dbClients,
+  db,
   keyConfig,
   ownerUserId,
   name,
@@ -69,7 +73,7 @@ export async function provisionWorkspace({
     keyConfig
   })
 
-  const created = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+  const created = await withWorkspace({ db: db ?? dbClients.appDb, workspaceId }, async (tx) => {
     const [workspace] = await tx
       .insert(workspaces)
       .values({

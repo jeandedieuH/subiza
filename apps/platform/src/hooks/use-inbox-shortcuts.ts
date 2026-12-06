@@ -41,7 +41,20 @@ export function useInboxShortcuts({
 
   useEffect(() => {
     function handleKeyDown(e: KeyboardEvent) {
-      if (isEditableElement(e.target) || useInboxStore.getState().isCommandPaletteOpen) {
+      const state = useInboxStore.getState()
+      if (e.key === 'Escape') {
+        if (state.isAssignMenuOpen) state.setAssignMenuOpen(false)
+        if (state.isSnoozeMenuOpen) state.setSnoozeMenuOpen(false)
+        return
+      }
+
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+      if (
+        isEditableElement(e.target) ||
+        state.isCommandPaletteOpen ||
+        state.isShortcutsModalOpen ||
+        document.querySelector('[role="dialog"]') !== null
+      ) {
         return
       }
 
@@ -92,7 +105,11 @@ export function useInboxShortcuts({
         onSnoozeSelected(selectedConversationId)
       } else if (key === 'a') {
         e.preventDefault()
-        setAssignMenuOpen(!useInboxStore.getState().isAssignMenuOpen)
+        setAssignMenuOpen(!state.isAssignMenuOpen)
+      } else if (key === 'l') {
+        e.preventDefault()
+        if (!state.isInspectorOpen) state.toggleInspector()
+        window.dispatchEvent(new CustomEvent('subiza:focus-label'))
       }
     }
 

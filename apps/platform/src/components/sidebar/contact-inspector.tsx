@@ -12,7 +12,7 @@ import {
   User,
   X
 } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { LiveCustomerCards } from '@/components/sidebar/live-customer-cards'
 import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
@@ -36,6 +36,15 @@ export function ContactInspector({
   const [newTag, setNewTag] = useState('')
   const [copiedKey, setCopiedKey] = useState<'snippet' | 'id' | 'email' | null>(null)
   const [isEmbedOpen, setIsEmbedOpen] = useState(false)
+  const tagInputRef = useRef<HTMLInputElement | null>(null)
+
+  useEffect(() => {
+    function handleFocusLabel() {
+      window.setTimeout(() => tagInputRef.current?.focus(), 0)
+    }
+    window.addEventListener('subiza:focus-label', handleFocusLabel)
+    return () => window.removeEventListener('subiza:focus-label', handleFocusLabel)
+  }, [])
 
   const widgetSnippet = `<script type="module" src="${window.location.origin}/widget/loader.js" data-workspace-id="${workspaceId}" data-api-url="${window.location.origin}"></script>`
 
@@ -61,7 +70,7 @@ export function ContactInspector({
   return (
     <aside
       aria-label="Contact details"
-      className="hidden xl:flex w-[312px] shrink-0 flex-col border-l border-border/80 bg-card/55"
+      className="hidden xl:flex w-78 shrink-0 flex-col border-l border-border/80 bg-card/55"
     >
       <div className="flex h-14 shrink-0 items-center justify-between border-b border-border/80 px-4">
         <span className="text-xs font-semibold tracking-tight text-foreground">
@@ -79,7 +88,7 @@ export function ContactInspector({
             ) : (
               <Copy className="h-2.5 w-2.5" />
             )}
-            <span className="max-w-[100px] truncate">{conversation.id}</span>
+            <span className="max-w-25 truncate">{conversation.id}</span>
           </button>
         ) : null}
       </div>
@@ -218,6 +227,7 @@ export function ContactInspector({
             )}
             <form onSubmit={handleAddTag} className="flex gap-1.5">
               <Input
+                ref={tagInputRef}
                 value={newTag}
                 onChange={(e) => setNewTag(e.target.value)}
                 placeholder="Add label..."

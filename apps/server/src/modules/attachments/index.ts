@@ -23,6 +23,7 @@ function extractBearerToken(request: Request): string | null {
 }
 
 function isInlineMediaMime(mimeType: string): boolean {
+  if (mimeType === 'image/svg+xml') return false
   return mimeType.startsWith('image/') || mimeType.startsWith('audio/') || mimeType === 'video/mp4'
 }
 
@@ -47,6 +48,7 @@ function buildDownloadResponse({
     'Content-Disposition': `${disposition}; filename="${safeName}"`,
     'Accept-Ranges': 'bytes',
     'X-Content-Type-Options': 'nosniff',
+    'Content-Security-Policy': 'sandbox',
     'Cache-Control': 'private, max-age=3600'
   }
 
@@ -208,7 +210,8 @@ export function createAttachmentsModule({
           dbClients,
           storageDriver,
           workspaceId: claims.workspaceId,
-          attachmentId: params.attachmentId
+          attachmentId: params.attachmentId,
+          contactId: claims.contactId
         })
         if (!result.ok) return status(result.statusCode, { error: result.error })
         return buildDownloadResponse({

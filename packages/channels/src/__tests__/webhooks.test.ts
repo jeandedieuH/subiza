@@ -22,7 +22,7 @@ describe('@subiza/channels inbound webhook verification & parsing', () => {
     }
     const rawBody = JSON.stringify(payload)
     const svixId = 'msg_123'
-    const svixTimestamp = '1796121500'
+    const svixTimestamp = String(Math.floor(Date.now() / 1000))
     const sig = createHmac('sha256', Buffer.from(rawSecret, 'utf8'))
       .update(`${svixId}.${svixTimestamp}.${rawBody}`)
       .digest('base64')
@@ -46,6 +46,22 @@ describe('@subiza/channels inbound webhook verification & parsing', () => {
       expect(res.email.inReplyTo).toBe('<prev@inbound.subiza.dev>')
       expect(res.email.references).toEqual(['<root@acme.com>', '<prev@inbound.subiza.dev>'])
     }
+
+    const staleSig = createHmac('sha256', Buffer.from(rawSecret, 'utf8'))
+      .update(`${svixId}.1700000000.${rawBody}`)
+      .digest('base64')
+    const staleRes = await verifyAndParseInboundWebhook({
+      provider: 'resend',
+      headers: {
+        'svix-id': svixId,
+        'svix-timestamp': '1700000000',
+        'svix-signature': `v1,${staleSig}`
+      },
+      rawBody,
+      parsedBody: payload,
+      webhookSecret
+    })
+    expect(staleRes.ok).toBe(false)
   })
 
   test('verifies Postmark, Mailgun, and Emailit webhooks and rejects tampered signatures', async () => {
@@ -66,7 +82,7 @@ describe('@subiza/channels inbound webhook verification & parsing', () => {
     })
     expect(pmOk.ok).toBe(true)
 
-    const mgTimestamp = '1796121500'
+    const mgTimestamp = String(Math.floor(Date.now() / 1000))
     const mgToken = 'tok123'
     const mgSecret = 'mg-secret'
     const mgSig = createHmac('sha256', mgSecret).update(`${mgTimestamp}${mgToken}`).digest('hex')

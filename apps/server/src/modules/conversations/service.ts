@@ -19,6 +19,7 @@ import {
   timelineEvents,
   users,
   withWorkspace,
+  workspaceMembers,
   workspaceSequences
 } from '@subiza/db'
 import type { AppEnv } from '@subiza/env/server'
@@ -223,38 +224,25 @@ export async function listConversations({
       .orderBy(desc(sql`COALESCE(${conversations.lastEventAt}, ${conversations.createdAt})`))
       .limit(query.limit)
 
-    const allConvs = await tx
+    const [countRow] = await tx
       .select({
-        status: conversations.status,
-        assigneeId: conversations.assigneeId
+        my_inbox: sql<number>`COUNT(*) FILTER (WHERE ${conversations.status} <> 'resolved' AND ${conversations.status} <> 'snoozed' AND ${conversations.assigneeId} = ${userId})::int`,
+        unassigned: sql<number>`COUNT(*) FILTER (WHERE ${conversations.status} <> 'resolved' AND ${conversations.status} <> 'snoozed' AND ${conversations.assigneeId} IS NULL)::int`,
+        pending_ai: sql<number>`COUNT(*) FILTER (WHERE ${conversations.status} = 'pending_ai')::int`,
+        snoozed: sql<number>`COUNT(*) FILTER (WHERE ${conversations.status} = 'snoozed')::int`,
+        all_open: sql<number>`COUNT(*) FILTER (WHERE ${conversations.status} <> 'resolved' AND ${conversations.status} <> 'snoozed')::int`,
+        resolved: sql<number>`COUNT(*) FILTER (WHERE ${conversations.status} = 'resolved')::int`
       })
       .from(conversations)
       .where(eq(conversations.workspaceId, workspaceId))
 
     const counts: InboxViewCountsDto = {
-      my_inbox: 0,
-      unassigned: 0,
-      pending_ai: 0,
-      snoozed: 0,
-      all_open: 0,
-      resolved: 0
-    }
-
-    for (const item of allConvs) {
-      if (item.status === 'resolved') {
-        counts.resolved += 1
-        continue
-      }
-      if (item.status === 'snoozed') {
-        counts.snoozed += 1
-        continue
-      }
-      if (item.status === 'pending_ai') {
-        counts.pending_ai += 1
-      }
-      counts.all_open += 1
-      if (item.assigneeId === userId) counts.my_inbox += 1
-      if (!item.assigneeId) counts.unassigned += 1
+      my_inbox: Number(countRow?.my_inbox ?? 0),
+      unassigned: Number(countRow?.unassigned ?? 0),
+      pending_ai: Number(countRow?.pending_ai ?? 0),
+      snoozed: Number(countRow?.snoozed ?? 0),
+      all_open: Number(countRow?.all_open ?? 0),
+      resolved: Number(countRow?.resolved ?? 0)
     }
 
     const [seqRow] = await tx
@@ -411,7 +399,8 @@ export async function resolveAndLinkAttachments({
   conversationId,
   timelineEventId,
   attachmentIds,
-  urlPrefix
+  urlPrefix,
+  uploader
 }: {
   tx: DbTransaction
   workspaceId: string
@@ -419,6 +408,7 @@ export async function resolveAndLinkAttachments({
   timelineEventId: string
   attachmentIds?: string[] | undefined
   urlPrefix: string
+  uploader?: { type: 'agent' | 'contact'; id: string } | undefined
 }): Promise<AttachmentDto[]> {
   if (!attachmentIds || attachmentIds.length === 0) return []
 
@@ -427,10 +417,20 @@ export async function resolveAndLinkAttachments({
     .filter((id): id is string => Boolean(id))
   if (uuids.length === 0) return []
 
+  const filters = [
+    eq(attachments.workspaceId, workspaceId),
+    inArray(attachments.id, uuids),
+    isNull(attachments.conversationId)
+  ]
+  if (uploader) {
+    filters.push(eq(attachments.uploadedByType, uploader.type))
+    filters.push(eq(attachments.uploadedById, uploader.id))
+  }
+
   const rows = await tx
     .select()
     .from(attachments)
-    .where(and(eq(attachments.workspaceId, workspaceId), inArray(attachments.id, uuids)))
+    .where(and(...filters))
 
   if (rows.length === 0) return []
 
@@ -443,6 +443,7 @@ export async function resolveAndLinkAttachments({
     .where(
       and(
         eq(attachments.workspaceId, workspaceId),
+        isNull(attachments.conversationId),
         inArray(
           attachments.id,
           rows.map((r) => r.id)
@@ -526,7 +527,8 @@ export async function createAgentTimelineEvent({
       conversationId,
       timelineEventId: eventId,
       attachmentIds: input.attachmentIds,
-      urlPrefix: `/api/v1/workspaces/${wsPublicId}/attachments`
+      urlPrefix: `/api/v1/workspaces/${wsPublicId}/attachments`,
+      uploader: { type: 'agent', id: userId }
     })
 
     const attachmentStorageRows =
@@ -607,6 +609,9 @@ export async function createAgentTimelineEvent({
   })
 
   if (!txResult) return { ok: false, statusCode: 404, error: 'Conversation not found' }
+  if ('kind' in txResult && txResult.kind === 'invalid_assignee') {
+    return { ok: false, statusCode: 422, error: 'Assignee must be a member of this workspace' }
+  }
 
   let finalEvent = txResult.event
   if (
@@ -740,6 +745,22 @@ export async function updateConversation({
 
     if (!existing) return null
 
+    if (resolvedAssigneeId) {
+      const [member] = await tx
+        .select({ userId: workspaceMembers.userId })
+        .from(workspaceMembers)
+        .where(
+          and(
+            eq(workspaceMembers.workspaceId, workspaceId),
+            eq(workspaceMembers.userId, resolvedAssigneeId)
+          )
+        )
+        .limit(1)
+      if (!member) {
+        return { kind: 'invalid_assignee' as const }
+      }
+    }
+
     const now = new Date()
     const createdEvents: Array<typeof timelineEvents.$inferSelect> = []
     let latestEventId = existing.lastEventId
@@ -844,6 +865,9 @@ export async function updateConversation({
   })
 
   if (!txResult) return { ok: false, statusCode: 404, error: 'Conversation not found' }
+  if ('kind' in txResult && txResult.kind === 'invalid_assignee') {
+    return { ok: false, statusCode: 422, error: 'Assignee must be a member of this workspace' }
+  }
 
   const mappedEvents = txResult.createdEvents.map(mapTimelineEventRow)
   for (const event of mappedEvents) {
@@ -904,7 +928,17 @@ export async function getEventsSinceSeq({
       return { syncRequired: true, events: [], lastSeq }
     }
 
-    const mapped = rows.map(mapTimelineEventRow)
+    const mapped = rows.map((row) => {
+      const dto = mapTimelineEventRow(row)
+      if (!contactId) return dto
+      return {
+        ...dto,
+        attachments: dto.attachments.map((att) => ({
+          ...att,
+          url: `/api/v1/widget/attachments/${encodeURIComponent(att.id)}`
+        }))
+      }
+    })
     const newestSeq = mapped[mapped.length - 1]?.seqNum ?? lastSeq
     return {
       syncRequired: false,

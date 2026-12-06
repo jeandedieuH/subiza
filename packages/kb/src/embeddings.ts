@@ -1,4 +1,4 @@
-import { safeOutboundFetch } from '@subiza/auth'
+import { createSsrfSafeFetch, safeOutboundFetch } from '@subiza/auth'
 import type { EmbeddingConfig } from '@subiza/shared'
 import { createGateway, embedMany } from 'ai'
 
@@ -21,12 +21,14 @@ async function postEmbeddingJson<T>({
   url,
   headers,
   body,
-  provider
+  provider,
+  allowlist
 }: {
   url: string
   headers: Record<string, string>
   body: unknown
   provider: string
+  allowlist?: string | undefined
 }): Promise<T> {
   const { response, bytes } = await safeOutboundFetch(url, {
     method: 'POST',
@@ -34,7 +36,7 @@ async function postEmbeddingJson<T>({
     body: JSON.stringify(body),
     maxBytes: 10 * 1024 * 1024,
     maxRedirects: 0,
-    allowlist: process.env.SUBIZA_SSRF_ALLOWLIST
+    allowlist: allowlist ?? process.env.SUBIZA_SSRF_ALLOWLIST
   })
   if (!response.ok) {
     throw new Error(
@@ -45,19 +47,27 @@ async function postEmbeddingJson<T>({
 }
 
 /** Small provider-neutral client; configured keys remain server-side only. */
-export function createEmbeddingClient(config: EmbeddingConfig): EmbeddingClient {
+export function createEmbeddingClient(
+  config: EmbeddingConfig,
+  options?: { allowEnvGatewayFallback?: boolean; allowlist?: string | undefined }
+): EmbeddingClient {
+  const effectiveAllowlist = options?.allowlist ?? process.env.SUBIZA_SSRF_ALLOWLIST
+
   return {
     async embed(input) {
       if (input.length === 0) return []
 
       if (config.provider === 'gateway') {
-        const apiKey = config.apiKey || process.env.AI_GATEWAY_API_KEY
+        const apiKey =
+          config.apiKey ||
+          (options?.allowEnvGatewayFallback === true ? process.env.AI_GATEWAY_API_KEY : undefined)
         if (!apiKey) {
           throw new Error('Vercel AI Gateway embedding configuration requires an API key')
         }
         const gateway = createGateway({
           apiKey,
-          ...(config.baseUrl ? { baseURL: config.baseUrl } : {})
+          ...(config.baseUrl ? { baseURL: config.baseUrl } : {}),
+          fetch: createSsrfSafeFetch({ allowlist: effectiveAllowlist }) as typeof fetch
         })
         const { embeddings } = await embedMany({
           model: gateway.textEmbeddingModel(config.model),
@@ -77,7 +87,8 @@ export function createEmbeddingClient(config: EmbeddingConfig): EmbeddingClient 
             'content-type': 'application/json'
           },
           body: { model: config.model, input },
-          provider: 'OpenAI-compatible'
+          provider: 'OpenAI-compatible',
+          allowlist: effectiveAllowlist
         })
         return assertDimensions(
           payload.data.map((item) => item.embedding),
@@ -93,7 +104,8 @@ export function createEmbeddingClient(config: EmbeddingConfig): EmbeddingClient 
             url: `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(config.model)}:embedContent?key=${encodeURIComponent(config.apiKey)}`,
             headers: { 'content-type': 'application/json' },
             body: { content: { parts: [{ text }] } },
-            provider: 'Gemini'
+            provider: 'Gemini',
+            allowlist: effectiveAllowlist
           })
           vectors.push(payload.embedding.values)
         }
@@ -107,7 +119,8 @@ export function createEmbeddingClient(config: EmbeddingConfig): EmbeddingClient 
           url: `${baseUrl}/api/embeddings`,
           headers: { 'content-type': 'application/json' },
           body: { model: config.model, prompt: text },
-          provider: 'Ollama'
+          provider: 'Ollama',
+          allowlist: effectiveAllowlist
         })
         vectors.push(payload.embedding)
       }

@@ -14,10 +14,9 @@ export interface McpConnectionOptions {
 function createSsrfCheckedFetch(allowlist?: string | undefined): typeof fetch {
   return (async (input: Parameters<typeof fetch>[0], init?: RequestInit) => {
     const url = input instanceof Request ? input.url : String(input)
-    // Validate every request URL before the SDK transport writes to the socket.
-    // Redirect validation remains transport-owned; endpoint changes are revalidated on each connect/call.
+    // Validate outbound target before socket open and forbid HTTP redirects that could jump to private IPs.
     await assertSafeOutboundUrl({ url, allowlist })
-    return fetch(input, init)
+    return fetch(input, { ...init, redirect: 'error' })
   }) as unknown as typeof fetch
 }
 
@@ -44,7 +43,9 @@ export async function connectMcpClient({
     await client.connect(
       new SSEClientTransport(url, {
         requestInit,
-        // The SDK uses this fetch for POSTs; the initial SSE request still receives requestInit headers.
+        eventSourceInit: {
+          fetch: fetchImpl
+        },
         fetch: fetchImpl
       } as ConstructorParameters<typeof SSEClientTransport>[1])
     )

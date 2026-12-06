@@ -1,4 +1,4 @@
-import { siteConfig } from '@/lib/site-config'
+import { getPlatformUrl, siteConfig } from '@/lib/site-config'
 
 export interface HeaderNavItem {
   label: string
@@ -54,8 +54,8 @@ export const FOOTER_COLUMNS: ReadonlyArray<FooterColumn> = [
     links: [
       { label: 'Pricing', to: '/pricing' },
       { label: 'Savings Calculator', to: '/pricing', hash: 'calculator' },
-      { label: 'Start Free on Cloud', href: `${siteConfig.platformUrl}/signup`, external: true },
-      { label: 'Sign In', href: `${siteConfig.platformUrl}/login`, external: true },
+      { label: 'Start Free on Cloud', href: getPlatformUrl('/signup'), external: true },
+      { label: 'Sign In', href: getPlatformUrl('/login'), external: true },
       { label: 'Talk to Sales', action: 'contact' }
     ]
   },

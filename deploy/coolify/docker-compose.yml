@@ -3,6 +3,7 @@
 # reverse proxy + TLS, so no Caddy service is included here.
 # Required environment variables to set in the Coolify UI:
 #   SUBIZA_ENCRYPTION_KEY  (64 hex chars)   BETTER_AUTH_SECRET  (32+ random chars)
+#   POSTGRES_PASSWORD      (admin DB pass)  SUBIZA_APP_DB_PASSWORD (non-superuser RLS role pass)
 #   APP_URL / PLATFORM_URL (https://your-domain)
 services:
   subiza-db:
@@ -12,9 +13,10 @@ services:
       POSTGRES_USER: subiza
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set-in-coolify}
       POSTGRES_DB: subiza
+      SUBIZA_APP_DB_PASSWORD: ${SUBIZA_APP_DB_PASSWORD:?set-in-coolify}
     volumes:
       - subiza_pgdata:/var/lib/postgresql
-      - ../postgres/init-roles.sql:/docker-entrypoint-initdb.d/01-init-roles.sql:ro
+      - ../postgres/init-roles.sh:/docker-entrypoint-initdb.d/01-init-roles.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U subiza -d subiza"]
       interval: 5s
@@ -34,10 +36,10 @@ services:
       APP_URL: ${APP_URL}
       PLATFORM_URL: ${PLATFORM_URL:-${APP_URL}}
       AUTO_MIGRATE: "true"
-      DATABASE_URL: postgres://subiza_app:subiza_app_dev@subiza-db:5432/subiza
-      DATABASE_ADMIN_URL: postgres://subiza:${POSTGRES_PASSWORD}@subiza-db:5432/subiza
-      SUBIZA_ENCRYPTION_KEY: ${SUBIZA_ENCRYPTION_KEY}
-      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
+      DATABASE_URL: postgres://subiza_app:${SUBIZA_APP_DB_PASSWORD:?set-in-coolify}@subiza-db:5432/subiza
+      DATABASE_ADMIN_URL: postgres://subiza:${POSTGRES_PASSWORD:?set-in-coolify}@subiza-db:5432/subiza
+      SUBIZA_ENCRYPTION_KEY: ${SUBIZA_ENCRYPTION_KEY:?set-in-coolify}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set-in-coolify}
       SUBIZA_ROLE: all
       PUBSUB_DRIVER: postgres
       STORAGE_DRIVER: local

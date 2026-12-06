@@ -12,6 +12,7 @@ import { Elysia, NotFound, ValidationError } from 'elysia'
 import { loadEnterprisePlugins } from './libs/ee-loader'
 import { createMemoryJobQueue, PgBossJobQueue } from './libs/job-queue'
 import type { AppLogger } from './libs/logger'
+import { createObservability } from './libs/observability'
 import { createInMemoryPubSub, createPostgresPubSub, createValkeyPubSub } from './libs/pubsub'
 import { RealtimeHub } from './libs/realtime-hub'
 import { createStorageDriver } from './libs/storage'
@@ -46,7 +47,11 @@ import { createEngagementModule, privacyJobNames, sweepRetention } from './modul
 import { createGitopsModule } from './modules/gitops'
 import { createHealthModule } from './modules/health'
 import { createHelpCenterModule } from './modules/help-center'
-import { renderHelpCenter } from './modules/help-center/service'
+import {
+  invalidateHelpCenterCache,
+  registerHelpCenterInvalidationPublisher,
+  renderHelpCenter
+} from './modules/help-center/service'
 import { createImportersModule } from './modules/importers'
 import { migrationJobNames } from './modules/importers/jobs'
 import { processMigrationImport } from './modules/importers/service'
@@ -73,7 +78,7 @@ import { createRealtimeModule } from './modules/realtime'
 import { createInstanceModule, createSetupModule } from './modules/setup'
 import { createWidgetModule } from './modules/widget'
 import { createWorkspacesModule } from './modules/workspaces'
-import { createAuthPlugin } from './plugins/auth'
+import { createAuthPlugin, resolveActiveImpersonationSession } from './plugins/auth'
 
 export interface CreateAppInput {
   env: AppEnv
@@ -93,6 +98,7 @@ export async function createApp({
   const authPlugin = createAuthPlugin({ auth, dbClients, env })
   const keyConfig = {
     currentKeyHex: env.SUBIZA_ENCRYPTION_KEY,
+    currentVersion: env.SUBIZA_ENCRYPTION_KEY_VERSION,
     previousKeysRaw: env.SUBIZA_ENCRYPTION_KEYS_PREVIOUS
   }
 
@@ -115,9 +121,21 @@ export async function createApp({
       : new PgBossJobQueue({ connectionString: env.DATABASE_ADMIN_URL ?? env.DATABASE_URL, logger })
   await jobQueue.start()
 
+  registerHelpCenterInvalidationPublisher((workspaceId) => {
+    pubsub
+      .publish({
+        kind: 'help_center.invalidated',
+        workspaceId,
+        updatedAt: new Date().toISOString()
+      })
+      .catch(() => {})
+  })
+
   const unsubscribePlatformCache = pubsub.subscribe((envelope) => {
     if (envelope.kind === 'platform.ai.config.updated') {
       invalidatePlatformAiCache()
+    } else if (envelope.kind === 'help_center.invalidated') {
+      invalidateHelpCenterCache(envelope.workspaceId, { broadcast: false })
     }
   })
 
@@ -139,6 +157,7 @@ export async function createApp({
           jobQueue,
           workspaceId: envelope.workspaceId,
           eventType: 'conversation.updated',
+          eventId: `conv_upd:${envelope.conversation.id}:${envelope.conversation.updatedAt}`,
           data: { conversation: envelope.conversation }
         }),
         'Could not queue conversation webhook'
@@ -156,39 +175,52 @@ export async function createApp({
       event.visibility === 'public'
     if (shouldEchoToConnector) {
       queue(
-        jobQueue.send(integrationJobNames.echoExternalMessage, {
-          workspaceId: envelope.workspaceId,
-          conversationId,
-          actorType: event.actorType,
-          eventType: event.eventType,
-          visibility: event.visibility,
-          bodyMarkdown: event.bodyMarkdown
-        }),
+        jobQueue.send(
+          integrationJobNames.echoExternalMessage,
+          {
+            workspaceId: envelope.workspaceId,
+            conversationId,
+            actorType: event.actorType,
+            eventType: event.eventType,
+            visibility: event.visibility,
+            bodyMarkdown: event.bodyMarkdown
+          },
+          { singletonKey: `echo:${timelineEventId ?? event.id}` }
+        ),
         'Could not echo message to Slack/Discord'
       )
     }
-    const triggers = new Set<string>(['timeline_event.created'])
-    if (event.seqNum === 1) triggers.add('conversation.created')
-    if (event.eventType === 'status_change') triggers.add('conversation.status_changed')
-    if (event.channelMeta.aiEscalated === true) triggers.add('ai.escalated')
-    if (event.eventType === 'sla_warning') triggers.add('sla.warning')
-    if (event.eventType === 'sla_breach') triggers.add('sla.breached')
 
-    for (const triggerType of triggers) {
-      queue(
-        jobQueue.send(automationJobNames.evaluateEvent, {
-          workspaceId: envelope.workspaceId,
-          triggerType,
-          conversationId,
-          timelineEventId
-        }),
-        'Could not queue workflow evaluation'
-      )
+    const isWorkflowOrigin = event.channelMeta.workflowOrigin === true
+    const workflowDepth = Number(event.channelMeta.workflowDepth ?? 0)
+    if (!isWorkflowOrigin && workflowDepth < 2) {
+      const triggers = new Set<string>(['timeline_event.created'])
+      if (event.channelMeta.isConversationCreated === true) triggers.add('conversation.created')
+      if (event.eventType === 'status_change') triggers.add('conversation.status_changed')
+      if (event.channelMeta.aiEscalated === true) triggers.add('ai.escalated')
+      if (event.eventType === 'sla_warning') triggers.add('sla.warning')
+      if (event.eventType === 'sla_breach') triggers.add('sla.breached')
+
+      for (const triggerType of triggers) {
+        queue(
+          jobQueue.send(
+            automationJobNames.evaluateEvent,
+            {
+              workspaceId: envelope.workspaceId,
+              triggerType,
+              conversationId,
+              timelineEventId
+            },
+            { singletonKey: `wf:${triggerType}:${timelineEventId ?? event.id}` }
+          ),
+          'Could not queue workflow evaluation'
+        )
+      }
     }
 
     const webhookTypes = new Set<string>(['timeline_event.created'])
     if (event.eventType === 'message') webhookTypes.add('message.created')
-    if (event.seqNum === 1) webhookTypes.add('conversation.created')
+    if (event.channelMeta.isConversationCreated === true) webhookTypes.add('conversation.created')
     if (event.eventType === 'status_change') webhookTypes.add('conversation.status_changed')
     if (event.channelMeta.aiEscalated === true) webhookTypes.add('ai.escalated')
     if (event.eventType === 'sla_warning') webhookTypes.add('sla.warning')
@@ -202,6 +234,7 @@ export async function createApp({
           jobQueue,
           workspaceId: envelope.workspaceId,
           eventType: eventType as never,
+          eventId: timelineEventId ?? event.id,
           data: { event, conversationId: event.conversationId }
         }),
         'Could not queue standard webhook'
@@ -240,14 +273,23 @@ export async function createApp({
   const widgetDistDir = resolve(import.meta.dir, '../../widget/dist')
   const hasWidgetDist = existsSync(widgetDistDir)
 
-  const app = new Elysia({ name: 'subiza-app' })
-    .use(
+  const roles = env.SUBIZA_ROLE.split(',').map((r) => r.trim().toLowerCase())
+  const serveHttp =
+    roles.includes('all') || roles.includes('api') || roles.includes('web') || roles.includes('ws')
+  const observability = createObservability({ env, logger })
+
+  const baseApp = new Elysia({ name: 'subiza-app' })
+  if (env.NODE_ENV !== 'production' || env.SUBIZA_EXPOSE_DOCS) {
+    baseApp.use(
       openapi({
         path: '/docs',
         provider: 'scalar',
         documentation: { info: { title: 'Subiza API', version: '1.0.0' } }
       })
     )
+  }
+
+  const coreApp = baseApp
     .use(
       cors({
         origin: ({ headers }) => {
@@ -261,12 +303,18 @@ export async function createApp({
     )
     // Customer websites embed the widget cross-origin using Bearer tokens rather than cookies
     .onAfterHandle(({ request, set }) => {
+      const ctx = observability.startRequest(request)
+      set.headers['x-request-id'] = ctx.requestId
+      const resolvedStatus = typeof set.status === 'number' ? set.status : 200
+      observability.finishRequest(request, resolvedStatus)
       const pathname = new URL(request.url).pathname
       if (
         pathname.startsWith('/api/v1/widget/') ||
         pathname.startsWith('/widget/') ||
         pathname === '/api/v1/csat'
       ) {
+        delete set.headers['access-control-allow-credentials']
+        delete set.headers['Access-Control-Allow-Credentials']
         set.headers['Access-Control-Allow-Origin'] = '*'
         set.headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS'
         set.headers['Access-Control-Allow-Headers'] = 'Content-Type, Authorization, Range'
@@ -275,6 +323,8 @@ export async function createApp({
       }
     })
     .options('/api/v1/widget/*', ({ set }) => {
+      delete set.headers['access-control-allow-credentials']
+      delete set.headers['Access-Control-Allow-Credentials']
       set.headers['Access-Control-Allow-Origin'] = '*'
       set.headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS'
       set.headers['Access-Control-Allow-Headers'] = 'Content-Type, Authorization, Range'
@@ -282,55 +332,125 @@ export async function createApp({
       return ''
     })
     .options('/api/v1/csat', ({ set }) => {
+      delete set.headers['access-control-allow-credentials']
+      delete set.headers['Access-Control-Allow-Credentials']
       set.headers['Access-Control-Allow-Origin'] = '*'
       set.headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS'
       set.headers['Access-Control-Allow-Headers'] = 'Content-Type, Authorization'
       return ''
     })
-    .onError(ValidationError, ({ error, status }) =>
-      status(422, {
+    .onBeforeHandle(async ({ request, status }) => {
+      if (['GET', 'HEAD', 'OPTIONS'].includes(request.method)) return
+      const pathname = new URL(request.url).pathname
+      if (!pathname.startsWith('/api/v1/') || pathname.startsWith('/api/v1/admin/impersonation/')) {
+        return
+      }
+      const impSession = await resolveActiveImpersonationSession({ dbClients, request })
+      if (impSession?.readOnly) {
+        return status(403, { error: 'Impersonation session is read-only' })
+      }
+    })
+    .onError(ValidationError, ({ error, request, set, status }) => {
+      const ctx = observability.startRequest(request)
+      set.headers['x-request-id'] = ctx.requestId
+      observability.finishRequest(request, 422)
+      return status(422, {
         error: 'Validation failed',
         details: error.message
       })
-    )
-    .onError(NotFound, async ({ request, status }) => {
+    })
+    .onRequest(async ({ request, set }) => {
+      const ctx = observability.startRequest(request)
+      set.headers['x-request-id'] = ctx.requestId
+      if (!serveHttp || (request.method !== 'GET' && request.method !== 'HEAD')) return
+      const pathname = new URL(request.url).pathname
+      if (
+        pathname.startsWith('/api/') ||
+        pathname.startsWith('/health/') ||
+        pathname === '/metrics' ||
+        pathname.startsWith('/widget/') ||
+        pathname.startsWith('/ws/') ||
+        pathname.startsWith('/help/') ||
+        pathname.startsWith('/assets/') ||
+        pathname.startsWith('/docs')
+      ) {
+        return
+      }
+      const host = request.headers.get('host')?.split(':')[0]?.toLowerCase()
+      const appHost = new URL(env.APP_URL).host.split(':')[0]?.toLowerCase()
+      const webHost = new URL(env.PLATFORM_URL).host.split(':')[0]?.toLowerCase()
+      const adminHost = new URL(env.ADMIN_URL).host.split(':')[0]?.toLowerCase()
+      if (!host || host === appHost || host === webHost || host === adminHost) return
+      const result = await renderHelpCenter({
+        auth,
+        dbClients,
+        request,
+        workspaceKey: host,
+        byDomain: true
+      })
+      observability.finishRequest(request, result.status)
+      if (result.status === 304) {
+        return new Response(null, {
+          status: 304,
+          headers: {
+            'x-request-id': ctx.requestId,
+            ...(result.etag ? { etag: result.etag } : {}),
+            ...(result.cacheControl ? { 'cache-control': result.cacheControl } : {}),
+            ...(result.vary ? { vary: result.vary } : {})
+          }
+        })
+      }
+      if (result.status !== 404) {
+        return new Response(result.body, {
+          status: result.status,
+          headers: {
+            'x-request-id': ctx.requestId,
+            'content-type': result.contentType ?? 'text/html; charset=utf-8',
+            ...(result.etag ? { etag: result.etag } : {}),
+            ...(result.cacheControl ? { 'cache-control': result.cacheControl } : {}),
+            ...(result.vary ? { vary: result.vary } : {})
+          }
+        })
+      }
+      return new Response(result.body, {
+        status: 404,
+        headers: {
+          'x-request-id': ctx.requestId,
+          'content-type': 'text/html; charset=utf-8'
+        }
+      })
+    })
+    .onError(NotFound, async ({ request, set, status }) => {
+      const ctx = observability.startRequest(request)
+      set.headers['x-request-id'] = ctx.requestId
+      if (!serveHttp) {
+        observability.finishRequest(request, 404)
+        return status(404, { error: 'Not found' })
+      }
       const pathname = new URL(request.url).pathname
       if (
         request.method === 'GET' &&
         !pathname.startsWith('/api/') &&
         !pathname.startsWith('/health/') &&
+        pathname !== '/metrics' &&
         !pathname.startsWith('/widget/') &&
         !pathname.startsWith('/ws/') &&
-        !pathname.startsWith('/help/')
+        !pathname.startsWith('/help/') &&
+        hasPlatformDist
       ) {
-        const host = request.headers.get('host')?.split(':')[0]?.toLowerCase()
-        const appHost = new URL(env.APP_URL).host.split(':')[0]?.toLowerCase()
-        const webHost = new URL(env.PLATFORM_URL).host.split(':')[0]?.toLowerCase()
-        if (host && host !== appHost && host !== webHost) {
-          const result = await renderHelpCenter({
-            auth,
-            dbClients,
-            request,
-            workspaceKey: host,
-            byDomain: true
-          })
-          if (result.status !== 404) {
-            return new Response(result.body, {
-              status: result.status,
-              headers: {
-                'content-type': result.contentType ?? 'text/html; charset=utf-8',
-                ...(result.etag ? { etag: result.etag } : {})
-              }
-            })
-          }
-        }
-        if (hasPlatformDist) return Bun.file(indexHtmlPath)
+        observability.finishRequest(request, 200)
+        return Bun.file(indexHtmlPath)
       }
+      observability.finishRequest(request, 404)
       return status(404, { error: 'Not found' })
     })
-    .onError(({ error, request, status }) => {
+    .onError(({ error, request, set, status }) => {
+      const ctx = observability.startRequest(request)
+      set.headers['x-request-id'] = ctx.requestId
+      observability.finishRequest(request, 500)
       logger.error(
         {
+          requestId: ctx.requestId,
           err: error instanceof Error ? error.message : String(error),
           method: request.method,
           path: new URL(request.url).pathname
@@ -340,92 +460,109 @@ export async function createApp({
 
       return status(500, { error: 'Internal server error' })
     })
-    .mount(auth.handler)
-    .use(createHealthModule({ dbClients }))
-    .use(createInstanceModule({ dbClients, env }))
-    .use(createSetupModule({ dbClients, auth, keyConfig, env, logger }))
-    .use(createWorkspacesModule({ dbClients, authPlugin, env, keyConfig }))
-    .use(createWorkspaceInvitationsModule({ dbClients, authPlugin, env, logger }))
-    .use(createPublicInvitationsModule({ dbClients, auth, authPlugin, logger }))
-    .use(createContactsModule({ dbClients, authPlugin }))
-    .use(
-      createConversationsModule({
-        dbClients,
-        authPlugin,
-        realtimeHub,
-        env,
-        keyConfig,
-        storageDriver
-      })
-    )
-    .use(
-      createChannelsModule({
-        dbClients,
-        authPlugin,
-        keyConfig,
-        realtimeHub,
-        storageDriver,
-        env,
-        logger
-      })
-    )
-    .use(
-      createWhatsappModule({
-        dbClients,
-        authPlugin,
-        keyConfig,
-        realtimeHub,
-        storageDriver,
-        env,
-        logger
-      })
-    )
-    .use(createAnalyticsModule({ dbClients, authPlugin }))
-    .use(createEngagementModule({ dbClients, authPlugin, storageDriver, env }))
-    .use(createAttachmentsModule({ dbClients, authPlugin, storageDriver, env }))
-    .use(createKnowledgeModule({ dbClients, authPlugin, jobQueue, env }))
-    .use(createAiModule({ dbClients, authPlugin, realtimeHub, jobQueue, keyConfig, env }))
-    .use(createAdminModule({ dbClients, authPlugin, keyConfig, env, jobQueue, pubsub }))
-    .use(createMcpModule({ dbClients, authPlugin, realtimeHub, jobQueue, keyConfig, env }))
-    .use(createDeveloperModule({ dbClients, authPlugin, keyConfig, jobQueue, env }))
-    .use(createAutomationModule({ dbClients, authPlugin, keyConfig, realtimeHub, jobQueue, env }))
-    .use(createIntegrationsModule({ dbClients, authPlugin, keyConfig, realtimeHub }))
-    .use(createDeveloperPublicApiModule({ dbClients, realtimeHub }))
-    .use(createGitopsModule({ dbClients, keyConfig, jobQueue }))
-    .use(createImportersModule({ dbClients, keyConfig, jobQueue }))
-    .use(createIntegrationWebhooksModule({ dbClients, keyConfig, realtimeHub }))
-    .use(createHelpCenterModule({ dbClients, auth }))
-    .use(createWidgetModule({ dbClients, env, keyConfig, realtimeHub }))
-    .use(createRealtimeModule({ dbClients, auth, env, realtimeHub }))
+    .use(createHealthModule({ dbClients, pubsub, env }))
+    .get('/metrics', ({ request, set }) => {
+      if (!observability.isMetricsAuthorized(request)) {
+        return new Response(JSON.stringify({ error: 'Unauthorized metrics request' }), {
+          status: 401,
+          headers: { 'content-type': 'application/json; charset=utf-8' }
+        })
+      }
+      set.headers['content-type'] = 'text/plain; version=0.0.4; charset=utf-8'
+      return observability.renderPrometheusMetrics()
+    })
 
-  await loadEnterprisePlugins({
-    app,
-    licenseKey: env.SUBIZA_LICENSE_KEY,
-    logger
-  })
+  const mountHttpApp = () =>
+    coreApp
+      .mount(auth.handler)
+      .use(createInstanceModule({ dbClients, env }))
+      .use(createSetupModule({ dbClients, auth, keyConfig, env, logger }))
+      .use(createWorkspacesModule({ dbClients, authPlugin, env, keyConfig, storageDriver }))
+      .use(createWorkspaceInvitationsModule({ dbClients, authPlugin, env, logger }))
+      .use(createPublicInvitationsModule({ dbClients, auth, authPlugin, env, logger }))
+      .use(createContactsModule({ dbClients, authPlugin }))
+      .use(
+        createConversationsModule({
+          dbClients,
+          authPlugin,
+          realtimeHub,
+          env,
+          keyConfig,
+          storageDriver
+        })
+      )
+      .use(
+        createChannelsModule({
+          dbClients,
+          authPlugin,
+          keyConfig,
+          realtimeHub,
+          storageDriver,
+          env,
+          logger
+        })
+      )
+      .use(
+        createWhatsappModule({
+          dbClients,
+          authPlugin,
+          keyConfig,
+          realtimeHub,
+          storageDriver,
+          env,
+          logger
+        })
+      )
+      .use(createAnalyticsModule({ dbClients, authPlugin }))
+      .use(createEngagementModule({ dbClients, authPlugin, storageDriver, realtimeHub, env }))
+      .use(createAttachmentsModule({ dbClients, authPlugin, storageDriver, env }))
+      .use(createKnowledgeModule({ dbClients, authPlugin, jobQueue, env, keyConfig }))
+      .use(createAiModule({ dbClients, authPlugin, realtimeHub, jobQueue, keyConfig, env }))
+      .use(createAdminModule({ dbClients, authPlugin, keyConfig, env, jobQueue, pubsub }))
+      .use(createMcpModule({ dbClients, authPlugin, realtimeHub, jobQueue, keyConfig, env }))
+      .use(createDeveloperModule({ dbClients, authPlugin, keyConfig, jobQueue, env }))
+      .use(createAutomationModule({ dbClients, authPlugin, keyConfig, realtimeHub, jobQueue, env }))
+      .use(createIntegrationsModule({ dbClients, authPlugin, keyConfig, realtimeHub }))
+      .use(createDeveloperPublicApiModule({ dbClients, realtimeHub }))
+      .use(createGitopsModule({ dbClients, keyConfig, jobQueue }))
+      .use(createImportersModule({ dbClients, keyConfig, jobQueue }))
+      .use(createIntegrationWebhooksModule({ dbClients, keyConfig, realtimeHub }))
+      .use(createHelpCenterModule({ dbClients, auth }))
+      .use(createWidgetModule({ dbClients, env, keyConfig, realtimeHub }))
+      .use(createRealtimeModule({ dbClients, auth, env, realtimeHub }))
 
-  if (hasWidgetDist) {
-    app.use(
-      staticPlugin({
-        assets: widgetDistDir,
-        prefix: '/widget'
-      })
-    )
+  // Worker-only nodes still skip registering HTTP routes at runtime while preserving the
+  // full Elysia route type on `App` for Eden Treaty clients.
+  const app = (serveHttp ? mountHttpApp() : coreApp) as ReturnType<typeof mountHttpApp>
+
+  if (serveHttp) {
+    await loadEnterprisePlugins({
+      app,
+      licenseKey: env.SUBIZA_LICENSE_KEY,
+      logger
+    })
+
+    if (hasWidgetDist) {
+      app.use(
+        staticPlugin({
+          assets: widgetDistDir,
+          prefix: '/widget'
+        })
+      )
+    }
+
+    if (hasPlatformDist) {
+      app.use(
+        staticPlugin({
+          assets: platformDistDir,
+          prefix: '/',
+          // Dynamic mode registers GET /* in non-production, which shadows Better Auth's
+          // GET endpoints. SPA history fallback is already handled by onError above.
+          alwaysStatic: true
+        })
+      )
+    }
   }
-
-  if (hasPlatformDist) {
-    app.use(
-      staticPlugin({
-        assets: platformDistDir,
-        prefix: '/',
-        // Dynamic mode registers GET /* in non-production, which shadows Better Auth's
-        // GET endpoints. SPA history fallback is already handled by onError above.
-        alwaysStatic: true
-      })
-    )
-  }
-
-  const roles = env.SUBIZA_ROLE.split(',').map((r) => r.trim().toLowerCase())
   const shouldRunImapWorker = enableWorkers && (roles.includes('all') || roles.includes('worker'))
   const imapWorker = shouldRunImapWorker
     ? new ImapPollingWorker({
@@ -473,7 +610,7 @@ export async function createApp({
       const job = data as { workspaceId: string; articleId: string }
       await ingestKbArticle({
         dbClients,
-        encryptionKey: env.SUBIZA_ENCRYPTION_KEY,
+        keyConfig,
         env,
         workspaceId: job.workspaceId,
         articleId: job.articleId
@@ -483,7 +620,8 @@ export async function createApp({
       const job = data as { workspaceId: string; sourceId: string }
       await syncKbSource({
         dbClients,
-        encryptionKey: env.SUBIZA_ENCRYPTION_KEY,
+        keyConfig,
+        env,
         jobQueue,
         workspaceId: job.workspaceId,
         sourceId: job.sourceId
@@ -493,7 +631,8 @@ export async function createApp({
       const job = data as { workspaceId: string; jobId: string }
       await processKbReindexJob({
         dbClients,
-        encryptionKey: env.SUBIZA_ENCRYPTION_KEY,
+        keyConfig,
+        env,
         workspaceId: job.workspaceId,
         jobId: job.jobId
       })
@@ -593,6 +732,28 @@ export async function createApp({
         manualMacro: job.manualMacro
       })
     })
+    await jobQueue.work(automationJobNames.slaScan, async () => {
+      await rescheduling(automationJobNames.slaScan, 60_000, async () => {
+        const rows = await dbClients.adminDb.query.workspaces.findMany()
+        for (const workspace of rows) {
+          await scanSlaViolations({ dbClients, realtimeHub, workspaceId: workspace.id })
+        }
+      })
+    })
+    await jobQueue.work(integrationJobNames.discordPoll, async () => {
+      await rescheduling(integrationJobNames.discordPoll, 30_000, async () => {
+        await pollAllDiscordConnections({
+          dbClients,
+          realtimeHub,
+          keyConfig,
+          onError: (error) =>
+            logger.warn(
+              { err: error instanceof Error ? error.message : String(error) },
+              'Discord polling iteration failed'
+            )
+        })
+      })
+    })
   }
 
   if (shouldRunKnowledgeWorker) {
@@ -606,44 +767,16 @@ export async function createApp({
       {},
       { singletonKey: `${analyticsJobNames.rollupAll}-bootstrap` }
     )
-  }
-
-  const slaScanTimer = shouldRunKnowledgeWorker
-    ? setInterval(() => {
-        // Workspace scans are deliberately small and tenant-scoped; each iteration uses RLS.
-        withWorkspaceScan().catch((error) =>
-          logger.warn(
-            { err: error instanceof Error ? error.message : String(error) },
-            'SLA scan failed'
-          )
-        )
-      }, 60_000)
-    : null
-
-  const discordPollTimer = shouldRunKnowledgeWorker
-    ? setInterval(() => {
-        pollAllDiscordConnections({
-          dbClients,
-          realtimeHub,
-          keyConfig,
-          onError: (error) =>
-            logger.warn(
-              { err: error instanceof Error ? error.message : String(error) },
-              'Discord polling iteration failed'
-            )
-        }).catch((error) =>
-          logger.warn(
-            { err: error instanceof Error ? error.message : String(error) },
-            'Discord polling scheduler failed'
-          )
-        )
-      }, 30_000)
-    : null
-
-  async function withWorkspaceScan() {
-    const rows = await dbClients.adminDb.query.workspaces.findMany()
-    for (const workspace of rows)
-      await scanSlaViolations({ dbClients, realtimeHub, workspaceId: workspace.id })
+    await jobQueue.send(
+      automationJobNames.slaScan,
+      {},
+      { singletonKey: `${automationJobNames.slaScan}-bootstrap` }
+    )
+    await jobQueue.send(
+      integrationJobNames.discordPoll,
+      {},
+      { singletonKey: `${integrationJobNames.discordPoll}-bootstrap` }
+    )
   }
 
   // Expose lifecycle cleanup on app stop
@@ -653,8 +786,6 @@ export async function createApp({
     unsubscribePlatformCache()
     unsubscribeAiIngestionTrigger()
     unsubscribeAutomationTrigger()
-    if (slaScanTimer) clearInterval(slaScanTimer)
-    if (discordPollTimer) clearInterval(discordPollTimer)
     realtimeHub.close()
     await pubsub.close()
     await jobQueue.stop()

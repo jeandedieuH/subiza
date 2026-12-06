@@ -7,6 +7,7 @@ services:
       POSTGRES_USER: ${POSTGRES_USER:-subiza}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-subiza_admin_dev}
       POSTGRES_DB: ${POSTGRES_DB:-subiza}
+      SUBIZA_APP_DB_PASSWORD: ${SUBIZA_APP_DB_PASSWORD:-subiza_app_dev}
     ports:
       - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     command:
@@ -19,7 +20,7 @@ services:
       - work_mem=4MB
     volumes:
       - subiza_pgdata:/var/lib/postgresql
-      - ./postgres/init-roles.sql:/docker-entrypoint-initdb.d/01-init-roles.sql:ro
+      - ./postgres/init-roles.sh:/docker-entrypoint-initdb.d/01-init-roles.sh:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-subiza} -d ${POSTGRES_DB:-subiza}"]
       interval: 5s
@@ -34,7 +35,6 @@ services:
     build:
       context: ..
       dockerfile: Dockerfile
-    container_name: subiza-app
     restart: unless-stopped
     depends_on:
       subiza-db:
@@ -48,12 +48,12 @@ services:
       APP_URL: ${APP_URL:-http://localhost:3000}
       PLATFORM_URL: ${PLATFORM_URL:-http://localhost:3000}
       AUTO_MIGRATE: "true"
-      DATABASE_URL: postgres://subiza_app:subiza_app_dev@subiza-db:5432/${POSTGRES_DB:-subiza}
+      DATABASE_URL: postgres://subiza_app:${SUBIZA_APP_DB_PASSWORD:-subiza_app_dev}@subiza-db:5432/${POSTGRES_DB:-subiza}
       DATABASE_ADMIN_URL: postgres://${POSTGRES_USER:-subiza}:${POSTGRES_PASSWORD:-subiza_admin_dev}@subiza-db:5432/${POSTGRES_DB:-subiza}
-      SUBIZA_ENCRYPTION_KEY: ${SUBIZA_ENCRYPTION_KEY:-0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef}
+      SUBIZA_ENCRYPTION_KEY: ${SUBIZA_ENCRYPTION_KEY:?set-a-64-hex-key}
       SUBIZA_ENCRYPTION_KEYS_PREVIOUS: ${SUBIZA_ENCRYPTION_KEYS_PREVIOUS:-}
       SUBIZA_SSRF_ALLOWLIST: ${SUBIZA_SSRF_ALLOWLIST:-}
-      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:-change-this-better-auth-secret-32-chars-minimum}
+      BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set-a-long-random-secret}
       SUBIZA_ROLE: all
       PUBSUB_DRIVER: postgres
       STORAGE_DRIVER: local

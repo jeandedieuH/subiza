@@ -43,7 +43,7 @@ export const options = {
     }
   },
   thresholds: {
-    widget_message_latency: ['p(95)<500'],
+    widget_message_latency: ['p(95)<50'],
     widget_message_failures: ['count<50'],
     realtime_ws_failures: ['count<100']
   }
@@ -72,7 +72,7 @@ export function sendWidgetMessage() {
 }
 
 export function holdWebSocket() {
-  const url = `${WS_URL}/ws/realtime?token=${encodeURIComponent(__ENV.WIDGET_TOKEN || '')}`
+  const url = `${WS_URL}/ws/widget?token=${encodeURIComponent(__ENV.WIDGET_TOKEN || '')}`
   const response = ws.connect(url, {}, (socket) => {
     socket.on('open', () => {
       // Idle by design: the soak measures connection overhead, not chat volume.

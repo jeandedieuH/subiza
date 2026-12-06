@@ -49,7 +49,7 @@ export function normalizeLanguageModelUsage({
 }): Omit<AiUsageDto, 'tier'> {
   const inputTokens = usage?.inputTokens ?? 0
   const outputTokens = usage?.outputTokens ?? 0
-  const cachedTokens = usage?.inputTokenDetails.cacheReadTokens ?? 0
+  const cachedTokens = usage?.inputTokenDetails?.cacheReadTokens ?? 0
 
   return {
     provider,
@@ -129,6 +129,7 @@ export interface GenerateWithFallbackInput<T> {
   providerOptions?: Record<string, unknown> | undefined
   pricingOverrides?: Record<string, ModelPricePerMillion> | undefined
   billingSource?: AiBillingSource | undefined
+  ssrfAllowlist?: string | undefined
   generate?: StructuredGenerator | undefined
 }
 
@@ -150,6 +151,7 @@ export async function generateWithFallback<T>({
   providerOptions,
   pricingOverrides,
   billingSource,
+  ssrfAllowlist,
   generate = aiSdkStructuredGenerator
 }: GenerateWithFallbackInput<T>): Promise<StructuredGenerationResult<T> & { modelRef: string }> {
   let lastError: unknown = null
@@ -159,7 +161,14 @@ export async function generateWithFallback<T>({
     const modelRef = candidateModelRefs[index]
     if (!modelRef) continue
     try {
-      const resolved = resolveAiLanguageModel({ config: workspaceAiConfig, modelRef })
+      const resolved = resolveAiLanguageModel({
+        config: workspaceAiConfig,
+        modelRef,
+        options: {
+          allowEnvGatewayFallback: billingSource === 'managed',
+          ssrfAllowlist
+        }
+      })
       const abortSignal = timeoutMs ? AbortSignal.timeout(timeoutMs) : undefined
       const result = await generate({
         model: resolved.model,

@@ -2,8 +2,14 @@ import { createAnthropic } from '@ai-sdk/anthropic'
 import { createGoogleGenerativeAI } from '@ai-sdk/google'
 import { createOpenAI } from '@ai-sdk/openai'
 import { createOpenAICompatible } from '@ai-sdk/openai-compatible'
+import { createSsrfSafeFetch } from '@subiza/auth'
 import type { AiProvider, WorkspaceAiConfig } from '@subiza/shared'
 import { createGateway, createProviderRegistry, generateText, type LanguageModel } from 'ai'
+
+export interface AiProviderResolutionOptions {
+  allowEnvGatewayFallback?: boolean | undefined
+  ssrfAllowlist?: string | undefined
+}
 
 export interface AiModelRef {
   provider: AiProvider
@@ -39,16 +45,25 @@ function providerConfig(config: WorkspaceAiConfig, provider: AiProvider) {
  * `gateway:<creator>/<model>` while OpenRouter, Ollama, and vLLM use the
  * OpenAI-compatible adapter.
  */
-export function createAiProviderRegistry(config: WorkspaceAiConfig) {
+export function createAiProviderRegistry(
+  config: WorkspaceAiConfig,
+  options?: AiProviderResolutionOptions
+) {
   const providers: Record<string, unknown> = {}
+  const ssrfFetch = createSsrfSafeFetch({
+    allowlist: options?.ssrfAllowlist ?? process.env.SUBIZA_SSRF_ALLOWLIST
+  }) as typeof fetch
 
   const gateway = providerConfig(config, 'gateway')
-  const gatewayApiKey = gateway?.apiKey || process.env.AI_GATEWAY_API_KEY
+  const gatewayApiKey =
+    gateway?.apiKey ||
+    (options?.allowEnvGatewayFallback === true ? process.env.AI_GATEWAY_API_KEY : undefined)
   if (gateway?.enabled && gatewayApiKey) {
     providers.gateway = createGateway({
       apiKey: gatewayApiKey,
       ...(gateway.baseUrl ? { baseURL: gateway.baseUrl } : {}),
-      ...(gateway.teamIdOrSlug ? { teamIdOrSlug: gateway.teamIdOrSlug } : {})
+      ...(gateway.teamIdOrSlug ? { teamIdOrSlug: gateway.teamIdOrSlug } : {}),
+      fetch: ssrfFetch
     })
   }
 
@@ -56,7 +71,8 @@ export function createAiProviderRegistry(config: WorkspaceAiConfig) {
   if (openai?.enabled && openai.apiKey) {
     providers.openai = createOpenAI({
       apiKey: openai.apiKey,
-      ...(openai.baseUrl ? { baseURL: openai.baseUrl } : {})
+      ...(openai.baseUrl ? { baseURL: openai.baseUrl } : {}),
+      fetch: ssrfFetch
     })
   }
 
@@ -64,7 +80,8 @@ export function createAiProviderRegistry(config: WorkspaceAiConfig) {
   if (anthropic?.enabled && anthropic.apiKey) {
     providers.anthropic = createAnthropic({
       apiKey: anthropic.apiKey,
-      ...(anthropic.baseUrl ? { baseURL: anthropic.baseUrl } : {})
+      ...(anthropic.baseUrl ? { baseURL: anthropic.baseUrl } : {}),
+      fetch: ssrfFetch
     })
   }
 
@@ -72,7 +89,8 @@ export function createAiProviderRegistry(config: WorkspaceAiConfig) {
   if (gemini?.enabled && gemini.apiKey) {
     providers.gemini = createGoogleGenerativeAI({
       apiKey: gemini.apiKey,
-      ...(gemini.baseUrl ? { baseURL: gemini.baseUrl } : {})
+      ...(gemini.baseUrl ? { baseURL: gemini.baseUrl } : {}),
+      fetch: ssrfFetch
     })
   }
 
@@ -81,7 +99,8 @@ export function createAiProviderRegistry(config: WorkspaceAiConfig) {
     providers.openrouter = createOpenAICompatible({
       name: 'openrouter',
       apiKey: openrouter.apiKey,
-      baseURL: openrouter.baseUrl ?? 'https://openrouter.ai/api/v1'
+      baseURL: openrouter.baseUrl ?? 'https://openrouter.ai/api/v1',
+      fetch: ssrfFetch
     })
   }
 
@@ -90,7 +109,8 @@ export function createAiProviderRegistry(config: WorkspaceAiConfig) {
     providers.ollama = createOpenAICompatible({
       name: 'ollama',
       ...(ollama.apiKey ? { apiKey: ollama.apiKey } : {}),
-      baseURL: ollama.baseUrl ?? 'http://localhost:11434/v1'
+      baseURL: ollama.baseUrl ?? 'http://localhost:11434/v1',
+      fetch: ssrfFetch
     })
   }
 
@@ -99,7 +119,8 @@ export function createAiProviderRegistry(config: WorkspaceAiConfig) {
     providers.vllm = createOpenAICompatible({
       name: 'vllm',
       ...(vllm.apiKey ? { apiKey: vllm.apiKey } : {}),
-      baseURL: vllm.baseUrl ?? 'http://localhost:8000/v1'
+      baseURL: vllm.baseUrl ?? 'http://localhost:8000/v1',
+      fetch: ssrfFetch
     })
   }
 
@@ -108,13 +129,15 @@ export function createAiProviderRegistry(config: WorkspaceAiConfig) {
 
 export function resolveAiLanguageModel({
   config,
-  modelRef
+  modelRef,
+  options
 }: {
   config: WorkspaceAiConfig
   modelRef: string
+  options?: AiProviderResolutionOptions | undefined
 }): { model: LanguageModel; parsed: AiModelRef } {
   const parsed = parseAiModelRef(modelRef)
-  const registry = createAiProviderRegistry(config)
+  const registry = createAiProviderRegistry(config, options)
   try {
     const model = registry.languageModel(`${parsed.provider}:${parsed.model}` as never)
     return { model: model as LanguageModel, parsed }
@@ -149,13 +172,18 @@ function parsePerMillionPrice(raw: string | undefined): number | null {
 export function createVercelGatewayClient({
   apiKey,
   baseUrl,
-  teamIdOrSlug
+  teamIdOrSlug,
+  allowEnvGatewayFallback = false,
+  ssrfAllowlist
 }: {
   apiKey?: string | undefined
   baseUrl?: string | undefined
   teamIdOrSlug?: string | undefined
+  allowEnvGatewayFallback?: boolean | undefined
+  ssrfAllowlist?: string | undefined
 }) {
-  const resolvedKey = apiKey || process.env.AI_GATEWAY_API_KEY
+  const resolvedKey =
+    apiKey || (allowEnvGatewayFallback ? process.env.AI_GATEWAY_API_KEY : undefined)
   if (!resolvedKey) {
     throw new Error('Vercel AI Gateway API key is not configured')
   }
@@ -163,7 +191,10 @@ export function createVercelGatewayClient({
   const gateway = createGateway({
     apiKey: resolvedKey,
     ...(baseUrl ? { baseURL: baseUrl } : {}),
-    ...(teamIdOrSlug ? { teamIdOrSlug } : {})
+    ...(teamIdOrSlug ? { teamIdOrSlug } : {}),
+    fetch: createSsrfSafeFetch({
+      allowlist: ssrfAllowlist ?? process.env.SUBIZA_SSRF_ALLOWLIST
+    }) as typeof fetch
   })
 
   return {
@@ -231,12 +262,14 @@ export function resolveModelCandidateList({
 
 export async function pingAiLanguageModel({
   config,
-  modelRef
+  modelRef,
+  options
 }: {
   config: WorkspaceAiConfig
   modelRef: string
+  options?: AiProviderResolutionOptions | undefined
 }): Promise<void> {
-  const resolved = resolveAiLanguageModel({ config, modelRef })
+  const resolved = resolveAiLanguageModel({ config, modelRef, options })
   await generateText({
     model: resolved.model,
     prompt: 'Reply with OK.',

@@ -3,6 +3,7 @@ import { decryptSecret, encryptSecret, type KeyRingConfig } from '@subiza/auth'
 import {
   and,
   asc,
+  attachments,
   auditLogs,
   type DbClient,
   type DbClients,
@@ -34,6 +35,7 @@ import {
   type WorkspaceRole,
   workspaceSlugSchema
 } from '@subiza/shared'
+import type { StorageDriver } from '../../libs/storage'
 import type {
   AuditLogsDto,
   CreateTeamBody,
@@ -79,14 +81,15 @@ export async function requireWorkspaceAccess({
 }): Promise<{ role: WorkspaceRole } | null> {
   return withWorkspace({ db, workspaceId }, async (tx) => {
     const [membership] = await tx
-      .select({ role: workspaceMembers.role })
+      .select({ role: workspaceMembers.role, status: workspaces.status })
       .from(workspaceMembers)
+      .innerJoin(workspaces, eq(workspaceMembers.workspaceId, workspaces.id))
       .where(
         and(eq(workspaceMembers.workspaceId, workspaceId), eq(workspaceMembers.userId, userId))
       )
       .limit(1)
 
-    if (!membership) return null
+    if (membership?.status !== 'active') return null
 
     const role = membership.role as WorkspaceRole
     if (!hasMinimumRole({ role, required: requiredRole })) return null
@@ -198,31 +201,44 @@ export async function createUserWorkspace({
   emailVerified: boolean
   input: CreateWorkspaceBody
 }): Promise<CreateWorkspaceResult> {
-  const eligibility = await getWorkspaceCreationEligibility({
-    dbClients,
-    env,
-    userId,
-    emailVerified
-  })
-  if (!eligibility.canCreate) {
-    return { ok: false, statusCode: 403, error: eligibility.reason ?? 'Forbidden' }
-  }
-
   const available = await isWorkspaceSlugAvailable({ dbClients, slug: input.slug })
   if (!available) {
     return { ok: false, statusCode: 409, error: 'This workspace slug is already taken' }
   }
 
   try {
-    const workspace = await provisionWorkspace({
-      dbClients,
-      keyConfig,
-      ownerUserId: userId,
-      name: input.name,
-      slug: input.slug,
-      auditAction: 'workspace.created'
+    return await withUser({ db: dbClients.appDb, userId }, async (tx) => {
+      // Serialize concurrent workspace creation per user so MAX_OWNED_WORKSPACES cannot be raced.
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtext('ws_create:' || ${userId}))`)
+      const ownedRows = await tx
+        .select({ id: workspaceMembers.id })
+        .from(workspaceMembers)
+        .where(and(eq(workspaceMembers.userId, userId), eq(workspaceMembers.role, 'owner')))
+
+      const eligibility = resolveWorkspaceCreationEligibility({
+        env,
+        ownedCount: ownedRows.length,
+        emailVerified
+      })
+      if (!eligibility.canCreate) {
+        return {
+          ok: false as const,
+          statusCode: 403 as const,
+          error: eligibility.reason ?? 'Forbidden'
+        }
+      }
+
+      const workspace = await provisionWorkspace({
+        dbClients,
+        db: tx,
+        keyConfig,
+        ownerUserId: userId,
+        name: input.name,
+        slug: input.slug,
+        auditAction: 'workspace.created'
+      })
+      return { ok: true as const, data: { workspace } }
     })
-    return { ok: true, data: { workspace } }
   } catch (error) {
     if (isPgUniqueViolation(error)) {
       return { ok: false, statusCode: 409, error: 'This workspace slug is already taken' }
@@ -251,12 +267,12 @@ export function validateMemberRoleChange({
   nextRole,
   ownerCount
 }: MemberRoleChangeCheckInput): MemberGuardResult {
-  if (nextRole === undefined || nextRole === targetRole) {
-    return { ok: true }
-  }
-
   if (targetRole === 'owner' && actorRole !== 'owner') {
     return { ok: false, statusCode: 403, error: 'Only workspace owners can change an owner role' }
+  }
+
+  if (nextRole === undefined || nextRole === targetRole) {
+    return { ok: true }
   }
 
   if (nextRole === 'owner' && actorRole !== 'owner') {
@@ -435,11 +451,13 @@ export type UpdateWorkspaceResult =
 
 export async function updateWorkspaceSettings({
   dbClients,
+  env,
   workspaceId,
   userId,
   input
 }: {
   dbClients: DbClients
+  env?: Pick<AppEnv, 'APP_URL' | 'PLATFORM_URL' | 'ADMIN_URL'> | undefined
   workspaceId: string
   userId: string
   input: UpdateWorkspaceInput
@@ -451,6 +469,17 @@ export async function updateWorkspaceSettings({
     requiredRole: 'admin'
   })
   if (!access) return { ok: false, statusCode: 403, error: 'Admin role required' }
+
+  if (input.customDomain && env) {
+    const reservedHosts = new Set(
+      [env.APP_URL, env.PLATFORM_URL, env.ADMIN_URL].map((raw) =>
+        new URL(raw).host.split(':')[0]?.toLowerCase()
+      )
+    )
+    if (reservedHosts.has(input.customDomain.trim().toLowerCase())) {
+      return { ok: false, statusCode: 409, error: 'Custom domain cannot match a platform host' }
+    }
+  }
 
   try {
     const result = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
@@ -549,11 +578,13 @@ export type DeleteWorkspaceResult =
 export async function deleteWorkspace({
   dbClients,
   env,
+  storageDriver,
   workspaceId,
   userId
 }: {
   dbClients: DbClients
   env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'>
+  storageDriver?: StorageDriver | undefined
   workspaceId: string
   userId: string
 }): Promise<DeleteWorkspaceResult> {
@@ -567,28 +598,52 @@ export async function deleteWorkspace({
     return { ok: false, statusCode: 403, error: 'Owner role required to delete a workspace' }
   }
 
-  if (env.SUBIZA_DEPLOYMENT_MODE === 'self-hosted') {
-    const [countRow] = await dbClients.adminDb
-      .select({ total: sql<number>`count(*)::int` })
-      .from(workspaces)
-    if (Number(countRow?.total ?? 0) <= 1) {
-      return {
-        ok: false,
-        statusCode: 409,
-        error: 'Cannot delete the only workspace on a self-hosted instance'
+  const outcome = await dbClients.adminDb.transaction(async (tx) => {
+    if (env.SUBIZA_DEPLOYMENT_MODE === 'self-hosted') {
+      // Serialize concurrent deletes so self-hosted instances never drop to 0 workspaces.
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(782492003)`)
+      const [countRow] = await tx.select({ total: sql<number>`count(*)::int` }).from(workspaces)
+      if (Number(countRow?.total ?? 0) <= 1) {
+        return { kind: 'last_workspace' as const }
       }
     }
-  }
 
-  const deleted = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+    const attachmentRows = storageDriver
+      ? await tx
+          .select({ storageKey: attachments.storageKey })
+          .from(attachments)
+          .where(eq(attachments.workspaceId, workspaceId))
+      : []
+
     const [row] = await tx
       .delete(workspaces)
       .where(eq(workspaces.id, workspaceId))
       .returning({ id: workspaces.id })
-    return row ?? null
+
+    if (!row) return { kind: 'not_found' as const }
+    return {
+      kind: 'deleted' as const,
+      storageKeys: attachmentRows.map((item) => item.storageKey)
+    }
   })
 
-  if (!deleted) return { ok: false, statusCode: 404, error: 'Workspace not found' }
+  if (outcome.kind === 'last_workspace') {
+    return {
+      ok: false,
+      statusCode: 409,
+      error: 'Cannot delete the only workspace on a self-hosted instance'
+    }
+  }
+  if (outcome.kind === 'not_found') {
+    return { ok: false, statusCode: 404, error: 'Workspace not found' }
+  }
+
+  if (storageDriver) {
+    for (const key of outcome.storageKeys) {
+      await storageDriver.deleteObject(key).catch(() => undefined)
+    }
+  }
+
   return { ok: true }
 }
 
@@ -1199,10 +1254,12 @@ export async function updateWorkspaceMember({
 
     if (!target) return { kind: 'not_found' as const }
 
-    const [ownerCountRow] = await tx
-      .select({ total: sql<number>`count(*)::int` })
+    // Lock owner rows FOR UPDATE so concurrent demotions cannot leave 0 owners.
+    const ownerRows = await tx
+      .select({ id: workspaceMembers.id })
       .from(workspaceMembers)
       .where(and(eq(workspaceMembers.workspaceId, workspaceId), eq(workspaceMembers.role, 'owner')))
+      .for('update')
 
     const guard = validateMemberRoleChange({
       actorRole: access.role,
@@ -1210,7 +1267,7 @@ export async function updateWorkspaceMember({
       targetRole: target.role as WorkspaceRole,
       targetUserId: memberUserId,
       nextRole: input.role,
-      ownerCount: Number(ownerCountRow?.total ?? 0)
+      ownerCount: ownerRows.length
     })
     if (!guard.ok) return { kind: 'guard_error' as const, guard }
 
@@ -1316,17 +1373,18 @@ export async function removeWorkspaceMember({
 
     if (!target) return { kind: 'not_found' as const }
 
-    const [ownerCountRow] = await tx
-      .select({ total: sql<number>`count(*)::int` })
+    const ownerRows = await tx
+      .select({ id: workspaceMembers.id })
       .from(workspaceMembers)
       .where(and(eq(workspaceMembers.workspaceId, workspaceId), eq(workspaceMembers.role, 'owner')))
+      .for('update')
 
     const guard = validateMemberRemoval({
       actorRole: access.role,
       actorUserId,
       targetRole: target.role as WorkspaceRole,
       targetUserId: memberUserId,
-      ownerCount: Number(ownerCountRow?.total ?? 0)
+      ownerCount: ownerRows.length
     })
     if (!guard.ok) return { kind: 'guard_error' as const, guard }
 

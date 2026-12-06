@@ -149,8 +149,13 @@ export function AppShell() {
   const realtimeContextValue = useRealtimeSync(workspaceId, selectedConversationId)
 
   async function handleSignOut() {
-    await authClient.signOut()
-    onSignedOut()
+    try {
+      await authClient.signOut()
+    } finally {
+      useInboxStore.getState().resetStore()
+      queryClient.clear()
+      onSignedOut()
+    }
   }
 
   if (workspacesQuery.isSuccess && workspaces.length === 0) {

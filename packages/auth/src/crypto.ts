@@ -1,10 +1,12 @@
 import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
 
-const ENVELOPE_VERSION = 'v1'
+const DEFAULT_ENVELOPE_VERSION = 'v1'
 const IV_BYTES = 12
+const AUTH_TAG_BYTES = 16
 
 export interface KeyRingConfig {
   currentKeyHex: string
+  currentVersion?: string | undefined
   previousKeysRaw?: string | undefined
 }
 
@@ -13,9 +15,22 @@ interface ParsedKeyRing {
   keys: Map<string, Buffer>
 }
 
+function parseCurrentKey(raw: string, explicitVersion?: string): { version: string; key: Buffer } {
+  const trimmed = raw.trim()
+  const sepIndex = trimmed.indexOf(':')
+  if (sepIndex > 0) {
+    const version = trimmed.slice(0, sepIndex).trim()
+    const hex = trimmed.slice(sepIndex + 1).trim()
+    return { version, key: parseHexKey(hex, version) }
+  }
+  const version = explicitVersion?.trim() || DEFAULT_ENVELOPE_VERSION
+  return { version, key: parseHexKey(trimmed, version) }
+}
+
 export function parseKeyRing(config: KeyRingConfig): ParsedKeyRing {
   const keys = new Map<string, Buffer>()
-  keys.set(ENVELOPE_VERSION, parseHexKey(config.currentKeyHex, ENVELOPE_VERSION))
+  const current = parseCurrentKey(config.currentKeyHex, config.currentVersion)
+  keys.set(current.version, current.key)
 
   const previous = config.previousKeysRaw?.trim()
   if (previous) {
@@ -29,12 +44,17 @@ export function parseKeyRing(config: KeyRingConfig): ParsedKeyRing {
       }
 
       const version = trimmed.slice(0, sepIndex).trim()
+      if (version === current.version) {
+        throw new Error(
+          `Previous encryption key version "${version}" collides with current key version`
+        )
+      }
       const hex = trimmed.slice(sepIndex + 1).trim()
       keys.set(version, parseHexKey(hex, version))
     }
   }
 
-  return { currentVersion: ENVELOPE_VERSION, keys }
+  return { currentVersion: current.version, keys }
 }
 
 function parseHexKey(hex: string, version: string): Buffer {
@@ -91,7 +111,7 @@ export function decryptSecret({ ciphertext, workspaceId, keyConfig }: DecryptSec
   }
 
   const [version, ivB64, tagB64, payloadB64] = parts
-  if (!version || !ivB64 || !tagB64 || !payloadB64) {
+  if (!version || !ivB64 || !tagB64 || payloadB64 === undefined) {
     throw new Error('Incomplete encrypted secret envelope')
   }
 
@@ -101,9 +121,15 @@ export function decryptSecret({ ciphertext, workspaceId, keyConfig }: DecryptSec
     throw new Error(`No decryption key available for envelope version "${version}"`)
   }
 
-  const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(ivB64, 'base64url'))
+  const iv = Buffer.from(ivB64, 'base64url')
+  const tag = Buffer.from(tagB64, 'base64url')
+  if (iv.length !== IV_BYTES || tag.length !== AUTH_TAG_BYTES) {
+    throw new Error('Malformed encrypted secret IV or authentication tag length')
+  }
+
+  const decipher = createDecipheriv('aes-256-gcm', key, iv)
   decipher.setAAD(Buffer.from(workspaceId, 'utf8'))
-  decipher.setAuthTag(Buffer.from(tagB64, 'base64url'))
+  decipher.setAuthTag(tag)
 
   const decrypted = Buffer.concat([
     decipher.update(Buffer.from(payloadB64, 'base64url')),
@@ -113,7 +139,7 @@ export function decryptSecret({ ciphertext, workspaceId, keyConfig }: DecryptSec
 }
 
 export function needsReencryption(input: { ciphertext: string; currentVersion?: string }): boolean {
-  const expected = input.currentVersion ?? ENVELOPE_VERSION
+  const expected = input.currentVersion ?? DEFAULT_ENVELOPE_VERSION
   const [version] = input.ciphertext.split(':')
   return version !== expected
 }
