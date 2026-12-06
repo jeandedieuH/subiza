@@ -224,16 +224,6 @@ export function SecondarySidebar({
               </div>
             ) : null}
           </div>
-
-          <div className="mt-4 rounded-xl border border-border/70 bg-background/50 px-3 py-2.5">
-            <div className="flex items-center gap-2 text-xs font-medium text-foreground">
-              <ShieldCheck className="h-3.5 w-3.5 text-success" />
-              <span>Workspace Isolated</span>
-            </div>
-            <p className="mt-0.5 type-micro leading-relaxed text-subtle-foreground">
-              Tenant RLS policies enforce workspace data isolation.
-            </p>
-          </div>
         </div>
       ) : (
         <nav className="flex-1 space-y-1 overflow-y-auto p-2.5">

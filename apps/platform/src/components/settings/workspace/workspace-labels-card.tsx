@@ -3,6 +3,7 @@ import { Plus, Tag, Trash2 } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { ColorPicker } from '@/components/ui/color-picker'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { deleteWorkspaceLabel, fetchWorkspaceLabels, upsertWorkspaceLabel } from '@/lib/api'
@@ -17,7 +18,7 @@ export function WorkspaceLabelsCard({
 }) {
   const queryClient = useQueryClient()
   const [title, setTitle] = useState('')
-  const [colorHex, setColorHex] = useState('#6366f1')
+  const [colorHex, setColorHex] = useState('#6366F1')
   const [description, setDescription] = useState('')
 
   const labelsQuery = useQuery({
@@ -96,12 +97,12 @@ export function WorkspaceLabelsCard({
           </div>
           <div className="space-y-1">
             <Label htmlFor="label-color">Color</Label>
-            <Input
+            <ColorPicker
               id="label-color"
-              type="color"
               value={colorHex}
-              onChange={(e) => setColorHex(e.target.value)}
-              className="h-9 w-14 cursor-pointer p-1"
+              onChange={setColorHex}
+              className="w-full sm:w-auto"
+              triggerClassName="w-full sm:w-36"
             />
           </div>
           <Button type="submit" disabled={createMutation.isPending}>

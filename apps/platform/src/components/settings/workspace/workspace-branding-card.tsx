@@ -12,11 +12,10 @@ import { type FormEvent, useEffect, useMemo, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
-import { Input } from '@/components/ui/input'
+import { ColorPicker } from '@/components/ui/color-picker'
 import { Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
 import { updateWorkspace } from '@/lib/api'
-import { cn } from '@/lib/utils'
 import { toast } from '@/stores/toast-store'
 
 const PRESET_SWATCHES = ['#D6A829', '#2563EB', '#059669', '#7C3AED', '#DC2626', '#0F172A']
@@ -146,40 +145,14 @@ export function WorkspaceBrandingCard({ workspace, isAdmin }: WorkspaceBrandingC
             <div className="space-y-2">
               <Label htmlFor="ws-brand-color">Widget Brand Color</Label>
               <div className="flex flex-wrap items-center gap-2">
-                <input
-                  type="color"
-                  aria-label="Pick widget brand color"
-                  disabled={!isAdmin || saveMutation.isPending}
-                  value={previewColor}
-                  onChange={(e) => setBrandColor(e.target.value.toUpperCase())}
-                  className="h-9 w-11 cursor-pointer rounded-lg border border-border bg-background p-0.5 disabled:cursor-not-allowed disabled:opacity-50"
-                />
-                <Input
+                <ColorPicker
                   id="ws-brand-color"
                   disabled={!isAdmin || saveMutation.isPending}
                   value={brandColor}
-                  onChange={(e) => setBrandColor(e.target.value)}
-                  placeholder="#D6A829"
-                  className="w-32 font-mono text-xs"
+                  onChange={setBrandColor}
+                  swatches={PRESET_SWATCHES}
+                  triggerClassName="w-40"
                 />
-                <div className="flex items-center gap-1.5">
-                  {PRESET_SWATCHES.map((hex) => (
-                    <button
-                      key={hex}
-                      type="button"
-                      disabled={!isAdmin || saveMutation.isPending}
-                      aria-label={`Use swatch ${hex}`}
-                      onClick={() => setBrandColor(hex)}
-                      style={{ backgroundColor: hex }}
-                      className={cn(
-                        'h-6 w-6 cursor-pointer rounded-full border transition-transform hover:scale-110 disabled:cursor-not-allowed disabled:opacity-50',
-                        previewColor === hex
-                          ? 'ring-2 ring-ring ring-offset-2 ring-offset-card'
-                          : 'border-border/80'
-                      )}
-                    />
-                  ))}
-                </div>
                 {isAdmin ? (
                   <Button
                     type="button"
