@@ -291,7 +291,7 @@ export function TimelineEventItem({
           <Text
             selectable
             className={cn(
-              'text-[15px] leading-[21px]',
+              'text-[15px] leading-5.25',
               isOutgoing ? 'text-primary-foreground' : 'text-foreground'
             )}
           >

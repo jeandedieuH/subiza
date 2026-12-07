@@ -102,7 +102,7 @@ export function ConversationRow({
         <Text
           numberOfLines={2}
           className={cn(
-            'text-[13px] leading-[18px]',
+            'text-[13px] leading-4.5',
             isUnread ? 'text-foreground/90 font-medium' : 'text-muted-foreground'
           )}
         >
