@@ -22,6 +22,7 @@ import { toast } from '@/stores/toast-store'
 const triggerLabels: Record<WorkflowTrigger, string> = {
   'conversation.created': 'Conversation created',
   'timeline_event.created': 'Timeline event created',
+  'form.submitted': 'Interactive form submitted',
   'conversation.status_changed': 'Status changed',
   'ai.escalated': 'AI escalated',
   'sla.warning': 'SLA warning',

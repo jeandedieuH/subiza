@@ -103,7 +103,9 @@ describe('@subiza/server modules & services', () => {
       '/api/v1/public/workspaces/{workspaceId}/workflows',
       '/api/v1/public/workspaces/{workspaceId}/channels',
       '/api/v1/public/workspaces/{workspaceId}/integrations',
-      '/api/v1/public/workspaces/{workspaceId}/gdpr/requests'
+      '/api/v1/public/workspaces/{workspaceId}/gdpr/requests',
+      '/api/v1/workspaces/{workspaceId}/kb/portals',
+      '/api/v1/public/help-center/search'
     ]) {
       expect(paths).toContain(requiredPath)
     }
@@ -151,6 +153,7 @@ describe('@subiza/server modules & services', () => {
     const protectedRequests = [
       new Request(`http://localhost/api/v1/workspaces/${wsId}`, { method: 'DELETE' }),
       new Request(`http://localhost/api/v1/workspaces/${wsId}/hmac-secret`),
+      new Request(`http://localhost/api/v1/workspaces/${wsId}/kb/portals`),
       new Request(`http://localhost/api/v1/workspaces/${wsId}/audit-logs`),
       new Request(`http://localhost/api/v1/workspaces/${wsId}/teams/${teamId}`, {
         method: 'PATCH',

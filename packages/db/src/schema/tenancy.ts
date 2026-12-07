@@ -13,6 +13,23 @@ import {
 } from 'drizzle-orm/pg-core'
 import { users } from './auth'
 
+export interface PrechatFieldConfig {
+  key: string
+  label: string
+  type: 'text' | 'email' | 'phone' | 'textarea' | 'select'
+  required?: boolean
+  options?: string[]
+  attributeKey?: string
+}
+
+export interface PrechatConfig {
+  enabled?: boolean
+  collectEmail?: boolean
+  title?: string
+  introMarkdown?: string
+  fields?: PrechatFieldConfig[]
+}
+
 export interface WorkspaceSettings {
   brandColor?: string
   defaultLocale?: string
@@ -37,6 +54,9 @@ export const workspaces = pgTable('workspaces', {
   oooEnabled: boolean('ooo_enabled').notNull().default(false),
   oooMessageMarkdown: text('ooo_message_markdown'),
   autoResolveMinutes: integer('auto_resolve_minutes'),
+  whiteLabelHidePoweredBy: boolean('white_label_hide_powered_by').notNull().default(false),
+  logoUrl: text('logo_url'),
+  prechatConfigJson: jsonb('prechat_config_json').$type<PrechatConfig>().notNull().default({}),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
 })

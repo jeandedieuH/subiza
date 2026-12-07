@@ -1,4 +1,5 @@
 import rehypeShiki from '@shikijs/rehype'
+import rehypeRaw from 'rehype-raw'
 import rehypeSanitize, { defaultSchema } from 'rehype-sanitize'
 import rehypeStringify from 'rehype-stringify'
 import remarkGfm from 'remark-gfm'
@@ -31,15 +32,77 @@ function rehypeSafeLinks() {
   }
 }
 
+const EMBED_HOSTS = new Set([
+  'www.youtube.com',
+  'youtube.com',
+  'www.youtube-nocookie.com',
+  'player.vimeo.com',
+  'www.loom.com',
+  'loom.com'
+])
+
+function safeUrl(value: unknown): URL | null {
+  if (typeof value !== 'string' || value.length === 0) return null
+  try {
+    const url = new URL(value, 'https://subiza.local')
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url : null
+  } catch {
+    return null
+  }
+}
+
+/** Normalizes rich media nodes after sanitization; untrusted iframe hosts are stripped entirely. */
+function rehypeSafeMedia() {
+  return (tree: HastNode) => {
+    const walk = (node: HastNode) => {
+      if (!Array.isArray(node.children)) return
+      node.children = node.children.filter((child) => {
+        if (child.type === 'element' && child.tagName === 'iframe') {
+          const url = safeUrl(child.properties?.src)
+          if (!url || !EMBED_HOSTS.has(url.hostname.toLowerCase())) return false
+          child.properties = {
+            ...child.properties,
+            sandbox: 'allow-scripts allow-same-origin allow-presentation',
+            loading: 'lazy',
+            referrerPolicy: 'strict-origin-when-cross-origin'
+          }
+        }
+        if (child.type === 'element' && child.tagName === 'video') {
+          child.properties = { ...child.properties, controls: true, preload: 'metadata' }
+        }
+        walk(child)
+        return true
+      })
+    }
+    walk(tree)
+  }
+}
+
 function createProcessor() {
   const schema = {
     ...defaultSchema,
+    tagNames: [...(defaultSchema.tagNames ?? []), 'video', 'source', 'iframe'],
     attributes: {
       ...defaultSchema.attributes,
       a: [...(defaultSchema.attributes?.a ?? []), 'target', 'rel'],
       pre: [...(defaultSchema.attributes?.pre ?? []), 'className', 'style', 'tabIndex'],
       code: [...(defaultSchema.attributes?.code ?? []), 'className', 'style'],
-      span: [...(defaultSchema.attributes?.span ?? []), 'className', 'style']
+      span: [...(defaultSchema.attributes?.span ?? []), 'className', 'style'],
+      img: [...(defaultSchema.attributes?.img ?? []), 'width', 'height', 'loading'],
+      video: ['src', 'poster', 'width', 'height', 'controls', 'preload', 'playsInline'],
+      source: ['src', 'type'],
+      iframe: [
+        'src',
+        'width',
+        'height',
+        'title',
+        'allow',
+        'allowFullScreen',
+        'frameBorder',
+        'loading',
+        'referrerPolicy',
+        'sandbox'
+      ]
     },
     protocols: {
       ...defaultSchema.protocols,
@@ -50,7 +113,8 @@ function createProcessor() {
   return unified()
     .use(remarkParse)
     .use(remarkGfm)
-    .use(remarkRehype)
+    .use(remarkRehype, { allowDangerousHtml: true })
+    .use(rehypeRaw)
     .use(rehypeShiki, {
       themes: {
         light: 'github-light',
@@ -59,6 +123,7 @@ function createProcessor() {
     })
     .use(rehypeSanitize, schema)
     .use(rehypeSafeLinks)
+    .use(rehypeSafeMedia)
     .use(rehypeStringify)
 }
 

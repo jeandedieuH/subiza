@@ -292,7 +292,8 @@ export async function approveAiKbSuggestion({
       title: input.title ?? suggestion.question,
       contentMarkdown: input.bodyMarkdown ?? suggestion.proposedAnswerMarkdown,
       status: input.publish ? 'published' : 'draft',
-      locale: 'en'
+      locale: 'en',
+      noindex: false
     }
   })
 

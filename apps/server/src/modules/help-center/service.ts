@@ -5,14 +5,19 @@ import {
   type DbClients,
   desc,
   eq,
+  kbArticleFeedback,
   kbArticles,
   kbCollections,
+  kbPortals,
+  sql,
   workspaces
 } from '@subiza/db'
 import { renderMarkdownToSafeHtml } from '@subiza/kb'
+import { isValidUuid, safeParsePublicId } from '@subiza/shared'
 import React from 'react'
 import { renderToString } from 'react-dom/server'
 import { requireWorkspaceAccess } from '../workspaces/service'
+import { chooseLocalizedRows, sortCollectionsByLocale } from './locale'
 
 interface CacheEntry {
   body: string
@@ -85,7 +90,10 @@ function shell({
   description,
   lang = 'en',
   ogUrl,
-  homeHref = '.'
+  homeHref = '.',
+  noindex = false,
+  logoUrl,
+  brandColor
 }: {
   title: string
   description?: string
@@ -93,6 +101,9 @@ function shell({
   ogUrl?: string
   homeHref?: string
   children: React.ReactNode
+  noindex?: boolean
+  logoUrl?: string | null
+  brandColor?: string | null
 }) {
   const baseLang = (lang || 'en').split('-')[0]?.toLowerCase() ?? 'en'
   const dir = RTL_LOCALES.has(baseLang) ? 'rtl' : 'ltr'
@@ -115,6 +126,7 @@ function shell({
       description
         ? React.createElement('meta', { property: 'og:description', content: description })
         : null,
+      noindex ? React.createElement('meta', { name: 'robots', content: 'noindex,nofollow' }) : null,
       React.createElement('meta', { property: 'og:type', content: 'website' }),
       ogUrl ? React.createElement('meta', { property: 'og:url', content: ogUrl }) : null,
       React.createElement(
@@ -126,19 +138,80 @@ function shell({
     React.createElement(
       'body',
       null,
-      React.createElement('header', null, React.createElement('a', { href: homeHref }, title)),
+      React.createElement(
+        'header',
+        null,
+        React.createElement(
+          'a',
+          { href: homeHref, style: brandColor ? { color: brandColor } : undefined },
+          logoUrl
+            ? React.createElement('img', {
+                src: logoUrl,
+                alt: title,
+                style: { maxHeight: 28, verticalAlign: 'middle', marginRight: 8 }
+              })
+            : null,
+          title
+        )
+      ),
       React.createElement('main', null, children)
     )
   )
 }
 
-async function resolveWorkspace(dbClients: DbClients, slugOrDomain: string, byDomain: boolean) {
+async function resolvePortalContext(dbClients: DbClients, slugOrDomain: string, byDomain: boolean) {
+  if (byDomain) {
+    const [portal] = await dbClients.adminDb
+      .select()
+      .from(kbPortals)
+      .where(eq(kbPortals.customDomain, slugOrDomain))
+      .limit(1)
+    if (portal) {
+      const [workspace] = await dbClients.adminDb
+        .select()
+        .from(workspaces)
+        .where(eq(workspaces.id, portal.workspaceId))
+        .limit(1)
+      return workspace ? { workspace, portal } : null
+    }
+  } else {
+    const [portal] = await dbClients.adminDb
+      .select()
+      .from(kbPortals)
+      .where(eq(kbPortals.slug, slugOrDomain))
+      .limit(1)
+    if (portal) {
+      const [workspace] = await dbClients.adminDb
+        .select()
+        .from(workspaces)
+        .where(eq(workspaces.id, portal.workspaceId))
+        .limit(1)
+      return workspace ? { workspace, portal } : null
+    }
+  }
+
   const [workspace] = await dbClients.adminDb
     .select()
     .from(workspaces)
-    .where(eq(byDomain ? workspaces.customDomain : workspaces.slug, slugOrDomain))
+    .where(
+      eq(
+        byDomain
+          ? workspaces.customDomain
+          : isValidUuid(slugOrDomain) || safeParsePublicId('workspace', slugOrDomain)
+            ? workspaces.id
+            : workspaces.slug,
+        (safeParsePublicId('workspace', slugOrDomain) ?? slugOrDomain).toLowerCase()
+      )
+    )
     .limit(1)
-  return workspace
+  if (!workspace) return null
+  const [portal] = await dbClients.adminDb
+    .select()
+    .from(kbPortals)
+    .where(eq(kbPortals.workspaceId, workspace.id))
+    .orderBy(asc(kbPortals.createdAt))
+    .limit(1)
+  return { workspace, portal: portal ?? null }
 }
 
 async function canReadPrivate({
@@ -164,7 +237,14 @@ async function canReadPrivate({
   )
 }
 
-async function loadHelpData(dbClients: DbClients, workspaceId: string, includePrivate: boolean) {
+async function loadHelpData(
+  dbClients: DbClients,
+  workspaceId: string,
+  includePrivate: boolean,
+  portalId?: string | null,
+  locale?: string,
+  defaultLocale = 'en'
+) {
   return dbClients.adminDb.transaction(async (tx) => {
     const collections = await tx
       .select()
@@ -174,16 +254,34 @@ async function loadHelpData(dbClients: DbClients, workspaceId: string, includePr
     const visibleCollections = collections.filter(
       (collection) => includePrivate || collection.visibility === 'public'
     )
-    const visibleCollectionIds = new Set(visibleCollections.map((collection) => collection.id))
     const articles = await tx
       .select()
       .from(kbArticles)
       .where(and(eq(kbArticles.workspaceId, workspaceId), eq(kbArticles.status, 'published')))
       .orderBy(desc(kbArticles.publishedAt))
       .limit(500)
+    const portalCollections = visibleCollections.filter((collection) =>
+      portalId ? collection.portalId === portalId || collection.portalId == null : true
+    )
+    const portalCollectionIds = new Set(portalCollections.map((collection) => collection.id))
+    const portalArticles = articles.filter(
+      (article) =>
+        portalCollectionIds.has(article.collectionId) &&
+        (!portalId || article.portalId === portalId || article.portalId == null)
+    )
+    const requested = locale ?? defaultLocale
+    const localizedArticles = chooseLocalizedRows({
+      rows: portalArticles,
+      requestedLocale: requested,
+      defaultLocale
+    })
     return {
-      collections: visibleCollections,
-      articles: articles.filter((article) => visibleCollectionIds.has(article.collectionId))
+      collections: sortCollectionsByLocale({
+        rows: portalCollections,
+        requestedLocale: requested,
+        defaultLocale
+      }),
+      articles: localizedArticles.filter((article) => portalCollectionIds.has(article.collectionId))
     }
   })
 }
@@ -211,8 +309,9 @@ export async function renderHelpCenter({
   workspaceKey: string
   byDomain?: boolean
 }): Promise<HelpRenderResult> {
-  const workspace = await resolveWorkspace(dbClients, workspaceKey, byDomain)
-  if (!workspace) return { status: 404, body: '<h1>Help center not found</h1>' }
+  const context = await resolvePortalContext(dbClients, workspaceKey, byDomain)
+  if (!context) return { status: 404, body: '<h1>Help center not found</h1>' }
+  const { workspace, portal } = context
 
   const includePrivate = await canReadPrivate({
     auth,
@@ -221,14 +320,15 @@ export async function renderHelpCenter({
     workspaceId: workspace.id
   })
   const url = new URL(request.url)
+  const requestedLocale = url.searchParams.get('locale') ?? portal?.defaultLocale ?? undefined
   const parts = url.pathname.split('/').filter(Boolean)
   const relevant = byDomain ? parts : parts.slice(2)
-  const homeHref = byDomain ? '/' : `/help/${workspace.slug}`
+  const homeHref = byDomain ? '/' : `/help/${portal?.slug ?? workspace.slug}`
   const cacheControl = includePrivate
     ? 'private, no-store'
     : 'public, max-age=5, stale-while-revalidate=30'
   const vary = includePrivate ? 'Cookie' : undefined
-  const cacheKey = `${workspace.id}:${byDomain ? 'domain' : 'slug'}:${relevant.join('/')}:${includePrivate}`
+  const cacheKey = `${workspace.id}:${portal?.id ?? 'legacy'}:${byDomain ? 'domain' : 'slug'}:${relevant.join('/')}:${requestedLocale}:${includePrivate}`
   const cached = !includePrivate ? getCachedPage(cacheKey) : null
   if (cached) {
     if (request.headers.get('if-none-match') === cached.etag) {
@@ -237,7 +337,14 @@ export async function renderHelpCenter({
     return { status: 200, body: cached.body, etag: cached.etag, cacheControl }
   }
 
-  const { collections, articles } = await loadHelpData(dbClients, workspace.id, includePrivate)
+  const { collections, articles } = await loadHelpData(
+    dbClients,
+    workspace.id,
+    includePrivate,
+    portal?.id,
+    requestedLocale,
+    portal?.defaultLocale ?? 'en'
+  )
   const etag = computeHelpEtag({
     workspaceUpdatedAt: workspace.updatedAt,
     collections,
@@ -264,7 +371,7 @@ Sitemap: ${url.protocol}//${url.host}${byDomain ? '' : `/help/${workspace.slug}`
   }
 
   if (first === 'llms.txt') {
-    const body = `# ${workspace.name} Help Center\n\n${articles.map((article) => `- [${article.title}](./articles/${article.slug}.md)`).join('\n')}\n`
+    const body = `# ${portal?.name ?? `${workspace.name} Help Center`}\n\n${articles.map((article) => `- [${article.title}](./articles/${article.slug}.md)`).join('\n')}\n`
     return {
       status: 200,
       body,
@@ -311,13 +418,21 @@ Sitemap: ${url.protocol}//${url.host}${byDomain ? '' : `/help/${workspace.slug}`
         ...(vary ? { vary } : {})
       }
 
+    void dbClients.adminDb
+      .update(kbArticles)
+      .set({ viewCount: article.viewCount + 1 })
+      .where(eq(kbArticles.id, article.id))
+      .catch(() => undefined)
     const html =
       article.compiledHtmlCache ?? (await renderMarkdownToSafeHtml(article.contentMarkdown))
     const body = `<!doctype html>${renderToString(
       shell({
         title: `${article.title} | ${workspace.name}`,
         description: collection.description ?? '',
-        lang: article.locale || collection.locale || 'en',
+        lang: article.locale || collection.locale || portal?.defaultLocale || 'en',
+        noindex: Boolean(portal?.noindex || article.noindex),
+        logoUrl: portal?.logoUrl ?? workspace.logoUrl,
+        brandColor: portal?.brandColor ?? workspace.settingsJson?.brandColor ?? null,
         ogUrl: url.toString(),
         homeHref,
         children: React.createElement(
@@ -326,7 +441,24 @@ Sitemap: ${url.protocol}//${url.host}${byDomain ? '' : `/help/${workspace.slug}`
           React.createElement('p', { className: 'muted' }, collection.title),
           React.createElement('h1', null, article.title),
           // biome-ignore lint/security/noDangerouslySetInnerHtml: Article HTML is produced by the strict rehype sanitizer before SSR.
-          React.createElement('div', { dangerouslySetInnerHTML: { __html: html } })
+          React.createElement('div', { dangerouslySetInnerHTML: { __html: html } }),
+          React.createElement(
+            'form',
+            {
+              method: 'post',
+              action: `${homeHref}/articles/${article.slug}/feedback`,
+              className: 'card'
+            },
+            React.createElement('strong', null, 'Was this article helpful?'),
+            ' ',
+            React.createElement(
+              'button',
+              { type: 'submit', name: 'helpful', value: 'true' },
+              'Yes'
+            ),
+            ' ',
+            React.createElement('button', { type: 'submit', name: 'helpful', value: 'false' }, 'No')
+          )
         )
       })
     )}`
@@ -352,9 +484,12 @@ Sitemap: ${url.protocol}//${url.host}${byDomain ? '' : `/help/${workspace.slug}`
   const indexLang = collections[0]?.locale || 'en'
   const body = `<!doctype html>${renderToString(
     shell({
-      title: `${workspace.name} Help Center`,
-      description: `Help articles and documentation for ${workspace.name}`,
-      lang: indexLang,
+      title: portal?.name ?? `${workspace.name} Help Center`,
+      description: `Help articles and documentation for ${portal?.name ?? workspace.name}`,
+      lang: requestedLocale ?? indexLang,
+      noindex: Boolean(portal?.noindex),
+      logoUrl: portal?.logoUrl ?? workspace.logoUrl,
+      brandColor: portal?.brandColor ?? workspace.settingsJson?.brandColor ?? null,
       ogUrl: url.toString(),
       homeHref,
       children: React.createElement(
@@ -382,7 +517,7 @@ Sitemap: ${url.protocol}//${url.host}${byDomain ? '' : `/help/${workspace.slug}`
                     React.createElement(
                       'a',
                       {
-                        href: `${byDomain ? '' : `/help/${workspace.slug}`}/articles/${article.slug}`
+                        href: `${homeHref}/articles/${article.slug}`
                       },
                       article.title
                     )
@@ -399,6 +534,111 @@ Sitemap: ${url.protocol}//${url.host}${byDomain ? '' : `/help/${workspace.slug}`
     setCachedPage(cacheKey, { body, etag, expiresAt: Date.now() + CACHE_TTL_MS })
   }
   return { status: 200, body, etag, cacheControl, ...(vary ? { vary } : {}) }
+}
+
+export async function submitPublicArticleFeedback({
+  dbClients,
+  workspaceSlug,
+  articleSlug,
+  helpful,
+  comment,
+  visitorHash
+}: {
+  dbClients: DbClients
+  workspaceSlug: string
+  articleSlug: string
+  helpful: boolean
+  comment?: string | undefined
+  visitorHash?: string | undefined
+}): Promise<boolean> {
+  const context = await resolvePortalContext(dbClients, workspaceSlug, false)
+  if (!context) return false
+  const { workspace, portal } = context
+  const [article] = await dbClients.adminDb
+    .select()
+    .from(kbArticles)
+    .where(
+      and(
+        eq(kbArticles.workspaceId, workspace.id),
+        eq(kbArticles.slug, articleSlug),
+        eq(kbArticles.status, 'published')
+      )
+    )
+    .limit(1)
+  if (!article || (portal && article.portalId !== portal.id && article.portalId != null))
+    return false
+  await dbClients.adminDb.transaction(async (tx) => {
+    await tx.insert(kbArticleFeedback).values({
+      workspaceId: workspace.id,
+      articleId: article.id,
+      helpful,
+      comment: comment?.slice(0, 1000) || null,
+      visitorHash: visitorHash?.slice(0, 128) || null
+    })
+    await tx
+      .update(kbArticles)
+      .set(
+        helpful
+          ? { helpfulCount: sql`${kbArticles.helpfulCount} + 1` }
+          : { unhelpfulCount: sql`${kbArticles.unhelpfulCount} + 1` }
+      )
+      .where(eq(kbArticles.id, article.id))
+  })
+  return true
+}
+
+export async function searchPublicHelpCenter({
+  dbClients,
+  workspaceKey,
+  query,
+  locale
+}: {
+  dbClients: DbClients
+  workspaceKey: string
+  query: string
+  locale?: string | undefined
+}) {
+  const context = await resolvePortalContext(dbClients, workspaceKey, false)
+  if (!context) return []
+  const { workspace, portal } = context
+  const q = `%${query.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`
+  const rows = await dbClients.adminDb
+    .select({
+      id: kbArticles.id,
+      title: kbArticles.title,
+      slug: kbArticles.slug,
+      locale: kbArticles.locale,
+      excerpt: sql<string>`left(${kbArticles.contentMarkdown}, 260)`,
+      collectionId: kbArticles.collectionId,
+      portalId: kbArticles.portalId,
+      translationGroupId: kbArticles.translationGroupId
+    })
+    .from(kbArticles)
+    .where(
+      and(
+        eq(kbArticles.workspaceId, workspace.id),
+        eq(kbArticles.status, 'published'),
+        sql`(${kbArticles.title} ILIKE ${q} ESCAPE '\' OR ${kbArticles.contentMarkdown} ILIKE ${q} ESCAPE '\')`
+      )
+    )
+    .limit(50)
+  const portalRows = rows.filter(
+    (row) => !portal || row.portalId === portal.id || row.portalId == null
+  )
+  return chooseLocalizedRows({
+    rows: portalRows,
+    requestedLocale: locale ?? portal?.defaultLocale ?? 'en',
+    defaultLocale: portal?.defaultLocale ?? 'en'
+  })
+    .slice(0, 10)
+    .map((row) => ({
+      articleId: row.id,
+      title: row.title,
+      slug: row.slug,
+      excerpt: row.excerpt.replace(/[#*`|[\]()]/g, '').slice(0, 180),
+      locale: row.locale,
+      url: `/help/${portal?.slug ?? workspace.slug}/articles/${row.slug}`
+    }))
 }
 
 export function registerHelpCenterInvalidationPublisher(
@@ -429,6 +669,12 @@ export async function hasHelpCenterCustomDomain({
   ) {
     return false
   }
+  const [portal] = await dbClients.adminDb
+    .select({ id: kbPortals.id })
+    .from(kbPortals)
+    .where(eq(kbPortals.customDomain, domain))
+    .limit(1)
+  if (portal) return true
   const [workspace] = await dbClients.adminDb
     .select({ id: workspaces.id })
     .from(workspaces)

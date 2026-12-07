@@ -826,6 +826,20 @@ export async function executeWorkflowsForEvent({
     }
   )
 
+  const interactivePayload = event?.interactivePayloadJson as
+    | { kind?: unknown; formId?: unknown; values?: unknown }
+    | undefined
+  const formValues =
+    interactivePayload?.values &&
+    typeof interactivePayload.values === 'object' &&
+    !Array.isArray(interactivePayload.values)
+      ? interactivePayload.values
+      : {}
+  const form =
+    interactivePayload?.kind === 'form_submission' && typeof interactivePayload.formId === 'string'
+      ? { id: interactivePayload.formId, values: formValues }
+      : null
+
   const context = {
     trigger: { type: triggerType, manualMacro },
     workspace: { id: toPublicId('workspace', workspaceId) },
@@ -854,6 +868,7 @@ export async function executeWorkflowsForEvent({
         }
       : null,
     ai: event?.channelMetaJson ?? {},
+    form,
     event: event
       ? {
           id: toPublicId('event', event.id),
@@ -862,7 +877,8 @@ export async function executeWorkflowsForEvent({
           actorType: event.actorType,
           actorName: event.actorName,
           body: event.bodyMarkdown,
-          channelMeta: event.channelMetaJson
+          channelMeta: event.channelMetaJson,
+          interactivePayload: event.interactivePayloadJson
         }
       : null
   }

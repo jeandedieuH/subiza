@@ -124,6 +124,7 @@ export const timelineEventSchema = z.object({
   readAt: z.string().nullable().optional(),
   translations: z.record(z.string(), z.string()).optional(),
   transcriptText: z.string().nullable().optional(),
+  interactivePayload: z.record(z.string(), z.unknown()).optional(),
   createdAt: z.string()
 })
 

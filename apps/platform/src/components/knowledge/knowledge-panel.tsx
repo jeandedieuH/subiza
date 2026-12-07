@@ -13,12 +13,13 @@ import { useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { PageContent, PageHeader, PageShell, StatCard } from '@/components/ui/page-shell'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
-import { fetchKbArticles, fetchKbCollections } from '@/lib/api'
+import { fetchKbArticles, fetchKbCollections, fetchKbPortals } from '@/lib/api'
 import { ArticlesCard } from './articles-card'
 import { CollectionsCard } from './collections-card'
 import { HelpCenterDomainCard } from './domain-card'
 import { EmbeddingCard } from './embedding-card'
 import { KbSuggestionsCard } from './kb-suggestions-card'
+import { PortalsCard } from './portals-card'
 import { KnowledgeSearchCard } from './search-card'
 import { SourcesCard } from './sources-card'
 
@@ -37,6 +38,11 @@ export function KnowledgePanel({ workspaceId, workspaceSlug }: KnowledgePanelPro
     queryFn: () => fetchKbCollections(workspaceId ?? ''),
     enabled
   })
+  const portalsQuery = useQuery({
+    queryKey: ['kb-portals', workspaceId],
+    queryFn: () => fetchKbPortals(workspaceId ?? ''),
+    enabled
+  })
   const articlesQuery = useQuery({
     queryKey: ['kb-articles', workspaceId],
     queryFn: () => fetchKbArticles(workspaceId ?? ''),
@@ -52,7 +58,8 @@ export function KnowledgePanel({ workspaceId, workspaceSlug }: KnowledgePanelPro
   async function invalidateKnowledge() {
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ['kb-collections', workspaceId] }),
-      queryClient.invalidateQueries({ queryKey: ['kb-articles', workspaceId] })
+      queryClient.invalidateQueries({ queryKey: ['kb-articles', workspaceId] }),
+      queryClient.invalidateQueries({ queryKey: ['kb-portals', workspaceId] })
     ])
   }
 
@@ -125,6 +132,7 @@ export function KnowledgePanel({ workspaceId, workspaceSlug }: KnowledgePanelPro
                 workspaceId={workspaceId}
                 workspaceSlug={workspaceSlug}
                 collections={collections}
+                portals={portalsQuery.data?.portals ?? []}
                 articles={articles}
                 isLoading={articlesQuery.isLoading}
                 error={articlesQuery.error}
@@ -161,6 +169,11 @@ export function KnowledgePanel({ workspaceId, workspaceSlug }: KnowledgePanelPro
           <TabsContent value="settings">
             <div className="grid gap-5 lg:grid-cols-2">
               <EmbeddingCard workspaceId={workspaceId} />
+              <PortalsCard
+                workspaceId={workspaceId}
+                portals={portalsQuery.data?.portals ?? []}
+                onChanged={invalidateKnowledge}
+              />
               <HelpCenterDomainCard workspaceId={workspaceId} />
             </div>
           </TabsContent>

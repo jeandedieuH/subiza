@@ -51,7 +51,10 @@ export const ID_PREFIXES = {
   copilotMessage: 'cpm',
   aiMonitor: 'aimn',
   aiMonitorMatch: 'aimm',
-  aiKbSuggestion: 'kbs'
+  aiKbSuggestion: 'kbs',
+  kbPortal: 'kbp',
+  kbArticleFeedback: 'kbf',
+  kbMedia: 'kbm'
 } as const
 
 export type IdEntity = keyof typeof ID_PREFIXES

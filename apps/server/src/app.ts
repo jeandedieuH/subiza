@@ -218,6 +218,7 @@ export async function createApp({
     if (!isWorkflowOrigin && workflowDepth < 2) {
       const triggers = new Set<string>(['timeline_event.created'])
       if (event.channelMeta.isConversationCreated === true) triggers.add('conversation.created')
+      if (event.interactivePayload?.kind === 'form_submission') triggers.add('form.submitted')
       if (event.eventType === 'status_change') triggers.add('conversation.status_changed')
       if (event.channelMeta.aiEscalated === true) triggers.add('ai.escalated')
       if (event.eventType === 'sla_warning') triggers.add('sla.warning')
@@ -587,7 +588,17 @@ export async function createApp({
       .use(createAnalyticsModule({ dbClients, authPlugin }))
       .use(createEngagementModule({ dbClients, authPlugin, storageDriver, realtimeHub, env }))
       .use(createAttachmentsModule({ dbClients, authPlugin, storageDriver, env }))
-      .use(createKnowledgeModule({ dbClients, authPlugin, jobQueue, env, keyConfig }))
+      .use(
+        createKnowledgeModule({
+          dbClients,
+          authPlugin,
+          jobQueue,
+          env,
+          keyConfig,
+          realtimeHub,
+          storageDriver
+        })
+      )
 
     const platformModules = messagingModules
       .use(createAiModule({ dbClients, authPlugin, realtimeHub, jobQueue, keyConfig, env }))

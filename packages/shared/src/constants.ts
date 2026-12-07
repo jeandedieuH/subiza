@@ -443,6 +443,7 @@ export const STANDARD_WEBHOOK_EVENT_VALUES = [
   'conversation.status_changed',
   'message.created',
   'timeline_event.created',
+  'form.submitted',
   'ai.escalated',
   'sla.warning',
   'sla.breached',
@@ -458,6 +459,7 @@ export type StandardWebhookEventType = (typeof STANDARD_WEBHOOK_EVENT_VALUES)[nu
 export const WORKFLOW_TRIGGER_VALUES = [
   'conversation.created',
   'timeline_event.created',
+  'form.submitted',
   'conversation.status_changed',
   'ai.escalated',
   'sla.warning',

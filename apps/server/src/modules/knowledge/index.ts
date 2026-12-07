@@ -2,18 +2,27 @@ import type { KeyRingConfig } from '@subiza/auth'
 import type { DbClients } from '@subiza/db'
 import type { AppEnv } from '@subiza/env/server'
 import { Elysia } from 'elysia'
+import { buildDownloadResponse } from '../../libs/file-response'
 import type { JobQueue } from '../../libs/job-queue'
+import type { RealtimeHub } from '../../libs/realtime-hub'
+import type { StorageDriver } from '../../libs/storage'
 import type { createAuthPlugin } from '../../plugins/auth'
+import { translateMessageOrText } from '../ai/copilot'
+import { fetchPublicKbMediaAsset, uploadKbMediaAsset } from './media'
 import { KnowledgeModel } from './model'
 import {
+  bulkKbArticles,
   createKbArticle,
   createKbCollection,
+  createKbPortal,
   createKbSource,
   deleteKbArticle,
+  deleteKbPortal,
   getKbArticle,
   getKbEmbeddingConfig,
   listKbArticles,
   listKbCollections,
+  listKbPortals,
   listKbReindexJobs,
   listKbSources,
   queueKbSourceSync,
@@ -21,6 +30,7 @@ import {
   searchKnowledgeBase,
   updateKbArticle,
   updateKbCollection,
+  updateKbPortal,
   uploadKbPdf,
   verifyGithubWebhookAndQueueSync
 } from './service'
@@ -30,17 +40,161 @@ export function createKnowledgeModule({
   authPlugin,
   jobQueue,
   env,
-  keyConfig
+  keyConfig,
+  realtimeHub,
+  storageDriver
 }: {
   dbClients: DbClients
   authPlugin: ReturnType<typeof createAuthPlugin>
   jobQueue: JobQueue | null
   env: AppEnv
   keyConfig?: KeyRingConfig | undefined
+  realtimeHub: RealtimeHub
+  storageDriver: StorageDriver
 }) {
   const keys = keyConfig ?? { currentKeyHex: env.SUBIZA_ENCRYPTION_KEY }
   return new Elysia({ name: 'module:knowledge' })
     .use(authPlugin)
+    .post(
+      '/api/v1/workspaces/:workspaceId/kb/media',
+      {
+        requireAuth: true,
+        params: KnowledgeModel.workspaceParams,
+        body: KnowledgeModel.mediaUploadBody,
+        response: {
+          201: KnowledgeModel.mediaResponse,
+          401: KnowledgeModel.errorResponse,
+          403: KnowledgeModel.errorResponse,
+          422: KnowledgeModel.errorResponse
+        }
+      },
+      async ({ params, body, user, status }) => {
+        const result = await uploadKbMediaAsset({
+          dbClients,
+          storageDriver,
+          workspaceId: params.workspaceId,
+          userId: user.id,
+          portalId: body.portalId,
+          altText: body.altText,
+          file: body.file
+        })
+        return result.ok
+          ? status(201, result.data)
+          : status(result.statusCode, { error: result.error })
+      }
+    )
+    .get(
+      '/api/v1/public/kb-media/:mediaId',
+      { params: KnowledgeModel.publicMediaParams },
+      async ({ params, request, status }) => {
+        const result = await fetchPublicKbMediaAsset({
+          dbClients,
+          storageDriver,
+          mediaId: params.mediaId
+        })
+        if (!result.ok) return status(result.statusCode, { error: result.error })
+        return buildDownloadResponse({
+          ...result.data,
+          request,
+          cacheControl: 'public, max-age=31536000, immutable'
+        })
+      }
+    )
+    .get(
+      '/api/v1/workspaces/:workspaceId/kb/portals',
+      {
+        requireAuth: true,
+        params: KnowledgeModel.workspaceParams,
+        response: {
+          200: KnowledgeModel.portalsResponse,
+          401: KnowledgeModel.errorResponse,
+          403: KnowledgeModel.errorResponse
+        }
+      },
+      async ({ params, user, status }) => {
+        const result = await listKbPortals({
+          dbClients,
+          workspaceId: params.workspaceId,
+          userId: user.id
+        })
+        return result.ok
+          ? { portals: result.portals }
+          : status(result.statusCode, { error: result.error })
+      }
+    )
+    .post(
+      '/api/v1/workspaces/:workspaceId/kb/portals',
+      {
+        requireAuth: true,
+        params: KnowledgeModel.workspaceParams,
+        body: KnowledgeModel.createPortalBody,
+        response: {
+          201: KnowledgeModel.portalResponse,
+          401: KnowledgeModel.errorResponse,
+          403: KnowledgeModel.errorResponse,
+          409: KnowledgeModel.errorResponse
+        }
+      },
+      async ({ params, body, user, status }) => {
+        const result = await createKbPortal({
+          dbClients,
+          workspaceId: params.workspaceId,
+          userId: user.id,
+          input: body
+        })
+        return result.ok
+          ? status(201, { portal: result.portal })
+          : status(result.statusCode, { error: result.error })
+      }
+    )
+    .patch(
+      '/api/v1/workspaces/:workspaceId/kb/portals/:portalId',
+      {
+        requireAuth: true,
+        params: KnowledgeModel.portalParams,
+        body: KnowledgeModel.updatePortalBody,
+        response: {
+          200: KnowledgeModel.portalResponse,
+          401: KnowledgeModel.errorResponse,
+          403: KnowledgeModel.errorResponse,
+          404: KnowledgeModel.errorResponse
+        }
+      },
+      async ({ params, body, user, status }) => {
+        const result = await updateKbPortal({
+          dbClients,
+          workspaceId: params.workspaceId,
+          userId: user.id,
+          portalId: params.portalId,
+          input: body
+        })
+        return result.ok
+          ? { portal: result.portal }
+          : status(result.statusCode, { error: result.error })
+      }
+    )
+    .delete(
+      '/api/v1/workspaces/:workspaceId/kb/portals/:portalId',
+      {
+        requireAuth: true,
+        params: KnowledgeModel.portalParams,
+        response: {
+          200: KnowledgeModel.acceptedResponse,
+          401: KnowledgeModel.errorResponse,
+          403: KnowledgeModel.errorResponse,
+          404: KnowledgeModel.errorResponse
+        }
+      },
+      async ({ params, user, status }) => {
+        const result = await deleteKbPortal({
+          dbClients,
+          workspaceId: params.workspaceId,
+          userId: user.id,
+          portalId: params.portalId
+        })
+        return result.ok ? { ok: true } : status(result.statusCode, { error: result.error })
+      }
+    )
     .get(
       '/api/v1/workspaces/:workspaceId/kb/collections',
       {
@@ -231,6 +385,84 @@ export function createKnowledgeModule({
           articleId: params.articleId
         })
         return result.ok ? { ok: true } : status(result.statusCode, { error: result.error })
+      }
+    )
+    .post(
+      '/api/v1/workspaces/:workspaceId/kb/articles/bulk',
+      {
+        requireAuth: true,
+        params: KnowledgeModel.workspaceParams,
+        body: KnowledgeModel.bulkArticlesBody,
+        response: {
+          200: KnowledgeModel.bulkResponse,
+          401: KnowledgeModel.errorResponse,
+          403: KnowledgeModel.errorResponse
+        }
+      },
+      async ({ params, body, user, status }) => {
+        const result = await bulkKbArticles({
+          dbClients,
+          workspaceId: params.workspaceId,
+          userId: user.id,
+          input: body
+        })
+        return result.ok
+          ? { affected: result.affected }
+          : status(result.statusCode, { error: result.error })
+      }
+    )
+    .post(
+      '/api/v1/workspaces/:workspaceId/kb/articles/:articleId/translate',
+      {
+        requireAuth: true,
+        params: KnowledgeModel.articleParams,
+        body: KnowledgeModel.translateArticleBody,
+        response: {
+          201: KnowledgeModel.articleResponse,
+          401: KnowledgeModel.errorResponse,
+          403: KnowledgeModel.errorResponse,
+          404: KnowledgeModel.errorResponse,
+          422: KnowledgeModel.errorResponse
+        }
+      },
+      async ({ params, body, user, status }) => {
+        const source = await getKbArticle({
+          dbClients,
+          workspaceId: params.workspaceId,
+          userId: user.id,
+          articleId: params.articleId
+        })
+        if (!source.ok) return status(source.statusCode, { error: source.error })
+        const translated = await translateMessageOrText({
+          dbClients,
+          realtimeHub,
+          keyConfig: keys,
+          env,
+          workspaceId: params.workspaceId,
+          userId: user.id,
+          input: { text: source.article.contentMarkdown, targetLocale: body.targetLocale }
+        })
+        if (!translated.ok) return status(translated.statusCode, { error: translated.error })
+        const created = await createKbArticle({
+          dbClients,
+          jobQueue,
+          workspaceId: params.workspaceId,
+          userId: user.id,
+          input: {
+            collectionId: source.article.collectionId,
+            portalId: source.article.portalId,
+            slug: `${source.article.slug}-${body.targetLocale.toLowerCase()}`,
+            title: `${source.article.title} (${body.targetLocale})`,
+            contentMarkdown: translated.data.translatedText,
+            status: body.publish ? 'published' : 'draft',
+            locale: body.targetLocale,
+            translationGroupId: source.article.translationGroupId ?? source.article.id,
+            noindex: source.article.noindex
+          }
+        })
+        return created.ok
+          ? status(201, { article: created.article })
+          : status(created.statusCode, { error: created.error })
       }
     )
     .post(

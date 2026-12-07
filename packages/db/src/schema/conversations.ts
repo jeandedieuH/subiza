@@ -102,6 +102,10 @@ export const timelineEvents = pgTable(
       .notNull()
       .default({}),
     transcriptText: text('transcript_text'),
+    interactivePayloadJson: jsonb('interactive_payload_json')
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
   },
   (table) => [

@@ -31,6 +31,7 @@ import type {
   CreateContactNoteInput,
   CreateEmailConnectionInput,
   CreateInvitationInput,
+  CreateKbArticleInput,
   CreateKbSourceInput,
   CreateMcpServerInput,
   CreateMessageInput,
@@ -53,6 +54,8 @@ import type {
   KbArticleDetailDto,
   KbArticleSummaryDto,
   KbCollectionDto,
+  KbMediaAssetDto,
+  KbPortalDto,
   KbReindexJobDto,
   KbSearchResultDto,
   KbSourceDto,
@@ -75,6 +78,7 @@ import type {
   TeamSummary,
   TimelineEventDto,
   UpdateConversationInput,
+  UpdateKbArticleInput,
   UpdateMcpServerInput,
   UpdateNotificationPreferencesInput,
   UpdateTeamInput,
@@ -528,6 +532,27 @@ export async function previewEmailReply(input: {
   return unwrapEden(res)
 }
 
+export async function fetchKbPortals(workspaceId: string): Promise<{ portals: KbPortalDto[] }> {
+  const res = await server.workspaces({ workspaceId }).kb.portals.get()
+  return unwrapEden(res)
+}
+
+export async function createKbPortal(input: {
+  workspaceId: string
+  name: string
+  customDomain?: string | null
+  defaultLocale: string
+}): Promise<{ portal: KbPortalDto }> {
+  const { workspaceId, ...data } = input
+  const res = await server.workspaces({ workspaceId }).kb.portals.post({
+    supportedLocales: [data.defaultLocale],
+    draftLocales: [],
+    noindex: false,
+    ...data
+  })
+  return unwrapEden(res)
+}
+
 export async function fetchKbCollections(
   workspaceId: string
 ): Promise<{ collections: KbCollectionDto[] }> {
@@ -551,13 +576,79 @@ export async function fetchKbArticles(
   return unwrapEden(res)
 }
 
-export async function createKbArticle(input: {
+export async function fetchKbArticle(input: {
   workspaceId: string
-  collectionId: string
-  title: string
-  contentMarkdown: string
-  status: 'draft' | 'published'
+  articleId: string
 }): Promise<{ article: KbArticleDetailDto }> {
+  const res = await server
+    .workspaces({ workspaceId: input.workspaceId })
+    .kb.articles({ articleId: input.articleId })
+    .get()
+  return unwrapEden(res)
+}
+
+export async function updateKbArticle(
+  input: UpdateKbArticleInput & {
+    workspaceId: string
+    articleId: string
+  }
+): Promise<{ article: KbArticleDetailDto }> {
+  const { workspaceId, articleId, ...data } = input
+  const res = await server.workspaces({ workspaceId }).kb.articles({ articleId }).patch(data)
+  return unwrapEden(res)
+}
+
+export async function bulkKbArticles(input: {
+  workspaceId: string
+  articleIds: string[]
+  action: 'publish' | 'archive' | 'delete'
+}): Promise<{ affected: number }> {
+  const { workspaceId, ...data } = input
+  const res = await server.workspaces({ workspaceId }).kb.articles.bulk.post(data)
+  return unwrapEden(res)
+}
+
+/** Uploads editor media with XHR specifically so large MP4 uploads expose progress and retry state. */
+export function uploadKbMedia(input: {
+  workspaceId: string
+  file: File
+  portalId?: string
+  altText?: string
+  onProgress?: (percent: number) => void
+}): Promise<{ media: KbMediaAssetDto }> {
+  return new Promise((resolve, reject) => {
+    const form = new FormData()
+    form.set('file', input.file)
+    if (input.portalId) form.set('portalId', input.portalId)
+    if (input.altText) form.set('altText', input.altText)
+
+    const xhr = new XMLHttpRequest()
+    xhr.open('POST', `/api/v1/workspaces/${encodeURIComponent(input.workspaceId)}/kb/media`)
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable) input.onProgress?.(Math.round((event.loaded / event.total) * 100))
+    }
+    xhr.onload = () => {
+      try {
+        const body = JSON.parse(xhr.responseText || '{}') as {
+          media?: KbMediaAssetDto
+          error?: string
+        }
+        if (xhr.status >= 200 && xhr.status < 300 && body.media) resolve({ media: body.media })
+        else reject(new Error(body.error || `Upload failed with status ${xhr.status}`))
+      } catch {
+        reject(new Error('Upload failed while reading the server response'))
+      }
+    }
+    xhr.onerror = () => reject(new Error('Network error while uploading media'))
+    xhr.send(form)
+  })
+}
+
+export async function createKbArticle(
+  input: CreateKbArticleInput & {
+    workspaceId: string
+  }
+): Promise<{ article: KbArticleDetailDto }> {
   const { workspaceId, ...data } = input
   const res = await server.workspaces({ workspaceId }).kb.articles.post(data)
   return unwrapEden(res)

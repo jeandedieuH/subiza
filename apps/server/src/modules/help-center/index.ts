@@ -2,7 +2,12 @@ import type { SubizaAuth } from '@subiza/auth'
 import type { DbClients } from '@subiza/db'
 import { Elysia } from 'elysia'
 import { z } from 'zod'
-import { hasHelpCenterCustomDomain, renderHelpCenter } from './service'
+import {
+  hasHelpCenterCustomDomain,
+  renderHelpCenter,
+  searchPublicHelpCenter,
+  submitPublicArticleFeedback
+} from './service'
 
 function isInternalAskRequest(request: Request, clientIp?: string | null): boolean {
   if (
@@ -71,11 +76,44 @@ export function createHelpCenterModule({
         return allowed ? status(200, '') : status(403, '')
       }
     )
+    .get(
+      '/api/v1/public/help-center/search',
+      {
+        query: z.object({
+          workspace: z.string().min(1),
+          q: z.string().trim().min(1).max(200),
+          locale: z.string().optional()
+        })
+      },
+      async ({ query }) => ({
+        results: await searchPublicHelpCenter({
+          dbClients,
+          workspaceKey: query.workspace,
+          query: query.q,
+          locale: query.locale
+        })
+      })
+    )
     .get('/help/:workspaceSlug', async ({ params, request }) =>
       response(
         await renderHelpCenter({ auth, dbClients, request, workspaceKey: params.workspaceSlug })
       )
     )
+    .post('/help/:workspaceSlug/articles/:articleSlug/feedback', async ({ params, request }) => {
+      const form = await request.formData().catch(() => null)
+      const helpful = form?.get('helpful') === 'true'
+      const ok = await submitPublicArticleFeedback({
+        dbClients,
+        workspaceSlug: params.workspaceSlug,
+        articleSlug: params.articleSlug,
+        helpful,
+        comment: typeof form?.get('comment') === 'string' ? String(form.get('comment')) : undefined
+      })
+      return new Response(null, {
+        status: ok ? 303 : 404,
+        headers: { location: `/help/${params.workspaceSlug}/articles/${params.articleSlug}` }
+      })
+    })
     .get('/help/:workspaceSlug/*', async ({ params, request }) =>
       response(
         await renderHelpCenter({ auth, dbClients, request, workspaceKey: params.workspaceSlug })

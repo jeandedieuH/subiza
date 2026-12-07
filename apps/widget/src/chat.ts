@@ -34,7 +34,7 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
   let sessionToken: string | null = null
   let conversationId: string | null = null
   let csatUrl: string | null = null
-  let branding = {
+  let branding: InitResponse['branding'] = {
     workspaceName: 'Support',
     brandColor: settings.brandColor ?? '#D6A829',
     defaultLocale: settings.locale ?? 'en'
@@ -70,6 +70,7 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
   let stopPoller: (() => void) | undefined
   let cleanupCsat: (() => void) | undefined
   let activeCsatUrl: string | null = null
+  let prechatComplete = false
 
   const renderedMsgs = new Map<
     string,
@@ -235,8 +236,17 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
     }
   }
 
-  const sendPayload = async (bodyText: string, attachmentIds: string[]) => {
-    if ((!bodyText && attachmentIds.length === 0) || !sessionToken || isSending) return
+  const sendPayload = async (
+    bodyText: string,
+    attachmentIds: string[],
+    interactiveSubmission?: { formId: string; values: Record<string, string> }
+  ) => {
+    if (
+      (!bodyText && attachmentIds.length === 0 && !interactiveSubmission) ||
+      !sessionToken ||
+      isSending
+    )
+      return
     isSending = true
     errorText = null
     if (typingTimer !== null) {
@@ -260,6 +270,7 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
               ...(conversationId ? { conversationId } : {}),
               bodyMarkdown: bodyText,
               ...(attachmentIds.length > 0 ? { attachmentIds } : {}),
+              ...(interactiveSubmission ? { interactiveSubmission } : {}),
               ...(replyToMessage ? { replyToEventId: replyToMessage.id } : {})
             })
           }
@@ -372,6 +383,7 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
   const renderFoot = () => {
     errEl.hidden = !errorText
     errEl.textContent = errorText ?? ''
+    brandFootEl.hidden = Boolean(branding.hidePoweredBy)
     brandFootEl.textContent = strings.poweredBy
     composer.update({
       pendingAttachments,
@@ -432,6 +444,56 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
     }
 
     if (messages.length === 0) {
+      if (branding.prechat?.enabled && !prechatComplete) {
+        const host = el('div', { class: 'sbz-welcome' })
+        nodes.push(host)
+        void loadWidgetChunk<{
+          createPrechatForm: (o: {
+            config: NonNullable<typeof branding.prechat>
+            onSubmit: (values: {
+              name?: string
+              email?: string
+              attributes: Record<string, unknown>
+            }) => void
+          }) => HTMLElement
+        }>(ctx.moduleBaseUrl, 'prechat.js').then((mod) => {
+          host.replaceChildren(
+            mod.createPrechatForm({
+              config: branding.prechat ?? {},
+              onSubmit: (values) => {
+                settings = {
+                  ...settings,
+                  ...(values.name ? { name: values.name } : {}),
+                  ...(values.email ? { email: values.email } : {}),
+                  attributes: { ...(settings.attributes ?? {}), ...values.attributes }
+                }
+                prechatComplete = true
+                void initSession(settings)
+                renderBody()
+              }
+            })
+          )
+        })
+      }
+      const helpHost = el('div', { class: 'sbz-welcome-help' })
+      nodes.push(helpHost)
+      void loadWidgetChunk<{
+        createHelpSearch: (o: {
+          apiUrl: string
+          workspace: string
+          locale: string
+          articleBaseUrl: string
+        }) => HTMLElement
+      }>(ctx.moduleBaseUrl, 'help.js').then((mod) => {
+        helpHost.replaceChildren(
+          mod.createHelpSearch({
+            apiUrl,
+            workspace: settings.workspaceId,
+            locale: activeLocale(),
+            articleBaseUrl: apiUrl
+          })
+        )
+      })
       const prompts = settings.quickPrompts ?? strings.quickPrompts
       nodes.push(
         el(
@@ -494,6 +556,12 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
             onReply: (message) => {
               replyToMessage = message
               renderFoot()
+            },
+            onInteractiveAction: (value) => {
+              if (value.trim()) void sendPayload(value.trim(), [])
+            },
+            onInteractiveFormSubmit: (formId, values) => {
+              void sendPayload('', [], { formId, values })
             }
           })
           cached = { ...item, dayKey, isGrouped }

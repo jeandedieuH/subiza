@@ -661,7 +661,21 @@ export async function loadConversationMessages({
             )
             .join(' ')
         : ''
-    const baseContent = rawBody || attachmentSummary
+    const interactive = row.interactivePayloadJson as
+      | { kind?: string; formId?: string; values?: Record<string, unknown> }
+      | undefined
+    const formSubmission =
+      interactive?.kind === 'form_submission' && interactive.values
+        ? `[Interactive form submission: ${interactive.formId ?? 'form'}]\n${Object.entries(
+            interactive.values
+          )
+            .map(
+              ([key, value]) =>
+                `${key}: ${typeof value === 'string' ? value : JSON.stringify(value)}`
+            )
+            .join('\n')}`
+        : ''
+    const baseContent = [rawBody || attachmentSummary, formSubmission].filter(Boolean).join('\n')
     const contentMarkdown = transcript
       ? `${baseContent}${baseContent ? '\n' : ''}[Voice transcript]: ${transcript}`
       : baseContent

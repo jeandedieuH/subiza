@@ -118,6 +118,9 @@ export function mapTimelineEventRow(row: typeof timelineEvents.$inferSelect): Ti
     readAt: row.readAt?.toISOString() ?? null,
     translations: row.translationsJson ?? {},
     transcriptText: row.transcriptText ?? null,
+    ...(Object.keys(row.interactivePayloadJson ?? {}).length > 0
+      ? { interactivePayload: row.interactivePayloadJson }
+      : {}),
     createdAt: row.createdAt.toISOString()
   }
 }

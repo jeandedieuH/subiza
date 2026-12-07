@@ -6,10 +6,12 @@ import {
   type DbClients,
   desc,
   eq,
+  kbArticleFeedback,
   kbArticles,
   kbChunkEmbeddings,
   kbChunks,
   kbCollections,
+  kbPortals,
   kbReindexJobs,
   kbSources,
   sql,
@@ -27,20 +29,25 @@ import {
   renderMarkdownToSafeHtml
 } from '@subiza/kb'
 import type {
+  BulkKbArticlesInput,
   CreateKbArticleInput,
   CreateKbCollectionInput,
+  CreateKbPortalInput,
   CreateKbSourceInput,
   EmbeddingConfig,
   GithubKbSourceConfig,
   KbArticleDetailDto,
+  KbArticleFeedbackInput,
   KbArticleSummaryDto,
   KbCollectionDto,
+  KbPortalDto,
   KbReindexJobDto,
   KbSearchInput,
   KbSearchResultDto,
   KbSourceDto,
   UpdateKbArticleInput,
   UpdateKbCollectionInput,
+  UpdateKbPortalInput,
   UrlCrawlerKbSourceConfig
 } from '@subiza/shared'
 import type { JobQueue } from '../../libs/job-queue'
@@ -135,11 +142,13 @@ function collectionDto(row: typeof kbCollections.$inferSelect): KbCollectionDto 
   return {
     id: row.id,
     workspaceId: row.workspaceId,
+    portalId: row.portalId,
     parentId: row.parentId,
     slug: row.slug,
     title: row.title,
     description: row.description,
     visibility: row.visibility as KbCollectionDto['visibility'],
+    iconName: row.iconName,
     locale: row.locale,
     sortOrder: row.sortOrder,
     createdAt: row.createdAt.toISOString(),
@@ -155,11 +164,17 @@ function articleDto(
     id: row.id,
     workspaceId: row.workspaceId,
     collectionId: row.collectionId,
+    portalId: row.portalId,
     sourceId: row.sourceId,
     slug: row.slug,
     title: row.title,
     status: row.status as KbArticleSummaryDto['status'],
     locale: row.locale,
+    translationGroupId: row.translationGroupId,
+    noindex: row.noindex,
+    viewCount: row.viewCount,
+    helpfulCount: row.helpfulCount,
+    unhelpfulCount: row.unhelpfulCount,
     gitSourcePath: row.gitSourcePath,
     sourceUrl: row.sourceUrl,
     publishedAt: iso(row.publishedAt),
@@ -235,6 +250,164 @@ async function requireKbAccess({
   return requireWorkspaceAccess({ db, workspaceId, userId, requiredRole: role })
 }
 
+function portalDto(row: typeof kbPortals.$inferSelect): KbPortalDto {
+  return {
+    id: row.id,
+    workspaceId: row.workspaceId,
+    slug: row.slug,
+    name: row.name,
+    customDomain: row.customDomain,
+    logoUrl: row.logoUrl,
+    faviconUrl: row.faviconUrl,
+    brandColor: row.brandColor,
+    defaultLocale: row.defaultLocale,
+    supportedLocales: row.supportedLocalesText,
+    draftLocales: row.draftLocalesText,
+    noindex: row.noindex,
+    sslStatus: row.sslStatus as KbPortalDto['sslStatus'],
+    dnsVerifiedAt: iso(row.dnsVerifiedAt),
+    createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString()
+  }
+}
+
+export async function listKbPortals({
+  dbClients,
+  workspaceId,
+  userId
+}: {
+  dbClients: DbClients
+  workspaceId: string
+  userId: string
+}) {
+  if (!(await requireKbAccess({ db: dbClients.appDb, workspaceId, userId, role: 'viewer' })))
+    return { ok: false as const, statusCode: 403 as const, error: 'Forbidden' }
+  const rows = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) =>
+    tx
+      .select()
+      .from(kbPortals)
+      .where(eq(kbPortals.workspaceId, workspaceId))
+      .orderBy(asc(kbPortals.createdAt))
+  )
+  return { ok: true as const, portals: rows.map(portalDto) }
+}
+
+export async function createKbPortal({
+  dbClients,
+  workspaceId,
+  userId,
+  input
+}: {
+  dbClients: DbClients
+  workspaceId: string
+  userId: string
+  input: CreateKbPortalInput
+}) {
+  if (!(await requireKbAccess({ db: dbClients.appDb, workspaceId, userId, role: 'admin' })))
+    return { ok: false as const, statusCode: 403 as const, error: 'Admin role required' }
+  try {
+    const row = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+      const [created] = await tx
+        .insert(kbPortals)
+        .values({
+          workspaceId,
+          slug: input.slug ?? slugify(input.name),
+          name: input.name,
+          customDomain: input.customDomain ?? null,
+          logoUrl: input.logoUrl ?? null,
+          faviconUrl: input.faviconUrl ?? null,
+          brandColor: input.brandColor ?? null,
+          defaultLocale: input.defaultLocale,
+          supportedLocalesText: input.supportedLocales,
+          draftLocalesText: input.draftLocales,
+          noindex: input.noindex
+        })
+        .returning()
+      if (!created) throw new Error('Failed to create portal')
+      return created
+    })
+    invalidateHelpCenterCache(workspaceId)
+    return { ok: true as const, portal: portalDto(row) }
+  } catch {
+    return {
+      ok: false as const,
+      statusCode: 409 as const,
+      error: 'Portal slug or custom domain already exists'
+    }
+  }
+}
+
+export async function updateKbPortal({
+  dbClients,
+  workspaceId,
+  userId,
+  portalId,
+  input
+}: {
+  dbClients: DbClients
+  workspaceId: string
+  userId: string
+  portalId: string
+  input: UpdateKbPortalInput
+}) {
+  if (!(await requireKbAccess({ db: dbClients.appDb, workspaceId, userId, role: 'admin' })))
+    return { ok: false as const, statusCode: 403 as const, error: 'Admin role required' }
+  const row = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+    const [updated] = await tx
+      .update(kbPortals)
+      .set({
+        ...(input.name ? { name: input.name } : {}),
+        ...(input.slug ? { slug: input.slug } : {}),
+        ...(input.customDomain !== undefined
+          ? {
+              customDomain: input.customDomain ?? null,
+              sslStatus: input.customDomain ? 'pending' : 'active',
+              dnsVerifiedAt: null
+            }
+          : {}),
+        ...(input.logoUrl !== undefined ? { logoUrl: input.logoUrl } : {}),
+        ...(input.faviconUrl !== undefined ? { faviconUrl: input.faviconUrl } : {}),
+        ...(input.brandColor !== undefined ? { brandColor: input.brandColor } : {}),
+        ...(input.defaultLocale ? { defaultLocale: input.defaultLocale } : {}),
+        ...(input.supportedLocales ? { supportedLocalesText: input.supportedLocales } : {}),
+        ...(input.draftLocales ? { draftLocalesText: input.draftLocales } : {}),
+        ...(input.noindex !== undefined ? { noindex: input.noindex } : {}),
+        updatedAt: new Date()
+      })
+      .where(and(eq(kbPortals.workspaceId, workspaceId), eq(kbPortals.id, portalId)))
+      .returning()
+    return updated
+  })
+  if (!row) return { ok: false as const, statusCode: 404 as const, error: 'Portal not found' }
+  invalidateHelpCenterCache(workspaceId)
+  return { ok: true as const, portal: portalDto(row) }
+}
+
+export async function deleteKbPortal({
+  dbClients,
+  workspaceId,
+  userId,
+  portalId
+}: {
+  dbClients: DbClients
+  workspaceId: string
+  userId: string
+  portalId: string
+}) {
+  if (!(await requireKbAccess({ db: dbClients.appDb, workspaceId, userId, role: 'admin' })))
+    return { ok: false as const, statusCode: 403 as const, error: 'Admin role required' }
+  const deleted = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) =>
+    tx
+      .delete(kbPortals)
+      .where(and(eq(kbPortals.workspaceId, workspaceId), eq(kbPortals.id, portalId)))
+      .returning({ id: kbPortals.id })
+  )
+  if (deleted.length === 0)
+    return { ok: false as const, statusCode: 404 as const, error: 'Portal not found' }
+  invalidateHelpCenterCache(workspaceId)
+  return { ok: true as const }
+}
+
 export async function listKbCollections({
   dbClients,
   workspaceId,
@@ -274,11 +447,13 @@ export async function createKbCollection({
       .insert(kbCollections)
       .values({
         workspaceId,
+        portalId: input.portalId ?? null,
         parentId: input.parentId ?? null,
         slug: input.slug ?? slugify(input.title),
         title: input.title,
         description: input.description ?? null,
         visibility: input.visibility,
+        iconName: input.iconName ?? null,
         locale: input.locale,
         sortOrder: input.sortOrder
       })
@@ -311,7 +486,9 @@ export async function updateKbCollection({
         ...(input.title ? { title: input.title } : {}),
         ...(input.slug ? { slug: input.slug } : {}),
         ...(input.description !== undefined ? { description: input.description ?? null } : {}),
+        ...(input.portalId !== undefined ? { portalId: input.portalId } : {}),
         ...(input.parentId !== undefined ? { parentId: input.parentId } : {}),
+        ...(input.iconName !== undefined ? { iconName: input.iconName } : {}),
         ...(input.visibility ? { visibility: input.visibility } : {}),
         ...(input.locale ? { locale: input.locale } : {}),
         ...(input.sortOrder !== undefined ? { sortOrder: input.sortOrder } : {}),
@@ -403,12 +580,15 @@ export async function createKbArticle({
       .values({
         workspaceId,
         collectionId: input.collectionId,
+        portalId: input.portalId ?? null,
         slug: input.slug ?? slugify(input.title),
         title: input.title,
         contentMarkdown: input.contentMarkdown,
         contentHash: hashContent(input.contentMarkdown),
         status: input.status,
         locale: input.locale,
+        translationGroupId: input.translationGroupId ?? null,
+        noindex: input.noindex,
         publishedAt
       })
       .returning()
@@ -443,6 +623,11 @@ export async function updateKbArticle({
       .update(kbArticles)
       .set({
         ...(input.collectionId ? { collectionId: input.collectionId } : {}),
+        ...(input.portalId !== undefined ? { portalId: input.portalId } : {}),
+        ...(input.translationGroupId !== undefined
+          ? { translationGroupId: input.translationGroupId }
+          : {}),
+        ...(input.noindex !== undefined ? { noindex: input.noindex } : {}),
         ...(input.title ? { title: input.title } : {}),
         ...(input.slug ? { slug: input.slug } : {}),
         ...(input.contentMarkdown
@@ -489,6 +674,88 @@ export async function deleteKbArticle({
   if (rows.length === 0)
     return { ok: false as const, statusCode: 404 as const, error: 'Article not found' }
   invalidateHelpCenterCache(workspaceId)
+  return { ok: true as const }
+}
+
+export async function bulkKbArticles({
+  dbClients,
+  workspaceId,
+  userId,
+  input
+}: {
+  dbClients: DbClients
+  workspaceId: string
+  userId: string
+  input: BulkKbArticlesInput
+}) {
+  if (!(await requireKbAccess({ db: dbClients.appDb, workspaceId, userId })))
+    return { ok: false as const, statusCode: 403 as const, error: 'Forbidden' }
+  const ids = input.articleIds
+  const affected = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+    if (input.action === 'delete') {
+      const rows = await tx
+        .delete(kbArticles)
+        .where(and(eq(kbArticles.workspaceId, workspaceId), sql`${kbArticles.id} = ANY(${ids})`))
+        .returning({ id: kbArticles.id })
+      return rows.length
+    }
+    const rows = await tx
+      .update(kbArticles)
+      .set({
+        status: input.action === 'publish' ? 'published' : 'archived',
+        ...(input.action === 'publish' ? { publishedAt: new Date() } : {}),
+        updatedAt: new Date()
+      })
+      .where(and(eq(kbArticles.workspaceId, workspaceId), sql`${kbArticles.id} = ANY(${ids})`))
+      .returning({ id: kbArticles.id })
+    return rows.length
+  })
+  invalidateHelpCenterCache(workspaceId)
+  return { ok: true as const, affected }
+}
+
+export async function submitKbArticleFeedback({
+  dbClients,
+  workspaceId,
+  articleId,
+  input
+}: {
+  dbClients: DbClients
+  workspaceId: string
+  articleId: string
+  input: KbArticleFeedbackInput
+}) {
+  const updated = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+    const [article] = await tx
+      .select({ id: kbArticles.id })
+      .from(kbArticles)
+      .where(
+        and(
+          eq(kbArticles.workspaceId, workspaceId),
+          eq(kbArticles.id, articleId),
+          eq(kbArticles.status, 'published')
+        )
+      )
+      .limit(1)
+    if (!article) return false
+    await tx.insert(kbArticleFeedback).values({
+      workspaceId,
+      articleId,
+      helpful: input.helpful,
+      comment: input.comment ?? null,
+      visitorHash: input.visitorHash ?? null
+    })
+    await tx
+      .update(kbArticles)
+      .set(
+        input.helpful
+          ? { helpfulCount: sql`${kbArticles.helpfulCount} + 1` }
+          : { unhelpfulCount: sql`${kbArticles.unhelpfulCount} + 1` }
+      )
+      .where(eq(kbArticles.id, articleId))
+    return true
+  })
+  if (!updated) return { ok: false as const, statusCode: 404 as const, error: 'Article not found' }
   return { ok: true as const }
 }
 
@@ -1197,6 +1464,8 @@ export async function searchKnowledgeBase({
         WHERE c.workspace_id = ${workspaceId}
           AND a.status = 'published'
           AND (${input.includePrivate}::boolean OR col.visibility = 'public')
+          AND (${input.portalId ?? null}::uuid IS NULL OR a.portal_id = ${input.portalId ?? null}::uuid OR a.portal_id IS NULL)
+          AND (${input.locale ?? null}::text IS NULL OR a.locale = ${input.locale ?? null})
           AND (c.search_tsv @@ plainto_tsquery('english', ${input.query}) OR c.content_text ILIKE ${likePattern} ESCAPE '\')
         ORDER BY score DESC
         LIMIT ${input.limit}
@@ -1226,6 +1495,8 @@ export async function searchKnowledgeBase({
           AND e.dimensions = ${dimSql}
           AND a.status = 'published'
           AND (${input.includePrivate}::boolean OR col.visibility = 'public')
+          AND (${input.portalId ?? null}::uuid IS NULL OR a.portal_id = ${input.portalId ?? null}::uuid OR a.portal_id IS NULL)
+          AND (${input.locale ?? null}::text IS NULL OR a.locale = ${input.locale ?? null})
         ORDER BY (e.embedding::halfvec(${dimSql})) <=> ${vectorSql}
         LIMIT 100
       ), lexical AS (
@@ -1236,6 +1507,8 @@ export async function searchKnowledgeBase({
         WHERE c.workspace_id = ${workspaceId}
           AND a.status = 'published'
           AND (${input.includePrivate}::boolean OR col.visibility = 'public')
+          AND (${input.portalId ?? null}::uuid IS NULL OR a.portal_id = ${input.portalId ?? null}::uuid OR a.portal_id IS NULL)
+          AND (${input.locale ?? null}::text IS NULL OR a.locale = ${input.locale ?? null})
           AND (c.search_tsv @@ plainto_tsquery('english', ${input.query}) OR c.content_text ILIKE ${likePattern} ESCAPE '\')
         ORDER BY ts_rank(c.search_tsv, plainto_tsquery('english', ${input.query})) DESC
         LIMIT 100

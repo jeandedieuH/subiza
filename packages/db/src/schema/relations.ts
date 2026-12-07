@@ -12,10 +12,12 @@ import {
 } from './contacts'
 import { attachments, conversations, timelineEvents, workspaceSequences } from './conversations'
 import {
+  kbArticleFeedback,
   kbArticles,
   kbChunkEmbeddings,
   kbChunks,
   kbCollections,
+  kbPortals,
   kbReindexJobs,
   kbSources
 } from './knowledge'
@@ -251,10 +253,23 @@ export const kbSourcesRelations = relations(kbSources, ({ one, many }) => ({
   articles: many(kbArticles)
 }))
 
+export const kbPortalsRelations = relations(kbPortals, ({ one, many }) => ({
+  workspace: one(workspaces, {
+    fields: [kbPortals.workspaceId],
+    references: [workspaces.id]
+  }),
+  collections: many(kbCollections),
+  articles: many(kbArticles)
+}))
+
 export const kbCollectionsRelations = relations(kbCollections, ({ one, many }) => ({
   workspace: one(workspaces, {
     fields: [kbCollections.workspaceId],
     references: [workspaces.id]
+  }),
+  portal: one(kbPortals, {
+    fields: [kbCollections.portalId],
+    references: [kbPortals.id]
   }),
   articles: many(kbArticles)
 }))
@@ -264,6 +279,11 @@ export const kbArticlesRelations = relations(kbArticles, ({ one, many }) => ({
     fields: [kbArticles.workspaceId],
     references: [workspaces.id]
   }),
+  portal: one(kbPortals, {
+    fields: [kbArticles.portalId],
+    references: [kbPortals.id]
+  }),
+  feedback: many(kbArticleFeedback),
   collection: one(kbCollections, {
     fields: [kbArticles.collectionId],
     references: [kbCollections.id]
@@ -273,6 +293,17 @@ export const kbArticlesRelations = relations(kbArticles, ({ one, many }) => ({
     references: [kbSources.id]
   }),
   chunks: many(kbChunks)
+}))
+
+export const kbArticleFeedbackRelations = relations(kbArticleFeedback, ({ one }) => ({
+  workspace: one(workspaces, {
+    fields: [kbArticleFeedback.workspaceId],
+    references: [workspaces.id]
+  }),
+  article: one(kbArticles, {
+    fields: [kbArticleFeedback.articleId],
+    references: [kbArticles.id]
+  })
 }))
 
 export const kbChunksRelations = relations(kbChunks, ({ one, many }) => ({

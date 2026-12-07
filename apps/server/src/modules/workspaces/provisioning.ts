@@ -5,6 +5,7 @@ import {
   type DbClient,
   type DbClients,
   type DbTransaction,
+  kbPortals,
   sql,
   withWorkspace,
   workspaceMembers,
@@ -90,6 +91,16 @@ export async function provisionWorkspace({
       userId: ownerUserId,
       role: 'owner',
       presenceStatus: 'online'
+    })
+
+    // Every workspace starts with a URL-compatible default Help Center portal.
+    await tx.insert(kbPortals).values({
+      id: generateUuidV7(),
+      workspaceId,
+      slug: normalizedSlug,
+      name: `${name} Help Center`,
+      defaultLocale: 'en',
+      supportedLocalesText: ['en']
     })
 
     await tx.insert(auditLogs).values({

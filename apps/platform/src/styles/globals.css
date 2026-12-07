@@ -422,3 +422,121 @@
     transition-duration: 0.01ms;
   }
 }
+
+/* Knowledge-base block editor rich nodes */
+.kb-editor-content {
+  font-size: 0.9rem;
+  line-height: 1.65;
+}
+
+.kb-editor-content h1,
+.kb-editor-content h2,
+.kb-editor-content h3,
+.kb-editor-content h4 {
+  font-weight: 650;
+  margin: 1rem 0 0.4rem;
+  line-height: 1.25;
+}
+
+.kb-editor-content h1 {
+  font-size: 1.65rem;
+}
+.kb-editor-content h2 {
+  font-size: 1.35rem;
+}
+.kb-editor-content h3 {
+  font-size: 1.12rem;
+}
+.kb-editor-content h4 {
+  font-size: 0.95rem;
+}
+.kb-editor-content p {
+  margin: 0.5rem 0;
+}
+
+.kb-editor-content table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 0.9rem 0;
+  table-layout: fixed;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 0.65rem;
+}
+
+.kb-editor-content th,
+.kb-editor-content td {
+  border: 1px solid var(--border);
+  padding: 0.5rem 0.65rem;
+  vertical-align: top;
+  position: relative;
+}
+
+.kb-editor-content th {
+  background: color-mix(in oklab, var(--muted) 55%, transparent);
+  font-weight: 600;
+  text-align: left;
+}
+
+.kb-editor-content .selectedCell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: color-mix(in oklab, var(--primary) 14%, transparent);
+  pointer-events: none;
+}
+
+.kb-image-node {
+  position: relative;
+  display: block;
+  width: fit-content;
+  max-width: 100%;
+  margin: 0.8rem 0;
+}
+
+.kb-image-node img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border-radius: 0.75rem;
+  border: 1px solid var(--border);
+}
+
+.kb-image-node.is-selected img {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.kb-image-resize-handle {
+  position: absolute;
+  right: -7px;
+  bottom: -7px;
+  width: 14px;
+  height: 14px;
+  border-radius: 999px;
+  border: 2px solid var(--background);
+  background: var(--primary);
+  cursor: nwse-resize;
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.25);
+}
+
+.kb-editor-content video,
+.kb-editor-content iframe {
+  display: block;
+  width: min(100%, 640px);
+  aspect-ratio: 16 / 9;
+  height: auto;
+  border: 1px solid var(--border);
+  border-radius: 0.75rem;
+  margin: 0.9rem 0;
+  background: black;
+}
+
+.kb-editor-content .kb-callout {
+  border: 1px solid color-mix(in oklab, var(--primary) 35%, var(--border));
+  border-left: 4px solid var(--primary);
+  border-radius: 0.75rem;
+  background: color-mix(in oklab, var(--primary) 8%, transparent);
+  padding: 0.65rem 0.85rem;
+  margin: 0.9rem 0;
+}

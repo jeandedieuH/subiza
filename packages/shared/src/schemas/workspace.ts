@@ -9,6 +9,26 @@ const hostnamePattern =
 
 const localePattern = /^[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8})*$/
 
+export const prechatWorkspaceConfigSchema = z.object({
+  enabled: z.boolean().optional(),
+  collectEmail: z.boolean().optional(),
+  title: z.string().trim().max(120).optional(),
+  introMarkdown: z.string().trim().max(1000).optional(),
+  fields: z
+    .array(
+      z.object({
+        key: z.string().trim().min(1).max(60),
+        label: z.string().trim().min(1).max(120),
+        type: z.enum(['text', 'email', 'phone', 'textarea', 'select']),
+        required: z.boolean().optional(),
+        options: z.array(z.string().trim().max(120)).max(30).optional(),
+        attributeKey: z.string().trim().max(80).optional()
+      })
+    )
+    .max(20)
+    .optional()
+})
+
 export const workspaceSettingsSchema = z.object({
   brandColor: z
     .string()
@@ -41,7 +61,10 @@ export const updateWorkspaceSchema = z.object({
   businessHours: businessHoursSchema.nullable().optional(),
   oooEnabled: z.boolean().optional(),
   oooMessageMarkdown: z.string().trim().max(4000).nullable().optional(),
-  autoResolveMinutes: z.number().int().min(5).max(43_200).nullable().optional()
+  autoResolveMinutes: z.number().int().min(5).max(43_200).nullable().optional(),
+  whiteLabelHidePoweredBy: z.boolean().optional(),
+  logoUrl: z.string().url().nullable().optional(),
+  prechatConfig: prechatWorkspaceConfigSchema.optional()
 })
 
 export type UpdateWorkspaceInput = z.infer<typeof updateWorkspaceSchema>
@@ -63,6 +86,9 @@ export const workspaceDetailSchema = z.object({
   oooEnabled: z.boolean().optional(),
   oooMessageMarkdown: z.string().nullable().optional(),
   autoResolveMinutes: z.number().int().nullable().optional(),
+  whiteLabelHidePoweredBy: z.boolean().optional(),
+  logoUrl: z.string().nullable().optional(),
+  prechatConfig: prechatWorkspaceConfigSchema.optional(),
   memberCount: z.number().int().nonnegative(),
   teamCount: z.number().int().nonnegative(),
   createdAt: z.string(),

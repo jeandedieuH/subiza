@@ -340,6 +340,9 @@ async function loadWorkspaceDetailInTx(
       oooEnabled: workspaces.oooEnabled,
       oooMessageMarkdown: workspaces.oooMessageMarkdown,
       autoResolveMinutes: workspaces.autoResolveMinutes,
+      whiteLabelHidePoweredBy: workspaces.whiteLabelHidePoweredBy,
+      logoUrl: workspaces.logoUrl,
+      prechatConfigJson: workspaces.prechatConfigJson,
       createdAt: workspaces.createdAt,
       updatedAt: workspaces.updatedAt
     })
@@ -376,6 +379,9 @@ async function loadWorkspaceDetailInTx(
     oooEnabled: row.oooEnabled,
     oooMessageMarkdown: row.oooMessageMarkdown ?? null,
     autoResolveMinutes: row.autoResolveMinutes ?? null,
+    whiteLabelHidePoweredBy: row.whiteLabelHidePoweredBy,
+    logoUrl: row.logoUrl,
+    prechatConfig: row.prechatConfigJson,
     memberCount: Number(memberCountRow?.total ?? 0),
     teamCount: Number(teamCountRow?.total ?? 0),
     createdAt: row.createdAt.toISOString(),
@@ -538,6 +544,13 @@ export async function updateWorkspaceSettings({
             : {}),
           ...(input.autoResolveMinutes !== undefined
             ? { autoResolveMinutes: input.autoResolveMinutes }
+            : {}),
+          ...(input.whiteLabelHidePoweredBy !== undefined
+            ? { whiteLabelHidePoweredBy: input.whiteLabelHidePoweredBy }
+            : {}),
+          ...(input.logoUrl !== undefined ? { logoUrl: input.logoUrl } : {}),
+          ...(input.prechatConfig !== undefined
+            ? { prechatConfigJson: JSON.parse(JSON.stringify(input.prechatConfig)) }
             : {}),
           updatedAt: new Date()
         })

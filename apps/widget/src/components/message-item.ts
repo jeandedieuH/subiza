@@ -21,6 +21,8 @@ export function createMessageItem(opts: {
   strings: WidgetStrings
   resolveMessage?: (id: string) => WidgetMessage | undefined
   onReply?: ((message: WidgetMessage) => void) | undefined
+  onInteractiveAction?: ((value: string) => void) | undefined
+  onInteractiveFormSubmit?: ((formId: string, values: Record<string, string>) => void) | undefined
 }): { root: HTMLElement; destroy: () => void } {
   const { message: msg, apiUrl, sessionToken, shadowRoot, moduleBaseUrl, isGrouped, strings } = opts
   const isContact = msg.actorType === 'contact'
@@ -61,6 +63,27 @@ export function createMessageItem(opts: {
         if (!disposed) mod.renderMarkdownInto(bodyEl, shadowRoot, msg.bodyMarkdown)
       })
     }
+  }
+
+  if (msg.interactivePayload && opts.onInteractiveAction) {
+    const host = el('div')
+    bubble.appendChild(host)
+    void loadWidgetChunk<{
+      renderInteractivePayload: (o: {
+        payload: Record<string, unknown>
+        onAction: (value: string) => void
+        onFormSubmit?: (formId: string, values: Record<string, string>) => void
+      }) => HTMLElement | null
+    }>(moduleBaseUrl, 'interactive.js').then((mod) => {
+      if (!disposed) {
+        const rendered = mod.renderInteractivePayload({
+          payload: msg.interactivePayload ?? {},
+          onAction: opts.onInteractiveAction ?? (() => undefined),
+          onFormSubmit: opts.onInteractiveFormSubmit ?? (() => undefined)
+        })
+        if (rendered) host.replaceChildren(rendered)
+      }
+    })
   }
 
   for (const att of msg.attachments) {

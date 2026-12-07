@@ -1,7 +1,12 @@
-import { type KbArticleSummaryDto, type KbCollectionDto, safeHref } from '@subiza/shared'
-import { useMutation } from '@tanstack/react-query'
-import { ExternalLink, FileText, Send } from 'lucide-react'
-import { type FormEvent, useState } from 'react'
+import {
+  type KbArticleSummaryDto,
+  type KbCollectionDto,
+  type KbPortalDto,
+  safeHref
+} from '@subiza/shared'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { ExternalLink, FileText, Pencil, Send, X } from 'lucide-react'
+import { type FormEvent, useEffect, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -10,14 +15,15 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
-import { Textarea } from '@/components/ui/textarea'
-import { createKbArticle } from '@/lib/api'
+import { bulkKbArticles, createKbArticle, fetchKbArticle, updateKbArticle } from '@/lib/api'
 import { toast } from '@/stores/toast-store'
+import { KbBlockEditor } from './editor/kb-block-editor'
 
 interface ArticlesCardProps {
   workspaceId: string | null
   workspaceSlug: string | null
   collections: KbCollectionDto[]
+  portals: KbPortalDto[]
   articles: KbArticleSummaryDto[]
   isLoading: boolean
   error: Error | null
@@ -25,63 +31,130 @@ interface ArticlesCardProps {
   onChanged: () => Promise<void>
 }
 
+type ArticleStatus = 'draft' | 'published' | 'archived'
+
 export function ArticlesCard({
   workspaceId,
   workspaceSlug,
   collections,
+  portals,
   articles,
   isLoading,
   error,
   selectedCollectionId,
   onChanged
 }: ArticlesCardProps) {
+  const [editingId, setEditingId] = useState<string | null>(null)
   const [title, setTitle] = useState('')
   const [markdown, setMarkdown] = useState('')
-  const [status, setStatus] = useState<'draft' | 'published'>('published')
+  const [status, setStatus] = useState<ArticleStatus>('published')
+  const [locale, setLocale] = useState('en')
+  const [portalId, setPortalId] = useState('')
+  const [translationGroupId, setTranslationGroupId] = useState('')
+  const [noindex, setNoindex] = useState(false)
+  const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
 
-  const createMutation = useMutation({
-    mutationFn: () =>
-      createKbArticle({
-        workspaceId: workspaceId ?? '',
-        collectionId: selectedCollectionId,
+  const editingQuery = useQuery({
+    queryKey: ['kb-article-edit', workspaceId, editingId],
+    queryFn: () => fetchKbArticle({ workspaceId: workspaceId ?? '', articleId: editingId ?? '' }),
+    enabled: Boolean(workspaceId && editingId)
+  })
+
+  useEffect(() => {
+    const article = editingQuery.data?.article
+    if (!article) return
+    setTitle(article.title)
+    setMarkdown(article.contentMarkdown)
+    setStatus(article.status)
+    setLocale(article.locale)
+    setPortalId(article.portalId ?? '')
+    setTranslationGroupId(article.translationGroupId ?? '')
+    setNoindex(article.noindex)
+  }, [editingQuery.data])
+
+  function resetForm() {
+    setEditingId(null)
+    setTitle('')
+    setMarkdown('')
+    setStatus('published')
+    setLocale(portals[0]?.defaultLocale ?? 'en')
+    setPortalId(portals[0]?.id ?? '')
+    setTranslationGroupId('')
+    setNoindex(false)
+  }
+
+  const saveMutation = useMutation({
+    mutationFn: () => {
+      const payload = {
         title: title.trim(),
         contentMarkdown: markdown,
-        status
-      }),
+        status,
+        locale: locale.trim() || 'en',
+        portalId: portalId || null,
+        translationGroupId: translationGroupId.trim() || null,
+        noindex
+      }
+      if (editingId) {
+        return updateKbArticle({ workspaceId: workspaceId ?? '', articleId: editingId, ...payload })
+      }
+      return createKbArticle({
+        workspaceId: workspaceId ?? '',
+        collectionId: selectedCollectionId,
+        ...payload
+      })
+    },
     onSuccess: async () => {
-      toast.success(status === 'published' ? 'Article published' : 'Draft saved', title.trim())
-      setTitle('')
-      setMarkdown('')
+      toast.success(status === 'published' ? 'Article published' : 'Article saved', title.trim())
+      resetForm()
       await onChanged()
     },
-    onError: (err) => {
-      toast.error('Failed to save article', err.message)
-    }
+    onError: (err) => toast.error('Failed to save article', err.message)
+  })
+
+  const bulkMutation = useMutation({
+    mutationFn: (action: 'publish' | 'archive' | 'delete') =>
+      bulkKbArticles({ workspaceId: workspaceId ?? '', articleIds: [...selectedIds], action }),
+    onSuccess: async (result, action) => {
+      toast.success(`Bulk ${action} complete`, `${result.affected} article(s) affected`)
+      setSelectedIds(new Set())
+      await onChanged()
+    },
+    onError: (err) => toast.error('Bulk operation failed', err.message)
   })
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    createMutation.mutate()
+    saveMutation.mutate()
   }
 
+  function toggleSelected(id: string) {
+    setSelectedIds((current) => {
+      const next = new Set(current)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  const editorReady = !editingId || Boolean(editingQuery.data?.article)
   const canSubmit =
     Boolean(workspaceId) &&
-    Boolean(selectedCollectionId) &&
+    Boolean(selectedCollectionId || editingId) &&
     title.trim().length > 1 &&
     markdown.trim().length > 0 &&
-    !createMutation.isPending
+    !saveMutation.isPending
 
   return (
     <Card>
       <CardHeader>
         <CardTitle>Articles</CardTitle>
         <CardDescription>
-          Markdown articles are rendered, chunked, and embedded asynchronously for AI retrieval.
+          Block-edited canonical Markdown, rendered and indexed asynchronously for AI retrieval.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-5">
         <form className="space-y-3" onSubmit={handleSubmit}>
-          <div className="grid gap-3 sm:grid-cols-[1fr_160px]">
+          <div className="grid gap-3 lg:grid-cols-[1fr_150px_130px]">
             <div>
               <Label htmlFor="kb-article-title">Title</Label>
               <Input
@@ -96,41 +169,131 @@ export function ArticlesCard({
               <Select
                 id="kb-article-status"
                 value={status}
-                onChange={(event) => setStatus(event.target.value as 'draft' | 'published')}
+                onChange={(event) => setStatus(event.target.value as ArticleStatus)}
               >
                 <option value="published">Published</option>
                 <option value="draft">Draft</option>
+                <option value="archived">Archived</option>
               </Select>
             </div>
+            <div>
+              <Label htmlFor="kb-article-locale">Locale</Label>
+              <Input
+                id="kb-article-locale"
+                value={locale}
+                onChange={(event) => setLocale(event.target.value)}
+                placeholder="en"
+              />
+            </div>
           </div>
+
+          <div className="grid gap-3 lg:grid-cols-[1fr_1fr_auto]">
+            <div>
+              <Label htmlFor="kb-article-portal">Portal</Label>
+              <Select
+                id="kb-article-portal"
+                value={portalId}
+                onChange={(event) => setPortalId(event.target.value)}
+              >
+                <option value="">Collection portal</option>
+                {portals.map((portal) => (
+                  <option key={portal.id} value={portal.id}>
+                    {portal.name}
+                  </option>
+                ))}
+              </Select>
+            </div>
+            <div>
+              <Label htmlFor="kb-translation-group">Translation group ID</Label>
+              <Input
+                id="kb-translation-group"
+                value={translationGroupId}
+                onChange={(event) => setTranslationGroupId(event.target.value)}
+                placeholder="Shared across translations"
+              />
+            </div>
+            <label className="flex items-end gap-2 pb-2 text-xs text-muted-foreground">
+              <input
+                type="checkbox"
+                checked={noindex}
+                onChange={(event) => setNoindex(event.target.checked)}
+                className="h-4 w-4 rounded border-border"
+              />
+              noindex
+            </label>
+          </div>
+
           <div>
-            <Label htmlFor="kb-article-markdown">Markdown</Label>
-            <Textarea
-              id="kb-article-markdown"
-              mono
-              value={markdown}
-              onChange={(event) => setMarkdown(event.target.value)}
-              rows={8}
-              placeholder="# Getting started&#10;&#10;Explain how customers configure..."
-            />
+            <Label>Content</Label>
+            {workspaceId && editorReady ? (
+              <KbBlockEditor
+                key={`${editingId ?? 'new'}:${markdown.length}`}
+                workspaceId={workspaceId}
+                portalId={portalId || null}
+                initialMarkdown={markdown}
+                onChange={setMarkdown}
+              />
+            ) : (
+              <Skeleton className="h-80 w-full rounded-xl" />
+            )}
           </div>
-          {createMutation.error ? (
-            <p className="text-xs text-destructive">{createMutation.error.message}</p>
+
+          {saveMutation.error ? (
+            <p className="text-xs text-destructive">{saveMutation.error.message}</p>
           ) : null}
-          <Button type="submit" disabled={!canSubmit}>
-            <Send className="h-3.5 w-3.5" />
-            {createMutation.isPending
-              ? 'Saving...'
-              : status === 'published'
-                ? 'Publish Article'
-                : 'Save Draft'}
-          </Button>
+          <div className="flex items-center gap-2">
+            <Button type="submit" disabled={!canSubmit}>
+              <Send className="h-3.5 w-3.5" />
+              {saveMutation.isPending
+                ? 'Saving...'
+                : editingId
+                  ? 'Save changes'
+                  : status === 'published'
+                    ? 'Publish Article'
+                    : 'Save Draft'}
+            </Button>
+            {editingId ? (
+              <Button type="button" variant="outline" onClick={resetForm}>
+                <X className="h-3.5 w-3.5" /> Cancel editing
+              </Button>
+            ) : null}
+          </div>
         </form>
 
         <div className="space-y-2.5 border-t border-border/70 pt-4">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="text-xs font-semibold text-foreground">Latest articles</p>
-            <Badge pill>{articles.length}</Badge>
+            <div className="flex items-center gap-1.5">
+              <Badge pill>{articles.length}</Badge>
+              {selectedIds.size > 0 ? (
+                <>
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    disabled={bulkMutation.isPending}
+                    onClick={() => bulkMutation.mutate('publish')}
+                  >
+                    Publish {selectedIds.size}
+                  </Button>
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    disabled={bulkMutation.isPending}
+                    onClick={() => bulkMutation.mutate('archive')}
+                  >
+                    Archive
+                  </Button>
+                  <Button
+                    size="xs"
+                    variant="destructive"
+                    disabled={bulkMutation.isPending}
+                    onClick={() => bulkMutation.mutate('delete')}
+                  >
+                    Delete
+                  </Button>
+                </>
+              ) : null}
+            </div>
           </div>
           {error ? <p className="text-xs text-destructive">{error.message}</p> : null}
 
@@ -149,7 +312,7 @@ export function ArticlesCard({
               />
             ) : (
               <div className="divide-y divide-border/70 rounded-xl border border-border/80 bg-background/60">
-                {articles.slice(0, 20).map((article) => {
+                {articles.slice(0, 30).map((article) => {
                   const collection = collections.find((item) => item.id === article.collectionId)
                   const previewHref = workspaceSlug
                     ? `/help/${workspaceSlug}/articles/${article.slug}`
@@ -159,26 +322,43 @@ export function ArticlesCard({
                       key={article.id}
                       className="flex items-center justify-between gap-3 px-3.5 py-2.5 text-xs"
                     >
-                      <div className="min-w-0">
-                        <p className="flex items-center gap-2 truncate font-medium text-foreground">
-                          <FileText className="h-3.5 w-3.5 shrink-0 text-subtle-foreground" />
-                          <span className="truncate">{article.title}</span>
-                        </p>
-                        <p className="mt-0.5 truncate type-caption text-subtle-foreground">
-                          {collection?.title ?? 'Unknown collection'} ·{' '}
-                          <span className="font-mono">{article.slug}</span>
-                        </p>
+                      <div className="flex min-w-0 items-start gap-2">
+                        <input
+                          type="checkbox"
+                          aria-label={`Select ${article.title}`}
+                          checked={selectedIds.has(article.id)}
+                          onChange={() => toggleSelected(article.id)}
+                          className="mt-1 h-3.5 w-3.5 rounded border-border"
+                        />
+                        <div className="min-w-0">
+                          <p className="flex items-center gap-2 truncate font-medium text-foreground">
+                            <FileText className="h-3.5 w-3.5 shrink-0 text-subtle-foreground" />
+                            <span className="truncate">{article.title}</span>
+                          </p>
+                          <p className="mt-0.5 truncate type-caption text-subtle-foreground">
+                            {collection?.title ?? 'Unknown collection'} ·{' '}
+                            <span className="font-mono">{article.slug}</span> · {article.locale}
+                          </p>
+                        </div>
                       </div>
                       <span className="flex shrink-0 items-center gap-1.5">
                         <Badge pill tone={article.status === 'published' ? 'success' : 'neutral'}>
                           {article.status}
                         </Badge>
+                        <button
+                          type="button"
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-subtle-foreground hover:bg-accent hover:text-foreground"
+                          aria-label={`Edit ${article.title}`}
+                          onClick={() => setEditingId(article.id)}
+                        >
+                          <Pencil className="h-3.5 w-3.5" />
+                        </button>
                         {safeHref(previewHref) && article.status === 'published' ? (
                           <a
                             href={safeHref(previewHref) ?? undefined}
                             target="_blank"
                             rel="noopener noreferrer"
-                            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-subtle-foreground transition-colors hover:bg-accent hover:text-foreground"
+                            className="inline-flex h-7 w-7 items-center justify-center rounded-md text-subtle-foreground hover:bg-accent hover:text-foreground"
                             aria-label={`Preview ${article.title}`}
                           >
                             <ExternalLink className="h-3.5 w-3.5" />

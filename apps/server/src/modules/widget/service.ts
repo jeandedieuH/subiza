@@ -81,6 +81,9 @@ function toWidgetMessage(row: typeof timelineEvents.$inferSelect): WidgetMessage
     deliveryStatus: (row.deliveryStatus as WidgetMessageDto['deliveryStatus']) ?? null,
     deliveredAt: row.deliveredAt?.toISOString() ?? null,
     readAt: row.readAt?.toISOString() ?? null,
+    ...(Object.keys(row.interactivePayloadJson ?? {}).length > 0
+      ? { interactivePayload: row.interactivePayloadJson }
+      : {}),
     createdAt: row.createdAt.toISOString()
   }
 }
@@ -167,6 +170,9 @@ export async function initWidgetSession({
           name: workspaces.name,
           status: workspaces.status,
           settingsJson: workspaces.settingsJson,
+          logoUrl: workspaces.logoUrl,
+          whiteLabelHidePoweredBy: workspaces.whiteLabelHidePoweredBy,
+          prechatConfigJson: workspaces.prechatConfigJson,
           hmacSecretEncrypted: workspaces.hmacSecretEncrypted
         })
         .from(workspaces)
@@ -479,7 +485,10 @@ export async function initWidgetSession({
           branding: {
             workspaceName: workspace.name,
             brandColor: workspace.settingsJson.brandColor ?? DEFAULT_BRAND_COLOR,
-            defaultLocale: workspace.settingsJson.defaultLocale ?? 'en'
+            defaultLocale: workspace.settingsJson.defaultLocale ?? 'en',
+            logoUrl: workspace.logoUrl,
+            hidePoweredBy: workspace.whiteLabelHidePoweredBy,
+            prechat: workspace.prechatConfigJson
           },
           messages: messageRows.map(toWidgetMessage)
         }
@@ -558,6 +567,20 @@ export async function sendWidgetMessage({
       return { kind: 'blocked' as const }
     }
 
+    const formSubmission = input.interactiveSubmission
+    const formSummary = formSubmission
+      ? Object.entries(formSubmission.values)
+          .map(
+            ([key, value]) => `${key}: ${typeof value === 'string' ? value : JSON.stringify(value)}`
+          )
+          .join('\n')
+          .slice(0, 2000)
+      : ''
+    const inboundBody =
+      input.bodyMarkdown.trim() ||
+      (formSubmission
+        ? `Form submitted: ${formSubmission.formId}\n${formSummary}`
+        : input.bodyMarkdown)
     const now = new Date()
     let conversationId = requestedConvUuid
 
@@ -588,9 +611,9 @@ export async function sendWidgetMessage({
         channel: 'widget' satisfies ConversationChannel,
         status: 'open' satisfies ConversationStatus,
         priority: 'normal' satisfies ConversationPriority,
-        subject: input.subject ?? (input.bodyMarkdown.slice(0, 80) || 'Support conversation'),
+        subject: input.subject ?? (inboundBody.slice(0, 80) || 'Support conversation'),
         lastEventAt: now,
-        lastEventPreview: input.bodyMarkdown.replace(/\s+/g, ' ').trim().slice(0, 140),
+        lastEventPreview: inboundBody.replace(/\s+/g, ' ').trim().slice(0, 140),
         createdAt: now,
         updatedAt: now
       })
@@ -634,8 +657,18 @@ export async function sendWidgetMessage({
         actorName: contactDisplayName,
         eventType: 'message',
         visibility: 'public',
-        bodyMarkdown: input.bodyMarkdown,
+        bodyMarkdown: inboundBody,
         attachmentsJson: [],
+        interactivePayloadJson: formSubmission
+          ? {
+              kind: 'form_submission',
+              formId: formSubmission.formId,
+              values: formSubmission.values,
+              ...(formSubmission.sourceEventId
+                ? { sourceEventId: formSubmission.sourceEventId }
+                : {})
+            }
+          : {},
         replyToEventId: replyToEventUuid,
         deliveryStatus: 'sent',
         channelMetaJson: {
@@ -655,7 +688,7 @@ export async function sendWidgetMessage({
       urlPrefix: '/api/v1/widget/attachments',
       uploader: { type: 'contact', id: contactId }
     })
-    const eventPreview = buildAttachmentAwarePreview(input.bodyMarkdown, linkedAttachments)
+    const eventPreview = buildAttachmentAwarePreview(inboundBody, linkedAttachments)
 
     const [inserted] =
       linkedAttachments.length > 0

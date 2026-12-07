@@ -120,6 +120,20 @@
       "when": 1796121645000,
       "tag": "0016_m11_ai_intelligence",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1796121655000,
+      "tag": "0017_m12_portals_widget_self_service",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1796121665000,
+      "tag": "0018_m12_kb_media_assets",
+      "breakpoints": true
     }
   ]
 }

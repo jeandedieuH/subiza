@@ -33,10 +33,13 @@ import {
   type DbClients,
   emailThreadRefs,
   gdprRequests,
+  kbArticleFeedback,
   kbArticles,
   kbChunkEmbeddings,
   kbChunks,
   kbCollections,
+  kbMediaAssets,
+  kbPortals,
   kbReindexJobs,
   kbSources,
   liveCardEndpoints,
@@ -131,6 +134,9 @@ describe.skipIf(!hasDbEnv)('PostgreSQL Row-Level Security (subiza_app)', () => {
     expect(await clients.appDb.select().from(kbChunks)).toHaveLength(0)
     expect(await clients.appDb.select().from(kbChunkEmbeddings)).toHaveLength(0)
     expect(await clients.appDb.select().from(kbReindexJobs)).toHaveLength(0)
+    expect(await clients.appDb.select().from(kbPortals)).toHaveLength(0)
+    expect(await clients.appDb.select().from(kbArticleFeedback)).toHaveLength(0)
+    expect(await clients.appDb.select().from(kbMediaAssets)).toHaveLength(0)
   })
 
   test('Workspace A context cannot read or modify Workspace B teams', async () => {
@@ -387,9 +393,17 @@ describe.skipIf(!hasDbEnv)('PostgreSQL Row-Level Security (subiza_app)', () => {
           name: `Manual ${suffix}`,
           configEncrypted: 'v1:test:test:test'
         })
+        const portalId = generateUuidV7()
+        await tx.insert(kbPortals).values({
+          id: portalId,
+          workspaceId,
+          slug: `portal-${suffix}`,
+          name: `Portal ${suffix}`
+        })
         await tx.insert(kbCollections).values({
           id: collectionId,
           workspaceId,
+          portalId,
           slug: `docs-${suffix}`,
           title: `Docs ${suffix}`
         })
@@ -402,7 +416,22 @@ describe.skipIf(!hasDbEnv)('PostgreSQL Row-Level Security (subiza_app)', () => {
           title: `Article ${suffix}`,
           contentMarkdown: `# Secret ${suffix}`,
           contentHash: `hash-${suffix}`,
-          status: 'published'
+          status: 'published',
+          translationGroupId: articleId
+        })
+        await tx.insert(kbArticleFeedback).values({
+          workspaceId,
+          articleId,
+          helpful: true,
+          comment: `Useful ${suffix}`
+        })
+        await tx.insert(kbMediaAssets).values({
+          workspaceId,
+          portalId,
+          storageKey: `kb-media/${workspaceId}/rls-${suffix}.mp4`,
+          filename: `rls-${suffix}.mp4`,
+          mimeType: 'video/mp4',
+          sizeBytes: 1024
         })
         await tx.insert(kbChunks).values({
           id: chunkId,
@@ -459,7 +488,10 @@ describe.skipIf(!hasDbEnv)('PostgreSQL Row-Level Security (subiza_app)', () => {
       articles: await tx.select().from(kbArticles),
       chunks: await tx.select().from(kbChunks),
       embeddings: await tx.select().from(kbChunkEmbeddings),
-      jobs: await tx.select().from(kbReindexJobs)
+      jobs: await tx.select().from(kbReindexJobs),
+      portals: await tx.select().from(kbPortals),
+      feedback: await tx.select().from(kbArticleFeedback),
+      media: await tx.select().from(kbMediaAssets)
     }))
 
     expect(scopedA.sources.map((row) => row.id)).toEqual([sourceA])
@@ -468,6 +500,9 @@ describe.skipIf(!hasDbEnv)('PostgreSQL Row-Level Security (subiza_app)', () => {
     expect(scopedA.chunks.map((row) => row.id)).toEqual([chunkA])
     expect(scopedA.embeddings.map((row) => row.id)).toEqual([embeddingA])
     expect(scopedA.jobs.map((row) => row.id)).toEqual([reindexA])
+    expect(scopedA.portals.every((row) => row.workspaceId === wsA)).toBe(true)
+    expect(scopedA.feedback.every((row) => row.workspaceId === wsA)).toBe(true)
+    expect(scopedA.media.every((row) => row.workspaceId === wsA)).toBe(true)
 
     // RLS WITH CHECK must reject writes that attempt to forge Workspace B ownership.
     await expect(

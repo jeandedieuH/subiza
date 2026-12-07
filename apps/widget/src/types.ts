@@ -64,6 +64,24 @@ export interface WidgetMessage {
   deliveredAt?: string | null
   readAt?: string | null
   createdAt: string
+  interactivePayload?: Record<string, unknown> | undefined
+}
+
+export interface PrechatField {
+  key: string
+  label: string
+  type: 'text' | 'email' | 'phone' | 'textarea' | 'select'
+  required?: boolean | undefined
+  options?: string[] | undefined
+  attributeKey?: string | undefined
+}
+
+export interface PrechatConfig {
+  enabled?: boolean | undefined
+  collectEmail?: boolean | undefined
+  title?: string | undefined
+  introMarkdown?: string | undefined
+  fields?: PrechatField[] | undefined
 }
 
 export interface InitResponse {
@@ -79,6 +97,9 @@ export interface InitResponse {
     workspaceName: string
     brandColor: string
     defaultLocale: string
+    logoUrl?: string | null | undefined
+    hidePoweredBy?: boolean | undefined
+    prechat?: PrechatConfig | undefined
   }
   messages: WidgetMessage[]
 }

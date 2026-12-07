@@ -10,7 +10,7 @@ export const KB_SOURCE_TYPE_VALUES = [
   'migration_import'
 ] as const
 export const KB_VISIBILITY_VALUES = ['public', 'private'] as const
-export const KB_ARTICLE_STATUS_VALUES = ['draft', 'published'] as const
+export const KB_ARTICLE_STATUS_VALUES = ['draft', 'published', 'archived'] as const
 export const KB_SYNC_STATUS_VALUES = ['idle', 'queued', 'syncing', 'ready', 'error'] as const
 export const EMBEDDING_PROVIDER_VALUES = [
   'gateway',
@@ -28,14 +28,64 @@ export const kbSlugSchema = z
   .max(120)
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Use lowercase letters, numbers, and dashes')
 
+const localeTagSchema = z.string().trim().min(2).max(20)
+
+export const kbPortalSchema = z.object({
+  id: z.string(),
+  workspaceId: z.string(),
+  slug: z.string(),
+  name: z.string(),
+  customDomain: z.string().nullable(),
+  logoUrl: z.string().nullable(),
+  faviconUrl: z.string().nullable(),
+  brandColor: z.string().nullable(),
+  defaultLocale: z.string(),
+  supportedLocales: z.array(z.string()),
+  draftLocales: z.array(z.string()),
+  noindex: z.boolean(),
+  sslStatus: z.enum(['pending', 'verified', 'active', 'error']),
+  dnsVerifiedAt: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string()
+})
+
+export const kbMediaAssetSchema = z.object({
+  id: z.string(),
+  workspaceId: z.string(),
+  portalId: z.string().nullable(),
+  filename: z.string(),
+  mimeType: z.string(),
+  sizeBytes: z.number().int().nonnegative(),
+  altText: z.string().nullable(),
+  url: z.string(),
+  createdAt: z.string()
+})
+
+export const createKbPortalInputSchema = z.object({
+  name: z.string().trim().min(2).max(160),
+  slug: kbSlugSchema.optional(),
+  customDomain: z.string().trim().toLowerCase().max(253).nullable().optional(),
+  logoUrl: z.string().url().nullable().optional(),
+  faviconUrl: z.string().url().nullable().optional(),
+  brandColor: z.string().trim().max(32).nullable().optional(),
+  defaultLocale: localeTagSchema.default('en'),
+  supportedLocales: z.array(localeTagSchema).min(1).max(32).default(['en']),
+  draftLocales: z.array(localeTagSchema).max(32).default([]),
+  noindex: z.boolean().default(false)
+})
+
+export const updateKbPortalInputSchema = createKbPortalInputSchema.partial()
+
 export const kbCollectionSchema = z.object({
   id: z.string(),
   workspaceId: z.string(),
+  portalId: z.string().nullable(),
   parentId: z.string().nullable(),
   slug: z.string(),
   title: z.string(),
   description: z.string().nullable(),
   visibility: z.enum(KB_VISIBILITY_VALUES),
+  iconName: z.string().nullable(),
   locale: z.string(),
   sortOrder: z.number().int(),
   articleCount: z.number().int().nonnegative().optional(),
@@ -47,7 +97,9 @@ export const createKbCollectionInputSchema = z.object({
   title: z.string().trim().min(2).max(160),
   slug: kbSlugSchema.optional(),
   description: z.string().trim().max(500).optional(),
+  portalId: z.string().nullable().optional(),
   parentId: z.string().nullable().optional(),
+  iconName: z.string().trim().max(80).nullable().optional(),
   visibility: z.enum(KB_VISIBILITY_VALUES).default('public'),
   locale: z.string().trim().min(2).max(20).default('en'),
   sortOrder: z.number().int().min(0).max(100_000).default(0)
@@ -59,11 +111,17 @@ export const kbArticleSummarySchema = z.object({
   id: z.string(),
   workspaceId: z.string(),
   collectionId: z.string(),
+  portalId: z.string().nullable(),
   sourceId: z.string().nullable(),
   slug: z.string(),
   title: z.string(),
   status: z.enum(KB_ARTICLE_STATUS_VALUES),
   locale: z.string(),
+  translationGroupId: z.string().nullable(),
+  noindex: z.boolean(),
+  viewCount: z.number().int().nonnegative(),
+  helpfulCount: z.number().int().nonnegative(),
+  unhelpfulCount: z.number().int().nonnegative(),
   gitSourcePath: z.string().nullable(),
   sourceUrl: z.string().nullable(),
   publishedAt: z.string().nullable(),
@@ -79,11 +137,14 @@ export const kbArticleDetailSchema = kbArticleSummarySchema.extend({
 
 export const createKbArticleInputSchema = z.object({
   collectionId: z.string(),
+  portalId: z.string().nullable().optional(),
   title: z.string().trim().min(2).max(240),
   slug: kbSlugSchema.optional(),
   contentMarkdown: z.string().trim().min(1).max(500_000),
   status: z.enum(KB_ARTICLE_STATUS_VALUES).default('draft'),
-  locale: z.string().trim().min(2).max(20).default('en')
+  locale: z.string().trim().min(2).max(20).default('en'),
+  translationGroupId: z.string().nullable().optional(),
+  noindex: z.boolean().default(false)
 })
 
 export const updateKbArticleInputSchema = createKbArticleInputSchema
@@ -169,7 +230,9 @@ export const publicEmbeddingConfigSchema = embeddingConfigSchema.omit({ apiKey: 
 export const kbSearchInputSchema = z.object({
   query: z.string().trim().min(1).max(500),
   limit: z.number().int().min(1).max(20).default(8),
-  includePrivate: z.boolean().default(true)
+  includePrivate: z.boolean().default(true),
+  portalId: z.string().nullable().optional(),
+  locale: z.string().trim().min(2).max(20).optional()
 })
 
 export const kbSearchResultSchema = z.object({
@@ -199,6 +262,26 @@ export const kbReindexJobSchema = z.object({
   completedAt: z.string().nullable()
 })
 
+export const kbArticleFeedbackInputSchema = z.object({
+  helpful: z.boolean(),
+  comment: z.string().trim().max(1000).optional(),
+  visitorHash: z.string().trim().min(8).max(128).optional()
+})
+
+export const bulkKbArticlesInputSchema = z.object({
+  articleIds: z.array(z.string()).min(1).max(200),
+  action: z.enum(['publish', 'archive', 'delete'])
+})
+
+export const translateKbArticleInputSchema = z.object({
+  targetLocale: z.string().trim().min(2).max(20),
+  publish: z.boolean().default(false)
+})
+
+export type KbMediaAssetDto = z.infer<typeof kbMediaAssetSchema>
+export type KbPortalDto = z.infer<typeof kbPortalSchema>
+export type CreateKbPortalInput = z.infer<typeof createKbPortalInputSchema>
+export type UpdateKbPortalInput = z.infer<typeof updateKbPortalInputSchema>
 export type KbCollectionDto = z.infer<typeof kbCollectionSchema>
 export type CreateKbCollectionInput = z.infer<typeof createKbCollectionInputSchema>
 export type UpdateKbCollectionInput = z.infer<typeof updateKbCollectionInputSchema>
@@ -216,3 +299,7 @@ export type PublicEmbeddingConfig = z.infer<typeof publicEmbeddingConfigSchema>
 export type KbSearchInput = z.infer<typeof kbSearchInputSchema>
 export type KbSearchResultDto = z.infer<typeof kbSearchResultSchema>
 export type KbReindexJobDto = z.infer<typeof kbReindexJobSchema>
+
+export type KbArticleFeedbackInput = z.infer<typeof kbArticleFeedbackInputSchema>
+export type BulkKbArticlesInput = z.infer<typeof bulkKbArticlesInputSchema>
+export type TranslateKbArticleInput = z.infer<typeof translateKbArticleInputSchema>

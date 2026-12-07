@@ -56,6 +56,35 @@ export const kbSources = pgTable(
   ]
 )
 
+export const kbPortals = pgTable(
+  'kb_portals',
+  {
+    id: uuid('id').primaryKey().$defaultFn(generateUuidV7),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    slug: text('slug').notNull(),
+    name: text('name').notNull(),
+    customDomain: text('custom_domain'),
+    logoUrl: text('logo_url'),
+    faviconUrl: text('favicon_url'),
+    brandColor: text('brand_color'),
+    defaultLocale: text('default_locale').notNull().default('en'),
+    supportedLocalesText: text('supported_locales_text').array().notNull().default(['en']),
+    draftLocalesText: text('draft_locales_text').array().notNull().default([]),
+    noindex: boolean('noindex').notNull().default(false),
+    sslStatus: text('ssl_status').notNull().default('pending'),
+    dnsVerifiedAt: timestamp('dns_verified_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (table) => [
+    uniqueIndex('kb_portals_workspace_slug_uidx').on(table.workspaceId, table.slug),
+    uniqueIndex('kb_portals_custom_domain_uidx').on(table.customDomain),
+    index('kb_portals_workspace_idx').on(table.workspaceId)
+  ]
+)
+
 export const kbCollections = pgTable(
   'kb_collections',
   {
@@ -63,11 +92,13 @@ export const kbCollections = pgTable(
     workspaceId: uuid('workspace_id')
       .notNull()
       .references(() => workspaces.id, { onDelete: 'cascade' }),
+    portalId: uuid('portal_id').references(() => kbPortals.id, { onDelete: 'cascade' }),
     parentId: uuid('parent_id'),
     slug: text('slug').notNull(),
     title: text('title').notNull(),
     description: text('description'),
     visibility: text('visibility').notNull().default('public'),
+    iconName: text('icon_name'),
     locale: text('locale').notNull().default('en'),
     sortOrder: integer('sort_order').notNull().default(0),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -90,6 +121,7 @@ export const kbArticles = pgTable(
     workspaceId: uuid('workspace_id')
       .notNull()
       .references(() => workspaces.id, { onDelete: 'cascade' }),
+    portalId: uuid('portal_id').references(() => kbPortals.id, { onDelete: 'cascade' }),
     collectionId: uuid('collection_id')
       .notNull()
       .references(() => kbCollections.id, { onDelete: 'cascade' }),
@@ -101,6 +133,11 @@ export const kbArticles = pgTable(
     contentHash: text('content_hash').notNull(),
     status: text('status').notNull().default('draft'),
     locale: text('locale').notNull().default('en'),
+    translationGroupId: uuid('translation_group_id'),
+    noindex: boolean('noindex').notNull().default(false),
+    viewCount: integer('view_count').notNull().default(0),
+    helpfulCount: integer('helpful_count').notNull().default(0),
+    unhelpfulCount: integer('unhelpful_count').notNull().default(0),
     gitSourcePath: text('git_source_path'),
     sourceUrl: text('source_url'),
     publishedAt: timestamp('published_at', { withTimezone: true }),
@@ -124,6 +161,50 @@ export const kbArticles = pgTable(
       table.sourceId,
       table.gitSourcePath
     )
+  ]
+)
+
+export const kbArticleFeedback = pgTable(
+  'kb_article_feedback',
+  {
+    id: uuid('id').primaryKey().$defaultFn(generateUuidV7),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    articleId: uuid('article_id')
+      .notNull()
+      .references(() => kbArticles.id, { onDelete: 'cascade' }),
+    helpful: boolean('helpful').notNull(),
+    comment: text('comment'),
+    visitorHash: text('visitor_hash'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (table) => [
+    index('kb_article_feedback_workspace_article_idx').on(table.workspaceId, table.articleId),
+    index('kb_article_feedback_workspace_created_idx').on(table.workspaceId, table.createdAt)
+  ]
+)
+
+export const kbMediaAssets = pgTable(
+  'kb_media_assets',
+  {
+    id: uuid('id').primaryKey().$defaultFn(generateUuidV7),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    portalId: uuid('portal_id').references(() => kbPortals.id, { onDelete: 'set null' }),
+    storageKey: text('storage_key').notNull(),
+    filename: text('filename').notNull(),
+    mimeType: text('mime_type').notNull(),
+    sizeBytes: integer('size_bytes').notNull(),
+    altText: text('alt_text'),
+    uploadedByUserId: uuid('uploaded_by_user_id'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (table) => [
+    uniqueIndex('kb_media_assets_storage_key_uidx').on(table.storageKey),
+    index('kb_media_assets_workspace_created_idx').on(table.workspaceId, table.createdAt),
+    index('kb_media_assets_workspace_portal_idx').on(table.workspaceId, table.portalId)
   ]
 )
 
