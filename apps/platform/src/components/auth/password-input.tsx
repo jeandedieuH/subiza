@@ -75,15 +75,15 @@ export function PasswordInput({
       <div className="relative">
         {leadingIcon && (
           <Lock
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle-foreground"
+            className="pointer-events-none absolute start-3 top-1/2 h-4 w-4 -translate-y-1/2 text-subtle-foreground"
             aria-hidden="true"
           />
         )}
         <Input
           type={isVisible ? 'text' : 'password'}
           className={cn(
-            'h-10 rounded-lg bg-card/80 pr-10',
-            leadingIcon ? 'pl-9' : 'px-3.5',
+            'h-10 rounded-lg bg-card/80 pe-10',
+            leadingIcon ? 'ps-9' : 'px-3.5',
             className
           )}
           {...props}
@@ -92,7 +92,7 @@ export function PasswordInput({
           type="button"
           onClick={() => setIsVisible((prev) => !prev)}
           aria-label={isVisible ? 'Hide password' : 'Show password'}
-          className="absolute right-2 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-subtle-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
+          className="absolute end-2 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-subtle-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
         >
           {isVisible ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
         </button>

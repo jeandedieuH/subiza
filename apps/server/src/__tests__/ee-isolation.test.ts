@@ -38,7 +38,7 @@ describe('ee isolation', () => {
     expect(offenders).toEqual([])
   })
 
-  test('core operates with /ee absent: loader returns silently without a license key', async () => {
+  test('core operates with /ee absent or license key unset', async () => {
     const { loadEnterprisePlugins } = await import('../libs/ee-loader')
     const warnings: string[] = []
     const logger = {
@@ -47,13 +47,18 @@ describe('ee isolation', () => {
       error: () => undefined,
       debug: () => undefined
     } as never
-    // Neither absence of a key nor absence of the directory may throw — this is
-    // the exact default state of the MIT-licensed repository.
+    // Neither absence of a key nor absence of the /ee directory may throw —
+    // core operates 100% independently when SUBIZA_LICENSE_KEY is unset.
     await expect(
       loadEnterprisePlugins({ app: {} as never, licenseKey: undefined, logger })
     ).resolves.toBeUndefined()
     await expect(
-      loadEnterprisePlugins({ app: {} as never, licenseKey: 'test-key', logger })
+      loadEnterprisePlugins({
+        app: {} as never,
+        licenseKey: 'test-key',
+        logger,
+        eeEntryPath: resolve(repoRoot, 'ee/src/non-existent-entry.ts')
+      })
     ).resolves.toBeUndefined()
     expect(warnings.length).toBeGreaterThan(0)
   })

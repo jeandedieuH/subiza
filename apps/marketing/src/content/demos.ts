@@ -283,7 +283,7 @@ export function SupportShell({ user, hmacSignature, children }) {
   return (
     <SubizaProvider
       workspaceId="ws_01J9X7K2..."
-      apiUrl="https://app.subiza.io"
+      apiUrl="https://app.subiza.xyz"
       brandColor="#D6A829"
       userId={user.id}
       userHash={hmacSignature} // HMAC-SHA256 verified server-side

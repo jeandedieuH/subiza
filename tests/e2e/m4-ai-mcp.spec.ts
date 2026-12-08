@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net'
 import { type APIRequestContext, expect, test } from '@playwright/test'
 
 const hasServer = Boolean(process.env.E2E_BASE_URL || process.env.DATABASE_URL)
-const OWNER_EMAIL = process.env.E2E_OWNER_EMAIL ?? 'e2e-ai@subiza.dev'
+const OWNER_EMAIL = process.env.E2E_OWNER_EMAIL ?? 'e2e-ai@subiza.xyz'
 const OWNER_PASSWORD = process.env.E2E_OWNER_PASSWORD ?? 'SuperSecurePassword123!'
 const MCP_SERVER_NAME = 'Playwright billing tools'
 

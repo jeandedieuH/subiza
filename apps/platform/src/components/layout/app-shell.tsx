@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import type { InboxViewCountsDto } from '@subiza/shared'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Outlet, useMatchRoute } from '@tanstack/react-router'
@@ -43,6 +44,7 @@ const EMPTY_COUNTS: InboxViewCountsDto = {
 }
 
 export function AppShell() {
+  const { t } = useLingui()
   const queryClient = useQueryClient()
   const { userName, userEmail, onSignedOut } = useAppAuth()
   const { activeWorkspaceId, setActiveWorkspaceId } = useUiStore()
@@ -253,7 +255,7 @@ export function AppShell() {
                   }}
                   className="cursor-pointer rounded px-2 py-0.5 text-xs underline opacity-80 hover:opacity-100"
                 >
-                  Dismiss
+                  <Trans>Dismiss</Trans>
                 </button>
               </div>
             ) : null}
@@ -280,8 +282,8 @@ export function AppShell() {
         <Dialog
           open={isCreateWorkspaceOpen}
           onClose={() => setIsCreateWorkspaceOpen(false)}
-          title="New Workspace"
-          description="Create an isolated support workspace with its own channels, AI settings, and knowledge base."
+          title={t`New Workspace`}
+          description={t`Create an isolated support workspace with its own channels, AI settings, and knowledge base.`}
           maxWidth="md"
         >
           <CreateWorkspaceForm

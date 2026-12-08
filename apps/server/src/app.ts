@@ -626,6 +626,11 @@ export async function createApp({
   if (serveHttp) {
     await loadEnterprisePlugins({
       app,
+      dbClients,
+      auth,
+      authPlugin,
+      keyConfig,
+      env,
       licenseKey: env.SUBIZA_LICENSE_KEY,
       logger
     })

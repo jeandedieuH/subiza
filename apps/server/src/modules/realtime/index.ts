@@ -4,9 +4,9 @@ import {
   conversations,
   type DbClients,
   eq,
+  inArray,
   isNull,
   lte,
-  sql,
   timelineEvents,
   withWorkspace,
   workspaces
@@ -25,6 +25,12 @@ import { websocket } from 'elysia/websocket'
 import { z } from 'zod'
 import { type RealtimeHub, type RealtimeSocket, toWidgetMessage } from '../../libs/realtime-hub'
 import { getEventsSinceSeq } from '../conversations/service'
+import {
+  buildConversationVisibilityFilter,
+  canViewConversation,
+  type ResolvedMemberPermissions,
+  resolveMemberPermissions
+} from '../workspaces/permissions'
 import { requireWorkspaceAccess } from '../workspaces/service'
 
 export interface CreateRealtimeModuleInput {
@@ -38,6 +44,7 @@ interface AgentSocketMeta {
   workspaceId: string
   userId: string
   userName: string
+  permissions: ResolvedMemberPermissions
 }
 
 interface WidgetSocketMeta {
@@ -84,33 +91,66 @@ export function createRealtimeModule({
   async function resolveConversationContact(
     workspaceId: string,
     rawConversationId: string
-  ): Promise<{ conversationId: string; contactId: string | null; exists: boolean }> {
+  ): Promise<{
+    conversationId: string
+    contactId: string | null
+    assigneeId: string | null
+    teamId: string | null
+    channel: string | null
+    exists: boolean
+  }> {
     const { uuid, publicId } = normalizeConversationId(rawConversationId)
-    if (!uuid) return { conversationId: publicId, contactId: null, exists: false }
+    if (!uuid) {
+      return {
+        conversationId: publicId,
+        contactId: null,
+        assigneeId: null,
+        teamId: null,
+        channel: null,
+        exists: false
+      }
+    }
 
-    const cacheKey = `${workspaceId}:${uuid}`
-    const cached = conversationContactCache.get(cacheKey)
-    if (cached) return { conversationId: publicId, contactId: cached, exists: true }
-
-    const contactId = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
-      const [row] = await tx
-        .select({ contactId: conversations.contactId })
+    const row = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+      const [found] = await tx
+        .select({
+          contactId: conversations.contactId,
+          assigneeId: conversations.assigneeId,
+          teamId: conversations.teamId,
+          channel: conversations.channel
+        })
         .from(conversations)
         .where(and(eq(conversations.workspaceId, workspaceId), eq(conversations.id, uuid)))
         .limit(1)
-      return row ? toPublicId('contact', row.contactId) : null
+      return found ?? null
     })
 
-    if (contactId) {
+    if (row) {
+      const contactId = toPublicId('contact', row.contactId)
+      const cacheKey = `${workspaceId}:${uuid}`
       if (conversationContactCache.size >= MAX_CACHE_ENTRIES) {
         const oldestKey = conversationContactCache.keys().next().value
         if (oldestKey) conversationContactCache.delete(oldestKey)
       }
       conversationContactCache.set(cacheKey, contactId)
-      return { conversationId: publicId, contactId, exists: true }
+      return {
+        conversationId: publicId,
+        contactId,
+        assigneeId: row.assigneeId,
+        teamId: row.teamId,
+        channel: row.channel,
+        exists: true
+      }
     }
 
-    return { conversationId: publicId, contactId: null, exists: false }
+    return {
+      conversationId: publicId,
+      contactId: null,
+      assigneeId: null,
+      teamId: null,
+      channel: null,
+      exists: false
+    }
   }
 
   async function markConversationRead({
@@ -141,7 +181,8 @@ export function createRealtimeModule({
             lte(timelineEvents.seqNum, seqNum),
             isNull(timelineEvents.readAt),
             eq(timelineEvents.visibility, 'public'),
-            sqlActorTypeIn(actorTypes)
+            // Use inArray instead of raw ANY(${actorTypes}) so Drizzle expands a valid SQL IN list
+            inArray(timelineEvents.actorType, actorTypes)
           )
         )
     )
@@ -153,12 +194,6 @@ export function createRealtimeModule({
       readAt: readAt.toISOString(),
       contactId
     })
-  }
-
-  function sqlActorTypeIn(actorTypes: string[]) {
-    return actorTypes.length === 1
-      ? eq(timelineEvents.actorType, actorTypes[0] ?? '')
-      : sql`${timelineEvents.actorType} = ANY(${actorTypes})`
   }
 
   return new Elysia({ name: 'module:realtime' })
@@ -204,17 +239,35 @@ export function createRealtimeModule({
         }
 
         const workspaceId = ws.query.workspaceId
+        const permissions = await resolveMemberPermissions({
+          db: dbClients.appDb,
+          workspaceId,
+          userId: session.user.id,
+          requiredRole: 'viewer'
+        })
+        if (!permissions) {
+          ws.close(1008, 'Forbidden')
+          return
+        }
+
         const meta: AgentSocketMeta = {
           workspaceId,
           userId: session.user.id,
-          userName: session.user.name
+          userName: session.user.name,
+          permissions
         }
         agentMetaBySocketId.set(ws.id, meta)
         realtimeHub.registerAgent({
           socket: adaptSocket(ws),
           workspaceId: meta.workspaceId,
           userId: meta.userId,
-          userName: meta.userName
+          userName: meta.userName,
+          permissions: {
+            userId: permissions.userId,
+            conversationScope: permissions.conversationScope,
+            teamIds: permissions.teamIds,
+            allowedChannelIds: permissions.allowedChannelIds
+          }
         })
       },
       async message(ws, rawMessage) {
@@ -248,7 +301,7 @@ export function createRealtimeModule({
 
         if (msg.type === 'conversation.subscribe') {
           const resolved = await resolveConversationContact(meta.workspaceId, msg.conversationId)
-          if (!resolved.exists) return
+          if (!resolved.exists || !canViewConversation(meta.permissions, resolved)) return
           realtimeHub.subscribeConversation(ws.id, resolved.conversationId)
           return
         }
@@ -264,7 +317,7 @@ export function createRealtimeModule({
             return
           }
           const resolved = await resolveConversationContact(meta.workspaceId, msg.conversationId)
-          if (!resolved.exists) return
+          if (!resolved.exists || !canViewConversation(meta.permissions, resolved)) return
           realtimeHub.setAgentViewing({
             socketId: ws.id,
             conversationId: resolved.conversationId
@@ -274,7 +327,7 @@ export function createRealtimeModule({
 
         if (msg.type === 'presence.typing') {
           const resolved = await resolveConversationContact(meta.workspaceId, msg.conversationId)
-          if (!resolved.exists) return
+          if (!resolved.exists || !canViewConversation(meta.permissions, resolved)) return
           realtimeHub.setTyping({
             workspaceId: meta.workspaceId,
             conversationId: resolved.conversationId,
@@ -288,10 +341,16 @@ export function createRealtimeModule({
         }
 
         if (msg.type === 'sync') {
+          const visibilityFilter = buildConversationVisibilityFilter(meta.permissions, {
+            assigneeId: conversations.assigneeId,
+            teamId: conversations.teamId,
+            channel: conversations.channel
+          })
           const syncResult = await getEventsSinceSeq({
             dbClients,
             workspaceId: meta.workspaceId,
-            lastSeq: msg.lastSeq
+            lastSeq: msg.lastSeq,
+            visibilityFilter
           })
           const reply: WsServerMessage = syncResult.syncRequired
             ? { type: 'sync.required', reason: 'Gap exceeds 500 events' }

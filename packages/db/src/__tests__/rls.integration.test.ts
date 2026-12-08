@@ -7,11 +7,14 @@ import {
   agentPushSubscriptions,
   aiAgentChannelBindings,
   aiAgents,
+  aiCreditLedger,
   aiKbSuggestions,
   aiMonitorMatches,
   aiMonitors,
   aiUsageLedger,
   analyticsDailyMetrics,
+  analyticsDimensionDaily,
+  analyticsDimensionHourly,
   analyticsHourlyMetrics,
   apiKeys,
   assignmentPolicies,
@@ -30,6 +33,7 @@ import {
   createDbClients,
   csatRatings,
   customAttributeDefinitions,
+  customRoles,
   type DbClients,
   emailThreadRefs,
   gdprRequests,
@@ -54,6 +58,7 @@ import {
   savedSegments,
   savedViews,
   slaPolicies,
+  ssoProviders,
   teams,
   timelineEvents,
   users,
@@ -67,6 +72,7 @@ import {
   workspaceLabels,
   workspaceMembers,
   workspaceSequences,
+  workspaceSubscriptions,
   workspaces
 } from '../index'
 
@@ -1120,5 +1126,74 @@ describe.skipIf(!hasDbEnv)('PostgreSQL Row-Level Security (subiza_app)', () => {
     expect(await clients.appDb.select().from(aiKbSuggestions)).toHaveLength(0)
 
     await clients.adminDb.delete(users).where(eq(users.id, userId))
+  })
+
+  test('isolates M13 dimensional analytics, custom roles, sso providers, subscriptions, and credit ledger across workspaces', async () => {
+    await withWorkspace({ db: clients.appDb, workspaceId: wsA }, async (tx) => {
+      await tx.insert(analyticsDimensionHourly).values({
+        id: generateUuidV7(),
+        workspaceId: wsA,
+        bucketAt: new Date('2025-01-01T00:00:00Z'),
+        dimensionType: 'channel',
+        dimensionKey: 'widget',
+        conversationsOpened: 3
+      })
+      await tx.insert(analyticsDimensionDaily).values({
+        id: generateUuidV7(),
+        workspaceId: wsA,
+        bucketAt: new Date('2025-01-01T00:00:00Z'),
+        dimensionType: 'channel',
+        dimensionKey: 'widget',
+        conversationsOpened: 3
+      })
+      await tx.insert(customRoles).values({
+        id: generateUuidV7(),
+        workspaceId: wsA,
+        name: 'RLS Role A'
+      })
+      await tx.insert(ssoProviders).values({
+        id: generateUuidV7(),
+        workspaceId: wsA,
+        providerType: 'oidc',
+        domain: `rls-${wsA.slice(0, 6)}.example.com`,
+        issuer: 'https://idp.example.com'
+      })
+      await tx.insert(workspaceSubscriptions).values({
+        id: generateUuidV7(),
+        workspaceId: wsA,
+        planTier: 'pro',
+        seatLimit: 50,
+        aiCreditBalance: 5000
+      })
+      await tx.insert(aiCreditLedger).values({
+        id: generateUuidV7(),
+        workspaceId: wsA,
+        delta: 5000,
+        reason: 'monthly_grant'
+      })
+    })
+
+    const visibleToB = await withWorkspace({ db: clients.appDb, workspaceId: wsB }, async (tx) => ({
+      dimHourly: await tx.select().from(analyticsDimensionHourly),
+      dimDaily: await tx.select().from(analyticsDimensionDaily),
+      roles: await tx.select().from(customRoles),
+      sso: await tx.select().from(ssoProviders),
+      subs: await tx.select().from(workspaceSubscriptions),
+      ledger: await tx.select().from(aiCreditLedger)
+    }))
+
+    expect(visibleToB.dimHourly).toHaveLength(0)
+    expect(visibleToB.dimDaily).toHaveLength(0)
+    expect(visibleToB.roles).toHaveLength(0)
+    expect(visibleToB.sso).toHaveLength(0)
+    expect(visibleToB.subs).toHaveLength(0)
+    expect(visibleToB.ledger).toHaveLength(0)
+
+    expect(await clients.appDb.select().from(analyticsDimensionHourly)).toHaveLength(0)
+    expect(await clients.appDb.select().from(analyticsDimensionDaily)).toHaveLength(0)
+    expect(await clients.appDb.select().from(customRoles)).toHaveLength(0)
+    expect(await clients.appDb.select().from(ssoProviders)).toHaveLength(0)
+    expect(await clients.appDb.select().from(workspaceSubscriptions)).toHaveLength(0)
+    expect(await clients.appDb.select().from(aiCreditLedger)).toHaveLength(0)
   })
 })

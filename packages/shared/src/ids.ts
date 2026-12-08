@@ -54,7 +54,11 @@ export const ID_PREFIXES = {
   aiKbSuggestion: 'kbs',
   kbPortal: 'kbp',
   kbArticleFeedback: 'kbf',
-  kbMedia: 'kbm'
+  kbMedia: 'kbm',
+  customRole: 'role',
+  ssoProvider: 'sso',
+  subscription: 'sub',
+  aiCreditEntry: 'crd'
 } as const
 
 export type IdEntity = keyof typeof ID_PREFIXES

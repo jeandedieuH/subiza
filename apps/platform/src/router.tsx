@@ -15,6 +15,7 @@ import { NotificationsPage } from '@/components/notifications/notifications-page
 import { AiSettingsPanel } from '@/components/settings/ai-settings-panel'
 import { AnalyticsDashboard } from '@/components/settings/analytics-dashboard'
 import { AuditLogPanel } from '@/components/settings/audit-log-panel'
+import { BillingSettingsPage } from '@/components/settings/billing-settings-page'
 import { ChannelsPage } from '@/components/settings/channels-page'
 import { CustomAttributesPanel } from '@/components/settings/custom-attributes-panel'
 import { DeveloperPanel } from '@/components/settings/developer-panel'
@@ -22,7 +23,9 @@ import { IntegrationsPanel } from '@/components/settings/integrations-panel'
 import { McpSettingsPanel } from '@/components/settings/mcp-settings-panel'
 import { PrivacyPanel } from '@/components/settings/privacy-panel'
 import { ProactiveTriggersPanel } from '@/components/settings/proactive-triggers-panel'
+import { RolesSettingsPage } from '@/components/settings/roles-settings-page'
 import { SecuritySettingsPage } from '@/components/settings/security-settings-page'
+import { SsoSettingsPage } from '@/components/settings/sso-settings-page'
 import { WorkflowsPanel } from '@/components/settings/workflows-panel'
 import { WorkspaceSettingsPage } from '@/components/settings/workspace/workspace-settings-page'
 import { DEFAULT_INBOX_VIEW, isInboxView } from '@/lib/inbox-views'
@@ -318,6 +321,24 @@ const customAttributesRoute = createRoute({
   component: CustomAttributesRouteComponent
 })
 
+const rolesSettingsRoute = createRoute({
+  getParentRoute: () => appShellRoute,
+  path: 'settings/roles',
+  component: RolesSettingsPage
+})
+
+const ssoSettingsRoute = createRoute({
+  getParentRoute: () => appShellRoute,
+  path: 'settings/sso',
+  component: SsoSettingsPage
+})
+
+const billingSettingsRoute = createRoute({
+  getParentRoute: () => appShellRoute,
+  path: 'settings/billing',
+  component: BillingSettingsPage
+})
+
 const catchAllRoute = createRoute({
   getParentRoute: () => appShellRoute,
   path: '$',
@@ -354,6 +375,9 @@ const routeTree = rootRoute.addChildren([
     companiesRoute,
     companyDetailRoute,
     customAttributesRoute,
+    rolesSettingsRoute,
+    ssoSettingsRoute,
+    billingSettingsRoute,
     catchAllRoute
   ])
 ])

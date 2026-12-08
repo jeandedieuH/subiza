@@ -45,6 +45,9 @@ export function Dialog({
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
+        if (document.querySelector('[data-select-listbox="true"]')) {
+          return
+        }
         event.stopPropagation()
         onCloseRef.current()
         return

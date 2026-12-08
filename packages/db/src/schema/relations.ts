@@ -11,6 +11,7 @@ import {
   savedSegments
 } from './contacts'
 import { attachments, conversations, timelineEvents, workspaceSequences } from './conversations'
+import { aiCreditLedger, customRoles, ssoProviders, workspaceSubscriptions } from './enterprise'
 import {
   kbArticleFeedback,
   kbArticles,
@@ -66,6 +67,39 @@ export const workspaceMembersRelations = relations(workspaceMembers, ({ one }) =
   user: one(users, {
     fields: [workspaceMembers.userId],
     references: [users.id]
+  }),
+  customRole: one(customRoles, {
+    fields: [workspaceMembers.customRoleId],
+    references: [customRoles.id]
+  })
+}))
+
+export const customRolesRelations = relations(customRoles, ({ one, many }) => ({
+  workspace: one(workspaces, {
+    fields: [customRoles.workspaceId],
+    references: [workspaces.id]
+  }),
+  members: many(workspaceMembers)
+}))
+
+export const ssoProvidersRelations = relations(ssoProviders, ({ one }) => ({
+  workspace: one(workspaces, {
+    fields: [ssoProviders.workspaceId],
+    references: [workspaces.id]
+  })
+}))
+
+export const workspaceSubscriptionsRelations = relations(workspaceSubscriptions, ({ one }) => ({
+  workspace: one(workspaces, {
+    fields: [workspaceSubscriptions.workspaceId],
+    references: [workspaces.id]
+  })
+}))
+
+export const aiCreditLedgerRelations = relations(aiCreditLedger, ({ one }) => ({
+  workspace: one(workspaces, {
+    fields: [aiCreditLedger.workspaceId],
+    references: [workspaces.id]
   })
 }))
 

@@ -84,3 +84,79 @@ export const analyticsRollupState = pgTable('analytics_rollup_state', {
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
 })
+
+const dimensionalMetricColumns = {
+  conversationsOpened: integer('conversations_opened').notNull().default(0),
+  conversationsResolved: integer('conversations_resolved').notNull().default(0),
+  reopenedCount: integer('reopened_count').notNull().default(0),
+  frtCalSumMs: bigint('frt_cal_sum_ms', { mode: 'number' }).notNull().default(0),
+  frtBizSumMs: bigint('frt_biz_sum_ms', { mode: 'number' }).notNull().default(0),
+  frtCount: integer('frt_count').notNull().default(0),
+  resCalSumMs: bigint('res_cal_sum_ms', { mode: 'number' }).notNull().default(0),
+  resBizSumMs: bigint('res_biz_sum_ms', { mode: 'number' }).notNull().default(0),
+  resCount: integer('res_count').notNull().default(0),
+  slaMetCount: integer('sla_met_count').notNull().default(0),
+  slaBreachCount: integer('sla_breach_count').notNull().default(0),
+  aiResolvedCount: integer('ai_resolved_count').notNull().default(0),
+  aiHandedOffCount: integer('ai_handed_off_count').notNull().default(0),
+  csatSum: integer('csat_sum').notNull().default(0),
+  csatCount: integer('csat_count').notNull().default(0)
+}
+
+export const analyticsDimensionHourly = pgTable(
+  'analytics_dimension_hourly',
+  {
+    id: uuid('id').primaryKey().$defaultFn(generateUuidV7),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    bucketAt: timestamp('bucket_at', { withTimezone: true }).notNull(),
+    dimensionType: text('dimension_type').notNull(),
+    dimensionKey: text('dimension_key').notNull(),
+    ...dimensionalMetricColumns,
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (table) => [
+    uniqueIndex('analytics_dim_hourly_ws_bucket_dim_uidx').on(
+      table.workspaceId,
+      table.bucketAt,
+      table.dimensionType,
+      table.dimensionKey
+    ),
+    index('analytics_dim_hourly_ws_type_bucket_idx').on(
+      table.workspaceId,
+      table.dimensionType,
+      table.bucketAt
+    )
+  ]
+)
+
+export const analyticsDimensionDaily = pgTable(
+  'analytics_dimension_daily',
+  {
+    id: uuid('id').primaryKey().$defaultFn(generateUuidV7),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    bucketAt: timestamp('bucket_at', { withTimezone: true }).notNull(),
+    dimensionType: text('dimension_type').notNull(),
+    dimensionKey: text('dimension_key').notNull(),
+    ...dimensionalMetricColumns,
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (table) => [
+    uniqueIndex('analytics_dim_daily_ws_bucket_dim_uidx').on(
+      table.workspaceId,
+      table.bucketAt,
+      table.dimensionType,
+      table.dimensionKey
+    ),
+    index('analytics_dim_daily_ws_type_bucket_idx').on(
+      table.workspaceId,
+      table.dimensionType,
+      table.bucketAt
+    )
+  ]
+)

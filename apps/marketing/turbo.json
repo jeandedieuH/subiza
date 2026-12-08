@@ -10,7 +10,8 @@
         "VITE_GITHUB_URL",
         "VITE_WIDGET_WORKSPACE_ID",
         "VITE_WIDGET_HOST",
-        "VITE_CONTACT_WEBHOOK_URL"
+        "VITE_CONTACT_WEBHOOK_URL",
+        "VITE_SIGNUP_ENABLED"
       ]
     },
     "dev": {
@@ -21,7 +22,8 @@
         "VITE_GITHUB_URL",
         "VITE_WIDGET_WORKSPACE_ID",
         "VITE_WIDGET_HOST",
-        "VITE_CONTACT_WEBHOOK_URL"
+        "VITE_CONTACT_WEBHOOK_URL",
+        "VITE_SIGNUP_ENABLED"
       ]
     }
   }

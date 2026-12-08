@@ -1,0 +1,1180 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-12-07 09:43+0200\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: he\n"
+
+#. placeholder {0}: data.totals.aiDeflected
+#: src/components/settings/analytics-dashboard.tsx
+msgid "{0} AI resolutions"
+msgstr "{0} פתרונות AI"
+
+#. placeholder {0}: data.totals.csatCount
+#: src/components/settings/analytics-dashboard.tsx
+msgid "{0} post-resolution ratings"
+msgstr "{0} דירוגים לאחר פתרון"
+
+#. placeholder {0}: data.totals.conversationsResolved
+#. placeholder {1}: data.totals.reopenedCount ?? 0
+#: src/components/settings/analytics-dashboard.tsx
+msgid "{0} resolved · {1} reopened"
+msgstr "{0} נפתרו · {1} נפתחו מחדש"
+
+#. placeholder {0}: data.totals.aiTokensTotal.toLocaleString()
+#: src/components/settings/analytics-dashboard.tsx
+msgid "{0} tokens"
+msgstr "{0} אסימונים"
+
+#: src/components/layout/navigation-config.ts
+msgid "2FA authenticator & language"
+msgstr "אימות דו-שלבי ושפה"
+
+#: src/components/settings/security-settings-page.tsx
+msgid "2FA Enabled"
+msgstr "2FA מופעל"
+
+#: src/components/settings/security-settings-page.tsx
+msgid "2FA Off"
+msgstr "2FA כבוי"
+
+#: src/components/layout/navigation-config.ts
+msgid "Account Security"
+msgstr "אבטחת חשבון"
+
+#: src/components/layout/primary-rail.tsx
+msgid "Account security & language"
+msgstr "אבטחת חשבון ושפה"
+
+#: src/components/settings/security-settings-page.tsx
+msgid "Account Security & Preferences"
+msgstr "אבטחת חשבון והעדפות"
+
+#: src/components/layout/navigation-config.ts
+msgid "Accounts & domain linking"
+msgstr "חשבונות וקישור דומיינים"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Active Plan"
+msgstr "תוכנית פעילה"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Active workspace members"
+msgstr "חברי סביבת עבודה פעילים"
+
+#. placeholder {0}: data.topupPack.credits.toLocaleString()
+#. placeholder {1}: data.topupPack.priceUsd
+#: src/components/settings/billing-settings-page.tsx
+msgid "Add {0} Managed AI credits for ${1}."
+msgstr "הוסף {0} נקודות AI מנוהלות ב-${1}."
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Add Identity Provider"
+msgstr "הוסף ספק זהות"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Admin"
+msgstr "מנהל"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Agent"
+msgstr "נציג"
+
+#: src/components/analytics/live-view-tab.tsx
+msgid "Agent Availability & Capacity"
+msgstr "זמינות וקיבולת נציגים"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Agents"
+msgstr "נציגים"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "AI & Handoff"
+msgstr "AI והעברה לנציג"
+
+#: src/components/layout/navigation-config.ts
+msgid "AI & MCP"
+msgstr "AI ו-MCP"
+
+#: src/components/analytics/ai-handoff-tab.tsx
+msgid "AI Assistants Performance"
+msgstr "ביצועי עוזרי AI"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "AI Credit Balance"
+msgstr "יתרת נקודות AI"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "AI credits / mo"
+msgstr "נקודות AI / חודש"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "AI credits added"
+msgstr "נקודות AI נוספו"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "AI Deflection"
+msgstr "בלימה באמצעות AI"
+
+#: src/components/layout/navigation-config.ts
+msgid "AI Engine"
+msgstr "מנוע AI"
+
+#: src/components/analytics/ai-handoff-tab.tsx
+msgid "AI Handed Off"
+msgstr "הועבר מה-AI"
+
+#: src/components/analytics/ai-handoff-tab.tsx
+msgid "AI Handoff Reasons"
+msgstr "סיבות העברה מה-AI"
+
+#: src/components/analytics/ai-handoff-tab.tsx
+msgid "AI Resolved"
+msgstr "נפתר על ידי AI"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "AI Spend"
+msgstr "הוצאות AI"
+
+#: src/components/inbox/conversation-list.tsx
+msgid "All"
+msgstr "הכל"
+
+#: src/components/analytics/sla-breaches-tab.tsx
+msgid "All conversations within the selected range met their SLA targets."
+msgstr "כל השיחות בטווח שנבחר עמדו ביעדי ה-SLA."
+
+#: src/components/inbox/conversation-list.tsx
+#: src/components/layout/navigation-config.ts
+msgid "All Open"
+msgstr "כל הפתוחות"
+
+#: src/components/analytics/sla-breaches-tab.tsx
+msgid "All priorities"
+msgstr "כל העדיפויות"
+
+#: src/components/analytics/csat-responses-tab.tsx
+msgid "All ratings"
+msgstr "כל הדירוגים"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Allowed Channels (leave empty for all)"
+msgstr "ערוצים מותרים (השאר ריק להכל)"
+
+#: src/components/layout/navigation-config.ts
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Analytics"
+msgstr "אנליטיקה"
+
+#: src/components/layout/navigation-config.ts
+msgid "API keys, webhooks & live cards"
+msgstr "מפתחות API, וובהוקים וכרטיסים חיים"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Assign Custom Role to Member"
+msgstr "הקצה תפקיד מותאם לחבר"
+
+#: src/components/analytics/sla-breaches-tab.tsx
+msgid "Assignee"
+msgstr "משויך אל"
+
+#: src/components/analytics/ai-handoff-tab.tsx
+msgid "Assistant"
+msgstr "עוזר"
+
+#: src/components/layout/navigation-config.ts
+msgid "Audit Log"
+msgstr "יומן ביקורת"
+
+#: src/components/layout/navigation-config.ts
+msgid "Automation"
+msgstr "אוטומציה"
+
+#: src/components/analytics/ai-handoff-tab.tsx
+msgid "Autonomous resolutions vs. handoffs per assistant"
+msgstr "פתרונות אוטונומיים מול העברות לכל עוזר"
+
+#: src/components/analytics/dimension-report-tab.tsx
+msgid "Avg FRT"
+msgstr "זמן תגובה ממוצע"
+
+#: src/components/analytics/dimension-report-tab.tsx
+msgid "Avg Resolution"
+msgstr "זמן פתרון ממוצע"
+
+#: src/components/auth/login-form.tsx
+msgid "Back to email & password sign in"
+msgstr "חזרה לכניסה עם אימייל וסיסמה"
+
+#: src/components/layout/navigation-config.ts
+msgid "Billing & Credits"
+msgstr "חיוב ונקודות"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Billing update failed"
+msgstr "עדכון החיוב נכשל"
+
+#: src/components/analytics/sla-breaches-tab.tsx
+msgid "Breach"
+msgstr "חריגה"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Business Hours"
+msgstr "שעות פעילות"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Business hours avg"
+msgstr "ממוצע שעות פעילות"
+
+#. placeholder {0}: data.topupPack.credits.toLocaleString()
+#. placeholder {1}: data.topupPack.priceUsd
+#: src/components/settings/billing-settings-page.tsx
+msgid "Buy {0} Credits (${1})"
+msgstr "רכוש {0} נקודות (${1})"
+
+#: src/components/layout/navigation-config.ts
+msgid "BYOK models & autonomy"
+msgstr "מודלי BYOK ואוטונומיה"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Calendar Hours"
+msgstr "שעות קלנדריות"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Calendar hours avg"
+msgstr "ממוצע קלנדרי"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Callback URL copied"
+msgstr "כתובת ה-Callback הועתקה"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Can only access assigned conversations and read-only contacts"
+msgstr "גישה לשיחות משויכות ואנשי קשר לקריאה בלבד"
+
+#: src/components/analytics/sla-breaches-tab.tsx
+msgid "Channel"
+msgstr "ערוץ"
+
+#: src/components/layout/navigation-config.ts
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Channels"
+msgstr "ערוצים"
+
+#: src/components/layout/navigation-config.ts
+msgid "Channels & Widget"
+msgstr "ערוצים וווידג׳ט"
+
+#: src/components/auth/login-form.tsx
+msgid "Checking domain..."
+msgstr "בודק דומיין..."
+
+#: src/components/settings/security-settings-page.tsx
+msgid "Choose your preferred dashboard language. Arabic and Hebrew automatically switch layout direction to RTL."
+msgstr "בחר את שפת לוח הבקרה המועדפת. ערבית ועברית מחליפות אוטומטית לכיוון RTL."
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Client ID"
+msgstr "מזהה לקוח"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Client Secret"
+msgstr "סוד לקוח"
+
+#: src/components/analytics/ai-handoff-tab.tsx
+msgid "Closed without human intervention"
+msgstr "נסגרו ללא התערבות אנושית"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Cloud Billing & AI Credits"
+msgstr "חיוב ענן ונקודות AI"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Cloud Billing & AI Credits are part of Subiza Enterprise (/ee). Set SUBIZA_LICENSE_KEY to enable this module."
+msgstr "חיוב ענן ונקודות AI הם חלק מ-Subiza Enterprise (/ee). הגדר SUBIZA_LICENSE_KEY להפעלה."
+
+#: src/components/layout/secondary-sidebar.tsx
+msgid "Collapse sidebar"
+msgstr "כווץ סרגל צד"
+
+#: src/components/layout/secondary-sidebar.tsx
+msgid "Collapse sidebar (Cmd/Ctrl+B)"
+msgstr "כווץ סרגל צד (Cmd/Ctrl+B)"
+
+#: src/components/layout/navigation-config.ts
+msgid "Companies"
+msgstr "חברות"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Configure domain-verified SSO with automatic JIT workspace provisioning."
+msgstr "הגדר SSO מאומת דומיין עם הקצאת משתמשים אוטומטית."
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Configured Providers"
+msgstr "ספקים מוגדרים"
+
+#: src/components/layout/secondary-sidebar.tsx
+msgid "Connecting..."
+msgstr "מתחבר..."
+
+#: src/components/layout/navigation-config.ts
+msgid "Contacts"
+msgstr "אנשי קשר"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Contacts Access"
+msgstr "גישה לאנשי קשר"
+
+#: src/components/auth/login-form.tsx
+msgid "Continue"
+msgstr "המשך"
+
+#: src/components/auth/login-form.tsx
+msgid "Continue with SSO"
+msgstr "המשך עם SSO"
+
+#: src/components/analytics/sla-breaches-tab.tsx
+msgid "Conversation"
+msgstr "שיחה"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Conversation Scope"
+msgstr "היקף שיחות"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Conversation Volume"
+msgstr "נפח שיחות"
+
+#: src/components/analytics/sla-breaches-tab.tsx
+msgid "Conversations that exceeded first-response or resolution SLA targets"
+msgstr "שיחות שחרגו מיעדי תגובה ראשונה או פתרון"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Copy ACS / Redirect URL"
+msgstr "העתק כתובת ACS / הפניה"
+
+#: src/components/auth/login-form.tsx
+msgid "Could not verify SSO domain."
+msgstr "לא ניתן לאמת את דומיין ה-SSO."
+
+#: src/components/layout/app-shell.tsx
+msgid "Create an isolated support workspace with its own channels, AI settings, and knowledge base."
+msgstr "צור סביבת תמיכה מבודדת עם ערוצים, הגדרות AI ובסיס ידע משלה."
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Create Custom Role"
+msgstr "צור תפקיד מותאם"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Create Role"
+msgstr "צור תפקיד"
+
+#: src/components/analytics/sla-breaches-tab.tsx
+msgid "Created"
+msgstr "נוצר"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Creation to resolution"
+msgstr "מיצירה ועד פתרון"
+
+#: src/components/layout/navigation-config.ts
+msgid "CRM"
+msgstr "CRM"
+
+#: src/components/analytics/dimension-report-tab.tsx
+msgid "CSAT"
+msgstr "CSAT"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "CSAT Responses"
+msgstr "תגובות CSAT"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Current"
+msgstr "נוכחית"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Current Plan"
+msgstr "תוכנית נוכחית"
+
+#: src/components/analytics/live-view-tab.tsx
+msgid "Currently active in inbox"
+msgstr "פעילות כרגע בתיבת הדואר"
+
+#: src/components/layout/navigation-config.ts
+msgid "Custom Attributes"
+msgstr "מאפיינים מותאמים"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Custom RBAC roles are part of Subiza Enterprise (/ee). Set SUBIZA_LICENSE_KEY to enable this module."
+msgstr "תפקידי RBAC מותאמים הם חלק מ-Subiza Enterprise (/ee). הגדר SUBIZA_LICENSE_KEY להפעלה."
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Custom Role"
+msgstr "תפקיד מותאם"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Custom role created"
+msgstr "תפקיד מותאם נוצר"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Custom role deleted"
+msgstr "תפקיד מותאם נמחק"
+
+#: src/components/layout/navigation-config.ts
+msgid "Custom Roles"
+msgstr "תפקידים מותאמים"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Custom Roles & RBAC"
+msgstr "תפקידים מותאמים ו-RBAC"
+
+#: src/components/analytics/csat-responses-tab.tsx
+msgid "Customer"
+msgstr "לקוח"
+
+#: src/components/analytics/csat-responses-tab.tsx
+msgid "Customer Comments"
+msgstr "הערות לקוחות"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Customer Portal"
+msgstr "פורטל לקוחות"
+
+#: src/components/analytics/csat-responses-tab.tsx
+msgid "Customer ratings appear here after resolved conversations are scored."
+msgstr "דירוגי לקוחות מופיעים כאן לאחר דירוג שיחות שנפתרו."
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Customer Satisfaction"
+msgstr "שביעות רצון לקוחות"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Daily"
+msgstr "יומי"
+
+#: src/components/layout/primary-rail.tsx
+msgid "Dark theme"
+msgstr "ערכת נושא כהה"
+
+#: src/components/layout/navigation-config.ts
+msgid "Data lifecycle & GDPR tools"
+msgstr "מחזור חיי נתונים וכלי GDPR"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Date"
+msgstr "תאריך"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Default JIT Role"
+msgstr "תפקיד JIT ברירת מחדל"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Default workspace role (no override)"
+msgstr "תפקיד ברירת מחדל בסביבה"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Define granular conversation visibility scopes, channel restrictions, and module permissions."
+msgstr "הגדר היקפי צפייה בשיחות, הגבלות ערוצים והרשאות מודולים."
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Defined Roles"
+msgstr "תפקידים מוגדרים"
+
+#: src/components/analytics/ai-handoff-tab.tsx
+msgid "Deflection Rate"
+msgstr "שיעור בלימה"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Delete provider"
+msgstr "מחק ספק"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Delete role"
+msgstr "מחק תפקיד"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Delta"
+msgstr "שינוי"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Description"
+msgstr "תיאור"
+
+#: src/components/layout/navigation-config.ts
+msgid "Developer Platform"
+msgstr "פלטפורמת מפתחים"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Dimensional operations, live queue capacity, AI handoff reasons, SLA breaches, and CSAT."
+msgstr "דוחות רב-ממדיים, קיבולת חיה, סיבות העברת AI, חריגות SLA ו-CSAT."
+
+#: src/components/analytics/dimension-report-tab.tsx
+msgid "Dimensional rollup buckets populate automatically as conversations are created and resolved."
+msgstr "טבלאות הסיכום מתמלאות אוטומטית עם פתיחת ופתרון שיחות."
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Dimensional Rollups"
+msgstr "סיכומים רב-ממדיים"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Disabled"
+msgstr "כבוי"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Discovery Metadata URL (optional)"
+msgstr "כתובת מטא-דאטה לגילוי (אופציונלי)"
+
+#: src/components/layout/app-shell.tsx
+msgid "Dismiss"
+msgstr "סגור"
+
+#: src/components/inbox/conversation-list.tsx
+msgid "Email"
+msgstr "אימייל"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Email Domain"
+msgstr "דומיין אימייל"
+
+#: src/components/layout/navigation-config.ts
+msgid "Email, WhatsApp & web embed"
+msgstr "אימייל, WhatsApp וווידג׳ט אתר"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Enabled"
+msgstr "מופעל"
+
+#: src/components/auth/login-form.tsx
+msgid "Enter your work email to discover your organization's SAML or OIDC provider."
+msgstr "הזן את אימייל העבודה לאיתור ספק ה-SAML או ה-OIDC של הארגון."
+
+#: src/components/settings/billing-settings-page.tsx
+#: src/components/settings/roles-settings-page.tsx
+#: src/components/settings/sso-settings-page.tsx
+msgid "Enterprise license required"
+msgstr "נדרש רישיון Enterprise"
+
+#: src/components/layout/navigation-config.ts
+msgid "Enterprise SSO"
+msgstr "SSO ארגוני"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Enterprise SSO (SAML 2.0 & OIDC)"
+msgstr "SSO ארגוני (SAML 2.0 ו-OIDC)"
+
+#: src/components/auth/login-form.tsx
+msgid "Enterprise SSO is not enabled on this server."
+msgstr "SSO ארגוני אינו מופעל בשרת זה."
+
+#: src/components/analytics/ai-handoff-tab.tsx
+msgid "Escalated to human agents"
+msgstr "הועברו לנציגים אנושיים"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Export CSV"
+msgstr "ייצא CSV"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Failed to create role"
+msgstr "יצירת התפקיד נכשלה"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Failed to save SSO provider"
+msgstr "שמירת ספק ה-SSO נכשלה"
+
+#: src/components/analytics/sla-breaches-tab.tsx
+msgid "Filter by priority"
+msgstr "סנן לפי עדיפות"
+
+#: src/components/analytics/csat-responses-tab.tsx
+msgid "Filter by rating"
+msgstr "סנן לפי דירוג"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "First Response"
+msgstr "תגובה ראשונה"
+
+#: src/components/layout/navigation-config.ts
+msgid "General"
+msgstr "כללי"
+
+#: src/components/layout/navigation-config.ts
+msgid "GitHub, Linear, Slack & Discord"
+msgstr "GitHub, Linear, Slack ו-Discord"
+
+#: src/components/layout/navigation-config.ts
+msgid "Granular RBAC & scopes"
+msgstr "RBAC מדויק והיקפים"
+
+#: src/components/analytics/ai-handoff-tab.tsx
+msgid "Handed Off"
+msgstr "הועברו"
+
+#: src/components/analytics/ai-handoff-tab.tsx
+msgid "Handled"
+msgstr "טופלו"
+
+#: src/components/analytics/live-view-tab.tsx
+msgid "Handled by AI assistants"
+msgstr "מטופלות על ידי עוזרי AI"
+
+#: src/components/analytics/ai-handoff-tab.tsx
+msgid "Handoff reasons appear when AI assistants escalate conversations."
+msgstr "סיבות העברה מופיעות כשעוזרי AI מעבירים שיחות לנציגים."
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Healthy"
+msgstr "תקין"
+
+#: src/components/analytics/sla-breaches-tab.tsx
+msgid "High"
+msgstr "גבוהה"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Hourly"
+msgstr "שעתי"
+
+#: src/components/layout/navigation-config.ts
+msgid "Inbox"
+msgstr "תיבת דואר"
+
+#: src/components/layout/navigation-config.ts
+msgid "Integrations"
+msgstr "אינטגרציות"
+
+#: src/components/settings/security-settings-page.tsx
+msgid "Interface locale"
+msgstr "שפת ממשק"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Issuer / IdP URL"
+msgstr "כתובת מנפיק / IdP"
+
+#: src/components/layout/primary-rail.tsx
+msgid "Keyboard shortcuts"
+msgstr "קיצורי מקלדת"
+
+#: src/components/layout/navigation-config.ts
+#: src/components/settings/roles-settings-page.tsx
+msgid "Knowledge Base"
+msgstr "בסיס ידע"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Labels"
+msgstr "תוויות"
+
+#: src/components/settings/security-settings-page.tsx
+msgid "Language & Region"
+msgstr "שפה ואזור"
+
+#: src/components/layout/primary-rail.tsx
+msgid "Light theme"
+msgstr "ערכת נושא בהירה"
+
+#: src/components/layout/primary-rail.tsx
+msgid "Live"
+msgstr "חי"
+
+#: src/components/analytics/live-view-tab.tsx
+msgid "Live active chats vs. configured capacity"
+msgstr "שיחות פעילות מול קיבולת מוגדרת"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Live View"
+msgstr "תצוגה חיה"
+
+#: src/components/analytics/sla-breaches-tab.tsx
+msgid "Low"
+msgstr "נמוכה"
+
+#: src/components/settings/security-settings-page.tsx
+msgid "Manage TOTP two-factor authentication, recovery codes, and dashboard language."
+msgstr "נהל אימות דו-שלבי TOTP, קודי גיבוי ושפת לוח הבקרה."
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Manage workspace plan tier, seat limits, Stripe invoices, and Managed AI credit balance."
+msgstr "נהל תוכנית, מכסת מושבים, חשבוניות Stripe ויתרת נקודות AI."
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Managed AI Gateway credits"
+msgstr "נקודות שער AI מנוהל"
+
+#: src/components/layout/navigation-config.ts
+msgid "MCP Tools"
+msgstr "כלי MCP"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Member"
+msgstr "חבר"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Member role updated"
+msgstr "תפקיד החבר עודכן"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "members"
+msgstr "חברים"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Metrics are served from hourly and daily dimensional rollup tables rather than raw timeline scans, keeping dashboard queries bounded as volume scales."
+msgstr "המדדים מוגשים מטבלאות סיכום שעתיות ויומיות לשמירה על ביצועים מהירים."
+
+#: src/components/inbox/conversation-list.tsx
+#: src/components/layout/navigation-config.ts
+msgid "My Inbox"
+msgstr "התיבה שלי"
+
+#: src/components/layout/app-shell.tsx
+#: src/components/layout/primary-rail.tsx
+msgid "New Workspace"
+msgstr "סביבת עבודה חדשה"
+
+#: src/components/analytics/dimension-report-tab.tsx
+msgid "No {title} data in range"
+msgstr "אין נתוני {title} בטווח"
+
+#: src/components/auth/login-form.tsx
+msgid "No active SSO provider is configured for that email domain."
+msgstr "לא הוגדר ספק SSO פעיל לדומיין זה."
+
+#: src/components/analytics/ai-handoff-tab.tsx
+msgid "No assistant rollups available yet."
+msgstr "אין עדיין נתוני עוזרים זמינים."
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "No credit ledger entries yet."
+msgstr "אין עדיין רשומות ביומן הנקודות."
+
+#: src/components/analytics/csat-responses-tab.tsx
+msgid "No CSAT responses yet"
+msgstr "אין עדיין תגובות CSAT"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "No custom roles created yet."
+msgstr "עדיין לא נוצרו תפקידים מותאמים."
+
+#: src/components/analytics/live-view-tab.tsx
+msgid "No first response yet"
+msgstr "אין עדיין תגובה ראשונה"
+
+#: src/components/analytics/ai-handoff-tab.tsx
+msgid "No handoffs recorded"
+msgstr "לא נרשמו העברות"
+
+#: src/components/analytics/sla-breaches-tab.tsx
+msgid "No SLA breaches"
+msgstr "אין חריגות SLA"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "No SSO providers configured yet."
+msgstr "עדיין לא הוגדרו ספקי SSO."
+
+#: src/components/analytics/live-view-tab.tsx
+msgid "No teams configured in this workspace."
+msgstr "לא הוגדרו צוותים בסביבה זו."
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "No volume data in range"
+msgstr "אין נתוני נפח בטווח"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "None"
+msgstr "ללא"
+
+#: src/components/analytics/sla-breaches-tab.tsx
+msgid "Normal"
+msgstr "רגילה"
+
+#: src/components/layout/primary-rail.tsx
+#: src/components/layout/secondary-sidebar.tsx
+msgid "Offline"
+msgstr "לא מקוון"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "On-Demand AI Credit Top-Up"
+msgstr "טעינת נקודות AI לפי דרישה"
+
+#: src/components/analytics/live-view-tab.tsx
+msgid "Open"
+msgstr "פתוחות"
+
+#: src/components/analytics/live-view-tab.tsx
+msgid "Open and unassigned threads per team"
+msgstr "שיחות פתוחות ולא משויכות לפי צוות"
+
+#: src/components/analytics/live-view-tab.tsx
+msgid "Open Conversations"
+msgstr "שיחות פתוחות"
+
+#: src/components/analytics/dimension-report-tab.tsx
+msgid "Opened"
+msgstr "נפתחו"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Opened threads per day bucket"
+msgstr "שיחות שנפתחו לפי יום"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Opened threads per hour bucket"
+msgstr "שיחות שנפתחו לפי שעה"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Overview"
+msgstr "סקירה כללית"
+
+#: src/components/inbox/conversation-list.tsx
+#: src/components/layout/navigation-config.ts
+msgid "Participating"
+msgstr "משתתף"
+
+#: src/components/analytics/live-view-tab.tsx
+#: src/components/inbox/conversation-list.tsx
+#: src/components/layout/navigation-config.ts
+msgid "Pending AI"
+msgstr "ממתין ל-AI"
+
+#: src/components/layout/navigation-config.ts
+msgid "People, segments & CSV import"
+msgstr "אנשים, פלחים וייבוא CSV"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Plan updated"
+msgstr "התוכנית עודכנה"
+
+#: src/components/layout/navigation-config.ts
+msgid "Plans, seats & AI credits"
+msgstr "תוכניות, מושבים ונקודות AI"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Portal unavailable"
+msgstr "הפורטל אינו זמין"
+
+#: src/components/layout/primary-rail.tsx
+msgid "Primary navigation"
+msgstr "ניווט ראשי"
+
+#: src/components/analytics/sla-breaches-tab.tsx
+msgid "Priority"
+msgstr "עדיפות"
+
+#: src/components/layout/navigation-config.ts
+msgid "Privacy & Retention"
+msgstr "פרטיות ושמירת מידע"
+
+#: src/components/layout/navigation-config.ts
+msgid "Proactive Triggers"
+msgstr "טריגרים יזומים"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Protocol"
+msgstr "פרוטוקול"
+
+#: src/components/layout/secondary-sidebar.tsx
+msgid "Queues"
+msgstr "תורים"
+
+#: src/components/layout/secondary-sidebar.tsx
+msgid "Quick jump..."
+msgstr "מעבר מהיר..."
+
+#: src/components/analytics/csat-responses-tab.tsx
+msgid "Rating Distribution"
+msgstr "התפלגות דירוגים"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Read only"
+msgstr "קריאה בלבד"
+
+#: src/components/layout/secondary-sidebar.tsx
+msgid "Realtime sync"
+msgstr "סנכרון בזמן אמת"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Reason"
+msgstr "סיבה"
+
+#: src/components/analytics/dimension-report-tab.tsx
+msgid "Reopened"
+msgstr "נפתחו מחדש"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Reports & Analytics access"
+msgstr "גישה לדוחות ואנליטיקה"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Resolution target met"
+msgstr "יעד הפתרון הושג"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Resolution Time"
+msgstr "זמן פתרון"
+
+#: src/components/analytics/dimension-report-tab.tsx
+#: src/components/inbox/conversation-list.tsx
+#: src/components/layout/navigation-config.ts
+msgid "Resolved"
+msgstr "נפתרו"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Restrict agent visibility across REST search, inbox views, and WebSocket streams."
+msgstr "הגבל נראות נציג בחיפוש REST, תצוגות תיבה וזרמי WebSocket."
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Role assignment failed"
+msgstr "הקצאת התפקיד נכשלה"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Role Name"
+msgstr "שם התפקיד"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Rollup Engine"
+msgstr "מנוע סיכום"
+
+#: src/components/layout/navigation-config.ts
+msgid "Routing queues & invitations"
+msgstr "תורי ניתוב והזמנות"
+
+#: src/components/layout/navigation-config.ts
+msgid "SAML 2.0 & OIDC identity"
+msgstr "זהות SAML 2.0 ו-OIDC"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "SAML 2.0 and OIDC SSO are part of Subiza Enterprise (/ee). Set SUBIZA_LICENSE_KEY to enable this module."
+msgstr "SAML 2.0 ו-OIDC SSO הם חלק מ-Subiza Enterprise (/ee). הגדר SUBIZA_LICENSE_KEY להפעלה."
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "SAML SSO URL / Metadata"
+msgstr "כתובת SAML SSO / מטא-דאטה"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Save Assignment"
+msgstr "שמור הקצאה"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Save SSO Provider"
+msgstr "שמור ספק SSO"
+
+#: src/components/layout/secondary-sidebar.tsx
+msgid "Saved Views"
+msgstr "תצוגות שמורות"
+
+#: src/components/inbox/conversation-list.tsx
+msgid "Search contact or subject..."
+msgstr "חפש איש קשר או נושא..."
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "seat / mo"
+msgstr "מושב / חודש"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "seats included"
+msgstr "מושבים כלולים"
+
+#: src/components/layout/secondary-sidebar.tsx
+msgid "Section navigation"
+msgstr "ניווט מדור"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Select member..."
+msgstr "בחר חבר..."
+
+#: src/components/layout/primary-rail.tsx
+msgid "Session"
+msgstr "הפעלה"
+
+#: src/components/layout/navigation-config.ts
+msgid "Settings"
+msgstr "הגדרות"
+
+#: src/components/analytics/ai-handoff-tab.tsx
+msgid "Share resolved autonomously"
+msgstr "אחוז שנפתר עצמאית"
+
+#: src/components/analytics/dimension-report-tab.tsx
+msgid "Showing business-hours adjusted response and resolution times"
+msgstr "מציג זמני תגובה ופתרון מותאמים לשעות פעילות"
+
+#: src/components/analytics/dimension-report-tab.tsx
+msgid "Showing calendar-hours response and resolution times"
+msgstr "מציג זמני תגובה ופתרון בשעות קלנדריות"
+
+#: src/components/layout/primary-rail.tsx
+msgid "Sign out"
+msgstr "התנתק"
+
+#: src/components/auth/login-form.tsx
+msgid "Signing in..."
+msgstr "מתחבר..."
+
+#: src/components/analytics/dimension-report-tab.tsx
+msgid "SLA %"
+msgstr "SLA %"
+
+#: src/components/analytics/sla-breaches-tab.tsx
+#: src/components/settings/analytics-dashboard.tsx
+msgid "SLA Breaches"
+msgstr "חריגות SLA"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "SLA Met"
+msgstr "עמד ב-SLA"
+
+#: src/components/inbox/conversation-list.tsx
+#: src/components/layout/navigation-config.ts
+msgid "Snoozed"
+msgstr "מושהות"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "SSO provider configured"
+msgstr "ספק SSO הוגדר"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "SSO provider removed"
+msgstr "ספק SSO הוסר"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Switch Plan"
+msgstr "החלף תוכנית"
+
+#: src/components/layout/primary-rail.tsx
+msgid "Syncing"
+msgstr "מסנכרן"
+
+#: src/components/analytics/live-view-tab.tsx
+msgid "Team"
+msgstr "צוות"
+
+#: src/components/analytics/live-view-tab.tsx
+msgid "Team Queue Load"
+msgstr "עומס תורי צוות"
+
+#: src/components/layout/secondary-sidebar.tsx
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Teams"
+msgstr "צוותים"
+
+#: src/components/layout/navigation-config.ts
+msgid "Teams & Members"
+msgstr "צוותים וחברים"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Tier 1 Support"
+msgstr "תמיכה רמה 1"
+
+#: src/components/layout/navigation-config.ts
+msgid "Tool policies & guardrails"
+msgstr "מדיניות כלים ומגבלות"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Top-up failed"
+msgstr "הטעינה נכשלה"
+
+#: src/components/layout/navigation-config.ts
+msgid "Typed CRM fields & validation"
+msgstr "שדות CRM מוגדרים ואימות"
+
+#: src/components/auth/login-form.tsx
+msgid "Unable to reach SSO discovery endpoint."
+msgstr "לא ניתן להגיע לנקודת הגילוי של SSO."
+
+#: src/components/analytics/live-view-tab.tsx
+#: src/components/inbox/conversation-list.tsx
+#: src/components/layout/navigation-config.ts
+msgid "Unassigned"
+msgstr "לא משויכות"
+
+#: src/components/analytics/live-view-tab.tsx
+msgid "Unattended"
+msgstr "ללא מענה"
+
+#: src/components/analytics/sla-breaches-tab.tsx
+msgid "Urgent"
+msgstr "דחוף"
+
+#: src/components/layout/navigation-config.ts
+msgid "URL & dwell widget rules"
+msgstr "כללי כתובת וזמן שהייה"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Users signing in with a matching email domain are routed to your IdP and provisioned automatically."
+msgstr "משתמשים עם דומיין מתאים מופנים לספק הזהות ומוקצים אוטומטית."
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Viewer"
+msgstr "צופה"
+
+#: src/components/layout/secondary-sidebar.tsx
+msgid "Views"
+msgstr "תצוגות"
+
+#: src/components/layout/navigation-config.ts
+msgid "Visual builder, macros & SLAs"
+msgstr "בונה ויזואלי, מאקרו ו-SLA"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Volume"
+msgstr "נפח"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Volume bars appear automatically as conversations are opened across channels."
+msgstr "עמודות הנפח מופיעות אוטומטית עם פתיחת שיחות בערוצים."
+
+#: src/components/analytics/live-view-tab.tsx
+msgid "Waiting for agent claim"
+msgstr "ממתין לשיוך נציג"
+
+#: src/components/inbox/conversation-list.tsx
+msgid "WhatsApp"
+msgstr "WhatsApp"
+
+#: src/components/analytics/ai-handoff-tab.tsx
+msgid "Why AI assistants escalated threads to human agents"
+msgstr "מדוע עוזרי AI העבירו שיחות לנציגים אנושיים"
+
+#: src/components/inbox/conversation-list.tsx
+msgid "Widget"
+msgstr "ווידג׳ט"
+
+#: src/components/auth/login-form.tsx
+msgid "Work email"
+msgstr "אימייל עבודה"
+
+#: src/components/layout/navigation-config.ts
+msgid "Workflows & SLA"
+msgstr "תהליכי עבודה ו-SLA"
+
+#: src/components/layout/secondary-sidebar.tsx
+msgid "Workspace"
+msgstr "סביבת עבודה"
+
+#: src/components/layout/navigation-config.ts
+msgid "Workspace info, ID & branding"
+msgstr "פרטי סביבה, מזהה ומיתוג"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Workspace Seats"
+msgstr "מושבים בסביבה"
+
+#: src/components/layout/secondary-sidebar.tsx
+msgid "Workspace section"
+msgstr "מדור סביבה"
+
+#: src/components/layout/navigation-config.ts
+msgid "Workspace security & admin trail"
+msgstr "אבטחה ויומן מנהל"
+
+#: src/components/layout/primary-rail.tsx
+msgid "Workspace Settings"
+msgstr "הגדרות סביבת עבודה"
+
+#: src/components/layout/primary-rail.tsx
+msgid "Workspaces"
+msgstr "סביבות עבודה"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Write"
+msgstr "כתיבה"

@@ -8,11 +8,11 @@ Subiza (Kinyarwanda: "answer" / "reply") delivers Linear-grade inbox speed, a `<
 
 ## Primary Pages
 
-- [Home](https://example.com/): Overview, interactive 3-pane Agent Inbox & MCP demo, engineering benchmarks, AI economics, and developer architecture.
-- [Features](https://example.com/features): Deep dive into the keyboard-first inbox, `< 15 KB` Shadow DOM widget & mobile SDKs, BYOK AI & MCP guardrails, omnichannel connectors (Email, Slack Connect, Discord, WhatsApp, GitHub, Linear), Bun-native SSR Help Center (`/llms.txt` & `.md`), YAML GitOps workflows, Live Customer Cards, and scale-out topology.
-- [Pricing](https://example.com/pricing): Flat workspace pricing with unlimited seats and `$0` AI token markup across Self-Hosted (Apache-2.0 Free) and Subiza Cloud (`Starter $0`, `Growth $39/mo`, `Scale $129/mo`, `Enterprise /ee`), plus interactive BYOK vs per-seat savings calculator.
-- [Privacy Policy](https://example.com/privacy): Data processing, GDPR export/erasure, and privacy commitments.
-- [Terms of Service](https://example.com/terms): Cloud service terms and Apache-2.0 open-core licensing notes.
+- [Home](https://subiza.xyz/): Overview, interactive 3-pane Agent Inbox & MCP demo, engineering benchmarks, AI economics, and developer architecture.
+- [Features](https://subiza.xyz/features): Deep dive into the keyboard-first inbox, `< 15 KB` Shadow DOM widget & mobile SDKs, BYOK AI & MCP guardrails, omnichannel connectors (Email, Slack Connect, Discord, WhatsApp, GitHub, Linear), Bun-native SSR Help Center (`/llms.txt` & `.md`), YAML GitOps workflows, Live Customer Cards, and scale-out topology.
+- [Pricing](https://subiza.xyz/pricing): Flat workspace pricing with unlimited seats and `$0` AI token markup across Self-Hosted (Apache-2.0 Free) and Subiza Cloud (`Starter $0`, `Growth $39/mo`, `Scale $129/mo`, `Enterprise /ee`), plus interactive BYOK vs per-seat savings calculator.
+- [Privacy Policy](https://subiza.xyz/privacy): Data processing, GDPR export/erasure, and privacy commitments.
+- [Terms of Service](https://subiza.xyz/terms): Cloud service terms and Apache-2.0 open-core licensing notes.
 
 ## Key Engineering Budgets
 
@@ -26,6 +26,6 @@ Subiza (Kinyarwanda: "answer" / "reply") delivers Linear-grade inbox speed, a `<
 
 ## Links
 
-- Subiza Cloud: https://platform.example.com
-- Documentation: https://docs.example.com
+- Subiza Cloud: https://app.subiza.xyz
+- Documentation: https://docs.subiza.xyz
 - GitHub Repository: https://github.com/jeandedieuH/subiza

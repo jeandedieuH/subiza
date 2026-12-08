@@ -1,7 +1,7 @@
 import { type APIRequestContext, expect, test } from '@playwright/test'
 
 const hasServer = Boolean(process.env.E2E_BASE_URL || process.env.DATABASE_URL)
-const OWNER_EMAIL = process.env.E2E_OWNER_EMAIL ?? 'e2e@subiza.dev'
+const OWNER_EMAIL = process.env.E2E_OWNER_EMAIL ?? 'e2e@subiza.xyz'
 const OWNER_PASSWORD = process.env.E2E_OWNER_PASSWORD ?? 'SuperSecurePassword123!'
 
 async function signInOrInitialize(request: APIRequestContext) {
@@ -22,7 +22,7 @@ async function signInOrInitialize(request: APIRequestContext) {
     // The orchestrated suite shares one initialized database across milestone specs. Try the
     // configured identity first, then the stable identities owned by earlier specs.
     const candidates = [
-      ...new Set([OWNER_EMAIL, 'e2e@subiza.dev', 'e2e-ai@subiza.dev', 'e2e-m11@subiza.dev'])
+      ...new Set([OWNER_EMAIL, 'e2e@subiza.xyz', 'e2e-ai@subiza.xyz', 'e2e-m11@subiza.xyz'])
     ]
     let authenticated = false
     for (const email of candidates) {

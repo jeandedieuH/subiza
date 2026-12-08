@@ -14,6 +14,7 @@ import {
 } from '@/components/ui/dialog'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Select } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { siteConfig } from '@/lib/site-config'
 import { cn } from '@/lib/utils'
@@ -41,9 +42,6 @@ const contactSchema = z.object({
 
 type ContactFormValues = z.infer<typeof contactSchema>
 
-const SELECT_CLASSES =
-  'flex h-9 w-full rounded-md border border-input bg-background px-3 py-1 text-sm text-foreground shadow-sm transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
-
 function buildMailtoHref(values: ContactFormValues): string {
   const subject = `[Subiza Inquiry] ${values.interest} — ${values.company}`
   const body = [
@@ -55,7 +53,7 @@ function buildMailtoHref(values: ContactFormValues): string {
     values.notes ? `\nNotes:\n${values.notes}` : ''
   ].join('\n')
 
-  return `mailto:sales@subiza.io?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
+  return `mailto:sales@subiza.xyz?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`
 }
 
 export function EnterpriseContactModal() {
@@ -243,33 +241,25 @@ export function EnterpriseContactModal() {
 
                 <div className="space-y-1.5">
                   <Label htmlFor="contact-teamSize">Support &amp; product seats</Label>
-                  <select
-                    id="contact-teamSize"
-                    className={SELECT_CLASSES}
-                    {...form.register('teamSize')}
-                  >
+                  <Select id="contact-teamSize" {...form.register('teamSize')}>
                     {TEAM_SIZE_OPTIONS.map((size) => (
                       <option key={size} value={size}>
                         {size} seats
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </div>
               </div>
 
               <div className="space-y-1.5">
                 <Label htmlFor="contact-interest">Deployment &amp; licensing interest</Label>
-                <select
-                  id="contact-interest"
-                  className={SELECT_CLASSES}
-                  {...form.register('interest')}
-                >
+                <Select id="contact-interest" {...form.register('interest')}>
                   {INTEREST_OPTIONS.map((option) => (
                     <option key={option} value={option}>
                       {option}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
 
               <div className="space-y-1.5">

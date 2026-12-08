@@ -1,12 +1,14 @@
 import { zodResolver } from '@hookform/resolvers/zod'
-import type { InstanceInfo } from '@subiza/shared'
-import { ArrowRight, Info, Loader2 } from 'lucide-react'
+import { Trans, useLingui } from '@lingui/react/macro'
+import type { InstanceInfo, SsoDiscoverResponseDto } from '@subiza/shared'
+import { ArrowRight, Info, Loader2, Lock } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { buildApiUrl } from '@/lib/api'
 import { authClient } from '@/lib/auth-client'
 import { toast } from '@/stores/toast-store'
 import { AuthAlert } from './auth-alert'
@@ -29,6 +31,7 @@ export interface LoginFormProps {
 }
 
 export function LoginForm({ instanceInfo, notice, onSuccess, onSwitchToSignup }: LoginFormProps) {
+  const { t } = useLingui()
   const [serverError, setServerError] = useState<string | null>(null)
   const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null)
   const [resendMessage, setResendMessage] = useState<string | null>(null)
@@ -37,6 +40,8 @@ export function LoginForm({ instanceInfo, notice, onSuccess, onSwitchToSignup }:
   const [needsTwoFactor, setNeedsTwoFactor] = useState(false)
   const [twoFactorCode, setTwoFactorCode] = useState('')
   const [useBackupCode, setUseBackupCode] = useState(false)
+  const [ssoMode, setSsoMode] = useState(false)
+  const [ssoEmail, setSsoEmail] = useState('')
 
   const form = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),
@@ -140,7 +145,103 @@ export function LoginForm({ instanceInfo, notice, onSuccess, onSwitchToSignup }:
     }
   }
 
+  async function handleSsoDiscover(e: React.FormEvent) {
+    e.preventDefault()
+    const email = ssoEmail.trim()
+    if (!email) return
+    setServerError(null)
+    setIsSubmitting(true)
+    try {
+      const res = await fetch(buildApiUrl('/api/v1/auth/sso/discover'), {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email })
+      })
+      if (res.status === 404) {
+        setServerError(t`Enterprise SSO is not enabled on this server.`)
+        return
+      }
+      if (!res.ok) {
+        setServerError(t`Could not verify SSO domain.`)
+        return
+      }
+      const data = (await res.json()) as SsoDiscoverResponseDto
+      if (!data.ssoEnabled || !data.authorizeUrl) {
+        setServerError(t`No active SSO provider is configured for that email domain.`)
+        return
+      }
+      window.location.href = data.authorizeUrl
+    } catch {
+      setServerError(t`Unable to reach SSO discovery endpoint.`)
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
   const socialProviders = instanceInfo?.socialProviders ?? []
+
+  if (ssoMode) {
+    return (
+      <AuthShell
+        title={t`Continue with SSO`}
+        description={t`Enter your work email to discover your organization's SAML or OIDC provider.`}
+      >
+        <form onSubmit={(e) => void handleSsoDiscover(e)} className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="sso-email">
+              <Trans>Work email</Trans>
+            </Label>
+            <Input
+              id="sso-email"
+              type="email"
+              autoFocus
+              value={ssoEmail}
+              onChange={(e) => setSsoEmail(e.target.value)}
+              placeholder="ada@acme.com"
+              className="h-10 rounded-lg bg-card/80 px-3.5"
+              required
+            />
+          </div>
+
+          {serverError ? <AuthAlert tone="error" message={serverError} /> : null}
+
+          <Button
+            type="submit"
+            size="lg"
+            className="h-10 w-full rounded-lg"
+            disabled={isSubmitting}
+          >
+            {isSubmitting ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                <span>
+                  <Trans>Checking domain...</Trans>
+                </span>
+              </>
+            ) : (
+              <>
+                <Lock className="h-4 w-4" aria-hidden="true" />
+                <span>
+                  <Trans>Continue with SSO</Trans>
+                </span>
+              </>
+            )}
+          </Button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setSsoMode(false)
+              setServerError(null)
+            }}
+            className="w-full cursor-pointer text-center text-xs text-muted-foreground hover:text-foreground"
+          >
+            <Trans>Back to email & password sign in</Trans>
+          </button>
+        </form>
+      </AuthShell>
+    )
+  }
 
   if (needsTwoFactor) {
     return (
@@ -330,14 +431,35 @@ export function LoginForm({ instanceInfo, notice, onSuccess, onSwitchToSignup }:
             {isSubmitting ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                <span>Signing in...</span>
+                <span>
+                  <Trans>Signing in...</Trans>
+                </span>
               </>
             ) : (
               <>
-                <span>Continue</span>
+                <span>
+                  <Trans>Continue</Trans>
+                </span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </>
             )}
+          </Button>
+
+          <Button
+            type="button"
+            variant="secondary"
+            size="lg"
+            className="h-10 w-full rounded-lg"
+            onClick={() => {
+              setServerError(null)
+              setSsoEmail(form.getValues('email'))
+              setSsoMode(true)
+            }}
+          >
+            <Lock className="h-4 w-4" aria-hidden="true" />
+            <span>
+              <Trans>Continue with SSO</Trans>
+            </span>
           </Button>
         </form>
       </div>

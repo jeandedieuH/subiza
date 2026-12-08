@@ -6,6 +6,7 @@ import {
   type DbClients,
   desc,
   eq,
+  inArray,
   kbArticleFeedback,
   kbArticles,
   kbChunkEmbeddings,
@@ -695,7 +696,7 @@ export async function bulkKbArticles({
     if (input.action === 'delete') {
       const rows = await tx
         .delete(kbArticles)
-        .where(and(eq(kbArticles.workspaceId, workspaceId), sql`${kbArticles.id} = ANY(${ids})`))
+        .where(and(eq(kbArticles.workspaceId, workspaceId), inArray(kbArticles.id, ids)))
         .returning({ id: kbArticles.id })
       return rows.length
     }
@@ -706,7 +707,7 @@ export async function bulkKbArticles({
         ...(input.action === 'publish' ? { publishedAt: new Date() } : {}),
         updatedAt: new Date()
       })
-      .where(and(eq(kbArticles.workspaceId, workspaceId), sql`${kbArticles.id} = ANY(${ids})`))
+      .where(and(eq(kbArticles.workspaceId, workspaceId), inArray(kbArticles.id, ids)))
       .returning({ id: kbArticles.id })
     return rows.length
   })

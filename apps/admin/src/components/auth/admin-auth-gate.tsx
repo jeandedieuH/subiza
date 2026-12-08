@@ -166,7 +166,7 @@ export function AdminAuthGate({ children }: { children: ReactNode }) {
                     autoComplete="email"
                     value={email}
                     onChange={(event) => setEmail(event.target.value)}
-                    placeholder="ops@subiza.dev"
+                    placeholder="ops@subiza.xyz"
                     required
                   />
                 </div>

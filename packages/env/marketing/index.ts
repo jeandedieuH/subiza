@@ -19,12 +19,12 @@ const booleanFlagSchema = z.union([z.boolean(), z.string()]).transform((value) =
 export const marketingEnv = createEnv({
   clientPrefix: 'VITE_',
   client: {
-    VITE_SITE_URL: z.url().default('https://example.com'),
-    VITE_PLATFORM_URL: z.url().default('https://platform.example.com'),
-    VITE_DOCS_URL: z.url().default('https://docs.example.com'),
+    VITE_SITE_URL: z.url().default('https://subiza.xyz'),
+    VITE_PLATFORM_URL: z.url().default('https://app.subiza.xyz'),
+    VITE_DOCS_URL: z.url().default('https://docs.subiza.xyz'),
     VITE_GITHUB_URL: z.url().default('https://github.com/jeandedieuH/subiza'),
     VITE_WIDGET_WORKSPACE_ID: z.string().min(1).optional(),
-    VITE_WIDGET_HOST: z.url().default('https://platform.example.com'),
+    VITE_WIDGET_HOST: z.url().default('https://app.subiza.xyz'),
     VITE_CONTACT_WEBHOOK_URL: z.url().optional(),
     VITE_SIGNUP_ENABLED: booleanFlagSchema.default(true)
   },

@@ -1,0 +1,1180 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-12-07 09:43+0200\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: rw\n"
+
+#. placeholder {0}: data.totals.aiDeflected
+#: src/components/settings/analytics-dashboard.tsx
+msgid "{0} AI resolutions"
+msgstr "Ibisubizo bya AI {0}"
+
+#. placeholder {0}: data.totals.csatCount
+#: src/components/settings/analytics-dashboard.tsx
+msgid "{0} post-resolution ratings"
+msgstr "Amanota {0} nyuma yo gukemura"
+
+#. placeholder {0}: data.totals.conversationsResolved
+#. placeholder {1}: data.totals.reopenedCount ?? 0
+#: src/components/settings/analytics-dashboard.tsx
+msgid "{0} resolved · {1} reopened"
+msgstr "{0} byakemuwe · {1} byafunguwe nanone"
+
+#. placeholder {0}: data.totals.aiTokensTotal.toLocaleString()
+#: src/components/settings/analytics-dashboard.tsx
+msgid "{0} tokens"
+msgstr "Ibifasha {0}"
+
+#: src/components/layout/navigation-config.ts
+msgid "2FA authenticator & language"
+msgstr "2FA n’ururimi"
+
+#: src/components/settings/security-settings-page.tsx
+msgid "2FA Enabled"
+msgstr "2FA iri gukoreshwa"
+
+#: src/components/settings/security-settings-page.tsx
+msgid "2FA Off"
+msgstr "2FA irafunze"
+
+#: src/components/layout/navigation-config.ts
+msgid "Account Security"
+msgstr "Umutekano wa konti"
+
+#: src/components/layout/primary-rail.tsx
+msgid "Account security & language"
+msgstr "Umutekano wa konti n’ururimi"
+
+#: src/components/settings/security-settings-page.tsx
+msgid "Account Security & Preferences"
+msgstr "Umutekano wa konti n’amahitamo"
+
+#: src/components/layout/navigation-config.ts
+msgid "Accounts & domain linking"
+msgstr "Konti n’ihuza ry’imbuga"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Active Plan"
+msgstr "Icyiciro kiri gukora"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Active workspace members"
+msgstr "Abanyamuryango bari gukora"
+
+#. placeholder {0}: data.topupPack.credits.toLocaleString()
+#. placeholder {1}: data.topupPack.priceUsd
+#: src/components/settings/billing-settings-page.tsx
+msgid "Add {0} Managed AI credits for ${1}."
+msgstr "Ongeramo inguzanyo za AI {0} kuri ${1}."
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Add Identity Provider"
+msgstr "Ongeraho utanga umwirondoro"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Admin"
+msgstr "Umuyobozi"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Agent"
+msgstr "Umukozi"
+
+#: src/components/analytics/live-view-tab.tsx
+msgid "Agent Availability & Capacity"
+msgstr "Kuboneka n’ubushobozi bw’abakozi"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Agents"
+msgstr "Abakozi"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "AI & Handoff"
+msgstr "AI n’iyoherezwa"
+
+#: src/components/layout/navigation-config.ts
+msgid "AI & MCP"
+msgstr "AI na MCP"
+
+#: src/components/analytics/ai-handoff-tab.tsx
+msgid "AI Assistants Performance"
+msgstr "Imikorere y’abafasha ba AI"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "AI Credit Balance"
+msgstr "Inguzanyo za AI zisigaye"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "AI credits / mo"
+msgstr "inguzanyo za AI / ukwezi"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "AI credits added"
+msgstr "Inguzanyo za AI zongerewe"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "AI Deflection"
+msgstr "Ibyakemuwe na AI"
+
+#: src/components/layout/navigation-config.ts
+msgid "AI Engine"
+msgstr "Moteri ya AI"
+
+#: src/components/analytics/ai-handoff-tab.tsx
+msgid "AI Handed Off"
+msgstr "Byoherejwe na AI"
+
+#: src/components/analytics/ai-handoff-tab.tsx
+msgid "AI Handoff Reasons"
+msgstr "Impamvu zo kohereza za AI"
+
+#: src/components/analytics/ai-handoff-tab.tsx
+msgid "AI Resolved"
+msgstr "Byakemuwe na AI"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "AI Spend"
+msgstr "Ikiguzi cya AI"
+
+#: src/components/inbox/conversation-list.tsx
+msgid "All"
+msgstr "Byose"
+
+#: src/components/analytics/sla-breaches-tab.tsx
+msgid "All conversations within the selected range met their SLA targets."
+msgstr "Ibiganiro byose mu gihe cyahiswemo byubahirije SLA."
+
+#: src/components/inbox/conversation-list.tsx
+#: src/components/layout/navigation-config.ts
+msgid "All Open"
+msgstr "Ibifunguye byose"
+
+#: src/components/analytics/sla-breaches-tab.tsx
+msgid "All priorities"
+msgstr "Ibyihutirwa byose"
+
+#: src/components/analytics/csat-responses-tab.tsx
+msgid "All ratings"
+msgstr "Amanota yose"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Allowed Channels (leave empty for all)"
+msgstr "Imiyoboro yemewe (siga ubusa kuri yose)"
+
+#: src/components/layout/navigation-config.ts
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Analytics"
+msgstr "Isesengura"
+
+#: src/components/layout/navigation-config.ts
+msgid "API keys, webhooks & live cards"
+msgstr "Imfunguzo za API, webhooks n’amakarita"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Assign Custom Role to Member"
+msgstr "Ha umunyamuryango uruhare rwihariye"
+
+#: src/components/analytics/sla-breaches-tab.tsx
+msgid "Assignee"
+msgstr "Ubishinzwe"
+
+#: src/components/analytics/ai-handoff-tab.tsx
+msgid "Assistant"
+msgstr "Umufasha"
+
+#: src/components/layout/navigation-config.ts
+msgid "Audit Log"
+msgstr "Inyandiko y’ibyakozwe"
+
+#: src/components/layout/navigation-config.ts
+msgid "Automation"
+msgstr "Ikoranabuhanga ryikora"
+
+#: src/components/analytics/ai-handoff-tab.tsx
+msgid "Autonomous resolutions vs. handoffs per assistant"
+msgstr "Ibyakemuwe na AI vs ibyoherejwe kuri buri mufasha"
+
+#: src/components/analytics/dimension-report-tab.tsx
+msgid "Avg FRT"
+msgstr "Igipimo cy’igisubizo cya mbere"
+
+#: src/components/analytics/dimension-report-tab.tsx
+msgid "Avg Resolution"
+msgstr "Igihe cyo gukemura"
+
+#: src/components/auth/login-form.tsx
+msgid "Back to email & password sign in"
+msgstr "Subira ku kwinjira ukoresheje imeyili n’ijambobanga"
+
+#: src/components/layout/navigation-config.ts
+msgid "Billing & Credits"
+msgstr "Kwishyura n’inguzanyo"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Billing update failed"
+msgstr "Kuvugurura ubwishyu byanze"
+
+#: src/components/analytics/sla-breaches-tab.tsx
+msgid "Breach"
+msgstr "Kurenga ku gihe"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Business Hours"
+msgstr "Amasaha y’akazi"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Business hours avg"
+msgstr "Impuzandengo y’amasaha y’akazi"
+
+#. placeholder {0}: data.topupPack.credits.toLocaleString()
+#. placeholder {1}: data.topupPack.priceUsd
+#: src/components/settings/billing-settings-page.tsx
+msgid "Buy {0} Credits (${1})"
+msgstr "Gura inguzanyo {0} (${1})"
+
+#: src/components/layout/navigation-config.ts
+msgid "BYOK models & autonomy"
+msgstr "Modeli za BYOK n’ubwigenge"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Calendar Hours"
+msgstr "Amasaha ya kalendari"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Calendar hours avg"
+msgstr "Impuzandengo y'amasaha ya kalendari"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Callback URL copied"
+msgstr "URL y’iyohereza yakopiwe"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Can only access assigned conversations and read-only contacts"
+msgstr "Abasha kubona gusa ibiganiro yahawe n'abakiriya bo kureba gusa"
+
+#: src/components/analytics/sla-breaches-tab.tsx
+msgid "Channel"
+msgstr "Umuyoboro"
+
+#: src/components/layout/navigation-config.ts
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Channels"
+msgstr "Imiyoboro"
+
+#: src/components/layout/navigation-config.ts
+msgid "Channels & Widget"
+msgstr "Imiyoboro na Widget"
+
+#: src/components/auth/login-form.tsx
+msgid "Checking domain..."
+msgstr "Kugenzura urubuga..."
+
+#: src/components/settings/security-settings-page.tsx
+msgid "Choose your preferred dashboard language. Arabic and Hebrew automatically switch layout direction to RTL."
+msgstr "Hitamo ururimi ukunda. Icyarabu n’igiheburayo bihita bihindura icyerekezo kuri RTL."
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Client ID"
+msgstr "ID y’umukiriya"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Client Secret"
+msgstr "Ibanga ry’umukiriya"
+
+#: src/components/analytics/ai-handoff-tab.tsx
+msgid "Closed without human intervention"
+msgstr "Byafunzwe nta muntu ubyinjiriyemo"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Cloud Billing & AI Credits"
+msgstr "Kwishyura kuri Cloud n’inguzanyo za AI"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Cloud Billing & AI Credits are part of Subiza Enterprise (/ee). Set SUBIZA_LICENSE_KEY to enable this module."
+msgstr "Kwishyura kuri Cloud n’inguzanyo za AI biri muri Subiza Enterprise (/ee). Shyiraho SUBIZA_LICENSE_KEY kugira ngo bikore."
+
+#: src/components/layout/secondary-sidebar.tsx
+msgid "Collapse sidebar"
+msgstr "Funga uruhande rw’ibumoso"
+
+#: src/components/layout/secondary-sidebar.tsx
+msgid "Collapse sidebar (Cmd/Ctrl+B)"
+msgstr "Funga uruhande rw’ibumoso (Cmd/Ctrl+B)"
+
+#: src/components/layout/navigation-config.ts
+msgid "Companies"
+msgstr "Ibigo"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Configure domain-verified SSO with automatic JIT workspace provisioning."
+msgstr "Tunganya SSO igenzurwa n’urubuga hamwe no gutanga konti bikikora."
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Configured Providers"
+msgstr "Abatanga serivisi bateguwe"
+
+#: src/components/layout/secondary-sidebar.tsx
+msgid "Connecting..."
+msgstr "Guhuza..."
+
+#: src/components/layout/navigation-config.ts
+msgid "Contacts"
+msgstr "Abakiriya"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Contacts Access"
+msgstr "Uburenganzira ku bakiriya"
+
+#: src/components/auth/login-form.tsx
+msgid "Continue"
+msgstr "Komeza"
+
+#: src/components/auth/login-form.tsx
+msgid "Continue with SSO"
+msgstr "Komeza na SSO"
+
+#: src/components/analytics/sla-breaches-tab.tsx
+msgid "Conversation"
+msgstr "Ikiganiro"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Conversation Scope"
+msgstr "Imbibi z’ibiganiro"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Conversation Volume"
+msgstr "Umubare w’ibiganiro"
+
+#: src/components/analytics/sla-breaches-tab.tsx
+msgid "Conversations that exceeded first-response or resolution SLA targets"
+msgstr "Ibiganiro byarengeje igihe cya SLA"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Copy ACS / Redirect URL"
+msgstr "Koporora URL ya ACS / Redirect"
+
+#: src/components/auth/login-form.tsx
+msgid "Could not verify SSO domain."
+msgstr "Ntibyashobotse kugenzura urubuga rwa SSO."
+
+#: src/components/layout/app-shell.tsx
+msgid "Create an isolated support workspace with its own channels, AI settings, and knowledge base."
+msgstr "Kora ahantu h’ubufasha hihariye hafite imiyoboro, AI n’ububiko bw’ubumenyi."
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Create Custom Role"
+msgstr "Kora uruhare rwihariye"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Create Role"
+msgstr "Kora uruhare"
+
+#: src/components/analytics/sla-breaches-tab.tsx
+msgid "Created"
+msgstr "Byakozwe"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Creation to resolution"
+msgstr "Kuva bigitangira kugeza bikemuwe"
+
+#: src/components/layout/navigation-config.ts
+msgid "CRM"
+msgstr "CRM"
+
+#: src/components/analytics/dimension-report-tab.tsx
+msgid "CSAT"
+msgstr "CSAT"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "CSAT Responses"
+msgstr "Ibisubizo bya CSAT"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Current"
+msgstr "Ubu"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Current Plan"
+msgstr "Icyiciro cy’ubu"
+
+#: src/components/analytics/live-view-tab.tsx
+msgid "Currently active in inbox"
+msgstr "Biri gukora ubu mu gasanduku"
+
+#: src/components/layout/navigation-config.ts
+msgid "Custom Attributes"
+msgstr "Ibiranga byihariye"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Custom RBAC roles are part of Subiza Enterprise (/ee). Set SUBIZA_LICENSE_KEY to enable this module."
+msgstr "Imirimo ya RBAC yihariye iri muri Subiza Enterprise (/ee). Shyiraho SUBIZA_LICENSE_KEY kugira ngo bikore."
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Custom Role"
+msgstr "Uruhare rwihariye"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Custom role created"
+msgstr "Uruhare rwihariye rwakozwe"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Custom role deleted"
+msgstr "Uruhare rwihariye rwasibwe"
+
+#: src/components/layout/navigation-config.ts
+msgid "Custom Roles"
+msgstr "Inshingano zihariye"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Custom Roles & RBAC"
+msgstr "Inshingano zihariye na RBAC"
+
+#: src/components/analytics/csat-responses-tab.tsx
+msgid "Customer"
+msgstr "Umukiriya"
+
+#: src/components/analytics/csat-responses-tab.tsx
+msgid "Customer Comments"
+msgstr "Ibitekerezo by’abakiriya"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Customer Portal"
+msgstr "Urubuga rw’umukiriya"
+
+#: src/components/analytics/csat-responses-tab.tsx
+msgid "Customer ratings appear here after resolved conversations are scored."
+msgstr "Amanota y’abakiriya agaragara hano nyuma yo gukemura ikiganiro."
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Customer Satisfaction"
+msgstr "Ukunyurwa kw’abakiriya"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Daily"
+msgstr "Buri munsi"
+
+#: src/components/layout/primary-rail.tsx
+msgid "Dark theme"
+msgstr "Insanganyamatsiko yijimye"
+
+#: src/components/layout/navigation-config.ts
+msgid "Data lifecycle & GDPR tools"
+msgstr "Gucunga amakuru na GDPR"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Date"
+msgstr "Itariki"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Default JIT Role"
+msgstr "Uruhare shingiro rwa JIT"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Default workspace role (no override)"
+msgstr "Uruhare shingiro rw’ahantu"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Define granular conversation visibility scopes, channel restrictions, and module permissions."
+msgstr "Gena imbibi zo kubona ibiganiro, imiyoboro n’uburenganzira."
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Defined Roles"
+msgstr "Inshingano zashyizweho"
+
+#: src/components/analytics/ai-handoff-tab.tsx
+msgid "Deflection Rate"
+msgstr "Igipimo cy’ibyakemuwe na AI"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Delete provider"
+msgstr "Siba utanga serivisi"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Delete role"
+msgstr "Siba uruhare"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Delta"
+msgstr "Ikinyuranyo"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Description"
+msgstr "Ibisobanuro"
+
+#: src/components/layout/navigation-config.ts
+msgid "Developer Platform"
+msgstr "Urubuga rw’abatunganya porogaramu"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Dimensional operations, live queue capacity, AI handoff reasons, SLA breaches, and CSAT."
+msgstr "Isesengura rihuriweho, ubushobozi bw’ako kanya, impamvu za AI, SLA na CSAT."
+
+#: src/components/analytics/dimension-report-tab.tsx
+msgid "Dimensional rollup buckets populate automatically as conversations are created and resolved."
+msgstr "Imibare yikusanya bikikora uko ibiganiro bivuka kandi bigakemurwa."
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Dimensional Rollups"
+msgstr "Isesengura ryikusanyije"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Disabled"
+msgstr "Bifunze"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Discovery Metadata URL (optional)"
+msgstr "URL y’amakuru ya Discovery (si itegeko)"
+
+#: src/components/layout/app-shell.tsx
+msgid "Dismiss"
+msgstr "Funga"
+
+#: src/components/inbox/conversation-list.tsx
+msgid "Email"
+msgstr "Imeyili"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Email Domain"
+msgstr "Urubuga rw’imeyili"
+
+#: src/components/layout/navigation-config.ts
+msgid "Email, WhatsApp & web embed"
+msgstr "Imeyili, WhatsApp na widget"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Enabled"
+msgstr "Birakora"
+
+#: src/components/auth/login-form.tsx
+msgid "Enter your work email to discover your organization's SAML or OIDC provider."
+msgstr "Andika imeyili y’akazi kugira ngo ubone SAML cyangwa OIDC y’ikigo cyawe."
+
+#: src/components/settings/billing-settings-page.tsx
+#: src/components/settings/roles-settings-page.tsx
+#: src/components/settings/sso-settings-page.tsx
+msgid "Enterprise license required"
+msgstr "Uruhushya rwa Enterprise rurakenewe"
+
+#: src/components/layout/navigation-config.ts
+msgid "Enterprise SSO"
+msgstr "SSO ya Enterprise"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Enterprise SSO (SAML 2.0 & OIDC)"
+msgstr "SSO ya Enterprise (SAML 2.0 & OIDC)"
+
+#: src/components/auth/login-form.tsx
+msgid "Enterprise SSO is not enabled on this server."
+msgstr "SSO ya Enterprise ntabwo ikora kuri iyi seriveri."
+
+#: src/components/analytics/ai-handoff-tab.tsx
+msgid "Escalated to human agents"
+msgstr "Byoherejwe ku bakozi"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Export CSV"
+msgstr "Sohora CSV"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Failed to create role"
+msgstr "Gukora uruhare byanze"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Failed to save SSO provider"
+msgstr "Kubika SSO byanze"
+
+#: src/components/analytics/sla-breaches-tab.tsx
+msgid "Filter by priority"
+msgstr "Yungurura ku byihutirwa"
+
+#: src/components/analytics/csat-responses-tab.tsx
+msgid "Filter by rating"
+msgstr "Yungurura ku manota"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "First Response"
+msgstr "Igisubizo cya mbere"
+
+#: src/components/layout/navigation-config.ts
+msgid "General"
+msgstr "Rusange"
+
+#: src/components/layout/navigation-config.ts
+msgid "GitHub, Linear, Slack & Discord"
+msgstr "GitHub, Linear, Slack & Discord"
+
+#: src/components/layout/navigation-config.ts
+msgid "Granular RBAC & scopes"
+msgstr "RBAC n’imbibi zirambuye"
+
+#: src/components/analytics/ai-handoff-tab.tsx
+msgid "Handed Off"
+msgstr "Byoherejwe"
+
+#: src/components/analytics/ai-handoff-tab.tsx
+msgid "Handled"
+msgstr "Byakiriwe"
+
+#: src/components/analytics/live-view-tab.tsx
+msgid "Handled by AI assistants"
+msgstr "Byakiriwe n’abafasha ba AI"
+
+#: src/components/analytics/ai-handoff-tab.tsx
+msgid "Handoff reasons appear when AI assistants escalate conversations."
+msgstr "Impamvu zigaragara iyo AI yohereje ibiganiro ku bantu."
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Healthy"
+msgstr "Bimeze neza"
+
+#: src/components/analytics/sla-breaches-tab.tsx
+msgid "High"
+msgstr "Hejuru"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Hourly"
+msgstr "Buri saha"
+
+#: src/components/layout/navigation-config.ts
+msgid "Inbox"
+msgstr "Agasanduku"
+
+#: src/components/layout/navigation-config.ts
+msgid "Integrations"
+msgstr "Ihuza"
+
+#: src/components/settings/security-settings-page.tsx
+msgid "Interface locale"
+msgstr "Ururimi rw’imigaragarire"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Issuer / IdP URL"
+msgstr "URL ya Issuer / IdP"
+
+#: src/components/layout/primary-rail.tsx
+msgid "Keyboard shortcuts"
+msgstr "Imikoreshereze ya mwandikisho"
+
+#: src/components/layout/navigation-config.ts
+#: src/components/settings/roles-settings-page.tsx
+msgid "Knowledge Base"
+msgstr "Ububiko bw’ubumenyi"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Labels"
+msgstr "Ibirango"
+
+#: src/components/settings/security-settings-page.tsx
+msgid "Language & Region"
+msgstr "Ururimi n’akarere"
+
+#: src/components/layout/primary-rail.tsx
+msgid "Light theme"
+msgstr "Insanganyamatsiko icyeye"
+
+#: src/components/layout/primary-rail.tsx
+msgid "Live"
+msgstr "Ako kanya"
+
+#: src/components/analytics/live-view-tab.tsx
+msgid "Live active chats vs. configured capacity"
+msgstr "Ibiganiro bikora ubu vs ubushobozi"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Live View"
+msgstr "Reba ako kanya"
+
+#: src/components/analytics/sla-breaches-tab.tsx
+msgid "Low"
+msgstr "Hasi"
+
+#: src/components/settings/security-settings-page.tsx
+msgid "Manage TOTP two-factor authentication, recovery codes, and dashboard language."
+msgstr "Cunga 2FA ya TOTP, kode z’ubutabazi n’ururimi."
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Manage workspace plan tier, seat limits, Stripe invoices, and Managed AI credit balance."
+msgstr "Cunga icyiciro, umubare w’abakozi, inyemezabuguzi za Stripe n’inguzanyo za AI."
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Managed AI Gateway credits"
+msgstr "Inguzanyo za AI Gateway"
+
+#: src/components/layout/navigation-config.ts
+msgid "MCP Tools"
+msgstr "Ibikoresho bya MCP"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Member"
+msgstr "Umunyamuryango"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Member role updated"
+msgstr "Uruhare rw’umunyamuryango rwavuguruwe"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "members"
+msgstr "abanyamuryango"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Metrics are served from hourly and daily dimensional rollup tables rather than raw timeline scans, keeping dashboard queries bounded as volume scales."
+msgstr "Imibare itangwa n’imbonerahamwe zikusanyije buri saha na buri munsi kugira ngo bishyikire vuba."
+
+#: src/components/inbox/conversation-list.tsx
+#: src/components/layout/navigation-config.ts
+msgid "My Inbox"
+msgstr "Agasanduku kanjye"
+
+#: src/components/layout/app-shell.tsx
+#: src/components/layout/primary-rail.tsx
+msgid "New Workspace"
+msgstr "Ahantu hashya"
+
+#: src/components/analytics/dimension-report-tab.tsx
+msgid "No {title} data in range"
+msgstr "Nta makuru ya {title} ahari"
+
+#: src/components/auth/login-form.tsx
+msgid "No active SSO provider is configured for that email domain."
+msgstr "Nta serivisi ya SSO ikora yateguwe kuri urwo rubuga rw’imeyili."
+
+#: src/components/analytics/ai-handoff-tab.tsx
+msgid "No assistant rollups available yet."
+msgstr "Nta makuru y’abafasha araboneka."
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "No credit ledger entries yet."
+msgstr "Nta nyandiko z’inguzanyo ziraboneka."
+
+#: src/components/analytics/csat-responses-tab.tsx
+msgid "No CSAT responses yet"
+msgstr "Nta bisubizo bya CSAT biraboneka"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "No custom roles created yet."
+msgstr "Nta nshingano zihariye zirakorwa."
+
+#: src/components/analytics/live-view-tab.tsx
+msgid "No first response yet"
+msgstr "Nta gisubizo cya mbere kiratangwa"
+
+#: src/components/analytics/ai-handoff-tab.tsx
+msgid "No handoffs recorded"
+msgstr "Nta kohereza kwanditswe"
+
+#: src/components/analytics/sla-breaches-tab.tsx
+msgid "No SLA breaches"
+msgstr "Nta kurenga kuri SLA"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "No SSO providers configured yet."
+msgstr "Nta batanga SSO barashyirwaho."
+
+#: src/components/analytics/live-view-tab.tsx
+msgid "No teams configured in this workspace."
+msgstr "Nta matsinda arashyirwaho hano."
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "No volume data in range"
+msgstr "Nta mibare y’ibiganiro muri iki gihe"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "None"
+msgstr "Nta na kimwe"
+
+#: src/components/analytics/sla-breaches-tab.tsx
+msgid "Normal"
+msgstr "Bisanzwe"
+
+#: src/components/layout/primary-rail.tsx
+#: src/components/layout/secondary-sidebar.tsx
+msgid "Offline"
+msgstr "Ntabwo ari ku murongo"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "On-Demand AI Credit Top-Up"
+msgstr "Ongera inguzanyo za AI igihe ubikeneye"
+
+#: src/components/analytics/live-view-tab.tsx
+msgid "Open"
+msgstr "Bifunguye"
+
+#: src/components/analytics/live-view-tab.tsx
+msgid "Open and unassigned threads per team"
+msgstr "Ibiganiro bifunguye bitagira ushinzwe kuri buri tsinda"
+
+#: src/components/analytics/live-view-tab.tsx
+msgid "Open Conversations"
+msgstr "Ibiganiro bifunguye"
+
+#: src/components/analytics/dimension-report-tab.tsx
+msgid "Opened"
+msgstr "Byafunguwe"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Opened threads per day bucket"
+msgstr "Ibiganiro byafunguwe ku munsi"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Opened threads per hour bucket"
+msgstr "Ibiganiro byafunguwe ku isaha"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Overview"
+msgstr "Incamake"
+
+#: src/components/inbox/conversation-list.tsx
+#: src/components/layout/navigation-config.ts
+msgid "Participating"
+msgstr "Ibyo ndimo"
+
+#: src/components/analytics/live-view-tab.tsx
+#: src/components/inbox/conversation-list.tsx
+#: src/components/layout/navigation-config.ts
+msgid "Pending AI"
+msgstr "Bitegereje AI"
+
+#: src/components/layout/navigation-config.ts
+msgid "People, segments & CSV import"
+msgstr "Abantu, ibice n’iyinjiza rya CSV"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Plan updated"
+msgstr "Icyiciro cyavuguruwe"
+
+#: src/components/layout/navigation-config.ts
+msgid "Plans, seats & AI credits"
+msgstr "Ibyiciro, imyanya n’inguzanyo za AI"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Portal unavailable"
+msgstr "Urubuga ntiruboneka"
+
+#: src/components/layout/primary-rail.tsx
+msgid "Primary navigation"
+msgstr "Icyerekezo nyamukuru"
+
+#: src/components/analytics/sla-breaches-tab.tsx
+msgid "Priority"
+msgstr "Ibyihutirwa"
+
+#: src/components/layout/navigation-config.ts
+msgid "Privacy & Retention"
+msgstr "Ibanga n’ibikwa ry’amakuru"
+
+#: src/components/layout/navigation-config.ts
+msgid "Proactive Triggers"
+msgstr "Imbarutso zibanziriza"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Protocol"
+msgstr "Porotokoli"
+
+#: src/components/layout/secondary-sidebar.tsx
+msgid "Queues"
+msgstr "Imirongo y’ibiganiro"
+
+#: src/components/layout/secondary-sidebar.tsx
+msgid "Quick jump..."
+msgstr "Simbukira kuri..."
+
+#: src/components/analytics/csat-responses-tab.tsx
+msgid "Rating Distribution"
+msgstr "Ikigero cy’amanota"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Read only"
+msgstr "Gusoma gusa"
+
+#: src/components/layout/secondary-sidebar.tsx
+msgid "Realtime sync"
+msgstr "Ihuza ry’ako kanya"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Reason"
+msgstr "Impamvu"
+
+#: src/components/analytics/dimension-report-tab.tsx
+msgid "Reopened"
+msgstr "Byongeye gufungurwa"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Reports & Analytics access"
+msgstr "Uburenganzira kuri raporo n’isesengura"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Resolution target met"
+msgstr "Intego yo gukemura yagezweho"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Resolution Time"
+msgstr "Igihe cyo gukemura"
+
+#: src/components/analytics/dimension-report-tab.tsx
+#: src/components/inbox/conversation-list.tsx
+#: src/components/layout/navigation-config.ts
+msgid "Resolved"
+msgstr "Byakemuwe"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Restrict agent visibility across REST search, inbox views, and WebSocket streams."
+msgstr "Gena ibyo abakozi babona mu ishakisha rya REST, agasanduku na WebSocket."
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Role assignment failed"
+msgstr "Gutanga uruhare byanze"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Role Name"
+msgstr "Izina ry’uruhare"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Rollup Engine"
+msgstr "Moteri y’ikusanyamakuru"
+
+#: src/components/layout/navigation-config.ts
+msgid "Routing queues & invitations"
+msgstr "Imirongo n’ubutumire"
+
+#: src/components/layout/navigation-config.ts
+msgid "SAML 2.0 & OIDC identity"
+msgstr "Umwirondoro wa SAML 2.0 & OIDC"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "SAML 2.0 and OIDC SSO are part of Subiza Enterprise (/ee). Set SUBIZA_LICENSE_KEY to enable this module."
+msgstr "SAML 2.0 na OIDC SSO biri muri Subiza Enterprise (/ee). Shyiraho SUBIZA_LICENSE_KEY kugira ngo bikore."
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "SAML SSO URL / Metadata"
+msgstr "URL ya SAML SSO / Metadata"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Save Assignment"
+msgstr "Bika iyoherezwa"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Save SSO Provider"
+msgstr "Bika utanga SSO"
+
+#: src/components/layout/secondary-sidebar.tsx
+msgid "Saved Views"
+msgstr "Imbonerahamwe zabitswe"
+
+#: src/components/inbox/conversation-list.tsx
+msgid "Search contact or subject..."
+msgstr "Shaka umukiriya cyangwa umutwe..."
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "seat / mo"
+msgstr "umwanya / ukwezi"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "seats included"
+msgstr "imyanya irimo"
+
+#: src/components/layout/secondary-sidebar.tsx
+msgid "Section navigation"
+msgstr "Icyerekezo cy’igice"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Select member..."
+msgstr "Hitamo umunyamuryango..."
+
+#: src/components/layout/primary-rail.tsx
+msgid "Session"
+msgstr "Igihe cyo gukora"
+
+#: src/components/layout/navigation-config.ts
+msgid "Settings"
+msgstr "Igenamiterere"
+
+#: src/components/analytics/ai-handoff-tab.tsx
+msgid "Share resolved autonomously"
+msgstr "Igipimo cyakemuwe byikora"
+
+#: src/components/analytics/dimension-report-tab.tsx
+msgid "Showing business-hours adjusted response and resolution times"
+msgstr "Kwerekana ibihe bijyanye n’amasaha y’akazi"
+
+#: src/components/analytics/dimension-report-tab.tsx
+msgid "Showing calendar-hours response and resolution times"
+msgstr "Kwerekana ibihe bya kalendari"
+
+#: src/components/layout/primary-rail.tsx
+msgid "Sign out"
+msgstr "Sohoka"
+
+#: src/components/auth/login-form.tsx
+msgid "Signing in..."
+msgstr "Kwinjira..."
+
+#: src/components/analytics/dimension-report-tab.tsx
+msgid "SLA %"
+msgstr "SLA %"
+
+#: src/components/analytics/sla-breaches-tab.tsx
+#: src/components/settings/analytics-dashboard.tsx
+msgid "SLA Breaches"
+msgstr "Kurenga kuri SLA"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "SLA Met"
+msgstr "SLA yubahirijwe"
+
+#: src/components/inbox/conversation-list.tsx
+#: src/components/layout/navigation-config.ts
+msgid "Snoozed"
+msgstr "Byasubitswe"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "SSO provider configured"
+msgstr "Utanga SSO yashyizweho"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "SSO provider removed"
+msgstr "Utanga SSO yasibwe"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Switch Plan"
+msgstr "Hindura icyiciro"
+
+#: src/components/layout/primary-rail.tsx
+msgid "Syncing"
+msgstr "Guhuza"
+
+#: src/components/analytics/live-view-tab.tsx
+msgid "Team"
+msgstr "Itsinda"
+
+#: src/components/analytics/live-view-tab.tsx
+msgid "Team Queue Load"
+msgstr "Umutwaro w’imirongo y’itsinda"
+
+#: src/components/layout/secondary-sidebar.tsx
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Teams"
+msgstr "Amatsinda"
+
+#: src/components/layout/navigation-config.ts
+msgid "Teams & Members"
+msgstr "Amatsinda n’abanyamuryango"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Tier 1 Support"
+msgstr "Ubufasha bwa mbere"
+
+#: src/components/layout/navigation-config.ts
+msgid "Tool policies & guardrails"
+msgstr "Amabwiriza y’ibikoresho"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Top-up failed"
+msgstr "Kongera inguzanyo byanze"
+
+#: src/components/layout/navigation-config.ts
+msgid "Typed CRM fields & validation"
+msgstr "Imirima ya CRM n’igenzura"
+
+#: src/components/auth/login-form.tsx
+msgid "Unable to reach SSO discovery endpoint."
+msgstr "Ntibishoboka kugera kuri SSO discovery."
+
+#: src/components/analytics/live-view-tab.tsx
+#: src/components/inbox/conversation-list.tsx
+#: src/components/layout/navigation-config.ts
+msgid "Unassigned"
+msgstr "Bitagira ushinzwe"
+
+#: src/components/analytics/live-view-tab.tsx
+msgid "Unattended"
+msgstr "Bitarasubizwa"
+
+#: src/components/analytics/sla-breaches-tab.tsx
+msgid "Urgent"
+msgstr "Byihutirwa cyane"
+
+#: src/components/layout/navigation-config.ts
+msgid "URL & dwell widget rules"
+msgstr "Amategeko ya URL na widget"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Users signing in with a matching email domain are routed to your IdP and provisioned automatically."
+msgstr "Abakoresha binjira n’urubuga ruhuye bahita boherezwa kuri IdP bagahabwa konti."
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Viewer"
+msgstr "Urebera"
+
+#: src/components/layout/secondary-sidebar.tsx
+msgid "Views"
+msgstr "Ibice"
+
+#: src/components/layout/navigation-config.ts
+msgid "Visual builder, macros & SLAs"
+msgstr "Ibikorwa bigaragara, macros na SLA"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Volume"
+msgstr "Umubare"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Volume bars appear automatically as conversations are opened across channels."
+msgstr "Imirongo y’umubare igaragara uko ibiganiro bifungurwa."
+
+#: src/components/analytics/live-view-tab.tsx
+msgid "Waiting for agent claim"
+msgstr "Bitegereje umukozi"
+
+#: src/components/inbox/conversation-list.tsx
+msgid "WhatsApp"
+msgstr "WhatsApp"
+
+#: src/components/analytics/ai-handoff-tab.tsx
+msgid "Why AI assistants escalated threads to human agents"
+msgstr "Impamvu AI yoherereje ibiganiro abantu"
+
+#: src/components/inbox/conversation-list.tsx
+msgid "Widget"
+msgstr "Widget"
+
+#: src/components/auth/login-form.tsx
+msgid "Work email"
+msgstr "Imeyili y’akazi"
+
+#: src/components/layout/navigation-config.ts
+msgid "Workflows & SLA"
+msgstr "Imikorere na SLA"
+
+#: src/components/layout/secondary-sidebar.tsx
+msgid "Workspace"
+msgstr "Ahantu ho gukorera"
+
+#: src/components/layout/navigation-config.ts
+msgid "Workspace info, ID & branding"
+msgstr "Amakuru, ID n’ibirango"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Workspace Seats"
+msgstr "Imyanya y’ahantu ho gukorera"
+
+#: src/components/layout/secondary-sidebar.tsx
+msgid "Workspace section"
+msgstr "Igice cy’ahantu ho gukorera"
+
+#: src/components/layout/navigation-config.ts
+msgid "Workspace security & admin trail"
+msgstr "Umutekano n’inyandiko z’ubuyobozi"
+
+#: src/components/layout/primary-rail.tsx
+msgid "Workspace Settings"
+msgstr "Igenamiterere ry’ahantu ho gukorera"
+
+#: src/components/layout/primary-rail.tsx
+msgid "Workspaces"
+msgstr "Ahantu ho gukorera"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Write"
+msgstr "Kwandika"

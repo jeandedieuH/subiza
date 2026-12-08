@@ -117,7 +117,7 @@ export function MarkdownContent({ markdown }: { markdown: string }) {
           if (lines.every((l) => /^[-*]\s+/.test(l))) {
             const listItems = keyItemsWithOffsets(lines, `${block.key}-ul`)
             return (
-              <ul key={block.key} className="list-disc space-y-0.5 pl-4">
+              <ul key={block.key} className="list-disc space-y-0.5 ps-4">
                 {listItems.map((entry) => (
                   <li key={entry.key}>
                     {renderInline(entry.text.replace(/^[-*]\s+/, ''), entry.key)}
@@ -130,7 +130,7 @@ export function MarkdownContent({ markdown }: { markdown: string }) {
           if (lines.every((l) => /^\d+\.\s+/.test(l))) {
             const listItems = keyItemsWithOffsets(lines, `${block.key}-ol`)
             return (
-              <ol key={block.key} className="list-decimal space-y-0.5 pl-4">
+              <ol key={block.key} className="list-decimal space-y-0.5 ps-4">
                 {listItems.map((entry) => (
                   <li key={entry.key}>
                     {renderInline(entry.text.replace(/^\d+\.\s+/, ''), entry.key)}
@@ -144,7 +144,7 @@ export function MarkdownContent({ markdown }: { markdown: string }) {
             return (
               <blockquote
                 key={block.key}
-                className="border-l-2 border-primary/50 pl-2.5 text-muted-foreground italic"
+                className="border-s-2 border-primary/50 ps-2.5 text-muted-foreground italic"
               >
                 {renderLinesWithBreaks(
                   lines.map((l) => l.replace(/^>\s?/, '')),

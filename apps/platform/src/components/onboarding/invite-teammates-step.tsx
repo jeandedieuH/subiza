@@ -14,6 +14,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Select } from '@/components/ui/select'
 import { createWorkspaceInvitation } from '@/lib/api'
 import { toast } from '@/stores/toast-store'
 
@@ -65,9 +66,11 @@ export function InviteTeammatesStep({
               className="h-10 rounded-lg bg-card/80 px-3.5"
               {...form.register('email')}
             />
-            <select
+            <Select
+              size="lg"
               aria-label="Invitation role"
-              className="h-10 rounded-lg border border-input bg-card/80 px-3 text-xs text-foreground"
+              wrapperClassName="w-32 shrink-0"
+              className="bg-card/80"
               {...form.register('role')}
             >
               {INVITABLE_ROLE_VALUES.map((role) => (
@@ -75,7 +78,7 @@ export function InviteTeammatesStep({
                   {role}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
           {form.formState.errors.email && (
             <p className="text-xs text-destructive">{form.formState.errors.email.message}</p>

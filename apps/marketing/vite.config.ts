@@ -4,7 +4,7 @@ import { tanstackStart } from '@tanstack/react-start/plugin/vite'
 import viteReact from '@vitejs/plugin-react'
 import { defineConfig, lazyPlugins } from 'vite-plus'
 
-const siteUrl = (process.env.VITE_SITE_URL || 'https://example.com').replace(/\/+$/, '')
+const siteUrl = (process.env.VITE_SITE_URL || 'https://subiza.xyz').replace(/\/+$/, '')
 
 export default defineConfig({
   plugins: lazyPlugins(() => [

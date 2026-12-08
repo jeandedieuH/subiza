@@ -57,13 +57,13 @@ describe('mobile api-client', () => {
       )
     }) as unknown as typeof fetch
 
-    const step1 = await signInWithEmail('https://app.subiza.io', {
+    const step1 = await signInWithEmail('https://app.subiza.xyz', {
       email: 'amina@acme.com',
       password: 'password12345'
     })
     expect(step1.requiresTwoFactor).toBe(true)
 
-    const step2 = await verifyTwoFactorCode('https://app.subiza.io', {
+    const step2 = await verifyTwoFactorCode('https://app.subiza.xyz', {
       code: '123456',
       mode: 'totp',
       pendingCookies: step1.pendingCookies

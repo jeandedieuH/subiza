@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import type {
   InboxUnreadCountsDto,
   InboxView,
@@ -39,6 +40,7 @@ export function SecondarySidebar({
 }: SecondarySidebarProps) {
   const { isSidebarCollapsed, toggleSidebar } = useUiStore()
   const { setCommandPaletteOpen, wsStatus, setActiveFilters, setSorting } = useInboxStore()
+  const { t, i18n } = useLingui()
   const matchRoute = useMatchRoute()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -57,15 +59,17 @@ export function SecondarySidebar({
 
   return (
     <aside
-      aria-label="Section navigation"
-      className="hidden lg:flex w-56 shrink-0 flex-col border-r border-border/80 bg-card/55 select-none"
+      aria-label={t`Section navigation`}
+      className="hidden lg:flex w-56 shrink-0 flex-col border-e border-border/80 bg-card/55 select-none"
     >
       <div className="flex h-14 shrink-0 items-center justify-between gap-2 border-b border-border/80 px-3.5">
         <div className="min-w-0">
           <p className="truncate text-xs font-semibold tracking-tight text-foreground">
             {activeDomain === 'inbox'
-              ? (currentWorkspace?.name ?? 'Workspace')
-              : domainConfig?.label}
+              ? (currentWorkspace?.name ?? t`Workspace`)
+              : domainConfig
+                ? i18n._(domainConfig.label)
+                : ''}
           </p>
           <p className="flex items-center gap-1.5 type-micro text-subtle-foreground">
             <span
@@ -80,19 +84,19 @@ export function SecondarySidebar({
             />
             {activeDomain === 'inbox'
               ? wsStatus === 'connected'
-                ? 'Realtime sync'
+                ? t`Realtime sync`
                 : wsStatus === 'connecting'
-                  ? 'Connecting...'
-                  : 'Offline'
-              : 'Workspace section'}
+                  ? t`Connecting...`
+                  : t`Offline`
+              : t`Workspace section`}
           </p>
         </div>
 
         <button
           type="button"
           onClick={toggleSidebar}
-          aria-label="Collapse sidebar"
-          title="Collapse sidebar (Cmd/Ctrl+B)"
+          aria-label={t`Collapse sidebar`}
+          title={t`Collapse sidebar (Cmd/Ctrl+B)`}
           className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-subtle-foreground transition-colors hover:bg-accent hover:text-foreground"
         >
           <PanelLeftClose className="h-3.5 w-3.5" />
@@ -109,7 +113,9 @@ export function SecondarySidebar({
             >
               <span className="inline-flex items-center gap-2">
                 <Search className="h-3.5 w-3.5" />
-                <span>Quick jump...</span>
+                <span>
+                  <Trans>Quick jump...</Trans>
+                </span>
               </span>
               <kbd className="rounded border border-border bg-muted px-1 font-mono type-micro text-muted-foreground">
                 ⌘K
@@ -118,7 +124,7 @@ export function SecondarySidebar({
 
             <div>
               <p className="px-2 pb-1.5 type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
-                Views
+                <Trans>Views</Trans>
               </p>
               <div className="space-y-0.5">
                 {INBOX_VIEW_ITEMS.map((item) => {
@@ -143,8 +149,8 @@ export function SecondarySidebar({
                           isActive ? 'text-primary-text' : 'text-subtle-foreground'
                         )}
                       />
-                      <span className="truncate">{item.label}</span>
-                      <span className="ml-auto flex items-center gap-1">
+                      <span className="truncate">{i18n._(item.label)}</span>
+                      <span className="ms-auto flex items-center gap-1">
                         {(unreadByView?.[item.id] ?? 0) > 0 ? (
                           <span
                             title={`${unreadByView?.[item.id]} unread`}
@@ -170,15 +176,17 @@ export function SecondarySidebar({
 
             <div>
               <p className="px-2 pb-1.5 type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
-                Queues
+                <Trans>Queues</Trans>
               </p>
               <Link
                 to="/teams"
                 className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-xs text-muted-foreground transition-colors hover:bg-accent/55 hover:text-foreground"
               >
                 <Users className="h-3.5 w-3.5 shrink-0 text-subtle-foreground" />
-                <span className="truncate">Teams</span>
-                <span className="ml-auto font-mono type-micro tabular-nums text-subtle-foreground">
+                <span className="truncate">
+                  <Trans>Teams</Trans>
+                </span>
+                <span className="ms-auto font-mono type-micro tabular-nums text-subtle-foreground">
                   {teamsCount}
                 </span>
               </Link>
@@ -187,7 +195,7 @@ export function SecondarySidebar({
             {savedViews.length > 0 ? (
               <div>
                 <p className="px-2 pb-1.5 type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
-                  Saved Views
+                  <Trans>Saved Views</Trans>
                 </p>
                 <div className="space-y-0.5">
                   {savedViews.map((sv) => (
@@ -205,7 +213,7 @@ export function SecondarySidebar({
                             params: { view: 'all_open', conversationId: undefined }
                           })
                         }}
-                        className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left"
+                        className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-start"
                       >
                         <Bookmark className="h-3 w-3 shrink-0 text-primary-text" />
                         <span className="truncate">{sv.name}</span>
@@ -235,7 +243,7 @@ export function SecondarySidebar({
                 key={item.to}
                 to={item.to}
                 className={cn(
-                  'flex w-full items-start gap-2.5 rounded-xl px-2.5 py-2.5 text-left transition-colors',
+                  'flex w-full items-start gap-2.5 rounded-xl px-2.5 py-2.5 text-start transition-colors',
                   isActive
                     ? 'bg-accent text-foreground shadow-[inset_0_1px_0_rgb(255_255_255/0.04)]'
                     : 'text-muted-foreground hover:bg-accent/55 hover:text-foreground'
@@ -249,10 +257,10 @@ export function SecondarySidebar({
                 />
                 <div className="min-w-0">
                   <p className={cn('truncate text-xs', isActive ? 'font-semibold' : 'font-medium')}>
-                    {item.label}
+                    {i18n._(item.label)}
                   </p>
                   <p className="mt-0.5 truncate type-micro text-subtle-foreground">
-                    {item.description}
+                    {i18n._(item.description)}
                   </p>
                 </div>
               </Link>

@@ -9,11 +9,11 @@
     "newArchEnabled": true,
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "io.subiza.agent",
-      "associatedDomains": ["applinks:app.subiza.io"]
+      "bundleIdentifier": "xyz.subiza.agent",
+      "associatedDomains": ["applinks:app.subiza.xyz"]
     },
     "android": {
-      "package": "io.subiza.agent",
+      "package": "xyz.subiza.agent",
       "adaptiveIcon": {
         "backgroundColor": "#0B0C0E"
       },
@@ -24,7 +24,7 @@
           "data": [
             {
               "scheme": "https",
-              "host": "app.subiza.io",
+              "host": "app.subiza.xyz",
               "pathPrefix": "/conversation"
             }
           ],

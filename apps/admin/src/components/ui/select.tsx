@@ -7,6 +7,7 @@ import {
   type ReactNode,
   useCallback,
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useRef,
@@ -19,7 +20,20 @@ import {
 } from '@/components/ui/popover-position'
 import { cn } from '@/lib/utils'
 
-export interface SelectProps extends ComponentPropsWithRef<'select'> {}
+export type SelectSize = 'sm' | 'md' | 'lg'
+
+export interface SelectProps extends Omit<ComponentPropsWithRef<'select'>, 'size'> {
+  size?: SelectSize
+  leadingIcon?: ReactNode
+  wrapperClassName?: string
+  placeholder?: string
+}
+
+const SIZE_CLASSES: Record<SelectSize, string> = {
+  sm: 'h-8 px-2.5 text-xs',
+  md: 'h-9 px-3 text-xs',
+  lg: 'h-10 px-3.5 text-xs'
+}
 
 interface ParsedOption {
   value: string
@@ -71,6 +85,10 @@ function setNativeSelectValue(selectEl: HTMLSelectElement, nextValue: string) {
 
 export function Select({
   className,
+  wrapperClassName,
+  size = 'md',
+  leadingIcon,
+  placeholder = 'Select...',
   children,
   value,
   defaultValue,
@@ -82,6 +100,8 @@ export function Select({
   required,
   ref,
   'aria-label': ariaLabel,
+  'aria-invalid': ariaInvalid,
+  'aria-describedby': ariaDescribedBy,
   ...restProps
 }: SelectProps) {
   const options = useMemo(() => extractOptions(children), [children])
@@ -94,6 +114,7 @@ export function Select({
   const [position, setPosition] = useState<ComputedPopoverPosition | null>(null)
   const [triggerWidth, setTriggerWidth] = useState<number>(0)
 
+  const listboxId = useId()
   const triggerRef = useRef<HTMLButtonElement | null>(null)
   const listboxRef = useRef<HTMLDivElement | null>(null)
   const selectRef = useRef<HTMLSelectElement | null>(null)
@@ -204,6 +225,7 @@ export function Select({
   function selectOption(option: ParsedOption) {
     if (option.disabled) return
     if (!isControlled) setUncontrolledValue(option.value)
+    // Sync hidden native <select> so form libraries and native change listeners stay aligned
     if (selectRef.current) {
       setNativeSelectValue(selectRef.current, option.value)
     }
@@ -276,8 +298,11 @@ export function Select({
     }
   }
 
+  const activeDescendantId =
+    isOpen && options[highlightedIndex] ? `${listboxId}-opt-${highlightedIndex}` : undefined
+
   return (
-    <div className="relative">
+    <div className={cn('relative', wrapperClassName)}>
       {/* Hidden native select preserves react-hook-form register(), validation, and form resets */}
       <select
         ref={assignSelectRef}
@@ -305,8 +330,12 @@ export function Select({
         type="button"
         role="combobox"
         aria-label={ariaLabel}
+        aria-invalid={ariaInvalid}
+        aria-describedby={ariaDescribedBy}
         aria-expanded={isOpen}
         aria-haspopup="listbox"
+        aria-controls={isOpen ? listboxId : undefined}
+        aria-activedescendant={activeDescendantId}
         disabled={disabled}
         onClick={() => !disabled && setIsOpen((prev) => !prev)}
         onKeyDown={handleTriggerKeyDown}
@@ -320,12 +349,20 @@ export function Select({
           })
         }}
         className={cn(
-          'flex h-9 w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-input/90 bg-card/90 px-3 py-1.5 text-left text-xs text-foreground transition-[border-color,box-shadow,background-color] duration-150 hover:border-subtle-foreground/60 hover:bg-card focus-visible:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 disabled:cursor-not-allowed disabled:opacity-50',
+          'flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border border-input/90 bg-card/90 py-1.5 text-start text-foreground transition-[border-color,box-shadow,background-color] duration-150 hover:border-subtle-foreground/60 hover:bg-card focus-visible:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/20 aria-invalid:border-destructive/80 disabled:cursor-not-allowed disabled:opacity-50',
+          SIZE_CLASSES[size],
           isOpen && 'border-primary/60 bg-card ring-2 ring-primary/15',
           className
         )}
       >
-        <span className="truncate">{selectedOption?.label ?? 'Select...'}</span>
+        <span className="flex min-w-0 items-center gap-2">
+          {leadingIcon ? (
+            <span className="shrink-0" aria-hidden="true">
+              {leadingIcon}
+            </span>
+          ) : null}
+          <span className="truncate">{selectedOption?.label ?? placeholder}</span>
+        </span>
         <ChevronDown
           aria-hidden="true"
           className={cn(
@@ -338,9 +375,13 @@ export function Select({
       {isOpen && typeof document !== 'undefined'
         ? createPortal(
             <div
+              id={listboxId}
               ref={listboxRef}
               role="listbox"
               aria-label={ariaLabel ?? 'Options'}
+              // Marker allows parent Dialog/PopoverMenu layers to ignore clicks and Escape while open;
+              // pointer-events-auto keeps options clickable inside modal dialogs that lock body pointer events.
+              data-select-listbox="true"
               style={{
                 position: 'fixed',
                 top: position ? `${position.top}px` : '-9999px',
@@ -349,7 +390,7 @@ export function Select({
                 transformOrigin: position?.transformOrigin ?? 'top left',
                 visibility: position ? 'visible' : 'hidden'
               }}
-              className="popover-enter z-50 max-h-60 overflow-y-auto rounded-xl border border-border/90 bg-popover/98 p-1.5 text-popover-foreground backdrop-blur-xl shadow-[0_14px_38px_-10px_rgb(0_0_0/0.5),0_4px_14px_-4px_rgb(0_0_0/0.25)] ring-1 ring-black/5 dark:ring-white/[0.06]"
+              className="popover-enter pointer-events-auto z-[60] max-h-60 overflow-y-auto rounded-xl border border-border/90 bg-popover/98 p-1.5 text-popover-foreground backdrop-blur-xl shadow-[0_14px_38px_-10px_rgb(0_0_0/0.5),0_4px_14px_-4px_rgb(0_0_0/0.25)] ring-1 ring-black/5 dark:ring-white/[0.06]"
             >
               <div
                 aria-hidden="true"
@@ -361,6 +402,7 @@ export function Select({
                 return (
                   <button
                     key={`${option.value}:${option.label}`}
+                    id={`${listboxId}-opt-${index}`}
                     type="button"
                     role="option"
                     aria-selected={isSelected}
@@ -373,7 +415,7 @@ export function Select({
                     }}
                     onClick={() => selectOption(option)}
                     className={cn(
-                      'flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs transition-colors disabled:pointer-events-none disabled:opacity-45',
+                      'flex w-full cursor-pointer items-center justify-between gap-2.5 rounded-lg px-2.5 py-2 text-start text-xs transition-colors disabled:pointer-events-none disabled:opacity-45',
                       isSelected
                         ? 'bg-primary-subtle/75 font-medium text-foreground'
                         : isHighlighted

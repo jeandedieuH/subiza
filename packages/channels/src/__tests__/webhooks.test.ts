@@ -11,12 +11,12 @@ describe('@subiza/channels inbound webhook verification & parsing', () => {
       data: {
         message_id: '<gmail-1@mail.gmail.com>',
         from: 'Alice <alice@acme.com>',
-        to: ['support@inbound.subiza.dev'],
+        to: ['support@inbound.subiza.xyz'],
         subject: 'Help with SSO',
         text: 'Hello support!',
         headers: {
-          'In-Reply-To': '<prev@inbound.subiza.dev>',
-          References: '<root@acme.com> <prev@inbound.subiza.dev>'
+          'In-Reply-To': '<prev@inbound.subiza.xyz>',
+          References: '<root@acme.com> <prev@inbound.subiza.xyz>'
         }
       }
     }
@@ -43,8 +43,8 @@ describe('@subiza/channels inbound webhook verification & parsing', () => {
     if (res.ok) {
       expect(res.email.from.email).toBe('alice@acme.com')
       expect(res.email.from.name).toBe('Alice')
-      expect(res.email.inReplyTo).toBe('<prev@inbound.subiza.dev>')
-      expect(res.email.references).toEqual(['<root@acme.com>', '<prev@inbound.subiza.dev>'])
+      expect(res.email.inReplyTo).toBe('<prev@inbound.subiza.xyz>')
+      expect(res.email.references).toEqual(['<root@acme.com>', '<prev@inbound.subiza.xyz>'])
     }
 
     const staleSig = createHmac('sha256', Buffer.from(rawSecret, 'utf8'))
@@ -67,7 +67,7 @@ describe('@subiza/channels inbound webhook verification & parsing', () => {
   test('verifies Postmark, Mailgun, and Emailit webhooks and rejects tampered signatures', async () => {
     const postmarkBody = {
       FromFull: { Email: 'bob@outlook.com', Name: 'Bob' },
-      ToFull: [{ Email: 'support@subiza.dev' }],
+      ToFull: [{ Email: 'support@subiza.xyz' }],
       Subject: 'Outlook ticket',
       TextBody: 'Cannot login',
       MessageID: 'pm-123',
@@ -91,7 +91,7 @@ describe('@subiza/channels inbound webhook verification & parsing', () => {
       token: mgToken,
       signature: mgSig,
       sender: 'carol@icloud.com',
-      recipient: 'support@subiza.dev',
+      recipient: 'support@subiza.xyz',
       subject: 'Apple Mail thread',
       'body-plain': 'Hi from iOS',
       'Message-Id': '<icloud-1@icloud.com>'
@@ -107,7 +107,7 @@ describe('@subiza/channels inbound webhook verification & parsing', () => {
 
     const emailitPayload = {
       from: 'dave@acme.com',
-      to: ['support@subiza.dev'],
+      to: ['support@subiza.xyz'],
       subject: 'Emailit test',
       text: 'Working great'
     }

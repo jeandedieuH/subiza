@@ -57,7 +57,7 @@ import { loadConversationSummary, mapTimelineEventRow } from '../conversations/s
 import { searchKnowledgeBase } from '../knowledge/service'
 import { createMcpApprovalRequest, executeMcpTool, policyForTool } from '../mcp/service'
 import { requireWorkspaceAccess } from '../workspaces/service'
-import { resolveEffectiveWorkspaceAi } from './managed-runtime'
+import { recordManagedAiCreditUsage, resolveEffectiveWorkspaceAi } from './managed-runtime'
 
 function _iso(value: Date | null | undefined): string | null {
   return value ? value.toISOString() : null
@@ -732,6 +732,19 @@ export async function recordUsage({
       }))
     )
   )
+
+  const managedTokens = usage
+    .filter((item) => item.billingSource === 'managed')
+    .reduce((acc, item) => acc + item.inputTokens + item.outputTokens, 0)
+  if (managedTokens > 0) {
+    const credits = Math.max(1, Math.ceil(managedTokens / 1000))
+    await recordManagedAiCreditUsage({
+      dbClients,
+      workspaceId,
+      credits,
+      metadata: { conversationId, tokens: managedTokens }
+    })
+  }
 }
 
 function preview(value: string): string {

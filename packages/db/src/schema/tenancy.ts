@@ -72,6 +72,7 @@ export const workspaceMembers = pgTable(
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
     role: text('role').notNull().default('agent'),
+    customRoleId: uuid('custom_role_id'),
     presenceStatus: text('presence_status').notNull().default('offline'),
     maxConcurrentChats: integer('max_concurrent_chats').notNull().default(10),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

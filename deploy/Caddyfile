@@ -9,7 +9,8 @@
 	}
 }
 
-# Primary application/inbox domain. Set APP_DOMAIN to the public application hostname in production.
+# Primary application/inbox domain. Set APP_DOMAIN to the public application hostname in production
+# (for the managed cloud, app.subiza.xyz; marketing, admin, and docs are deployed separately).
 {$APP_DOMAIN:localhost} {
 	reverse_proxy subiza-app:3000
 }

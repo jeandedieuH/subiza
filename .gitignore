@@ -12,6 +12,8 @@ out/
 .tanstack/
 .output/
 *.tsbuildinfo
+apps/platform/src/locales/**/messages.js
+apps/platform/src/locales/**/messages.mjs
 
 # Environment & secrets
 .env

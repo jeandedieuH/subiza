@@ -1,0 +1,12 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "env": ["VITE_SERVER_URL", "VITE_PLATFORM_URL"]
+    },
+    "dev": {
+      "passThroughEnv": ["VITE_SERVER_URL", "VITE_PLATFORM_URL"]
+    }
+  }
+}

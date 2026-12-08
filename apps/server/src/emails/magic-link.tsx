@@ -96,8 +96,8 @@ const styles = {
 } as const
 
 MagicLinkEmail.PreviewProps = {
-  url: 'https://support.subiza.dev/api/auth/magic-link/verify?token=demo-token',
-  recipientEmail: 'agent@subiza.dev',
+  url: 'https://app.subiza.xyz/api/auth/magic-link/verify?token=demo-token',
+  recipientEmail: 'agent@subiza.xyz',
   appName: 'Subiza'
 } satisfies MagicLinkEmailProps
 

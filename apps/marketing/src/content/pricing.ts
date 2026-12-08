@@ -436,7 +436,7 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
 
 export const CLOUD_VS_SELFHOST_CARDS = [
   {
-    eyebrow: 'MANAGED SAAS · PLATFORM.EXAMPLE.COM',
+    eyebrow: 'MANAGED SAAS · APP.SUBIZA.XYZ',
     title: 'Choose Subiza Cloud when you want instant velocity',
     points: [
       'Zero Docker maintenance, managed Postgres 17 + pgvector backups, and rolling zero-downtime upgrades',

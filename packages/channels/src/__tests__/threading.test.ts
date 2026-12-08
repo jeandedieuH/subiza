@@ -27,10 +27,10 @@ describe('@subiza/channels multi-heuristic threading & loop suppression', () => 
     const addr = generateReplyToAddress({
       workspaceId,
       conversationId: convId,
-      replyDomain: 'inbound.subiza.dev',
+      replyDomain: 'inbound.subiza.xyz',
       secret
     })
-    expect(addr).toMatch(/^reply\+[0-9a-f]{32}\.[0-9a-f]{16}@inbound\.subiza\.dev$/)
+    expect(addr).toMatch(/^reply\+[0-9a-f]{32}\.[0-9a-f]{16}@inbound\.subiza\.xyz$/)
 
     const verified = verifyReplyToAddress({
       addresses: [addr],
@@ -53,14 +53,14 @@ describe('@subiza/channels multi-heuristic threading & loop suppression', () => 
   test('resolves Gmail/Outlook/Apple Mail replies via In-Reply-To -> References -> reply+<token>@', async () => {
     const knownRefs = new Map<string, string>([
       ['<root@acme.com>', convId],
-      ['<agent-reply@inbound.subiza.dev>', convId]
+      ['<agent-reply@inbound.subiza.xyz>', convId]
     ])
 
     // 1. Gmail In-Reply-To match
     const byInReplyTo = await resolveThreadFromCandidates({
-      inReplyTo: '<Agent-Reply@inbound.subiza.dev>',
+      inReplyTo: '<Agent-Reply@inbound.subiza.xyz>',
       references: ['<root@acme.com>'],
-      toAddresses: ['support@inbound.subiza.dev'],
+      toAddresses: ['support@inbound.subiza.xyz'],
       workspaceId,
       hmacSecret: secret,
       lookupByMessageId: async (id) => knownRefs.get(id) ?? null,
@@ -71,7 +71,7 @@ describe('@subiza/channels multi-heuristic threading & loop suppression', () => 
     // 2. Apple Mail / broken client missing In-Reply-To, falls back to References (newest first)
     const byReferences = await resolveThreadFromCandidates({
       references: ['<unknown@other.com>', '<root@acme.com>'],
-      toAddresses: ['support@inbound.subiza.dev'],
+      toAddresses: ['support@inbound.subiza.xyz'],
       workspaceId,
       hmacSecret: secret,
       lookupByMessageId: async (id) => knownRefs.get(id) ?? null,
@@ -83,7 +83,7 @@ describe('@subiza/channels multi-heuristic threading & loop suppression', () => 
     const signedAddr = generateReplyToAddress({
       workspaceId,
       conversationId: convId,
-      replyDomain: 'inbound.subiza.dev',
+      replyDomain: 'inbound.subiza.xyz',
       secret
     })
     const byToken = await resolveThreadFromCandidates({

@@ -4,7 +4,7 @@
 # Required environment variables to set in the Coolify UI:
 #   SUBIZA_ENCRYPTION_KEY  (64 hex chars)   BETTER_AUTH_SECRET  (32+ random chars)
 #   POSTGRES_PASSWORD      (admin DB pass)  SUBIZA_APP_DB_PASSWORD (non-superuser RLS role pass)
-#   APP_URL / PLATFORM_URL (https://your-domain)
+#   APP_URL / PLATFORM_URL / ADMIN_URL (https://your-domain / admin origin when used)
 services:
   subiza-db:
     image: pgvector/pgvector:pg19
@@ -35,6 +35,7 @@ services:
       HOST: 0.0.0.0
       APP_URL: ${APP_URL}
       PLATFORM_URL: ${PLATFORM_URL:-${APP_URL}}
+      ADMIN_URL: ${ADMIN_URL:-http://localhost:3004}
       AUTO_MIGRATE: "true"
       DATABASE_URL: postgres://subiza_app:${SUBIZA_APP_DB_PASSWORD:?set-in-coolify}@subiza-db:5432/subiza
       DATABASE_ADMIN_URL: postgres://subiza:${POSTGRES_PASSWORD:?set-in-coolify}@subiza-db:5432/subiza

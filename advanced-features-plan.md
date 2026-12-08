@@ -281,7 +281,7 @@ All new tenant-scoped tables include `workspace_id uuid NOT NULL REFERENCES work
 - **Deliverables:**
   1. **Expo App Scaffold (`apps/mobile-agent/`):**
      - Expo SDK + Expo Router file-based navigation + **Uniwind** (Tailwind for React Native) + Zustand + TanStack Query + `expo-secure-store` + `expo-notifications`.
-     - **Server URL & Multi-Workspace Selector:** Connect to `https://app.subiza.io` or enter any self-hosted Subiza URL (`/api/v1/instance` handshake + TLS validation), switch workspaces in 1 tap.
+     - **Server URL & Multi-Workspace Selector:** Connect to `https://app.subiza.xyz` or enter any self-hosted Subiza URL (`/api/v1/instance` handshake + TLS validation), switch workspaces in 1 tap.
      - **Authentication:** Email/password, OAuth (`expo-auth-session`), and **TOTP 2FA challenge** (`M8`).
   2. **Core Agent Workflows:**
      - **Inbox Tabs:** `My Inbox`, `Unassigned`, `Participating`, `Pending AI`, `All Open`, `Snoozed` with unread badges and real-time `/ws/agent` sync + pull-to-refresh.

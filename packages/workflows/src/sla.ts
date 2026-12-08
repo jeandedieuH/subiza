@@ -163,3 +163,58 @@ export function calculateSlaDueDates(input: {
     )
   }
 }
+
+/**
+ * Computes elapsed duration in milliseconds between `startedAt` and `endedAt`
+ * counting only minutes that fall inside configured business hours and outside holidays.
+ * Falls back to raw calendar duration when `config` is null or has no scheduled periods.
+ */
+export function calculateBusinessDurationMs(
+  startedAt: Date,
+  endedAt: Date,
+  config: BusinessHoursConfig | null | undefined
+): number {
+  const rawDiffMs = endedAt.getTime() - startedAt.getTime()
+  if (rawDiffMs <= 0) return 0
+  if (!config) return rawDiffMs
+
+  const formatter = assertValidTimezone(config.timezone)
+  const scheduleByDay = Object.fromEntries(
+    dayKeys.map((key) => [key, normalizePeriods(config.schedule[key])])
+  ) as Record<(typeof dayKeys)[number], ParsedPeriod[]>
+  const hasAnyPeriods = dayKeys.some((key) => scheduleByDay[key].length > 0)
+  if (!hasAnyPeriods) return rawDiffMs
+
+  const holidaySet = new Set(config.holidays)
+  const endMs = endedAt.getTime()
+  let cursorMs = startedAt.getTime()
+  let totalBusinessMs = 0
+
+  // Step day-by-day in the workspace's IANA timezone, accumulating overlapping interval ms.
+  const maxDays = Math.ceil(rawDiffMs / 86_400_000) + 3
+  for (let dayStep = 0; dayStep < maxDays && cursorMs < endMs; dayStep += 1) {
+    const zoned = getZonedParts(new Date(cursorMs), formatter)
+    const periods = holidaySet.has(zoned.dateKey) ? [] : scheduleByDay[zoned.dayKey]
+    // Anchor local midnight relative to current cursorMs and its local minuteOfDay.
+    // Checking minuteOfDay after each jump keeps DST transitions accurate.
+    const minutesRemainingInDay = Math.max(1, 1440 - zoned.minuteOfDay)
+    const nextDayBoundaryMs = Math.min(endMs, cursorMs + minutesRemainingInDay * 60_000)
+
+    for (const period of periods) {
+      if (period.end <= zoned.minuteOfDay) continue
+      const currentParts = getZonedParts(new Date(cursorMs), formatter)
+      if (currentParts.dateKey !== zoned.dateKey) break
+      const periodStartMs = cursorMs + (period.start - currentParts.minuteOfDay) * 60_000
+      const periodEndMs = cursorMs + (period.end - currentParts.minuteOfDay) * 60_000
+      const overlapStart = Math.max(cursorMs, periodStartMs)
+      const overlapEnd = Math.min(endMs, periodEndMs)
+      if (overlapEnd > overlapStart) {
+        totalBusinessMs += overlapEnd - overlapStart
+      }
+    }
+
+    cursorMs = nextDayBoundaryMs
+  }
+
+  return Math.round(totalBusinessMs)
+}

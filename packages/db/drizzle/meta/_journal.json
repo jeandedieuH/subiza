@@ -134,6 +134,13 @@
       "when": 1796121665000,
       "tag": "0018_m12_kb_media_assets",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1796121675000,
+      "tag": "0019_m13_dimensional_analytics_ee",
+      "breakpoints": true
     }
   ]
 }

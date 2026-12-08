@@ -10,7 +10,7 @@ function buildSampleMime(messageId: string, bodyText: string): Buffer {
   return Buffer.from(
     [
       'From: Alice <alice@acme.com>',
-      'To: Support <support@subiza.dev>',
+      'To: Support <support@subiza.xyz>',
       `Message-ID: ${messageId}`,
       'Subject: IMAP Poll Test',
       'Content-Type: text/plain; charset=utf-8',
@@ -31,15 +31,15 @@ describe('@subiza/channels ImapPollingWorker', () => {
       workspaceId: 'ws-1',
       config: {
         provider: 'email_imap_smtp',
-        fromEmail: 'support@subiza.dev',
+        fromEmail: 'support@subiza.xyz',
         fromName: 'Subiza',
-        replyDomain: 'subiza.dev',
-        smtpHost: 'smtp.subiza.dev',
+        replyDomain: 'subiza.xyz',
+        smtpHost: 'smtp.subiza.xyz',
         smtpPort: 587,
         smtpSecure: false,
         smtpUser: 'u',
         smtpPass: 'p',
-        imapHost: 'imap.subiza.dev',
+        imapHost: 'imap.subiza.xyz',
         imapPort: 993,
         imapSecure: true,
         imapUser: 'u',

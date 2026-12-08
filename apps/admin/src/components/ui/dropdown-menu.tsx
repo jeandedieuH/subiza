@@ -101,6 +101,9 @@ export function PopoverMenu({
 
     function handlePointerDown(event: MouseEvent) {
       const target = event.target as Node
+      if (target instanceof Element && target.closest('[data-select-listbox="true"]')) {
+        return
+      }
       if (triggerRef.current?.contains(target) || menuRef.current?.contains(target)) {
         return
       }
@@ -109,6 +112,9 @@ export function PopoverMenu({
 
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
+        if (document.querySelector('[data-select-listbox="true"]')) {
+          return
+        }
         event.stopPropagation()
         setOpen(false)
         triggerRef.current?.focus()

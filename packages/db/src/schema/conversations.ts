@@ -51,6 +51,7 @@ export const conversations = pgTable(
     lastAgentMessageAt: timestamp('last_agent_message_at', { withTimezone: true }),
     snoozeWakeReason: text('snooze_wake_reason'),
     aiHandoffReason: text('ai_handoff_reason'),
+    reopenedCount: integer('reopened_count').notNull().default(0),
     metadataJson: jsonb('metadata_json').$type<Record<string, unknown>>().notNull().default({}),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()

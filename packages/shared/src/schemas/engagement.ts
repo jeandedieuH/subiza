@@ -129,6 +129,7 @@ export type CsatRatingDto = z.infer<typeof csatRatingSchema>
 const metricTotalsSchema = z.object({
   conversationsOpened: z.number(),
   conversationsResolved: z.number(),
+  reopenedCount: z.number().optional(),
   aiDeflected: z.number(),
   humanEscalated: z.number(),
   avgFirstResponseMs: z.number().nullable(),
@@ -147,12 +148,18 @@ export const analyticsDashboardQuerySchema = z.object({
   from: z.string().datetime().optional(),
   to: z.string().datetime().optional(),
   granularity: z.enum(['hour', 'day']).default('day'),
-  channel: z.enum(CONVERSATION_CHANNEL_VALUES).optional()
+  channel: z.enum(CONVERSATION_CHANNEL_VALUES).optional(),
+  hoursMode: z.enum(['calendar', 'business']).default('calendar')
 })
 export type AnalyticsDashboardQuery = z.infer<typeof analyticsDashboardQuerySchema>
 
 export const analyticsDashboardResponseSchema = z.object({
-  range: z.object({ from: z.string(), to: z.string(), granularity: z.enum(['hour', 'day']) }),
+  range: z.object({
+    from: z.string(),
+    to: z.string(),
+    granularity: z.enum(['hour', 'day']),
+    hoursMode: z.enum(['calendar', 'business']).optional()
+  }),
   totals: metricTotalsSchema,
   series: z.array(
     metricTotalsSchema.extend({
@@ -162,6 +169,166 @@ export const analyticsDashboardResponseSchema = z.object({
   )
 })
 export type AnalyticsDashboardResponseDto = z.infer<typeof analyticsDashboardResponseSchema>
+
+export const ANALYTICS_DIMENSION_TYPES = [
+  'agent',
+  'team',
+  'channel',
+  'label',
+  'ai_assistant',
+  'sla_policy'
+] as const
+export type AnalyticsDimensionType = (typeof ANALYTICS_DIMENSION_TYPES)[number]
+
+export const analyticsDimensionQuerySchema = z.object({
+  dimensionType: z.enum(ANALYTICS_DIMENSION_TYPES),
+  from: z.string().datetime().optional(),
+  to: z.string().datetime().optional(),
+  granularity: z.enum(['hour', 'day']).default('day'),
+  hoursMode: z.enum(['calendar', 'business']).default('calendar')
+})
+export type AnalyticsDimensionQuery = z.infer<typeof analyticsDimensionQuerySchema>
+
+export const analyticsDimensionRowSchema = z.object({
+  dimensionKey: z.string(),
+  displayName: z.string(),
+  conversationsOpened: z.number(),
+  conversationsResolved: z.number(),
+  reopenedCount: z.number(),
+  avgFirstResponseMs: z.number().nullable(),
+  avgResolutionMs: z.number().nullable(),
+  slaMetCount: z.number(),
+  slaBreachCount: z.number(),
+  slaPercent: z.number().nullable(),
+  aiResolvedCount: z.number(),
+  aiHandedOffCount: z.number(),
+  csatAverage: z.number().nullable(),
+  csatCount: z.number()
+})
+export type AnalyticsDimensionRowDto = z.infer<typeof analyticsDimensionRowSchema>
+
+export const analyticsDimensionResponseSchema = z.object({
+  dimensionType: z.enum(ANALYTICS_DIMENSION_TYPES),
+  hoursMode: z.enum(['calendar', 'business']),
+  range: z.object({ from: z.string(), to: z.string(), granularity: z.enum(['hour', 'day']) }),
+  rows: z.array(analyticsDimensionRowSchema)
+})
+export type AnalyticsDimensionResponseDto = z.infer<typeof analyticsDimensionResponseSchema>
+
+export const analyticsLiveViewResponseSchema = z.object({
+  generatedAt: z.string(),
+  counts: z.object({
+    open: z.number(),
+    pendingAi: z.number(),
+    unassigned: z.number(),
+    unattended: z.number()
+  }),
+  agents: z.array(
+    z.object({
+      userId: z.string(),
+      name: z.string(),
+      email: z.string(),
+      presenceStatus: z.string(),
+      maxConcurrentChats: z.number(),
+      activeChats: z.number()
+    })
+  ),
+  teams: z.array(
+    z.object({
+      teamId: z.string(),
+      name: z.string(),
+      openChats: z.number(),
+      unassignedChats: z.number()
+    })
+  )
+})
+export type AnalyticsLiveViewResponseDto = z.infer<typeof analyticsLiveViewResponseSchema>
+
+export const analyticsSlaBreachQuerySchema = z.object({
+  from: z.string().datetime().optional(),
+  to: z.string().datetime().optional(),
+  channel: z.enum(CONVERSATION_CHANNEL_VALUES).optional(),
+  priority: z.enum(['urgent', 'high', 'normal', 'low']).optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(50)
+})
+export type AnalyticsSlaBreachQuery = z.infer<typeof analyticsSlaBreachQuerySchema>
+
+export const analyticsSlaBreachResponseSchema = z.object({
+  breaches: z.array(
+    z.object({
+      conversationId: z.string(),
+      subject: z.string().nullable(),
+      channel: z.string(),
+      priority: z.string(),
+      status: z.string(),
+      assigneeName: z.string().nullable(),
+      breachType: z.enum(['first_response', 'resolution', 'both']),
+      firstResponseDueAt: z.string().nullable(),
+      firstRespondedAt: z.string().nullable(),
+      resolutionDueAt: z.string().nullable(),
+      resolvedAt: z.string().nullable(),
+      createdAt: z.string()
+    })
+  )
+})
+export type AnalyticsSlaBreachResponseDto = z.infer<typeof analyticsSlaBreachResponseSchema>
+
+export const analyticsCsatQuerySchema = z.object({
+  from: z.string().datetime().optional(),
+  to: z.string().datetime().optional(),
+  score: z.coerce.number().int().min(1).max(5).optional(),
+  limit: z.coerce.number().int().min(1).max(200).default(50)
+})
+export type AnalyticsCsatQuery = z.infer<typeof analyticsCsatQuerySchema>
+
+export const analyticsCsatResponseSchema = z.object({
+  average: z.number().nullable(),
+  totalCount: z.number(),
+  histogram: z.array(
+    z.object({
+      score: z.number().int(),
+      count: z.number().int()
+    })
+  ),
+  responses: z.array(
+    z.object({
+      id: z.string(),
+      conversationId: z.string(),
+      contactName: z.string().nullable(),
+      channel: z.string(),
+      score: z.number().int(),
+      comment: z.string().nullable(),
+      submittedAt: z.string()
+    })
+  )
+})
+export type AnalyticsCsatResponseDto = z.infer<typeof analyticsCsatResponseSchema>
+
+export const analyticsAiHandoffResponseSchema = z.object({
+  range: z.object({ from: z.string(), to: z.string() }),
+  totals: z.object({
+    aiResolvedCount: z.number(),
+    aiHandedOffCount: z.number(),
+    deflectionPercent: z.number().nullable()
+  }),
+  reasons: z.array(
+    z.object({
+      reason: z.string(),
+      count: z.number()
+    })
+  ),
+  assistants: z.array(analyticsDimensionRowSchema)
+})
+export type AnalyticsAiHandoffResponseDto = z.infer<typeof analyticsAiHandoffResponseSchema>
+
+export const analyticsExportQuerySchema = z.object({
+  report: z.enum(['overview', ...ANALYTICS_DIMENSION_TYPES]).default('overview'),
+  from: z.string().datetime().optional(),
+  to: z.string().datetime().optional(),
+  granularity: z.enum(['hour', 'day']).default('day'),
+  hoursMode: z.enum(['calendar', 'business']).default('calendar')
+})
+export type AnalyticsExportQuery = z.infer<typeof analyticsExportQuerySchema>
 
 export const gdprRequestSchema = z.object({
   id: z.string(),

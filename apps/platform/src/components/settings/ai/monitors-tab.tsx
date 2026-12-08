@@ -8,6 +8,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { EmptyState } from '@/components/ui/empty-state'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Select } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import {
   backfillAiMonitorApi,
@@ -208,14 +209,16 @@ export function MonitorsTab({ workspaceId }: { workspaceId: string }) {
               </div>
               {activeMonitorId ? (
                 <div className="flex items-center gap-2">
-                  <select
+                  <Select
+                    size="sm"
+                    aria-label="Trend granularity"
                     value={granularity}
                     onChange={(e) => setGranularity(e.target.value as 'day' | 'hour')}
-                    className="h-8 rounded-lg border border-border bg-background px-2 text-xs text-foreground"
+                    className="min-w-24"
                   >
                     <option value="day">Daily</option>
                     <option value="hour">Hourly</option>
-                  </select>
+                  </Select>
                   <Button
                     type="button"
                     size="xs"

@@ -50,7 +50,11 @@ import { assignConversationByPolicy } from '../automation/inbox-operations-servi
 import { dispatchOutboundEmailReply } from '../channels/service'
 import { buildCsatLink } from '../engagement'
 import { dispatchAgentNotification } from '../notifications/service'
-import { requireWorkspaceAccess } from '../workspaces/service'
+import {
+  buildConversationVisibilityFilter,
+  canViewConversation,
+  resolveMemberPermissions
+} from '../workspaces/permissions'
 import type {
   ConversationDetailDto,
   ConversationListDto,
@@ -188,16 +192,23 @@ export async function listConversations({
   userId: string
   query: ListConversationsQuery
 }): Promise<ListConversationsResult> {
-  const access = await requireWorkspaceAccess({
+  const perms = await resolveMemberPermissions({
     db: dbClients.appDb,
     workspaceId,
     userId,
     requiredRole: 'viewer'
   })
-  if (!access) return { ok: false, statusCode: 403, error: 'Forbidden' }
+  if (!perms) return { ok: false, statusCode: 403, error: 'Forbidden' }
+
+  const visibilitySql = buildConversationVisibilityFilter(perms, {
+    assigneeId: conversations.assigneeId,
+    teamId: conversations.teamId,
+    channel: conversations.channel
+  })
 
   const result = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
     const conditions = [eq(conversations.workspaceId, workspaceId)]
+    if (visibilitySql) conditions.push(visibilitySql)
 
     const mentionToken = `%@[${toPublicId('user', userId)}]%`
     const participatingSql = sql`(
@@ -310,7 +321,9 @@ export async function listConversations({
         resolved: sql<number>`COUNT(*) FILTER (WHERE ${conversations.status} = 'resolved')::int`
       })
       .from(conversations)
-      .where(eq(conversations.workspaceId, workspaceId))
+      .where(
+        and(eq(conversations.workspaceId, workspaceId), ...(visibilitySql ? [visibilitySql] : []))
+      )
 
     const counts: InboxViewCountsDto = {
       my_inbox: Number(countRow?.my_inbox ?? 0),
@@ -382,17 +395,18 @@ export async function getConversationDetail({
   userId: string
   conversationId: string
 }): Promise<GetConversationDetailResult> {
-  const access = await requireWorkspaceAccess({
+  const perms = await resolveMemberPermissions({
     db: dbClients.appDb,
     workspaceId,
     userId,
     requiredRole: 'viewer'
   })
-  if (!access) return { ok: false, statusCode: 403, error: 'Forbidden' }
+  if (!perms) return { ok: false, statusCode: 403, error: 'Forbidden' }
 
   const detail = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
     const summary = await loadConversationSummary({ tx, workspaceId, conversationId })
     if (!summary) return null
+    if (!canViewConversation(perms, summary)) return null
 
     const contactUuid = safeParsePublicId('contact', summary.contactId)
     if (!contactUuid) return null
@@ -582,13 +596,13 @@ export async function createAgentTimelineEvent({
   userName: string
   input: CreateMessageBody
 }): Promise<CreateAgentMessageResult> {
-  const access = await requireWorkspaceAccess({
+  const perms = await resolveMemberPermissions({
     db: dbClients.appDb,
     workspaceId,
     userId,
     requiredRole: 'agent'
   })
-  if (!access) return { ok: false, statusCode: 403, error: 'Agent role required to reply' }
+  if (!perms) return { ok: false, statusCode: 403, error: 'Agent role required to reply' }
 
   const wsPublicId = toPublicId('workspace', workspaceId)
 
@@ -598,6 +612,7 @@ export async function createAgentTimelineEvent({
       .from(conversations)
       .where(and(eq(conversations.workspaceId, workspaceId), eq(conversations.id, conversationId)))
       .limit(1)
+    if (conv && !canViewConversation(perms, conv)) return null
 
     if (!conv) return null
 
@@ -899,13 +914,13 @@ export async function updateConversation({
   userName: string
   input: UpdateConversationBody
 }): Promise<UpdateConversationResult> {
-  const access = await requireWorkspaceAccess({
+  const perms = await resolveMemberPermissions({
     db: dbClients.appDb,
     workspaceId,
     userId,
     requiredRole: 'agent'
   })
-  if (!access) return { ok: false, statusCode: 403, error: 'Agent role required' }
+  if (!perms) return { ok: false, statusCode: 403, error: 'Agent role required' }
 
   let resolvedAssigneeId: string | null | undefined
   if (input.assigneeId !== undefined) {
@@ -936,7 +951,7 @@ export async function updateConversation({
       .where(and(eq(conversations.workspaceId, workspaceId), eq(conversations.id, conversationId)))
       .limit(1)
 
-    if (!existing) return null
+    if (!existing || !canViewConversation(perms, existing)) return null
 
     if (resolvedAssigneeId) {
       const [member] = await tx
@@ -1030,6 +1045,8 @@ export async function updateConversation({
     const nextStatus = input.status ?? existing.status
     const nextResolvedAt =
       input.status === 'resolved' ? now : input.status !== undefined ? null : existing.resolvedAt
+    const isReopened =
+      existing.status === 'resolved' && (nextStatus === 'open' || nextStatus === 'pending_ai')
 
     await tx
       .update(conversations)
@@ -1047,6 +1064,7 @@ export async function updateConversation({
               : null
             : existing.snoozedUntil,
         resolvedAt: nextResolvedAt,
+        ...(isReopened ? { reopenedCount: sql`${conversations.reopenedCount} + 1` } : {}),
         lastEventId: latestEventId,
         lastEventAt: latestEventAt,
         updatedAt: now
@@ -1150,12 +1168,14 @@ export async function getEventsSinceSeq({
   dbClients,
   workspaceId,
   lastSeq,
-  contactId
+  contactId,
+  visibilityFilter
 }: {
   dbClients: DbClients
   workspaceId: string
   lastSeq: number
   contactId?: string | undefined
+  visibilityFilter?: ReturnType<typeof buildConversationVisibilityFilter> | undefined
 }): Promise<{ syncRequired: boolean; events: TimelineEventDto[]; lastSeq: number }> {
   return withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
     const conditions = [
@@ -1176,6 +1196,16 @@ export async function getEventsSinceSeq({
         return { syncRequired: false, events: [], lastSeq }
       }
       conditions.push(eq(timelineEvents.visibility, 'public'))
+      conditions.push(inArray(timelineEvents.conversationId, convIds))
+    } else if (visibilityFilter) {
+      const allowedConvs = await tx
+        .select({ id: conversations.id })
+        .from(conversations)
+        .where(and(eq(conversations.workspaceId, workspaceId), visibilityFilter))
+      const convIds = allowedConvs.map((c) => c.id)
+      if (convIds.length === 0) {
+        return { syncRequired: false, events: [], lastSeq }
+      }
       conditions.push(inArray(timelineEvents.conversationId, convIds))
     }
 

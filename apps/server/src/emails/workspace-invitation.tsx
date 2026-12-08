@@ -116,7 +116,7 @@ const styles = {
 } as const
 
 WorkspaceInvitationEmail.PreviewProps = {
-  url: 'https://app.subiza.dev/invite/demo-token',
+  url: 'https://app.subiza.xyz/invite/demo-token',
   workspaceName: 'Acme Support',
   inviterName: 'Ada Lovelace',
   role: 'agent',

@@ -39,12 +39,12 @@ describe('@subiza/server React Email & M2 channels routes', () => {
     expect(reply.text).toContain('Alice')
 
     const magic = await renderMagicLinkEmail({
-      url: 'https://support.subiza.dev/api/auth/magic-link/verify?token=abc',
+      url: 'https://app.subiza.xyz/api/auth/magic-link/verify?token=abc',
       recipientEmail: 'alice@acme.com'
     })
     expect(magic.html).toContain('Sign in to Subiza')
     expect(magic.html).toContain('alice@acme.com')
-    expect(magic.html).toContain('https://support.subiza.dev/api/auth/magic-link/verify?token=abc')
+    expect(magic.html).toContain('https://app.subiza.xyz/api/auth/magic-link/verify?token=abc')
     expect(magic.html).toContain('#D6A829')
     expect(magic.html).toContain('#181207')
     expect(magic.html).toContain('max-width:448px')

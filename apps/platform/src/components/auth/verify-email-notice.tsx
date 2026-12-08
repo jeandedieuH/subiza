@@ -74,7 +74,7 @@ export function VerifyEmailNotice({ email, onBackToLogin }: VerifyEmailNoticePro
           {email}
         </div>
 
-        <div className="space-y-2.5 rounded-xl border border-border/70 bg-card/60 p-4 text-left">
+        <div className="space-y-2.5 rounded-xl border border-border/70 bg-card/60 p-4 text-start">
           <p className="font-mono type-caption font-medium uppercase tracking-wider text-subtle-foreground">
             What happens next
           </p>

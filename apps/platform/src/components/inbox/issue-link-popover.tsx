@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { PopoverMenu } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
+import { Select } from '@/components/ui/select'
 import { createIssue, fetchIntegrations, linkExistingIssue } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { toast } from '@/stores/toast-store'
@@ -165,12 +166,13 @@ export function IssueLinkPopover({
         </div>
 
         {providerConnections.length > 1 ? (
-          <label className="block space-y-1">
+          <label htmlFor="issue-connection-select" className="block space-y-1">
             <span className="type-micro text-subtle-foreground">Connection</span>
-            <select
+            <Select
+              id="issue-connection-select"
+              size="sm"
               value={connectionId}
               onChange={(event) => setConnectionId(event.target.value)}
-              className="h-8 w-full rounded-md border border-border bg-background px-2 text-xs"
             >
               <option value="">Default connection</option>
               {providerConnections.map((connection) => (
@@ -178,7 +180,7 @@ export function IssueLinkPopover({
                   {connection.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         ) : null}
 

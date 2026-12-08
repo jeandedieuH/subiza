@@ -31,21 +31,21 @@ describe('@subiza/widget markdown parser & XSS safety', () => {
   })
 
   test('renders safe http/https/mailto links and rejects javascript/data XSS URLs', () => {
-    expect(isSafeUrl('https://subiza.dev/docs')).toBe(true)
-    expect(isSafeUrl('mailto:help@subiza.dev')).toBe(true)
+    expect(isSafeUrl('https://docs.subiza.xyz')).toBe(true)
+    expect(isSafeUrl('mailto:help@subiza.xyz')).toBe(true)
     expect(isSafeUrl('javascript:alert(1)')).toBe(false)
     expect(isSafeUrl('data:text/html,<script>alert(1)</script>')).toBe(false)
 
     const blocks = parseMarkdown(
-      'Visit [docs](https://subiza.dev) or [bad](javascript:alert(1)) or https://status.subiza.dev'
+      'Visit [docs](https://subiza.xyz) or [bad](javascript:alert(1)) or https://status.subiza.xyz'
     )
     expect(blocks[0]?.type).toBe('paragraph')
     if (blocks[0]?.type === 'paragraph') {
       const tokens = blocks[0].lines[0] ?? []
       const links = tokens.filter((t) => t.type === 'link')
       expect(links).toEqual([
-        { type: 'link', label: 'docs', href: 'https://subiza.dev' },
-        { type: 'link', label: 'https://status.subiza.dev', href: 'https://status.subiza.dev' }
+        { type: 'link', label: 'docs', href: 'https://subiza.xyz' },
+        { type: 'link', label: 'https://status.subiza.xyz', href: 'https://status.subiza.xyz' }
       ])
     }
   })
@@ -79,7 +79,7 @@ describe('@subiza/widget composer & media helpers', () => {
     expect(formatFileSize(1_572_864)).toBe('1.5 MB')
 
     const url = resolveWidgetAttachmentUrl(
-      'https://api.subiza.dev/',
+      'https://app.subiza.xyz/',
       {
         id: 'att_123',
         filename: 'voice.webm',
@@ -91,7 +91,7 @@ describe('@subiza/widget composer & media helpers', () => {
       true
     )
     expect(url).toBe(
-      'https://api.subiza.dev/api/v1/widget/attachments/att_123?token=tok_abc&download=1'
+      'https://app.subiza.xyz/api/v1/widget/attachments/att_123?token=tok_abc&download=1'
     )
   })
 

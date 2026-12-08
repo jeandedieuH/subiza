@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
+import { Select } from '@/components/ui/select'
 import {
   approveAiKbSuggestionApi,
   dismissAiKbSuggestionApi,
@@ -85,18 +86,19 @@ export function KbSuggestionsCard({
           </div>
           <div className="flex items-center gap-2">
             {collections.length > 0 ? (
-              <select
+              <Select
+                size="sm"
                 value={collectionId || collections[0]?.id || ''}
                 onChange={(e) => setCollectionId(e.target.value)}
                 aria-label="Target collection for publishing"
-                className="h-8 rounded-lg border border-border bg-background px-2 text-xs text-foreground"
+                className="min-w-36"
               >
                 {collections.map((col) => (
                   <option key={col.id} value={col.id}>
                     {col.title}
                   </option>
                 ))}
-              </select>
+              </Select>
             ) : null}
             <Button
               type="button"

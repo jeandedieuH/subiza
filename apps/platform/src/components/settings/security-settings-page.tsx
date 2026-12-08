@@ -1,6 +1,8 @@
-import { Check, Copy, KeyRound, Loader2, ShieldCheck, ShieldOff } from 'lucide-react'
+import { Trans, useLingui } from '@lingui/react/macro'
+import { Check, Copy, Globe, KeyRound, Loader2, ShieldCheck, ShieldOff } from 'lucide-react'
 import QRCode from 'qrcode'
 import { useEffect, useState } from 'react'
+import { LanguageSwitcher } from '@/components/settings/language-switcher'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -19,6 +21,7 @@ function extractSecretFromTotpUri(uri: string): string {
 }
 
 export function SecuritySettingsPage() {
+  const { t } = useLingui()
   const session = authClient.useSession()
   const twoFactorEnabled = Boolean(
     (session.data?.user as { twoFactorEnabled?: boolean } | undefined)?.twoFactorEnabled
@@ -133,16 +136,37 @@ export function SecuritySettingsPage() {
   return (
     <PageShell>
       <PageHeader
-        title="Account Security"
-        description="Manage TOTP two-factor authentication and recovery backup codes."
+        title={t`Account Security & Preferences`}
+        description={t`Manage TOTP two-factor authentication, recovery codes, and dashboard language.`}
         badge={
           <Badge dot pill tone={twoFactorEnabled ? 'success' : 'neutral'}>
-            {twoFactorEnabled ? '2FA Enabled' : '2FA Off'}
+            {twoFactorEnabled ? t`2FA Enabled` : t`2FA Off`}
           </Badge>
         }
       />
 
       <PageContent maxWidth="md">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Globe className="h-4 w-4 text-primary-text" />
+              <Trans>Language & Region</Trans>
+            </CardTitle>
+            <CardDescription>
+              <Trans>
+                Choose your preferred dashboard language. Arabic and Hebrew automatically switch
+                layout direction to RTL.
+              </Trans>
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex items-center justify-between gap-4">
+            <span className="text-xs text-muted-foreground">
+              <Trans>Interface locale</Trans>
+            </span>
+            <LanguageSwitcher />
+          </CardContent>
+        </Card>
+
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">

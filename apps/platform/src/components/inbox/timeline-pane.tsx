@@ -714,7 +714,7 @@ export function TimelinePane({
                             <Languages className="h-3 w-3" />
                           </button>
                         ) : null}
-                        <span className="ml-auto font-mono tabular-nums">
+                        <span className="ms-auto font-mono tabular-nums">
                           {formatTimestamp(evt.createdAt)}
                         </span>
                       </div>
@@ -729,7 +729,7 @@ export function TimelinePane({
                         ? (() => {
                             const quoted = eventsById.get(evt.replyToEventId ?? '')
                             return (
-                              <div className="mb-2 rounded-lg border-l-2 border-primary/60 bg-background/65 px-2.5 py-1.5 type-caption text-muted-foreground">
+                              <div className="mb-2 rounded-lg border-s-2 border-primary/60 bg-background/65 px-2.5 py-1.5 type-caption text-muted-foreground">
                                 <div className="font-medium text-foreground/80">
                                   {quoted?.actorName ?? 'Quoted message'}
                                 </div>

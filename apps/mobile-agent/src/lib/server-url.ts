@@ -1,4 +1,4 @@
-export const DEFAULT_CLOUD_URL = 'https://app.subiza.io'
+export const DEFAULT_CLOUD_URL = 'https://app.subiza.xyz'
 
 const LOCAL_DEV_HOSTS = new Set(['localhost', '127.0.0.1', '10.0.2.2', '::1'])
 
@@ -14,7 +14,7 @@ function isPrivateOrDevHost(hostname: string): boolean {
 
 /**
  * Normalizes a Subiza Cloud or self-hosted server URL.
- * - Defaults blank input to `https://app.subiza.io`.
+ * - Defaults blank input to `https://app.subiza.xyz`.
  * - Enforces `https://` for public hosts while allowing `http://` on local/LAN dev hosts.
  * - Strips trailing slashes and query/hash fragments.
  */

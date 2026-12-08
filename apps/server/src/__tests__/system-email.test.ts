@@ -78,14 +78,14 @@ describe('sendSystemEmail', () => {
         MAIL_DRIVER: 'resend',
         RESEND_API_KEY: 're_ignored',
         SMTP_HOST: 'smtp.ignored.local',
-        MAIL_FROM: 'noreply@subiza.io'
+        MAIL_FROM: 'noreply@subiza.xyz'
       }),
       logger,
       to: 'user@example.com',
       subject: 'Verify your Subiza email',
       html: '<p>Verify</p>',
       text: 'Verify',
-      devLogContext: { email: 'user@example.com', url: 'https://app.subiza.io/verify' },
+      devLogContext: { email: 'user@example.com', url: 'https://app.subiza.xyz/verify' },
       fetchImpl,
       smtpSender: async () => {
         smtpCalled = true
@@ -99,7 +99,7 @@ describe('sendSystemEmail', () => {
     expect(req?.method).toBe('POST')
     expect(req?.headers.authorization).toBe('Bearer em_live_secret')
     expect(req?.body).toEqual({
-      from: 'noreply@subiza.io',
+      from: 'noreply@subiza.xyz',
       to: ['user@example.com'],
       subject: 'Verify your Subiza email',
       html: '<p>Verify</p>',
@@ -110,13 +110,13 @@ describe('sendSystemEmail', () => {
   test('cloud mode skips and logs devLogContext in non-production when EMAILIT_API_KEY or MAIL_FROM is missing', async () => {
     const { logger, infoCalls, warnCalls } = createFakeLogger()
     const { fetchImpl, requests } = createMockFetch()
-    const devLogContext = { email: 'user@example.com', url: 'https://app.subiza.io/magic' }
+    const devLogContext = { email: 'user@example.com', url: 'https://app.subiza.xyz/magic' }
 
     await sendSystemEmail({
       env: createEnv({
         NODE_ENV: 'development',
         SUBIZA_DEPLOYMENT_MODE: 'cloud',
-        MAIL_FROM: 'noreply@subiza.io'
+        MAIL_FROM: 'noreply@subiza.xyz'
       }),
       logger,
       to: 'user@example.com',
@@ -137,7 +137,7 @@ describe('sendSystemEmail', () => {
   test('logs warning without devLogContext in production when unconfigured', async () => {
     const { logger, infoCalls, warnCalls } = createFakeLogger()
     const { fetchImpl, requests } = createMockFetch()
-    const secretUrl = 'https://app.subiza.io/magic?token=super-secret'
+    const secretUrl = 'https://app.subiza.xyz/magic?token=super-secret'
 
     await sendSystemEmail({
       env: createEnv({

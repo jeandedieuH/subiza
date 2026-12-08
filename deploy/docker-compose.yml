@@ -47,6 +47,7 @@ services:
       HOST: 0.0.0.0
       APP_URL: ${APP_URL:-http://localhost:3000}
       PLATFORM_URL: ${PLATFORM_URL:-http://localhost:3000}
+      ADMIN_URL: ${ADMIN_URL:-http://localhost:3004}
       AUTO_MIGRATE: "true"
       DATABASE_URL: postgres://subiza_app:${SUBIZA_APP_DB_PASSWORD:-subiza_app_dev}@subiza-db:5432/${POSTGRES_DB:-subiza}
       DATABASE_ADMIN_URL: postgres://${POSTGRES_USER:-subiza}:${POSTGRES_PASSWORD:-subiza_admin_dev}@subiza-db:5432/${POSTGRES_DB:-subiza}

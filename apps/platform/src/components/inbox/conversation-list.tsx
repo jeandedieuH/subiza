@@ -1,3 +1,6 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { useLingui } from '@lingui/react/macro'
 import {
   CONVERSATION_PRIORITY_VALUES,
   CONVERSATION_STATUS_VALUES,
@@ -44,21 +47,21 @@ const ROW_HEIGHT = 82
 const VIRTUAL_THRESHOLD = 60
 const OVERSCAN = 6
 
-const CHANNEL_FILTERS: ReadonlyArray<{ id: ChannelFilter; label: string }> = [
-  { id: 'all', label: 'All' },
-  { id: 'widget', label: 'Widget' },
-  { id: 'email', label: 'Email' },
-  { id: 'whatsapp', label: 'WhatsApp' }
+const CHANNEL_FILTERS: ReadonlyArray<{ id: ChannelFilter; label: MessageDescriptor }> = [
+  { id: 'all', label: msg`All` },
+  { id: 'widget', label: msg`Widget` },
+  { id: 'email', label: msg`Email` },
+  { id: 'whatsapp', label: msg`WhatsApp` }
 ]
 
-const VIEW_LABELS: Record<InboxView, string> = {
-  my_inbox: 'My Inbox',
-  participating: 'Participating',
-  unassigned: 'Unassigned',
-  pending_ai: 'Pending AI',
-  snoozed: 'Snoozed',
-  all_open: 'All Open',
-  resolved: 'Resolved'
+const VIEW_LABELS: Record<InboxView, MessageDescriptor> = {
+  my_inbox: msg`My Inbox`,
+  participating: msg`Participating`,
+  unassigned: msg`Unassigned`,
+  pending_ai: msg`Pending AI`,
+  snoozed: msg`Snoozed`,
+  all_open: msg`All Open`,
+  resolved: msg`Resolved`
 }
 
 function formatRelativeTime(iso: string | null): string {
@@ -95,6 +98,7 @@ export function ConversationList({
   teams,
   labels
 }: ConversationListProps) {
+  const { t, i18n } = useLingui()
   const queryClient = useQueryClient()
   const {
     searchQuery,
@@ -177,7 +181,7 @@ export function ConversationList({
     <section
       aria-label="Conversations"
       className={cn(
-        'shrink-0 flex-col border-r border-border/80 bg-background',
+        'shrink-0 flex-col border-e border-border/80 bg-background',
         selectedConversationId ? 'hidden md:flex md:w-82' : 'flex w-full md:w-82'
       )}
     >
@@ -203,7 +207,7 @@ export function ConversationList({
               />
             ) : null}
             <h2 className="text-xs font-semibold tracking-tight text-foreground">
-              {VIEW_LABELS[activeView]}
+              {i18n._(VIEW_LABELS[activeView])}
             </h2>
             <Badge pill>{filteredConversations.length}</Badge>
           </div>
@@ -233,12 +237,12 @@ export function ConversationList({
         </div>
 
         <div className="relative">
-          <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-subtle-foreground" />
+          <Search className="pointer-events-none absolute start-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-subtle-foreground" />
           <Input
             value={draftSearch}
             onChange={(e) => setDraftSearch(e.target.value)}
-            placeholder="Search contact or subject..."
-            className="h-8 pl-8 pr-7 text-xs"
+            placeholder={t`Search contact or subject...`}
+            className="h-8 ps-8 pe-7 text-xs"
           />
           {draftSearch ? (
             <button
@@ -248,7 +252,7 @@ export function ConversationList({
                 setDraftSearch('')
                 setSearchQuery('')
               }}
-              className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-subtle-foreground hover:text-foreground"
+              className="absolute end-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-subtle-foreground hover:text-foreground"
             >
               <X className="h-3 w-3" />
             </button>
@@ -270,7 +274,7 @@ export function ConversationList({
                     : 'text-subtle-foreground hover:bg-accent/50 hover:text-foreground'
                 )}
               >
-                {filter.label}
+                {i18n._(filter.label)}
               </button>
             )
           })}
@@ -326,9 +330,9 @@ export function ConversationList({
                 <div
                   key={conv.id}
                   className={cn(
-                    'group relative flex w-full items-start gap-2 px-3 py-3 text-left transition-colors',
+                    'group relative flex w-full items-start gap-2 px-3 py-3 text-start transition-colors',
                     isSelected
-                      ? 'bg-accent/85 before:absolute before:inset-y-0 before:left-0 before:w-[2.5px] before:bg-primary'
+                      ? 'bg-accent/85 before:absolute before:inset-y-0 before:start-0 before:w-[2.5px] before:bg-primary'
                       : 'hover:bg-accent/45'
                   )}
                 >

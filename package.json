@@ -21,6 +21,7 @@
     "check:widget-size": "turbo run check:size --filter=@subiza/widget",
     "generate:tokens": "bun packages/shared/scripts/generate-design-tokens.ts",
     "check:tokens": "bun packages/shared/scripts/generate-design-tokens.ts --check",
+    "i18n:check": "bun --filter @subiza/platform i18n:check",
     "build": "turbo run build",
     "typecheck": "turbo run typecheck",
     "lint": "turbo run lint:repo check:tokens",

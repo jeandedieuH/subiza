@@ -205,7 +205,7 @@ export function InboxPage({
         }}
       />
       {isInspectorOpen && workspaceId ? (
-        <div className="hidden xl:flex w-78 shrink-0 flex-col border-l border-border/80 bg-card/55">
+        <div className="hidden xl:flex w-78 shrink-0 flex-col border-s border-border/80 bg-card/55">
           <div className="flex h-11 shrink-0 items-center gap-1 border-b border-border/80 px-3">
             <button
               type="button"

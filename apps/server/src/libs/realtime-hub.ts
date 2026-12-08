@@ -1,5 +1,6 @@
 import {
   type AgentNotificationDto,
+  type ConversationScope,
   type ConversationSummaryDto,
   type MessageDeliveryStatus,
   type PresenceUserDto,
@@ -9,6 +10,13 @@ import {
   type WsServerMessage
 } from '@subiza/shared'
 import type { RealtimePubSub, RealtimePubSubEnvelope } from './pubsub'
+
+export interface AgentSocketPermissions {
+  userId: string
+  conversationScope: ConversationScope
+  teamIds: string[]
+  allowedChannelIds: string[]
+}
 
 export interface RealtimeSocket {
   id: string
@@ -22,6 +30,7 @@ interface AgentSocketEntry {
   workspaceId: string
   userId: string
   userName: string
+  permissions?: AgentSocketPermissions | undefined
   subscribedConversations: Set<string>
   viewingConversationId: string | null
   lastSeenAt: number
@@ -94,6 +103,10 @@ export class RealtimeHub {
   private readonly contactDisconnectedAt = new Map<string, number>()
   private readonly viewingByConv = new Map<string, ViewingConversationEntry>()
   private readonly typingByConv = new Map<string, TypingConversationEntry>()
+  private readonly conversationVisibilityMeta = new Map<
+    string,
+    { assigneeId: string | null; teamId: string | null; channel: string }
+  >()
   private readonly unsubscribePubSub: () => void
   private readonly pubsub: RealtimePubSub
   private readonly cleanupTimer: ReturnType<typeof setInterval>
@@ -177,12 +190,14 @@ export class RealtimeHub {
     socket,
     workspaceId,
     userId,
-    userName
+    userName,
+    permissions
   }: {
     socket: RealtimeSocket
     workspaceId: string
     userId: string
     userName: string
+    permissions?: AgentSocketPermissions | undefined
   }): void {
     const wasOnline = this.isSupportOnline(workspaceId)
     this.agentSockets.set(socket.id, {
@@ -190,6 +205,7 @@ export class RealtimeHub {
       workspaceId,
       userId,
       userName,
+      permissions,
       subscribedConversations: new Set(),
       viewingConversationId: null,
       lastSeenAt: Date.now()
@@ -602,10 +618,53 @@ export class RealtimeHub {
     return results
   }
 
+  private canEntryViewConversation(
+    entry: AgentSocketEntry,
+    conversationId?: string,
+    explicitMeta?: { assigneeId?: string | null; teamId?: string | null; channel?: string | null }
+  ): boolean {
+    const perms = entry.permissions
+    if (!perms) return true
+    if (perms.conversationScope === 'all' && perms.allowedChannelIds.length === 0) return true
+
+    const cachedMeta = conversationId
+      ? this.conversationVisibilityMeta.get(this.convPresenceKey(entry.workspaceId, conversationId))
+      : undefined
+    const meta = explicitMeta ?? cachedMeta
+    if (!meta) {
+      return Boolean(conversationId && entry.subscribedConversations.has(conversationId))
+    }
+
+    if (
+      perms.allowedChannelIds.length > 0 &&
+      (!meta.channel || !perms.allowedChannelIds.includes(meta.channel))
+    ) {
+      return false
+    }
+    if (perms.conversationScope === 'all') return true
+    const assigneeUuid = meta.assigneeId
+      ? (safeParsePublicId('user', meta.assigneeId) ?? meta.assigneeId.toLowerCase())
+      : null
+    if (assigneeUuid === perms.userId.toLowerCase()) return true
+    if (perms.conversationScope === 'assigned_only') return false
+    if (perms.conversationScope === 'assigned_or_unassigned') return assigneeUuid === null
+    if (perms.conversationScope === 'team') {
+      const teamUuid = meta.teamId
+        ? (safeParsePublicId('team', meta.teamId) ?? meta.teamId.toLowerCase())
+        : null
+      return teamUuid !== null && perms.teamIds.some((t) => t.toLowerCase() === teamUuid)
+    }
+    return true
+  }
+
   private broadcastToWorkspaceAgents(
     workspaceId: string,
     message: WsServerMessage,
-    isEphemeral: boolean
+    isEphemeral: boolean,
+    visibilityCheck?: {
+      conversationId?: string
+      meta?: { assigneeId?: string | null; teamId?: string | null; channel?: string | null }
+    }
   ): void {
     const socketIds = this.workspaceAgents.get(workspaceId)
     if (!socketIds || socketIds.size === 0) return
@@ -614,6 +673,12 @@ export class RealtimeHub {
     for (const socketId of socketIds) {
       const entry = this.agentSockets.get(socketId)
       if (!entry) continue
+      if (
+        visibilityCheck &&
+        !this.canEntryViewConversation(entry, visibilityCheck.conversationId, visibilityCheck.meta)
+      ) {
+        continue
+      }
       const ok = this.safeSend({ socket: entry.socket, payload: serialized, isEphemeral })
       if (!ok) this.unregisterAgent(socketId)
     }
@@ -662,7 +727,8 @@ export class RealtimeHub {
           type: 'timeline.event.created',
           event: envelope.event
         },
-        false
+        false,
+        { conversationId: envelope.event.conversationId }
       )
 
       // Only public messages are forwarded to widget customers; internal notes stay strictly internal
@@ -720,13 +786,27 @@ export class RealtimeHub {
     }
 
     if (envelope.kind === 'conversation.updated') {
+      const cacheKey = this.convPresenceKey(envelope.workspaceId, envelope.conversation.id)
+      this.conversationVisibilityMeta.set(cacheKey, {
+        assigneeId: envelope.conversation.assigneeId,
+        teamId: envelope.conversation.teamId,
+        channel: envelope.conversation.channel
+      })
       this.broadcastToWorkspaceAgents(
         envelope.workspaceId,
         {
           type: 'conversation.updated',
           conversation: envelope.conversation
         },
-        false
+        false,
+        {
+          conversationId: envelope.conversation.id,
+          meta: {
+            assigneeId: envelope.conversation.assigneeId,
+            teamId: envelope.conversation.teamId,
+            channel: envelope.conversation.channel
+          }
+        }
       )
       return
     }

@@ -33,7 +33,7 @@ test.describe('TOTP 2FA Enrollment & Login Gate E2E', () => {
   test('user enables TOTP 2FA on /settings/security and completes 2FA login challenge', async ({
     page
   }) => {
-    const email = process.env.E2E_ADMIN_EMAIL ?? 'e2e@subiza.dev'
+    const email = process.env.E2E_ADMIN_EMAIL ?? 'e2e@subiza.xyz'
     const password = process.env.E2E_ADMIN_PASSWORD ?? 'SuperSecurePassword123!'
 
     await page.goto('/')

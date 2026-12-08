@@ -26,12 +26,29 @@ export function DialogOverlay({
 export function DialogContent({
   className,
   children,
+  onPointerDownOutside,
+  onInteractOutside,
   ...props
 }: ComponentPropsWithoutRef<typeof DialogPrimitive.Content>) {
   return (
     <DialogPortal>
       <DialogOverlay />
       <DialogPrimitive.Content
+        onPointerDownOutside={(event) => {
+          // Keep Radix modal open when clicking inside a portaled Select listbox
+          if ((event.target as Element | null)?.closest('[data-select-listbox="true"]')) {
+            event.preventDefault()
+            return
+          }
+          onPointerDownOutside?.(event)
+        }}
+        onInteractOutside={(event) => {
+          if ((event.target as Element | null)?.closest('[data-select-listbox="true"]')) {
+            event.preventDefault()
+            return
+          }
+          onInteractOutside?.(event)
+        }}
         className={cn(
           'fixed top-1/2 left-1/2 z-50 w-[calc(100%-2rem)] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-2xl border border-border bg-card p-6 text-card-foreground shadow-overlay focus:outline-none',
           className

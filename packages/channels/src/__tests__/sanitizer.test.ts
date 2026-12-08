@@ -10,9 +10,9 @@ describe('@subiza/channels HTML sanitizer & Markdown helpers', () => {
         <iframe src="https://evil.test/frame"></iframe>
         <svg onload="alert(2)"><circle cx="10" cy="10" r="5" /></svg>
         <a href="&#106;&#97;&#118;&#97;&#115;&#99;&#114;&#105;&#112;&#116;:alert(3)">Click</a>
-        <a href="https://docs.subiza.dev/guide">Docs</a>
+        <a href="https://docs.subiza.xyz/guide">Docs</a>
         <img src="javascript:alert(4)" alt="bad" />
-        <img src="https://cdn.subiza.dev/logo.png" alt="Logo" width="120" height="40" />
+        <img src="https://cdn.subiza.xyz/logo.png" alt="Logo" width="120" height="40" />
         <img src="https://tracker.evil.test/pixel.gif" width="1" height="1" />
       </div>
     `
@@ -26,24 +26,24 @@ describe('@subiza/channels HTML sanitizer & Markdown helpers', () => {
     expect(sanitized).not.toContain('javascript:')
     expect(sanitized).not.toContain('tracker.evil.test')
     expect(sanitized).toContain('<strong>world</strong>')
-    expect(sanitized).toContain('href="https://docs.subiza.dev/guide"')
+    expect(sanitized).toContain('href="https://docs.subiza.xyz/guide"')
     expect(sanitized).toContain('rel="noopener noreferrer nofollow"')
-    expect(sanitized).toContain('src="https://cdn.subiza.dev/logo.png"')
+    expect(sanitized).toContain('src="https://cdn.subiza.xyz/logo.png"')
   })
 
   test('converts sanitized HTML to Markdown and Markdown back to safe HTML', () => {
     const html =
-      '<p>Hello <b>team</b>,</p><p>See <a href="https://subiza.dev" rel="noopener noreferrer nofollow" target="_blank">Subiza</a></p>'
+      '<p>Hello <b>team</b>,</p><p>See <a href="https://subiza.xyz" rel="noopener noreferrer nofollow" target="_blank">Subiza</a></p>'
     const md = htmlToPlainMarkdown(html)
     expect(md).toContain('Hello team,')
-    expect(md).toContain('[Subiza](https://subiza.dev)')
+    expect(md).toContain('[Subiza](https://subiza.xyz)')
 
     const rendered = markdownToSafeHtml(
-      'Hi **Alex**, check `status` at [Docs](https://subiza.dev) and <script>bad()</script>'
+      'Hi **Alex**, check `status` at [Docs](https://subiza.xyz) and <script>bad()</script>'
     )
     expect(rendered).toContain('<strong>Alex</strong>')
     expect(rendered).toContain('status')
-    expect(rendered).toContain('href="https://subiza.dev"')
+    expect(rendered).toContain('href="https://subiza.xyz"')
     expect(rendered).toContain('color:#926E1C')
     expect(rendered).toContain('background:#F4F4F5')
     expect(rendered).not.toContain('<script>')

@@ -43,7 +43,7 @@ describe('Platform Admin & Managed Cloud AI', () => {
 
   test('elevates allowlisted email to super_admin in resolvePlatformAccess', async () => {
     const env = createTestEnv({
-      ADMIN_ALLOWLIST_EMAILS: 'founder@subiza.dev, ops@subiza.dev'
+      ADMIN_ALLOWLIST_EMAILS: 'founder@subiza.xyz, ops@subiza.xyz'
     })
     const fakeDb = {
       select: () => ({
@@ -59,7 +59,7 @@ describe('Platform Admin & Managed Cloud AI', () => {
       dbClients: { appDb: fakeDb, adminDb: fakeDb } as DbClients,
       env,
       userId: '01950000-0000-7000-8000-000000000099',
-      email: 'Founder@subiza.dev'
+      email: 'Founder@subiza.xyz'
     })
     expect(founder.role).toBe('super_admin')
 

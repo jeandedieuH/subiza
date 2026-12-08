@@ -1,0 +1,1180 @@
+msgid ""
+msgstr ""
+"POT-Creation-Date: 2026-12-07 09:43+0200\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=utf-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"X-Generator: @lingui/cli\n"
+"Language: ar\n"
+
+#. placeholder {0}: data.totals.aiDeflected
+#: src/components/settings/analytics-dashboard.tsx
+msgid "{0} AI resolutions"
+msgstr "{0} حلول بالذكاء الاصطناعي"
+
+#. placeholder {0}: data.totals.csatCount
+#: src/components/settings/analytics-dashboard.tsx
+msgid "{0} post-resolution ratings"
+msgstr "{0} تقييمات بعد الحل"
+
+#. placeholder {0}: data.totals.conversationsResolved
+#. placeholder {1}: data.totals.reopenedCount ?? 0
+#: src/components/settings/analytics-dashboard.tsx
+msgid "{0} resolved · {1} reopened"
+msgstr "{0} محلولة · {1} معاد فتحها"
+
+#. placeholder {0}: data.totals.aiTokensTotal.toLocaleString()
+#: src/components/settings/analytics-dashboard.tsx
+msgid "{0} tokens"
+msgstr "{0} رمز"
+
+#: src/components/layout/navigation-config.ts
+msgid "2FA authenticator & language"
+msgstr "المصادقة الثنائية واللغة"
+
+#: src/components/settings/security-settings-page.tsx
+msgid "2FA Enabled"
+msgstr "المصادقة الثنائية مفعّلة"
+
+#: src/components/settings/security-settings-page.tsx
+msgid "2FA Off"
+msgstr "المصادقة الثنائية معطّلة"
+
+#: src/components/layout/navigation-config.ts
+msgid "Account Security"
+msgstr "أمان الحساب"
+
+#: src/components/layout/primary-rail.tsx
+msgid "Account security & language"
+msgstr "أمان الحساب واللغة"
+
+#: src/components/settings/security-settings-page.tsx
+msgid "Account Security & Preferences"
+msgstr "أمان الحساب والتفضيلات"
+
+#: src/components/layout/navigation-config.ts
+msgid "Accounts & domain linking"
+msgstr "الحسابات وربط النطاقات"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Active Plan"
+msgstr "الخطة النشطة"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Active workspace members"
+msgstr "أعضاء مساحة العمل النشطون"
+
+#. placeholder {0}: data.topupPack.credits.toLocaleString()
+#. placeholder {1}: data.topupPack.priceUsd
+#: src/components/settings/billing-settings-page.tsx
+msgid "Add {0} Managed AI credits for ${1}."
+msgstr "أضف {0} رصيد ذكاء اصطناعي مُدار مقابل ${1}."
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Add Identity Provider"
+msgstr "إضافة موفّر هوية"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Admin"
+msgstr "مسؤول"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Agent"
+msgstr "وكيل"
+
+#: src/components/analytics/live-view-tab.tsx
+msgid "Agent Availability & Capacity"
+msgstr "توفّر الوكلاء والسعة"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Agents"
+msgstr "الوكلاء"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "AI & Handoff"
+msgstr "الذكاء الاصطناعي والتحويل"
+
+#: src/components/layout/navigation-config.ts
+msgid "AI & MCP"
+msgstr "الذكاء الاصطناعي وMCP"
+
+#: src/components/analytics/ai-handoff-tab.tsx
+msgid "AI Assistants Performance"
+msgstr "أداء مساعدي الذكاء الاصطناعي"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "AI Credit Balance"
+msgstr "رصيد الذكاء الاصطناعي"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "AI credits / mo"
+msgstr "رصيد ذكاء اصطناعي / شهر"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "AI credits added"
+msgstr "تمت إضافة رصيد الذكاء الاصطناعي"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "AI Deflection"
+msgstr "تحويلات الذكاء الاصطناعي"
+
+#: src/components/layout/navigation-config.ts
+msgid "AI Engine"
+msgstr "محرك الذكاء الاصطناعي"
+
+#: src/components/analytics/ai-handoff-tab.tsx
+msgid "AI Handed Off"
+msgstr "تم تحويلها للبشر"
+
+#: src/components/analytics/ai-handoff-tab.tsx
+msgid "AI Handoff Reasons"
+msgstr "أسباب التحويل من الذكاء الاصطناعي"
+
+#: src/components/analytics/ai-handoff-tab.tsx
+msgid "AI Resolved"
+msgstr "حُلّت بالذكاء الاصطناعي"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "AI Spend"
+msgstr "إنفاق الذكاء الاصطناعي"
+
+#: src/components/inbox/conversation-list.tsx
+msgid "All"
+msgstr "الكل"
+
+#: src/components/analytics/sla-breaches-tab.tsx
+msgid "All conversations within the selected range met their SLA targets."
+msgstr "جميع المحادثات في النطاق المحدد استوفت أهداف اتفاقية مستوى الخدمة."
+
+#: src/components/inbox/conversation-list.tsx
+#: src/components/layout/navigation-config.ts
+msgid "All Open"
+msgstr "كل المفتوحة"
+
+#: src/components/analytics/sla-breaches-tab.tsx
+msgid "All priorities"
+msgstr "كل الأولويات"
+
+#: src/components/analytics/csat-responses-tab.tsx
+msgid "All ratings"
+msgstr "كل التقييمات"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Allowed Channels (leave empty for all)"
+msgstr "القنوات المسموح بها (اتركه فارغاً للكل)"
+
+#: src/components/layout/navigation-config.ts
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Analytics"
+msgstr "التحليلات"
+
+#: src/components/layout/navigation-config.ts
+msgid "API keys, webhooks & live cards"
+msgstr "مفاتيح API والويب هوك والبطاقات الحية"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Assign Custom Role to Member"
+msgstr "تعيين دور مخصص لعضو"
+
+#: src/components/analytics/sla-breaches-tab.tsx
+msgid "Assignee"
+msgstr "المعيّن إليه"
+
+#: src/components/analytics/ai-handoff-tab.tsx
+msgid "Assistant"
+msgstr "المساعد"
+
+#: src/components/layout/navigation-config.ts
+msgid "Audit Log"
+msgstr "سجل التدقيق"
+
+#: src/components/layout/navigation-config.ts
+msgid "Automation"
+msgstr "الأتمتة"
+
+#: src/components/analytics/ai-handoff-tab.tsx
+msgid "Autonomous resolutions vs. handoffs per assistant"
+msgstr "الحلول الذاتية مقابل التحويلات لكل مساعد"
+
+#: src/components/analytics/dimension-report-tab.tsx
+msgid "Avg FRT"
+msgstr "متوسط الاستجابة الأولى"
+
+#: src/components/analytics/dimension-report-tab.tsx
+msgid "Avg Resolution"
+msgstr "متوسط الحل"
+
+#: src/components/auth/login-form.tsx
+msgid "Back to email & password sign in"
+msgstr "العودة لتسجيل الدخول بالبريد وكلمة المرور"
+
+#: src/components/layout/navigation-config.ts
+msgid "Billing & Credits"
+msgstr "الفوترة والأرصدة"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Billing update failed"
+msgstr "فشل تحديث الفوترة"
+
+#: src/components/analytics/sla-breaches-tab.tsx
+msgid "Breach"
+msgstr "تجاوز"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Business Hours"
+msgstr "ساعات العمل"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Business hours avg"
+msgstr "متوسط ساعات العمل"
+
+#. placeholder {0}: data.topupPack.credits.toLocaleString()
+#. placeholder {1}: data.topupPack.priceUsd
+#: src/components/settings/billing-settings-page.tsx
+msgid "Buy {0} Credits (${1})"
+msgstr "شراء {0} رصيد (${1})"
+
+#: src/components/layout/navigation-config.ts
+msgid "BYOK models & autonomy"
+msgstr "نماذج BYOK والاستقلالية"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Calendar Hours"
+msgstr "الساعات التقويمية"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Calendar hours avg"
+msgstr "المتوسط التقويمي"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Callback URL copied"
+msgstr "تم نسخ رابط الاستدعاء"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Can only access assigned conversations and read-only contacts"
+msgstr "الوصول للمحادثات المعينة وجهات الاتصال للقراءة فقط"
+
+#: src/components/analytics/sla-breaches-tab.tsx
+msgid "Channel"
+msgstr "القناة"
+
+#: src/components/layout/navigation-config.ts
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Channels"
+msgstr "القنوات"
+
+#: src/components/layout/navigation-config.ts
+msgid "Channels & Widget"
+msgstr "القنوات والأداة"
+
+#: src/components/auth/login-form.tsx
+msgid "Checking domain..."
+msgstr "جارٍ التحقق من النطاق..."
+
+#: src/components/settings/security-settings-page.tsx
+msgid "Choose your preferred dashboard language. Arabic and Hebrew automatically switch layout direction to RTL."
+msgstr "اختر لغة لوحة التحكم المفضلة. العربية والعبرية تحولان الاتجاه تلقائياً إلى من اليمين لليسار."
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Client ID"
+msgstr "معرّف العميل"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Client Secret"
+msgstr "سر العميل"
+
+#: src/components/analytics/ai-handoff-tab.tsx
+msgid "Closed without human intervention"
+msgstr "أُغلقت دون تدخل بشري"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Cloud Billing & AI Credits"
+msgstr "الفوترة السحابية وأرصدة الذكاء الاصطناعي"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Cloud Billing & AI Credits are part of Subiza Enterprise (/ee). Set SUBIZA_LICENSE_KEY to enable this module."
+msgstr "الفوترة السحابية وأرصدة الذكاء الاصطناعي جزء من Subiza Enterprise (/ee). اضبط SUBIZA_LICENSE_KEY لتفعيلها."
+
+#: src/components/layout/secondary-sidebar.tsx
+msgid "Collapse sidebar"
+msgstr "طي الشريط الجانبي"
+
+#: src/components/layout/secondary-sidebar.tsx
+msgid "Collapse sidebar (Cmd/Ctrl+B)"
+msgstr "طي الشريط الجانبي (Cmd/Ctrl+B)"
+
+#: src/components/layout/navigation-config.ts
+msgid "Companies"
+msgstr "الشركات"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Configure domain-verified SSO with automatic JIT workspace provisioning."
+msgstr "إعداد تسجيل الدخول الموحد الموثق بالنطاق مع التزويد التلقائي."
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Configured Providers"
+msgstr "الموفّرون المُعدّون"
+
+#: src/components/layout/secondary-sidebar.tsx
+msgid "Connecting..."
+msgstr "جارٍ الاتصال..."
+
+#: src/components/layout/navigation-config.ts
+msgid "Contacts"
+msgstr "جهات الاتصال"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Contacts Access"
+msgstr "صلاحية جهات الاتصال"
+
+#: src/components/auth/login-form.tsx
+msgid "Continue"
+msgstr "متابعة"
+
+#: src/components/auth/login-form.tsx
+msgid "Continue with SSO"
+msgstr "المتابعة عبر SSO"
+
+#: src/components/analytics/sla-breaches-tab.tsx
+msgid "Conversation"
+msgstr "المحادثة"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Conversation Scope"
+msgstr "نطاق المحادثات"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Conversation Volume"
+msgstr "حجم المحادثات"
+
+#: src/components/analytics/sla-breaches-tab.tsx
+msgid "Conversations that exceeded first-response or resolution SLA targets"
+msgstr "المحادثات التي تجاوزت أهداف الاستجابة الأولى أو الحل"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Copy ACS / Redirect URL"
+msgstr "نسخ رابط ACS / إعادة التوجيه"
+
+#: src/components/auth/login-form.tsx
+msgid "Could not verify SSO domain."
+msgstr "تعذر التحقق من نطاق SSO."
+
+#: src/components/layout/app-shell.tsx
+msgid "Create an isolated support workspace with its own channels, AI settings, and knowledge base."
+msgstr "أنشئ مساحة دعم معزولة بقنواتها وإعدادات الذكاء الاصطناعي وقاعدة المعرفة الخاصة بها."
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Create Custom Role"
+msgstr "إنشاء دور مخصص"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Create Role"
+msgstr "إنشاء الدور"
+
+#: src/components/analytics/sla-breaches-tab.tsx
+msgid "Created"
+msgstr "تاريخ الإنشاء"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Creation to resolution"
+msgstr "من الإنشاء حتى الحل"
+
+#: src/components/layout/navigation-config.ts
+msgid "CRM"
+msgstr "إدارة العملاء"
+
+#: src/components/analytics/dimension-report-tab.tsx
+msgid "CSAT"
+msgstr "رضا العملاء"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "CSAT Responses"
+msgstr "ردود رضا العملاء"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Current"
+msgstr "الحالية"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Current Plan"
+msgstr "الخطة الحالية"
+
+#: src/components/analytics/live-view-tab.tsx
+msgid "Currently active in inbox"
+msgstr "نشطة حالياً في صندوق الوارد"
+
+#: src/components/layout/navigation-config.ts
+msgid "Custom Attributes"
+msgstr "السمات المخصصة"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Custom RBAC roles are part of Subiza Enterprise (/ee). Set SUBIZA_LICENSE_KEY to enable this module."
+msgstr "أدوار RBAC المخصصة جزء من Subiza Enterprise (/ee). اضبط SUBIZA_LICENSE_KEY لتفعيلها."
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Custom Role"
+msgstr "دور مخصص"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Custom role created"
+msgstr "تم إنشاء الدور المخصص"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Custom role deleted"
+msgstr "تم حذف الدور المخصص"
+
+#: src/components/layout/navigation-config.ts
+msgid "Custom Roles"
+msgstr "الأدوار المخصصة"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Custom Roles & RBAC"
+msgstr "الأدوار المخصصة وRBAC"
+
+#: src/components/analytics/csat-responses-tab.tsx
+msgid "Customer"
+msgstr "عميل"
+
+#: src/components/analytics/csat-responses-tab.tsx
+msgid "Customer Comments"
+msgstr "تعليقات العملاء"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Customer Portal"
+msgstr "بوابة العملاء"
+
+#: src/components/analytics/csat-responses-tab.tsx
+msgid "Customer ratings appear here after resolved conversations are scored."
+msgstr "تظهر تقييمات العملاء هنا بعد تقييم المحادثات المحلولة."
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Customer Satisfaction"
+msgstr "رضا العملاء"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Daily"
+msgstr "يومي"
+
+#: src/components/layout/primary-rail.tsx
+msgid "Dark theme"
+msgstr "المظهر الداكن"
+
+#: src/components/layout/navigation-config.ts
+msgid "Data lifecycle & GDPR tools"
+msgstr "دورة حياة البيانات وأدوات GDPR"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Date"
+msgstr "التاريخ"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Default JIT Role"
+msgstr "الدور الافتراضي للتزويد الفوري"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Default workspace role (no override)"
+msgstr "الدور الافتراضي لمساحة العمل"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Define granular conversation visibility scopes, channel restrictions, and module permissions."
+msgstr "حدّد نطاقات رؤية المحادثات وتقييد القنوات وصلاحيات الوحدات."
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Defined Roles"
+msgstr "الأدوار المعرّفة"
+
+#: src/components/analytics/ai-handoff-tab.tsx
+msgid "Deflection Rate"
+msgstr "نسبة الحل الذاتي"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Delete provider"
+msgstr "حذف الموفّر"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Delete role"
+msgstr "حذف الدور"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Delta"
+msgstr "التغيير"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Description"
+msgstr "الوصف"
+
+#: src/components/layout/navigation-config.ts
+msgid "Developer Platform"
+msgstr "منصة المطورين"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Dimensional operations, live queue capacity, AI handoff reasons, SLA breaches, and CSAT."
+msgstr "التحليلات متعددة الأبعاد، السعة الحية، أسباب التحويل، تجاوزات SLA ورضا العملاء."
+
+#: src/components/analytics/dimension-report-tab.tsx
+msgid "Dimensional rollup buckets populate automatically as conversations are created and resolved."
+msgstr "تُملأ الجداول التجميعية تلقائياً عند إنشاء المحادثات وحلها."
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Dimensional Rollups"
+msgstr "تجميعات متعددة الأبعاد"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Disabled"
+msgstr "معطّل"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Discovery Metadata URL (optional)"
+msgstr "رابط بيانات الاكتشاف (اختياري)"
+
+#: src/components/layout/app-shell.tsx
+msgid "Dismiss"
+msgstr "إغلاق"
+
+#: src/components/inbox/conversation-list.tsx
+msgid "Email"
+msgstr "البريد الإلكتروني"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Email Domain"
+msgstr "نطاق البريد"
+
+#: src/components/layout/navigation-config.ts
+msgid "Email, WhatsApp & web embed"
+msgstr "البريد وواتساب وأداة الويب"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Enabled"
+msgstr "مفعّل"
+
+#: src/components/auth/login-form.tsx
+msgid "Enter your work email to discover your organization's SAML or OIDC provider."
+msgstr "أدخل بريد العمل لاكتشاف موفّر SAML أو OIDC لمؤسستك."
+
+#: src/components/settings/billing-settings-page.tsx
+#: src/components/settings/roles-settings-page.tsx
+#: src/components/settings/sso-settings-page.tsx
+msgid "Enterprise license required"
+msgstr "مطلوب ترخيص Enterprise"
+
+#: src/components/layout/navigation-config.ts
+msgid "Enterprise SSO"
+msgstr "SSO للمؤسسات"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Enterprise SSO (SAML 2.0 & OIDC)"
+msgstr "SSO للمؤسسات (SAML 2.0 وOIDC)"
+
+#: src/components/auth/login-form.tsx
+msgid "Enterprise SSO is not enabled on this server."
+msgstr "تسجيل الدخول الموحد للمؤسسات غير مفعّل على هذا الخادم."
+
+#: src/components/analytics/ai-handoff-tab.tsx
+msgid "Escalated to human agents"
+msgstr "مُحالة إلى وكلاء بشريين"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Export CSV"
+msgstr "تصدير CSV"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Failed to create role"
+msgstr "فشل إنشاء الدور"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Failed to save SSO provider"
+msgstr "فشل حفظ موفّر SSO"
+
+#: src/components/analytics/sla-breaches-tab.tsx
+msgid "Filter by priority"
+msgstr "تصفية حسب الأولوية"
+
+#: src/components/analytics/csat-responses-tab.tsx
+msgid "Filter by rating"
+msgstr "تصفية حسب التقييم"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "First Response"
+msgstr "أول استجابة"
+
+#: src/components/layout/navigation-config.ts
+msgid "General"
+msgstr "عام"
+
+#: src/components/layout/navigation-config.ts
+msgid "GitHub, Linear, Slack & Discord"
+msgstr "GitHub وLinear وSlack وDiscord"
+
+#: src/components/layout/navigation-config.ts
+msgid "Granular RBAC & scopes"
+msgstr "صلاحيات RBAC ونطاقات دقيقة"
+
+#: src/components/analytics/ai-handoff-tab.tsx
+msgid "Handed Off"
+msgstr "محوّلة"
+
+#: src/components/analytics/ai-handoff-tab.tsx
+msgid "Handled"
+msgstr "معالجة"
+
+#: src/components/analytics/live-view-tab.tsx
+msgid "Handled by AI assistants"
+msgstr "يعالجها مساعدو الذكاء الاصطناعي"
+
+#: src/components/analytics/ai-handoff-tab.tsx
+msgid "Handoff reasons appear when AI assistants escalate conversations."
+msgstr "تظهر أسباب التحويل عندما يصعّد المساعدون المحادثات."
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Healthy"
+msgstr "سليم"
+
+#: src/components/analytics/sla-breaches-tab.tsx
+msgid "High"
+msgstr "عالية"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Hourly"
+msgstr "ساعي"
+
+#: src/components/layout/navigation-config.ts
+msgid "Inbox"
+msgstr "صندوق الوارد"
+
+#: src/components/layout/navigation-config.ts
+msgid "Integrations"
+msgstr "التكاملات"
+
+#: src/components/settings/security-settings-page.tsx
+msgid "Interface locale"
+msgstr "لغة الواجهة"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Issuer / IdP URL"
+msgstr "رابط المُصدر / IdP"
+
+#: src/components/layout/primary-rail.tsx
+msgid "Keyboard shortcuts"
+msgstr "اختصارات لوحة المفاتيح"
+
+#: src/components/layout/navigation-config.ts
+#: src/components/settings/roles-settings-page.tsx
+msgid "Knowledge Base"
+msgstr "قاعدة المعرفة"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Labels"
+msgstr "التسميات"
+
+#: src/components/settings/security-settings-page.tsx
+msgid "Language & Region"
+msgstr "اللغة والمنطقة"
+
+#: src/components/layout/primary-rail.tsx
+msgid "Light theme"
+msgstr "المظهر الفاتح"
+
+#: src/components/layout/primary-rail.tsx
+msgid "Live"
+msgstr "مباشر"
+
+#: src/components/analytics/live-view-tab.tsx
+msgid "Live active chats vs. configured capacity"
+msgstr "المحادثات النشطة مقابل السعة المحددة"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Live View"
+msgstr "العرض المباشر"
+
+#: src/components/analytics/sla-breaches-tab.tsx
+msgid "Low"
+msgstr "منخفضة"
+
+#: src/components/settings/security-settings-page.tsx
+msgid "Manage TOTP two-factor authentication, recovery codes, and dashboard language."
+msgstr "إدارة المصادقة الثنائية TOTP ورموز الاسترداد ولغة اللوحة."
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Manage workspace plan tier, seat limits, Stripe invoices, and Managed AI credit balance."
+msgstr "إدارة الخطة وحدود المقاعد وفواتير Stripe ورصيد الذكاء الاصطناعي."
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Managed AI Gateway credits"
+msgstr "أرصدة بوابة الذكاء الاصطناعي المُدارة"
+
+#: src/components/layout/navigation-config.ts
+msgid "MCP Tools"
+msgstr "أدوات MCP"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Member"
+msgstr "عضو"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Member role updated"
+msgstr "تم تحديث دور العضو"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "members"
+msgstr "أعضاء"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Metrics are served from hourly and daily dimensional rollup tables rather than raw timeline scans, keeping dashboard queries bounded as volume scales."
+msgstr "تُقدَّم المقاييس من جداول تجميعية ساعية ويومية للحفاظ على سرعة الاستعلام."
+
+#: src/components/inbox/conversation-list.tsx
+#: src/components/layout/navigation-config.ts
+msgid "My Inbox"
+msgstr "بريدي الوارد"
+
+#: src/components/layout/app-shell.tsx
+#: src/components/layout/primary-rail.tsx
+msgid "New Workspace"
+msgstr "مساحة عمل جديدة"
+
+#: src/components/analytics/dimension-report-tab.tsx
+msgid "No {title} data in range"
+msgstr "لا توجد بيانات {title} في النطاق"
+
+#: src/components/auth/login-form.tsx
+msgid "No active SSO provider is configured for that email domain."
+msgstr "لا يوجد موفّر SSO نشط لهذا النطاق."
+
+#: src/components/analytics/ai-handoff-tab.tsx
+msgid "No assistant rollups available yet."
+msgstr "لا توجد تجميعات مساعدين بعد."
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "No credit ledger entries yet."
+msgstr "لا توجد قيود في سجل الرصيد بعد."
+
+#: src/components/analytics/csat-responses-tab.tsx
+msgid "No CSAT responses yet"
+msgstr "لا توجد ردود CSAT بعد"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "No custom roles created yet."
+msgstr "لم يتم إنشاء أدوار مخصصة بعد."
+
+#: src/components/analytics/live-view-tab.tsx
+msgid "No first response yet"
+msgstr "لا توجد استجابة أولى بعد"
+
+#: src/components/analytics/ai-handoff-tab.tsx
+msgid "No handoffs recorded"
+msgstr "لا توجد تحويلات مسجلة"
+
+#: src/components/analytics/sla-breaches-tab.tsx
+msgid "No SLA breaches"
+msgstr "لا توجد تجاوزات SLA"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "No SSO providers configured yet."
+msgstr "لم يتم إعداد أي موفّر SSO بعد."
+
+#: src/components/analytics/live-view-tab.tsx
+msgid "No teams configured in this workspace."
+msgstr "لا توجد فرق مُعدّة في مساحة العمل هذه."
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "No volume data in range"
+msgstr "لا توجد بيانات حجم في النطاق"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "None"
+msgstr "لا شيء"
+
+#: src/components/analytics/sla-breaches-tab.tsx
+msgid "Normal"
+msgstr "عادية"
+
+#: src/components/layout/primary-rail.tsx
+#: src/components/layout/secondary-sidebar.tsx
+msgid "Offline"
+msgstr "غير متصل"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "On-Demand AI Credit Top-Up"
+msgstr "شحن رصيد الذكاء الاصطناعي عند الطلب"
+
+#: src/components/analytics/live-view-tab.tsx
+msgid "Open"
+msgstr "مفتوحة"
+
+#: src/components/analytics/live-view-tab.tsx
+msgid "Open and unassigned threads per team"
+msgstr "المحادثات المفتوحة وغير المعينة لكل فريق"
+
+#: src/components/analytics/live-view-tab.tsx
+msgid "Open Conversations"
+msgstr "المحادثات المفتوحة"
+
+#: src/components/analytics/dimension-report-tab.tsx
+msgid "Opened"
+msgstr "مفتوحة"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Opened threads per day bucket"
+msgstr "المحادثات المفتوحة لكل يوم"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Opened threads per hour bucket"
+msgstr "المحادثات المفتوحة لكل ساعة"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Overview"
+msgstr "نظرة عامة"
+
+#: src/components/inbox/conversation-list.tsx
+#: src/components/layout/navigation-config.ts
+msgid "Participating"
+msgstr "مشارك فيها"
+
+#: src/components/analytics/live-view-tab.tsx
+#: src/components/inbox/conversation-list.tsx
+#: src/components/layout/navigation-config.ts
+msgid "Pending AI"
+msgstr "بانتظار الذكاء الاصطناعي"
+
+#: src/components/layout/navigation-config.ts
+msgid "People, segments & CSV import"
+msgstr "الأشخاص والشرائح واستيراد CSV"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Plan updated"
+msgstr "تم تحديث الخطة"
+
+#: src/components/layout/navigation-config.ts
+msgid "Plans, seats & AI credits"
+msgstr "الخطط والمقاعد وأرصدة الذكاء الاصطناعي"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Portal unavailable"
+msgstr "البوابة غير متاحة"
+
+#: src/components/layout/primary-rail.tsx
+msgid "Primary navigation"
+msgstr "التنقل الرئيسي"
+
+#: src/components/analytics/sla-breaches-tab.tsx
+msgid "Priority"
+msgstr "الأولوية"
+
+#: src/components/layout/navigation-config.ts
+msgid "Privacy & Retention"
+msgstr "الخصوصية والاحتفاظ"
+
+#: src/components/layout/navigation-config.ts
+msgid "Proactive Triggers"
+msgstr "المشغلات الاستباقية"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Protocol"
+msgstr "البروتوكول"
+
+#: src/components/layout/secondary-sidebar.tsx
+msgid "Queues"
+msgstr "قوائم الانتظار"
+
+#: src/components/layout/secondary-sidebar.tsx
+msgid "Quick jump..."
+msgstr "انتقال سريع..."
+
+#: src/components/analytics/csat-responses-tab.tsx
+msgid "Rating Distribution"
+msgstr "توزيع التقييمات"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Read only"
+msgstr "للقراءة فقط"
+
+#: src/components/layout/secondary-sidebar.tsx
+msgid "Realtime sync"
+msgstr "مزامنة فورية"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Reason"
+msgstr "السبب"
+
+#: src/components/analytics/dimension-report-tab.tsx
+msgid "Reopened"
+msgstr "معاد فتحها"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Reports & Analytics access"
+msgstr "صلاحية التقارير والتحليلات"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Resolution target met"
+msgstr "تم تحقيق هدف الحل"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Resolution Time"
+msgstr "وقت الحل"
+
+#: src/components/analytics/dimension-report-tab.tsx
+#: src/components/inbox/conversation-list.tsx
+#: src/components/layout/navigation-config.ts
+msgid "Resolved"
+msgstr "محلولة"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Restrict agent visibility across REST search, inbox views, and WebSocket streams."
+msgstr "تقييد رؤية الوكيل عبر بحث REST وعروض الصندوق وتدفقات WebSocket."
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Role assignment failed"
+msgstr "فشل تعيين الدور"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Role Name"
+msgstr "اسم الدور"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Rollup Engine"
+msgstr "محرك التجميع"
+
+#: src/components/layout/navigation-config.ts
+msgid "Routing queues & invitations"
+msgstr "قوائم التوجيه والدعوات"
+
+#: src/components/layout/navigation-config.ts
+msgid "SAML 2.0 & OIDC identity"
+msgstr "هوية SAML 2.0 وOIDC"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "SAML 2.0 and OIDC SSO are part of Subiza Enterprise (/ee). Set SUBIZA_LICENSE_KEY to enable this module."
+msgstr "SAML 2.0 وOIDC SSO جزء من Subiza Enterprise (/ee). اضبط SUBIZA_LICENSE_KEY لتفعيلها."
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "SAML SSO URL / Metadata"
+msgstr "رابط SAML SSO / البيانات الوصفية"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Save Assignment"
+msgstr "حفظ التعيين"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Save SSO Provider"
+msgstr "حفظ موفّر SSO"
+
+#: src/components/layout/secondary-sidebar.tsx
+msgid "Saved Views"
+msgstr "العروض المحفوظة"
+
+#: src/components/inbox/conversation-list.tsx
+msgid "Search contact or subject..."
+msgstr "ابحث عن جهة اتصال أو موضوع..."
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "seat / mo"
+msgstr "مقعد / شهر"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "seats included"
+msgstr "مقاعد مشمولة"
+
+#: src/components/layout/secondary-sidebar.tsx
+msgid "Section navigation"
+msgstr "تنقل القسم"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Select member..."
+msgstr "اختر عضواً..."
+
+#: src/components/layout/primary-rail.tsx
+msgid "Session"
+msgstr "الجلسة"
+
+#: src/components/layout/navigation-config.ts
+msgid "Settings"
+msgstr "الإعدادات"
+
+#: src/components/analytics/ai-handoff-tab.tsx
+msgid "Share resolved autonomously"
+msgstr "النسبة المحلولة تلقائياً"
+
+#: src/components/analytics/dimension-report-tab.tsx
+msgid "Showing business-hours adjusted response and resolution times"
+msgstr "عرض الأوقات المعدّلة حسب ساعات العمل"
+
+#: src/components/analytics/dimension-report-tab.tsx
+msgid "Showing calendar-hours response and resolution times"
+msgstr "عرض الأوقات بالساعات التقويمية"
+
+#: src/components/layout/primary-rail.tsx
+msgid "Sign out"
+msgstr "تسجيل الخروج"
+
+#: src/components/auth/login-form.tsx
+msgid "Signing in..."
+msgstr "جارٍ تسجيل الدخول..."
+
+#: src/components/analytics/dimension-report-tab.tsx
+msgid "SLA %"
+msgstr "نسبة SLA"
+
+#: src/components/analytics/sla-breaches-tab.tsx
+#: src/components/settings/analytics-dashboard.tsx
+msgid "SLA Breaches"
+msgstr "تجاوزات SLA"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "SLA Met"
+msgstr "SLA مستوفى"
+
+#: src/components/inbox/conversation-list.tsx
+#: src/components/layout/navigation-config.ts
+msgid "Snoozed"
+msgstr "مؤجلة"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "SSO provider configured"
+msgstr "تم إعداد موفّر SSO"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "SSO provider removed"
+msgstr "تمت إزالة موفّر SSO"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Switch Plan"
+msgstr "تبديل الخطة"
+
+#: src/components/layout/primary-rail.tsx
+msgid "Syncing"
+msgstr "تتم المزامنة"
+
+#: src/components/analytics/live-view-tab.tsx
+msgid "Team"
+msgstr "الفريق"
+
+#: src/components/analytics/live-view-tab.tsx
+msgid "Team Queue Load"
+msgstr "حمل قوائم الفريق"
+
+#: src/components/layout/secondary-sidebar.tsx
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Teams"
+msgstr "الفرق"
+
+#: src/components/layout/navigation-config.ts
+msgid "Teams & Members"
+msgstr "الفرق والأعضاء"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Tier 1 Support"
+msgstr "دعم المستوى الأول"
+
+#: src/components/layout/navigation-config.ts
+msgid "Tool policies & guardrails"
+msgstr "سياسات الأدوات والضوابط"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Top-up failed"
+msgstr "فشل الشحن"
+
+#: src/components/layout/navigation-config.ts
+msgid "Typed CRM fields & validation"
+msgstr "حقول CRM المُعرّفة والتحقق"
+
+#: src/components/auth/login-form.tsx
+msgid "Unable to reach SSO discovery endpoint."
+msgstr "تعذر الوصول إلى نقطة اكتشاف SSO."
+
+#: src/components/analytics/live-view-tab.tsx
+#: src/components/inbox/conversation-list.tsx
+#: src/components/layout/navigation-config.ts
+msgid "Unassigned"
+msgstr "غير معيّنة"
+
+#: src/components/analytics/live-view-tab.tsx
+msgid "Unattended"
+msgstr "دون رد"
+
+#: src/components/analytics/sla-breaches-tab.tsx
+msgid "Urgent"
+msgstr "عاجل"
+
+#: src/components/layout/navigation-config.ts
+msgid "URL & dwell widget rules"
+msgstr "قواعد الروابط ومدة البقاء"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Users signing in with a matching email domain are routed to your IdP and provisioned automatically."
+msgstr "يتم توجيه المستخدمين ذوي النطاق المطابق إلى موفّر الهوية وتزويدهم تلقائياً."
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Viewer"
+msgstr "مشاهد"
+
+#: src/components/layout/secondary-sidebar.tsx
+msgid "Views"
+msgstr "العروض"
+
+#: src/components/layout/navigation-config.ts
+msgid "Visual builder, macros & SLAs"
+msgstr "المنشئ المرئي والماكرو وSLA"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Volume"
+msgstr "الحجم"
+
+#: src/components/settings/analytics-dashboard.tsx
+msgid "Volume bars appear automatically as conversations are opened across channels."
+msgstr "تظهر أشرطة الحجم تلقائياً عند فتح المحادثات عبر القنوات."
+
+#: src/components/analytics/live-view-tab.tsx
+msgid "Waiting for agent claim"
+msgstr "بانتظار استلام الوكيل"
+
+#: src/components/inbox/conversation-list.tsx
+msgid "WhatsApp"
+msgstr "واتساب"
+
+#: src/components/analytics/ai-handoff-tab.tsx
+msgid "Why AI assistants escalated threads to human agents"
+msgstr "أسباب تصعيد مساعدي الذكاء الاصطناعي للمحادثات إلى وكلاء بشريين"
+
+#: src/components/inbox/conversation-list.tsx
+msgid "Widget"
+msgstr "الأداة"
+
+#: src/components/auth/login-form.tsx
+msgid "Work email"
+msgstr "بريد العمل"
+
+#: src/components/layout/navigation-config.ts
+msgid "Workflows & SLA"
+msgstr "سير العمل وSLA"
+
+#: src/components/layout/secondary-sidebar.tsx
+msgid "Workspace"
+msgstr "مساحة العمل"
+
+#: src/components/layout/navigation-config.ts
+msgid "Workspace info, ID & branding"
+msgstr "معلومات المساحة والمعرّف والعلامة"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Workspace Seats"
+msgstr "مقاعد مساحة العمل"
+
+#: src/components/layout/secondary-sidebar.tsx
+msgid "Workspace section"
+msgstr "قسم مساحة العمل"
+
+#: src/components/layout/navigation-config.ts
+msgid "Workspace security & admin trail"
+msgstr "أمان المساحة وسجل الإدارة"
+
+#: src/components/layout/primary-rail.tsx
+msgid "Workspace Settings"
+msgstr "إعدادات مساحة العمل"
+
+#: src/components/layout/primary-rail.tsx
+msgid "Workspaces"
+msgstr "مساحات العمل"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Write"
+msgstr "كتابة"

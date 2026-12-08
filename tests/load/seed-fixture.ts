@@ -16,7 +16,7 @@ async function main() {
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         ownerName: 'Benchmark Admin',
-        ownerEmail: 'bench@subiza.dev',
+        ownerEmail: 'bench@subiza.xyz',
         ownerPassword: 'BenchmarkPassword123!',
         workspaceName: 'Benchmark Workspace',
         workspaceSlug: 'benchmark-workspace'

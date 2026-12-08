@@ -3,7 +3,7 @@ import type { AddressInfo } from 'node:net'
 import { type APIRequestContext, expect, test } from '@playwright/test'
 
 const hasServer = Boolean(process.env.E2E_BASE_URL || process.env.DATABASE_URL)
-const OWNER_EMAIL = process.env.E2E_OWNER_EMAIL ?? 'e2e-m11@subiza.dev'
+const OWNER_EMAIL = process.env.E2E_OWNER_EMAIL ?? 'e2e-m11@subiza.xyz'
 const OWNER_PASSWORD = process.env.E2E_OWNER_PASSWORD ?? 'SuperSecurePassword123!'
 
 test.describe.configure({ mode: 'serial' })

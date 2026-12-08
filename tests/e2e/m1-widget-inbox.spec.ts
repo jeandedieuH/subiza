@@ -21,7 +21,7 @@ test.describe('M1 Widget & Agent Inbox E2E', () => {
       const initRes = await request.post('/api/v1/setup/initialize', {
         data: {
           ownerName: 'E2E Admin',
-          ownerEmail: 'e2e@subiza.dev',
+          ownerEmail: 'e2e@subiza.xyz',
           ownerPassword: 'SuperSecurePassword123!',
           workspaceName: 'E2E Workspace',
           workspaceSlug: 'e2e-workspace'

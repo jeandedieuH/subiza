@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import type { WorkspaceSummary } from '@subiza/shared'
 import { Link, useNavigate } from '@tanstack/react-router'
 import {
@@ -54,17 +55,18 @@ export function PrimaryRail({
   const { theme, toggleTheme, isSidebarCollapsed, toggleSidebar, setActiveWorkspaceId } =
     useUiStore()
   const { setCommandPaletteOpen, setShortcutsModalOpen } = useInboxStore()
+  const { t, i18n } = useLingui()
   const navigate = useNavigate()
   const [workspaceMenuOpen, setWorkspaceMenuOpen] = useState(false)
   const [accountMenuOpen, setAccountMenuOpen] = useState(false)
 
   const wsBadgeText =
-    wsStatus === 'connected' ? 'Live' : wsStatus === 'connecting' ? 'Syncing' : 'Offline'
+    wsStatus === 'connected' ? t`Live` : wsStatus === 'connecting' ? t`Syncing` : t`Offline`
 
   return (
     <aside
-      aria-label="Primary navigation"
-      className="hidden lg:flex w-[60px] shrink-0 flex-col items-center justify-between border-r border-border/80 bg-card py-2.5 select-none"
+      aria-label={t`Primary navigation`}
+      className="hidden lg:flex w-[60px] shrink-0 flex-col items-center justify-between border-e border-border/80 bg-card py-2.5 select-none"
     >
       <div className="flex w-full flex-col items-center gap-3">
         {/* Workspace switcher anchored on Subiza brand mark */}
@@ -88,7 +90,7 @@ export function PrimaryRail({
               <span
                 aria-hidden="true"
                 className={cn(
-                  'absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-card',
+                  'absolute -bottom-0.5 -end-0.5 h-2.5 w-2.5 rounded-full ring-2 ring-card',
                   wsStatus === 'connected'
                     ? 'bg-success'
                     : wsStatus === 'connecting'
@@ -101,7 +103,7 @@ export function PrimaryRail({
         >
           <div className="flex items-center justify-between px-2.5 py-1.5">
             <span className="type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
-              Workspaces
+              <Trans>Workspaces</Trans>
             </span>
             <Badge
               dot
@@ -153,7 +155,7 @@ export function PrimaryRail({
                   void navigate({ to: '/settings' })
                 }}
               >
-                Workspace Settings
+                <Trans>Workspace Settings</Trans>
               </MenuItem>
             </>
           ) : null}
@@ -167,7 +169,7 @@ export function PrimaryRail({
                   onCreateWorkspaceClick()
                 }}
               >
-                New Workspace
+                <Trans>New Workspace</Trans>
               </MenuItem>
             </>
           ) : null}
@@ -180,13 +182,14 @@ export function PrimaryRail({
           {PRIMARY_DOMAINS.map((domain) => {
             const Icon = domain.icon
             const isActive = activeDomain === domain.id
+            const domainLabel = i18n._(domain.label)
 
             const content = (
               <>
                 {isActive ? (
                   <span
                     aria-hidden="true"
-                    className="absolute left-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-primary"
+                    className="absolute start-0 top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-e-full bg-primary"
                   />
                 ) : null}
                 <Icon
@@ -198,7 +201,7 @@ export function PrimaryRail({
                   )}
                 />
                 {domain.id === 'inbox' && openInboxCount > 0 ? (
-                  <span className="absolute -right-0.5 top-0.5 min-w-[16px] rounded-full bg-primary px-1 text-center font-mono text-[9px] font-semibold leading-[15px] text-primary-foreground shadow-sm">
+                  <span className="absolute -end-0.5 top-0.5 min-w-[16px] rounded-full bg-primary px-1 text-center font-mono text-[9px] font-semibold leading-[15px] text-primary-foreground shadow-sm">
                     {openInboxCount > 99 ? '99+' : openInboxCount}
                   </span>
                 ) : null}
@@ -218,8 +221,8 @@ export function PrimaryRail({
                   key={domain.id}
                   to="/inbox/$view/{-$conversationId}"
                   params={{ view: 'my_inbox', conversationId: undefined }}
-                  aria-label={domain.label}
-                  title={domain.label}
+                  aria-label={domainLabel}
+                  title={domainLabel}
                   className={itemClasses}
                 >
                   {content}
@@ -231,8 +234,8 @@ export function PrimaryRail({
               <Link
                 key={domain.id}
                 to={domain.defaultRoute}
-                aria-label={domain.label}
-                title={domain.label}
+                aria-label={domainLabel}
+                title={domainLabel}
                 className={itemClasses}
               >
                 {content}
@@ -313,7 +316,9 @@ export function PrimaryRail({
             <p className="truncate type-caption text-muted-foreground">{userEmail}</p>
           </div>
           <MenuSeparator />
-          <MenuLabel>Session</MenuLabel>
+          <MenuLabel>
+            <Trans>Session</Trans>
+          </MenuLabel>
           <MenuItem
             icon={<KeyRound className="h-3.5 w-3.5" />}
             onSelect={() => {
@@ -321,7 +326,7 @@ export function PrimaryRail({
               void navigate({ to: '/settings/security' })
             }}
           >
-            Account security (2FA)
+            <Trans>Account security & language</Trans>
           </MenuItem>
           <MenuItem
             icon={<Keyboard className="h-3.5 w-3.5" />}
@@ -331,7 +336,7 @@ export function PrimaryRail({
               setShortcutsModalOpen(true)
             }}
           >
-            Keyboard shortcuts
+            <Trans>Keyboard shortcuts</Trans>
           </MenuItem>
           <MenuItem
             icon={
@@ -342,7 +347,7 @@ export function PrimaryRail({
               setAccountMenuOpen(false)
             }}
           >
-            {theme === 'dark' ? 'Light theme' : 'Dark theme'}
+            {theme === 'dark' ? t`Light theme` : t`Dark theme`}
           </MenuItem>
           <MenuSeparator />
           <MenuItem
@@ -353,7 +358,7 @@ export function PrimaryRail({
               onSignedOut()
             }}
           >
-            Sign out
+            <Trans>Sign out</Trans>
           </MenuItem>
         </PopoverMenu>
       </div>

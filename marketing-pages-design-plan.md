@@ -1,9 +1,10 @@
 # Subiza Marketing Site — UI/UX & Engineering Design Plan (`apps/marketing`)
 
 **Target Workspace:** `apps/marketing` (`@subiza/marketing`)  
-**Public Domain:** `https://example.com` (Marketing Site — Static Prerendered / SSG)  
-**Cloud App Domain:** `https://platform.example.com` (`apps/platform` + `apps/server` — Subiza Cloud)  
-**Docs Domain:** `https://docs.example.com` (Future `apps/docs`)  
+**Public Domain:** `https://subiza.xyz` (Marketing Site — Static Prerendered / SSG)  
+**Cloud App Domain:** `https://app.subiza.xyz` (`apps/platform` + `apps/server` — Subiza Cloud)  
+**Admin Domain:** `https://admin.subiza.xyz` (`apps/admin` — managed-cloud operations dashboard)  
+**Docs Domain:** `https://docs.subiza.xyz` (Future `apps/docs`)  
 **Design Aesthetic:** _Obsidian & Gold Precision_ — dark-first technical craftsmanship inspired by Linear, Raycast, and Resend, anchored in Subiza's canonical warm-gold (`#D6A829`) and zinc/obsidian (`#0B0C0E` / `#FAFAFA`) design system.
 
 ---
@@ -16,13 +17,13 @@ Every foundational decision below has been aligned and locked in before implemen
 | :------------------------------ | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Framework & Rendering**       | **Vite 8 + TanStack Start (Static Prerendering / SSG) + TanStack Router + React 19**                                                                                                                                  | Mirrors `apps/platform` identically inside the Bun workspaces monorepo while emitting crawlable static HTML for SEO, `< 20 ms` global CDN TTFB, and zero runtime server overhead. |
 | **Styling & UI Kit**            | **Tailwind CSS v4 + Shadcn UI (Radix primitives) + Lucide Icons + `motion/react`**                                                                                                                                    | Reuses Subiza's exact styling primitives, semantic utilities, and accessible Radix components.                                                                                    |
-| **Design Tokens & Typography**  | **Shared canonical tokens (`packages/shared/src/design-tokens.ts`) + `Inter Variable` & `JetBrains Mono Variable`**                                                                                                   | Guarantees 100% visual continuity when a user transitions from `example.com` to `platform.example.com`.                                                                           |
+| **Design Tokens & Typography**  | **Shared canonical tokens (`packages/shared/src/design-tokens.ts`) + `Inter Variable` & `JetBrains Mono Variable`**                                                                                                   | Guarantees 100% visual continuity when a user transitions from `subiza.xyz` to `app.subiza.xyz`.                                                                                  |
 | **Theme Strategy**              | **Dark-first obsidian (`#0B0C0E`) with warm gold (`#D6A829`) accents + Light Mode toggle (`#FAFAFA`)**                                                                                                                | Delivers an unmistakable premium developer-tool aesthetic on first load while giving light-mode readers a crisp, WCAG AA–verified experience.                                     |
-| **Positioning & CTA Hierarchy** | **Cloud-primary CTA (`Start Free on Cloud` → `platform.example.com`) + Self-Host secondary CTA (`Self-Host in 3 min` / Docker snippet)**                                                                              | Drives immediate SaaS signups while celebrating Subiza's Apache-2.0 self-hostable core (`< 350 MB` RAM, 2 containers).                                                            |
+| **Positioning & CTA Hierarchy** | **Cloud-primary CTA (`Start Free on Cloud` → `app.subiza.xyz`) + Self-Host secondary CTA (`Self-Host in 3 min` / Docker snippet)**                                                                                    | Drives immediate SaaS signups while celebrating Subiza's Apache-2.0 self-hostable core (`< 350 MB` RAM, 2 containers).                                                            |
 | **Product Showcase Strategy**   | **Interactive React product simulations + live embedded `@subiza/widget`**                                                                                                                                            | Lets visitors experience `0 ms` inbox triage, MCP approval cards, `< 15 KB` widget weight, and BYOK savings firsthand—and dogfoods the real Subiza widget on the site itself.     |
 | **Feature Scope**               | **Full `M0`–`M7` platform vision presented seamlessly as the product surface**                                                                                                                                        | Presents Subiza as a cohesive, complete AI-native support platform without fragmented "Coming Soon" badges.                                                                       |
 | **Pricing Architecture**        | **Flat workspace pricing (zero per-seat tax) + `$0` BYOK AI markup**: Self-Hosted Free (Apache-2.0) + Cloud Starter (`$0`), Growth (`$39/mo`), Scale (`$129/mo`), Enterprise (`Custom` `/ee`) + Monthly/Annual toggle | Directly undercuts legacy per-seat + per-resolution pricing (Intercom/Zendesk) with radical transparency.                                                                         |
-| **Supporting Routes & Flows**   | **Env-driven cross-domain URLs + Enterprise Contact/Demo modal (Zod validated) + `/privacy`, `/terms`, and branded `404`**                                                                                            | Zero dead links or hardcoded domains; ready to swap `example.com` for the production domain via environment variables.                                                            |
+| **Supporting Routes & Flows**   | **Env-driven cross-domain URLs + Enterprise Contact/Demo modal (Zod validated) + `/privacy`, `/terms`, and branded `404`**                                                                                            | Zero dead links or hardcoded domains; production subdomains remain swappable through environment variables.                                                                       |
 
 ---
 
@@ -30,14 +31,14 @@ Every foundational decision below has been aligned and locked in before implemen
 
 All cross-origin links, SEO canonicals, and the live widget embed are configured through a single typed env module (`apps/marketing/src/lib/site-config.ts`) validated at build/runtime with Zod:
 
-| Environment Variable       | Default (Local / Placeholder)           | Purpose                                                                                                           |
+| Environment Variable       | Production Default                      | Purpose                                                                                                           |
 | :------------------------- | :-------------------------------------- | :---------------------------------------------------------------------------------------------------------------- |
-| `VITE_SITE_URL`            | `https://example.com`                   | Canonical URLs, `sitemap.xml`, Open Graph `og:url`, and JSON-LD metadata                                          |
-| `VITE_PLATFORM_URL`        | `https://platform.example.com`          | Primary Cloud CTAs (`/signup`, `/login`, workspace launch links)                                                  |
-| `VITE_DOCS_URL`            | `https://docs.example.com`              | Header, footer, and developer documentation links                                                                 |
+| `VITE_SITE_URL`            | `https://subiza.xyz`                    | Canonical URLs, `sitemap.xml`, Open Graph `og:url`, and JSON-LD metadata                                          |
+| `VITE_PLATFORM_URL`        | `https://app.subiza.xyz`                | Primary Cloud CTAs (`/signup`, `/login`, workspace launch links)                                                  |
+| `VITE_DOCS_URL`            | `https://docs.subiza.xyz`               | Header, footer, and developer documentation links                                                                 |
 | `VITE_GITHUB_URL`          | `https://github.com/jeandedieuH/subiza` | Open-source repo links, Apache-2.0 license badges, self-host CTAs                                                 |
 | `VITE_WIDGET_WORKSPACE_ID` | _(optional)_                            | When set, mounts the live `@subiza/widget` `loader.js` on the marketing site                                      |
-| `VITE_WIDGET_HOST`         | `https://platform.example.com`          | Origin serving `/widget/loader.js` and WebSocket chat for the embedded widget                                     |
+| `VITE_WIDGET_HOST`         | `https://app.subiza.xyz`                | Origin serving `/widget/loader.js` and WebSocket chat for the embedded widget                                     |
 | `VITE_CONTACT_WEBHOOK_URL` | _(optional)_                            | Optional webhook/API target for the Enterprise / Book Demo modal; falls back to mailto/confirmation UX when unset |
 
 ---
@@ -202,7 +203,7 @@ apps/marketing/
   - `/pricing` embeds `FAQPage` + `Offer` schema for rich search snippets.
 - **Live Widget Dogfooding (`SubizaWidgetLoader`):**
   - Mounts inside `__root.tsx` only on the client when `VITE_WIDGET_WORKSPACE_ID` is configured.
-  - Injects `<script async type="module" src="${VITE_WIDGET_HOST}/widget/loader.js">` passing `workspaceId` and syncing the active dark/light theme—proving `< 15 KB` Shadow DOM isolation directly on `example.com`.
+  - Injects `<script async type="module" src="${VITE_WIDGET_HOST}/widget/loader.js">` passing `workspaceId` and syncing the active dark/light theme—proving `< 15 KB` Shadow DOM isolation directly on `subiza.xyz`.
 - **Strict Marketing Performance Budgets:**
   - Lighthouse Performance, Accessibility, Best Practices, and SEO: **`>= 98`** on desktop and **`>= 95`** on mobile.
   - Largest Contentful Paint (LCP): **`< 1.2 s`**; Cumulative Layout Shift (CLS): **`0.00`**.
@@ -217,10 +218,10 @@ Update root `package.json`:
 - `preview:marketing`: `"bun --filter @subiza/marketing preview"`
 - Ensure `bun run lint` and `bun run typecheck` cover `apps/marketing` automatically through the root Turborepo tasks.
 
-**Deployment Options for `example.com` + `platform.example.com`:**
+**Deployment Options for `subiza.xyz` + `app.subiza.xyz`:**
 
-1. **Edge Static Hosting (Recommended for `example.com`):** Deploy `apps/marketing/dist/client` directly to Cloudflare Pages or Vercel with immutable asset caching (`Cache-Control: public, max-age=31536000, immutable` on `/assets/*`), while `platform.example.com` points to `deploy/Caddyfile` → `subiza-app:3000`.
-2. **Unified Caddy Hosting (Single VPS / Self-Managed):** Add an `example.com` static `file_server` block to `deploy/Caddyfile` serving `apps/marketing/dist/client` alongside `APP_DOMAIN=platform.example.com` proxying to `subiza-app:3000`.
+1. **Edge Static Hosting (Recommended for `subiza.xyz`):** Deploy `apps/marketing/dist/client` directly to Cloudflare Pages or Vercel with immutable asset caching (`Cache-Control: public, max-age=31536000, immutable` on `/assets/*`), while `app.subiza.xyz` points to `deploy/Caddyfile` → `subiza-app:3000`.
+2. **Unified Caddy Hosting (Single VPS / Self-Managed):** Add a `subiza.xyz` static `file_server` block to `deploy/Caddyfile` serving `apps/marketing/dist/client` alongside `APP_DOMAIN=app.subiza.xyz` proxying to `subiza-app:3000`.
 
 ---
 
@@ -350,7 +351,7 @@ Designed as a tight, high-conviction 8-band narrative moving from **immediate cl
 - Framed elevated obsidian card with subtle gold top border gradient (`via-primary/60`) and centered typography:
   - Headline: **"Ready to replace your bloated helpdesk?"**
   - Subtitle: _"Launch on Subiza Cloud in 60 seconds with unlimited seats, or spin up the Apache-2.0 stack on your own server."_
-  - CTAs: `Start Free on Cloud` (gold primary → `platform.example.com/signup`) · `Self-Host via Docker` (secondary → `VITE_GITHUB_URL`) · `Talk to Sales` (ghost → opens `EnterpriseContactModal`).
+  - CTAs: `Start Free on Cloud` (gold primary → `app.subiza.xyz/signup`) · `Self-Host via Docker` (secondary → `VITE_GITHUB_URL`) · `Talk to Sales` (ghost → opens `EnterpriseContactModal`).
 
 ---
 
@@ -443,12 +444,12 @@ Structured for evaluators, CTOs, and heads of support who want deep technical pr
 
 - **Primary 4-Column Cloud Grid** (`grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-5`):
 
-| Tier                                                    | Monthly          | Annual (`-20%`)  | Positioning & Limits                                                                                                                                                                                                                   | Primary CTA                                                                          |
-| :------------------------------------------------------ | :--------------- | :--------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------- |
-| **Starter**                                             | **`$0`** `/mo`   | **`$0`** `/mo`   | Indie hackers & early launches. Up to **3 agents**, **500 conversations/mo**, `< 15 KB` Widget, Email, SSR Help Center, BYOK AI + MCP, 30-day history.                                                                                 | `Start Free` → `platform.example.com/signup?plan=starter`                            |
-| **Growth** _(Most Popular — Gold border & subtle aura)_ | **`$39`** `/mo`  | **`$31`** `/mo`  | Growing B2B SaaS teams. **Unlimited agents**, **5,000 conversations/mo**, Custom Help Center domain, Slack Connect, Discord, GitHub/Linear, Workflows & SLAs, Live Cards, BYOK AI (`$0` markup) or optional Managed AI Credits.        | `Start 14-Day Free Trial` (Gold Primary) → `platform.example.com/signup?plan=growth` |
-| **Scale**                                               | **`$129`** `/mo` | **`$103`** `/mo` | High-volume product teams. **Unlimited agents**, **25,000 conversations/mo**, WhatsApp Cloud API pack, Expo Mobile SDK, White-label (remove "Powered by Subiza"), Private B2B Help Center portals, Priority support, 2-year retention. | `Start 14-Day Free Trial` → `platform.example.com/signup?plan=scale`                 |
-| **Enterprise**                                          | **Custom**       | **Custom**       | Security & compliance at scale. Custom volume & SLA, **SAML 2.0 / OIDC SSO**, **SCIM provisioning**, Custom granular RBAC, Immutable **SIEM audit exports**, Dedicated region / VPC, Intercom & Chatwoot white-glove migration.        | `Talk to Sales` → Opens `EnterpriseContactModal`                                     |
+| Tier                                                    | Monthly          | Annual (`-20%`)  | Positioning & Limits                                                                                                                                                                                                                   | Primary CTA                                                                    |
+| :------------------------------------------------------ | :--------------- | :--------------- | :------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------- |
+| **Starter**                                             | **`$0`** `/mo`   | **`$0`** `/mo`   | Indie hackers & early launches. Up to **3 agents**, **500 conversations/mo**, `< 15 KB` Widget, Email, SSR Help Center, BYOK AI + MCP, 30-day history.                                                                                 | `Start Free` → `app.subiza.xyz/signup?plan=starter`                            |
+| **Growth** _(Most Popular — Gold border & subtle aura)_ | **`$39`** `/mo`  | **`$31`** `/mo`  | Growing B2B SaaS teams. **Unlimited agents**, **5,000 conversations/mo**, Custom Help Center domain, Slack Connect, Discord, GitHub/Linear, Workflows & SLAs, Live Cards, BYOK AI (`$0` markup) or optional Managed AI Credits.        | `Start 14-Day Free Trial` (Gold Primary) → `app.subiza.xyz/signup?plan=growth` |
+| **Scale**                                               | **`$129`** `/mo` | **`$103`** `/mo` | High-volume product teams. **Unlimited agents**, **25,000 conversations/mo**, WhatsApp Cloud API pack, Expo Mobile SDK, White-label (remove "Powered by Subiza"), Private B2B Help Center portals, Priority support, 2-year retention. | `Start 14-Day Free Trial` → `app.subiza.xyz/signup?plan=scale`                 |
+| **Enterprise**                                          | **Custom**       | **Custom**       | Security & compliance at scale. Custom volume & SLA, **SAML 2.0 / OIDC SSO**, **SCIM provisioning**, Custom granular RBAC, Immutable **SIEM audit exports**, Dedicated region / VPC, Intercom & Chatwoot white-glove migration.        | `Talk to Sales` → Opens `EnterpriseContactModal`                               |
 
 - **Self-Hosted Banner Card (Directly beneath Cloud Grid — Full Width, 2-column split):**
   - Left: Badge `APACHE-2.0 OPEN CORE` · Headline: **"Self-Host Subiza Free Forever"** — Unlimited seats, unlimited conversations, `< 15 KB` Widget, Email (Webhook + SMTP/IMAP), Slack, Discord, WhatsApp, Expo SDK, SSR Help Center + Custom Domains, Unlimited BYOK AI + Hybrid RAG + MCP, Workflows, SLAs, and GDPR tools—on your own `$5–$10/mo` VPS (`< 350 MB` RAM).
@@ -478,7 +479,7 @@ Structured for evaluators, CTOs, and heads of support who want deep technical pr
 #### 5. Cloud vs Self-Hosted Decision Helper (`CloudVsSelfHostStrip`)
 
 - Two concise side-by-side comparison cards helping buyers choose in 10 seconds:
-  - **Choose Subiza Cloud (`platform.example.com`)** if you want zero ops, multi-region Help Center CDN / Cloudflare for SaaS TLS, managed Postgres backups, optional near-cost Managed AI Credits, and 60-second onboarding.
+  - **Choose Subiza Cloud (`app.subiza.xyz`)** if you want zero ops, multi-region Help Center CDN / Cloudflare for SaaS TLS, managed Postgres backups, optional near-cost Managed AI Credits, and 60-second onboarding.
   - **Choose Self-Hosted (Apache-2.0)** if you require strict data residency in your own VPC, zero monthly SaaS bills, custom internal MCP/SSRF allowlists, or full source-level control.
 
 #### 6. Pricing FAQ (`PricingFaq`)

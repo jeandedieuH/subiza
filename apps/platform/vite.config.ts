@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http'
 import { createConnection } from 'node:net'
 import { resolve } from 'node:path'
+import { lingui } from '@lingui/vite-plugin'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, lazyPlugins, loadEnv, type ProxyOptions } from 'vite-plus'
@@ -147,7 +148,7 @@ export default defineConfig(({ mode }) => {
   })
 
   return {
-    plugins: lazyPlugins(() => [react(), tailwindcss()]),
+    plugins: lazyPlugins(() => [react(), tailwindcss(), lingui({ macroTransform: true })]),
     resolve: {
       alias: {
         '@': resolve(import.meta.dirname, './src')

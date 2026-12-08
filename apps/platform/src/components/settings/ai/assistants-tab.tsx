@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Select } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
 import {
@@ -247,7 +248,7 @@ export function AssistantsTab({
               </div>
               <div>
                 <Label>Autonomy mode</Label>
-                <select
+                <Select
                   value={form.autonomyMode}
                   onChange={(e) =>
                     setForm((c) => ({
@@ -255,14 +256,13 @@ export function AssistantsTab({
                       autonomyMode: e.target.value as UpsertAiAgentInput['autonomyMode']
                     }))
                   }
-                  className="h-9 w-full rounded-lg border border-border bg-background px-3 text-xs text-foreground"
                 >
                   {AI_AUTONOMY_MODE_VALUES.map((mode) => (
                     <option key={mode} value={mode}>
                       {mode}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
             </div>
 
@@ -310,7 +310,7 @@ export function AssistantsTab({
               </div>
               <div>
                 <Label>Inactivity mode</Label>
-                <select
+                <Select
                   value={form.inactivityMode}
                   onChange={(e) =>
                     setForm((c) => ({
@@ -318,14 +318,13 @@ export function AssistantsTab({
                       inactivityMode: e.target.value as UpsertAiAgentInput['inactivityMode']
                     }))
                   }
-                  className="h-9 w-full rounded-lg border border-border bg-background px-3 text-xs text-foreground"
                 >
                   {AI_INACTIVITY_MODE_VALUES.map((mode) => (
                     <option key={mode} value={mode}>
                       {mode}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
               <div>
                 <Label>Inactivity timeout (minutes)</Label>
@@ -415,10 +414,10 @@ export function AssistantsTab({
                 </p>
               )}
               <div className="grid gap-2 sm:grid-cols-[1fr_1fr_90px_auto]">
-                <select
+                <Select
+                  size="sm"
                   value={bindingChannel}
                   onChange={(e) => setBindingChannel(e.target.value as ConversationChannel | '')}
-                  className="h-8 rounded-lg border border-border bg-background px-2 text-xs text-foreground"
                 >
                   <option value="">Any channel</option>
                   {CONVERSATION_CHANNEL_VALUES.map((ch) => (
@@ -426,7 +425,7 @@ export function AssistantsTab({
                       {ch}
                     </option>
                   ))}
-                </select>
+                </Select>
                 <Input
                   value={bindingLocale}
                   onChange={(e) => setBindingLocale(e.target.value)}

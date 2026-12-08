@@ -27,7 +27,7 @@ describe('Web Push RFC 8291 & VAPID RFC 8292', () => {
       vapid: {
         publicKey: toBase64Url(vapidPubRaw),
         privateKey: vapidJwk.d as string,
-        subject: 'mailto:ops@subiza.dev'
+        subject: 'mailto:ops@subiza.xyz'
       }
     })
 
@@ -52,6 +52,6 @@ describe('Web Push RFC 8291 & VAPID RFC 8292', () => {
       sub: string
     }
     expect(decodedClaims.aud).toBe('https://fcm.googleapis.com')
-    expect(decodedClaims.sub).toBe('mailto:ops@subiza.dev')
+    expect(decodedClaims.sub).toBe('mailto:ops@subiza.xyz')
   })
 })

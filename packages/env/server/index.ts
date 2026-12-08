@@ -128,7 +128,14 @@ const serverSchema = {
   // Optional Web Push VAPID keys for desktop push notifications
   VAPID_PUBLIC_KEY: z.string().min(1).optional(),
   VAPID_PRIVATE_KEY: z.string().min(1).optional(),
-  VAPID_SUBJECT: z.string().min(1).optional()
+  VAPID_SUBJECT: z.string().min(1).optional(),
+  // Optional Stripe billing configuration for /ee cloud billing
+  STRIPE_SECRET_KEY: z.string().min(1).optional(),
+  STRIPE_WEBHOOK_SECRET: z.string().min(1).optional(),
+  STRIPE_PRICE_STARTER: z.string().min(1).optional(),
+  STRIPE_PRICE_PRO: z.string().min(1).optional(),
+  STRIPE_PRICE_ENTERPRISE: z.string().min(1).optional(),
+  STRIPE_PRICE_AI_CREDITS_1000: z.string().min(1).optional()
 } as const
 
 /**

@@ -102,7 +102,7 @@ const styles = {
 } as const
 
 VerifyEmail.PreviewProps = {
-  url: 'https://app.subiza.dev/api/auth/verify-email?token=demo-token',
+  url: 'https://app.subiza.xyz/api/auth/verify-email?token=demo-token',
   recipientName: 'Ada Lovelace',
   recipientEmail: 'ada@acme.dev',
   appName: 'Subiza'

@@ -13,6 +13,15 @@ docker compose -f deploy/docker-compose.yml up -d --build
 
 Open `http://localhost:3000` to run the First-Run Setup Wizard.
 
+## Managed Cloud Domains
+
+- Landing/marketing site: `https://subiza.xyz`
+- Platform app and public API/auth origin: `https://app.subiza.xyz`
+- Managed-cloud admin dashboard: `https://admin.subiza.xyz`
+- Documentation: `https://docs.subiza.xyz`
+
+Self-hosted deployments can override these hosts with `APP_URL`, `PLATFORM_URL`, and `ADMIN_URL`; marketing links use the `VITE_*` variables documented in `apps/marketing/.env.example`.
+
 ## Local Development (Bun + Turborepo)
 
 ```bash

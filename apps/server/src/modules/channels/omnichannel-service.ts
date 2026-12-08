@@ -20,6 +20,7 @@ import {
   desc,
   eq,
   externalThreadLinks,
+  inArray,
   sql,
   timelineEvents,
   withWorkspace
@@ -160,7 +161,7 @@ export async function listOmnichannelConnections({
       .where(
         and(
           eq(channelConnections.workspaceId, workspaceId),
-          sql`${channelConnections.provider} = ANY(${OMNICHANNEL_PROVIDERS})`
+          inArray(channelConnections.provider, [...OMNICHANNEL_PROVIDERS])
         )
       )
       .orderBy(desc(channelConnections.createdAt))

@@ -10,7 +10,7 @@ Please enable the webhook on our staging workspace.
 Alice Mukamana
 VP Engineering, Acme Corp
 
-On Mon, Nov 30, 2026 at 10:15 AM Support <reply+123@inbound.subiza.dev> wrote:
+On Mon, Nov 30, 2026 at 10:15 AM Support <reply+123@inbound.subiza.xyz> wrote:
 > Hi Alice,
 > Could you confirm your workspace ID?`
 
@@ -27,7 +27,7 @@ On Mon, Nov 30, 2026 at 10:15 AM Support <reply+123@inbound.subiza.dev> wrote:
 
 Get Outlook for iOS
 
-From: Subiza Support <support@subiza.dev>
+From: Subiza Support <support@subiza.xyz>
 Sent: Monday, November 30, 2026 9:00 AM
 To: bob@enterprise.test
 Subject: Re: Billing question
@@ -46,7 +46,7 @@ Please share your invoice number.`
 Sent from my iPhone
 
 On Nov 30, 2026, at 14:22, Subiza Support
-<support@subiza.dev> wrote:
+<support@subiza.xyz> wrote:
 > Try restarting the worker.`
 
     const stripped = stripQuotedReplyAndSignature(appleMailBody)
