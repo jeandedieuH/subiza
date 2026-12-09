@@ -17,6 +17,7 @@ export {
   type SQLWrapper,
   sql
 } from 'drizzle-orm'
+export * from './billing-credits'
 export * from './client'
 export * from './migrate'
 export * from './rls'

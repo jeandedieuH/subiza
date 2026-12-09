@@ -36,6 +36,7 @@ import {
   type ConversationChannel,
   type CopilotDraftInput,
   type CopilotDraftOutput,
+  creditsForEstimatedCostUsd,
   generateUuidV7,
   type ManagedAiStatusDto,
   type McpGuardrailRule,
@@ -733,16 +734,21 @@ export async function recordUsage({
     )
   )
 
-  const managedTokens = usage
-    .filter((item) => item.billingSource === 'managed')
-    .reduce((acc, item) => acc + item.inputTokens + item.outputTokens, 0)
+  const managedUsage = usage.filter((item) => item.billingSource === 'managed')
+  const managedTokens = managedUsage.reduce(
+    (acc, item) => acc + item.inputTokens + item.outputTokens,
+    0
+  )
+  const managedCostUsd = managedUsage.reduce((acc, item) => acc + (item.estimatedCostUsd ?? 0), 0)
   if (managedTokens > 0) {
-    const credits = Math.max(1, Math.ceil(managedTokens / 1000))
+    // Credits represent estimated upstream provider cost, not token volume. A conservative
+    // one-credit floor prevents free managed usage when a provider/model price is missing.
+    const credits = Math.max(1, creditsForEstimatedCostUsd(managedCostUsd))
     await recordManagedAiCreditUsage({
       dbClients,
       workspaceId,
       credits,
-      metadata: { conversationId, tokens: managedTokens }
+      metadata: { conversationId, tokens: managedTokens, estimatedCostUsd: managedCostUsd }
     })
   }
 }

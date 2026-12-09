@@ -35,6 +35,7 @@ import {
   type WorkspaceRole,
   workspaceSlugSchema
 } from '@subiza/shared'
+import { featureError, workspaceHasFeature } from '../../libs/entitlements'
 import type { StorageDriver } from '../../libs/storage'
 import type {
   AuditLogsDto,
@@ -81,7 +82,11 @@ export async function requireWorkspaceAccess({
 }): Promise<{ role: WorkspaceRole } | null> {
   return withWorkspace({ db, workspaceId }, async (tx) => {
     const [membership] = await tx
-      .select({ role: workspaceMembers.role, status: workspaces.status })
+      .select({
+        role: workspaceMembers.role,
+        status: workspaces.status,
+        planTier: workspaces.planTier
+      })
       .from(workspaceMembers)
       .innerJoin(workspaces, eq(workspaceMembers.workspaceId, workspaces.id))
       .where(
@@ -90,6 +95,20 @@ export async function requireWorkspaceAccess({
       .limit(1)
 
     if (membership?.status !== 'active') return null
+
+    // Cloud Free keeps the owner plus the two earliest members active after a downgrade.
+    // Everyone else remains in workspace_members (no data loss) but cannot use the workspace
+    // until the workspace is upgraded again.
+    if (process.env.SUBIZA_DEPLOYMENT_MODE === 'cloud' && membership.planTier === 'free') {
+      const earliest = await tx
+        .select({ userId: workspaceMembers.userId })
+        .from(workspaceMembers)
+        .where(eq(workspaceMembers.workspaceId, workspaceId))
+        .orderBy(workspaceMembers.createdAt)
+        .limit(2)
+      const isRetainedMember = earliest.some((row) => row.userId === userId)
+      if (!isRetainedMember && membership.role !== 'owner') return null
+    }
 
     const role = membership.role as WorkspaceRole
     if (!hasMinimumRole({ role, required: requiredRole })) return null
@@ -235,7 +254,8 @@ export async function createUserWorkspace({
         ownerUserId: userId,
         name: input.name,
         slug: input.slug,
-        auditAction: 'workspace.created'
+        auditAction: 'workspace.created',
+        initialPlanTier: env.SUBIZA_DEPLOYMENT_MODE === 'cloud' ? 'free' : 'oss'
       })
       return { ok: true as const, data: { workspace } }
     })
@@ -471,7 +491,10 @@ export async function updateWorkspaceSettings({
   input
 }: {
   dbClients: DbClients
-  env?: Pick<AppEnv, 'APP_URL' | 'PLATFORM_URL' | 'ADMIN_URL'> | undefined
+  env?:
+    | (Pick<AppEnv, 'APP_URL' | 'PLATFORM_URL' | 'ADMIN_URL'> &
+        Partial<Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'>>)
+    | undefined
   workspaceId: string
   userId: string
   input: UpdateWorkspaceInput
@@ -483,6 +506,29 @@ export async function updateWorkspaceSettings({
     requiredRole: 'admin'
   })
   if (!access) return { ok: false, statusCode: 403, error: 'Admin role required' }
+
+  if (input.customDomain && env?.SUBIZA_DEPLOYMENT_MODE) {
+    const allowed = await workspaceHasFeature({
+      dbClients,
+      workspaceId,
+      env: { SUBIZA_DEPLOYMENT_MODE: env.SUBIZA_DEPLOYMENT_MODE },
+      feature: 'customHelpCenterDomain'
+    })
+    if (!allowed) {
+      return { ok: false, statusCode: 403, error: featureError('customHelpCenterDomain') }
+    }
+  }
+  if (input.whiteLabelHidePoweredBy === true && env?.SUBIZA_DEPLOYMENT_MODE) {
+    const allowed = await workspaceHasFeature({
+      dbClients,
+      workspaceId,
+      env: { SUBIZA_DEPLOYMENT_MODE: env.SUBIZA_DEPLOYMENT_MODE },
+      feature: 'whiteLabel'
+    })
+    if (!allowed) {
+      return { ok: false, statusCode: 403, error: featureError('whiteLabel') }
+    }
+  }
 
   if (input.customDomain && env) {
     const reservedHosts = new Set(

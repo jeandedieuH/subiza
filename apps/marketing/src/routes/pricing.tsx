@@ -15,7 +15,7 @@ export const Route = createFileRoute('/pricing')({
     buildPageHead({
       title: 'Pricing — Subiza Cloud & Apache-2.0 Self-Hosted',
       description:
-        'Flat workspace pricing with unlimited seats and $0 BYOK AI markup. Start free on Subiza Cloud ($0 Starter, $39 Growth, $129 Scale) or self-host the Apache-2.0 core free forever.',
+        'Flat workspace pricing with unlimited seats and $0 BYOK AI markup. Start on the free manual live-chat tier of Subiza Cloud ($0 Free, $39 Growth, $129 Scale) or self-host the Apache-2.0 core free forever.',
       path: '/pricing',
       jsonLd: {
         '@context': 'https://schema.org',

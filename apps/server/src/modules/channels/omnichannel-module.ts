@@ -20,6 +20,7 @@ import type { AppEnv } from '@subiza/env/server'
 import { flexibleIdSchema, safeParsePublicId } from '@subiza/shared'
 import { Elysia } from 'elysia'
 import { z } from 'zod'
+import { featureError, workspaceHasFeature } from '../../libs/entitlements'
 import type { RealtimeHub } from '../../libs/realtime-hub'
 import type { createAuthPlugin } from '../../plugins/auth'
 import { requireWorkspaceAccess } from '../workspaces/service'
@@ -149,6 +150,16 @@ export function createOmnichannelModule({
           requiredRole: 'admin'
         })
         if (!access) return status(403, { error: 'Admin role required' })
+        if (
+          !(await workspaceHasFeature({
+            dbClients,
+            workspaceId: params.workspaceId,
+            env,
+            feature: 'integrations'
+          }))
+        ) {
+          return status(403, { error: featureError('integrations') })
+        }
         const connection = await createOmnichannelConnection({
           dbClients,
           keyConfig,
@@ -251,6 +262,7 @@ export function createOmnichannelModule({
         if (message.isEcho) continue
         const result = await ingestOmnichannelMessage({
           dbClients,
+          env,
           realtimeHub,
           workspaceId,
           provider,
@@ -304,6 +316,7 @@ export function createOmnichannelModule({
       for (const message of parseTelegramWebhookPayload(payload)) {
         const result = await ingestOmnichannelMessage({
           dbClients,
+          env,
           realtimeHub,
           workspaceId: row.workspaceId,
           provider: 'telegram',
@@ -369,6 +382,7 @@ export function createOmnichannelModule({
       if (!inbound) return jsonResponse({ error: 'Invalid Twilio payload' }, 400)
       const result = await ingestOmnichannelMessage({
         dbClients,
+        env,
         realtimeHub,
         workspaceId: row.workspaceId,
         provider: 'twilio_sms',
@@ -418,6 +432,7 @@ export function createOmnichannelModule({
       if (!inbound) return jsonResponse({ error: 'Invalid API channel payload' }, 422)
       const result = await ingestOmnichannelMessage({
         dbClients,
+        env,
         realtimeHub,
         workspaceId: row.workspaceId,
         provider: 'api_channel',

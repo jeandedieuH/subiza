@@ -25,6 +25,7 @@ import {
   timelineEvents,
   withWorkspace
 } from '@subiza/db'
+import type { AppEnv } from '@subiza/env/server'
 import {
   type ConversationChannel,
   generateUuidV7,
@@ -32,6 +33,7 @@ import {
   safeParsePublicId,
   toPublicId
 } from '@subiza/shared'
+import { reserveConversationQuota, resolveWorkspaceEntitlement } from '../../libs/entitlements'
 import type { RealtimeHub } from '../../libs/realtime-hub'
 import { allocateWorkspaceSeq } from '../conversations/sequence'
 import { loadConversationSummary, mapTimelineEventRow } from '../conversations/service'
@@ -256,6 +258,7 @@ export async function findOmnichannelConnection({
 
 export interface IngestOmnichannelMessageInput {
   dbClients: DbClients
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'>
   realtimeHub: RealtimeHub | null
   workspaceId: string
   provider: OmnichannelProvider
@@ -280,6 +283,7 @@ export interface IngestOmnichannelMessageInput {
 
 export async function ingestOmnichannelMessage({
   dbClients,
+  env,
   realtimeHub,
   workspaceId,
   provider,
@@ -298,6 +302,7 @@ export async function ingestOmnichannelMessage({
 }: IngestOmnichannelMessageInput) {
   const channel = conversationChannelForProvider(provider)
   const identityProvider = identityProviderFor(provider)
+  const entitlement = await resolveWorkspaceEntitlement({ dbClients, workspaceId, env })
   const txResult = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
     const now = new Date()
     let contactId: string
@@ -375,13 +380,14 @@ export async function ingestOmnichannelMessage({
     let conversationId = link?.conversationId ?? null
     const createdConversation = !conversationId
     if (!conversationId) {
+      const quota = await reserveConversationQuota({ tx, entitlement, workspaceId, now })
       conversationId = generateUuidV7()
       await tx.insert(conversations).values({
         id: conversationId,
         workspaceId,
         contactId,
         channel,
-        status: 'open',
+        status: quota.allowed ? 'open' : 'over_quota',
         priority: 'normal',
         subject: text.slice(0, 80) || `${provider} conversation`,
         lastEventAt: occurredAt,

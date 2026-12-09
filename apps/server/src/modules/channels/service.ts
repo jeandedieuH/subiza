@@ -45,6 +45,12 @@ import {
   toPublicId
 } from '@subiza/shared'
 import { renderSupportReplyEmail } from '../../emails/render'
+import {
+  featureError,
+  reserveConversationQuota,
+  resolveWorkspaceEntitlement,
+  workspaceHasFeature
+} from '../../libs/entitlements'
 import type { AppLogger } from '../../libs/logger'
 import type { RealtimeHub } from '../../libs/realtime-hub'
 import { type StorageDriver, validateAttachmentUpload } from '../../libs/storage'
@@ -193,6 +199,9 @@ export async function createEmailConnection({
     requiredRole: 'admin'
   })
   if (!access) return { ok: false, statusCode: 403, error: 'Admin role required' }
+  if (!(await workspaceHasFeature({ dbClients, workspaceId, env, feature: 'emailChannel' }))) {
+    return { ok: false, statusCode: 403, error: featureError('emailChannel') }
+  }
 
   const config: EmailConnectionConfig =
     input.provider === 'email_webhook'
@@ -397,6 +406,7 @@ export async function ingestInboundEmail({
 
   const normalizedMessageId =
     normalizeMessageId(email.messageId) ?? `<inbound-${generateUuidV7()}@subiza.local>`
+  const entitlement = await resolveWorkspaceEntitlement({ dbClients, workspaceId, env })
 
   const sanitizedHtml = email.htmlBody ? sanitizeEmailHtml(email.htmlBody) : null
   const cleanHtmlForMarkdown = sanitizedHtml ? stripHtmlQuotedBlocks(sanitizedHtml) : ''
@@ -614,13 +624,14 @@ export async function ingestInboundEmail({
       const createdConversation = !resolvedThread?.conversationId
       let conversationId = resolvedThread?.conversationId
       if (!conversationId) {
+        const quota = await reserveConversationQuota({ tx, entitlement, workspaceId, now })
         conversationId = generateUuidV7()
         await tx.insert(conversations).values({
           id: conversationId,
           workspaceId,
           contactId,
           channel: 'email',
-          status: 'open',
+          status: quota.allowed ? 'open' : 'over_quota',
           priority: 'normal',
           subject: email.subject.trim() || '(No subject)',
           createdAt: now,

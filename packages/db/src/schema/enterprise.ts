@@ -1,6 +1,7 @@
 import { generateUuidV7 } from '@subiza/shared'
 import {
   boolean,
+  doublePrecision,
   index,
   integer,
   jsonb,
@@ -82,17 +83,130 @@ export const workspaceSubscriptions = pgTable(
       .notNull()
       .unique()
       .references(() => workspaces.id, { onDelete: 'cascade' }),
-    stripeCustomerId: text('stripe_customer_id'),
-    stripeSubscriptionId: text('stripe_subscription_id'),
+    billingProvider: text('billing_provider').notNull().default('none'),
+    billingInterval: text('billing_interval'),
+    polarCustomerId: text('polar_customer_id'),
+    polarSubscriptionId: text('polar_subscription_id'),
     planTier: text('plan_tier').notNull().default('free'),
-    seatLimit: integer('seat_limit').notNull().default(5),
+    pendingPlanTier: text('pending_plan_tier'),
+    /** Null means unlimited for paid/custom plans. */
+    seatLimit: integer('seat_limit'),
+    /** Cached fast balance. Credit lots remain the auditable source of truth. */
     aiCreditBalance: integer('ai_credit_balance').notNull().default(0),
     currentPeriodEnd: timestamp('current_period_end', { withTimezone: true }),
+    gracePeriodEndsAt: timestamp('grace_period_ends_at', { withTimezone: true }),
     status: text('status').notNull().default('active'),
+    metadataJson: jsonb('metadata_json').$type<Record<string, unknown>>().notNull().default({}),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
   },
-  (table) => [index('workspace_subscriptions_stripe_customer_idx').on(table.stripeCustomerId)]
+  (table) => [
+    index('workspace_subscriptions_polar_customer_idx').on(table.polarCustomerId),
+    index('workspace_subscriptions_period_end_idx').on(table.currentPeriodEnd)
+  ]
+)
+
+export const paymentIntents = pgTable(
+  'payment_intents',
+  {
+    id: uuid('id').primaryKey().$defaultFn(generateUuidV7),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    provider: text('provider').notNull(),
+    kind: text('kind').notNull(),
+    planTier: text('plan_tier'),
+    billingInterval: text('billing_interval'),
+    creditPack: integer('credit_pack'),
+    // Major currency units are stored as double precision because annual USD prices
+    // legitimately have fractional values (for example 374.4 after the 20% discount).
+    amount: doublePrecision('amount').notNull(),
+    currency: text('currency').notNull(),
+    txRef: text('tx_ref').notNull(),
+    idempotencyKey: text('idempotency_key').notNull(),
+    status: text('status').notNull().default('pending'),
+    customerEmail: text('customer_email'),
+    phoneNumberEncrypted: text('phone_number_encrypted'),
+    phoneNumberMasked: text('phone_number_masked'),
+    network: text('network'),
+    countryCode: text('country_code'),
+    flutterwaveChargeType: text('flutterwave_charge_type'),
+    flutterwaveTransactionId: text('flutterwave_transaction_id'),
+    polarCheckoutId: text('polar_checkout_id'),
+    authorizationJson: jsonb('authorization_json')
+      .$type<Record<string, unknown>>()
+      .notNull()
+      .default({}),
+    verificationAttempts: integer('verification_attempts').notNull().default(0),
+    nextVerifyAt: timestamp('next_verify_at', { withTimezone: true }),
+    lastVerifiedAt: timestamp('last_verified_at', { withTimezone: true }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+    paidAt: timestamp('paid_at', { withTimezone: true }),
+    failureCode: text('failure_code'),
+    failureMessage: text('failure_message'),
+    metadataJson: jsonb('metadata_json').$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (table) => [
+    uniqueIndex('payment_intents_tx_ref_uidx').on(table.txRef),
+    uniqueIndex('payment_intents_idempotency_uidx').on(table.idempotencyKey),
+    uniqueIndex('payment_intents_flw_tx_uidx').on(table.flutterwaveTransactionId),
+    index('payment_intents_workspace_status_idx').on(table.workspaceId, table.status),
+    index('payment_intents_reconcile_idx').on(table.status, table.nextVerifyAt)
+  ]
+)
+
+export const paymentEvents = pgTable(
+  'payment_events',
+  {
+    id: uuid('id').primaryKey().$defaultFn(generateUuidV7),
+    workspaceId: uuid('workspace_id').references(() => workspaces.id, { onDelete: 'cascade' }),
+    paymentIntentId: uuid('payment_intent_id').references(() => paymentIntents.id, {
+      onDelete: 'set null'
+    }),
+    provider: text('provider').notNull(),
+    externalEventId: text('external_event_id'),
+    eventType: text('event_type').notNull(),
+    payloadJson: jsonb('payload_json').$type<Record<string, unknown>>().notNull().default({}),
+    processedAt: timestamp('processed_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (table) => [
+    uniqueIndex('payment_events_provider_external_uidx').on(table.provider, table.externalEventId),
+    index('payment_events_workspace_idx').on(table.workspaceId, table.createdAt)
+  ]
+)
+
+export const aiCreditLots = pgTable(
+  'ai_credit_lots',
+  {
+    id: uuid('id').primaryKey().$defaultFn(generateUuidV7),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    sourceType: text('source_type').notNull(),
+    creditsTotal: integer('credits_total').notNull(),
+    creditsRemaining: integer('credits_remaining').notNull(),
+    grantMonth: text('grant_month'),
+    expiresAt: timestamp('expires_at', { withTimezone: true }),
+    paymentIntentId: uuid('payment_intent_id').references(() => paymentIntents.id, {
+      onDelete: 'set null'
+    }),
+    exhaustedAt: timestamp('exhausted_at', { withTimezone: true }),
+    metadataJson: jsonb('metadata_json').$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (table) => [
+    index('ai_credit_lots_workspace_expiry_idx').on(table.workspaceId, table.expiresAt),
+    uniqueIndex('ai_credit_lots_payment_uidx').on(table.paymentIntentId),
+    uniqueIndex('ai_credit_lots_workspace_month_uidx').on(
+      table.workspaceId,
+      table.sourceType,
+      table.grantMonth
+    )
+  ]
 )
 
 export const aiCreditLedger = pgTable(
@@ -102,13 +216,36 @@ export const aiCreditLedger = pgTable(
     workspaceId: uuid('workspace_id')
       .notNull()
       .references(() => workspaces.id, { onDelete: 'cascade' }),
+    creditLotId: uuid('credit_lot_id').references(() => aiCreditLots.id, { onDelete: 'set null' }),
+    paymentIntentId: uuid('payment_intent_id').references(() => paymentIntents.id, {
+      onDelete: 'set null'
+    }),
     delta: integer('delta').notNull(),
     reason: text('reason').notNull(),
-    stripeInvoiceId: text('stripe_invoice_id'),
     metadataJson: jsonb('metadata_json').$type<Record<string, unknown>>().notNull().default({}),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
   },
   (table) => [
-    index('ai_credit_ledger_workspace_created_idx').on(table.workspaceId, table.createdAt)
+    index('ai_credit_ledger_workspace_created_idx').on(table.workspaceId, table.createdAt),
+    index('ai_credit_ledger_lot_idx').on(table.creditLotId)
+  ]
+)
+
+export const workspaceUsageMonthly = pgTable(
+  'workspace_usage_monthly',
+  {
+    id: uuid('id').primaryKey().$defaultFn(generateUuidV7),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    /** UTC calendar month in YYYY-MM form. */
+    month: text('month').notNull(),
+    conversationsStarted: integer('conversations_started').notNull().default(0),
+    overQuotaConversations: integer('over_quota_conversations').notNull().default(0),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (table) => [
+    uniqueIndex('workspace_usage_monthly_workspace_month_uidx').on(table.workspaceId, table.month)
   ]
 )

@@ -1,5 +1,6 @@
 import type { SubizaAuth } from '@subiza/auth'
 import type { DbClients } from '@subiza/db'
+import type { AppEnv } from '@subiza/env/server'
 import { Elysia } from 'elysia'
 import { z } from 'zod'
 import {
@@ -59,10 +60,12 @@ function response(result: Awaited<ReturnType<typeof renderHelpCenter>>): Respons
 
 export function createHelpCenterModule({
   dbClients,
-  auth
+  auth,
+  env
 }: {
   dbClients: DbClients
   auth: SubizaAuth
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'>
 }) {
   return new Elysia({ name: 'module:help-center' })
     .get(
@@ -72,7 +75,7 @@ export function createHelpCenterModule({
         const clientIp = server?.requestIP?.(request)?.address ?? null
         if (!isInternalAskRequest(request, clientIp)) return status(403, '')
         const domain = query.domain.trim().toLowerCase()
-        const allowed = await hasHelpCenterCustomDomain({ dbClients, domain })
+        const allowed = await hasHelpCenterCustomDomain({ dbClients, env, domain })
         return allowed ? status(200, '') : status(403, '')
       }
     )
@@ -88,6 +91,7 @@ export function createHelpCenterModule({
       async ({ query }) => ({
         results: await searchPublicHelpCenter({
           dbClients,
+          env,
           workspaceKey: query.workspace,
           query: query.q,
           locale: query.locale
@@ -96,7 +100,13 @@ export function createHelpCenterModule({
     )
     .get('/help/:workspaceSlug', async ({ params, request }) =>
       response(
-        await renderHelpCenter({ auth, dbClients, request, workspaceKey: params.workspaceSlug })
+        await renderHelpCenter({
+          auth,
+          dbClients,
+          env,
+          request,
+          workspaceKey: params.workspaceSlug
+        })
       )
     )
     .post('/help/:workspaceSlug/articles/:articleSlug/feedback', async ({ params, request }) => {
@@ -104,6 +114,7 @@ export function createHelpCenterModule({
       const helpful = form?.get('helpful') === 'true'
       const ok = await submitPublicArticleFeedback({
         dbClients,
+        env,
         workspaceSlug: params.workspaceSlug,
         articleSlug: params.articleSlug,
         helpful,
@@ -116,7 +127,13 @@ export function createHelpCenterModule({
     })
     .get('/help/:workspaceSlug/*', async ({ params, request }) =>
       response(
-        await renderHelpCenter({ auth, dbClients, request, workspaceKey: params.workspaceSlug })
+        await renderHelpCenter({
+          auth,
+          dbClients,
+          env,
+          request,
+          workspaceKey: params.workspaceSlug
+        })
       )
     )
 }

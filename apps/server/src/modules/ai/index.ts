@@ -2,6 +2,7 @@ import type { KeyRingConfig } from '@subiza/auth'
 import type { DbClients } from '@subiza/db'
 import type { AppEnv } from '@subiza/env/server'
 import { Elysia } from 'elysia'
+import { featureError, workspaceHasFeature } from '../../libs/entitlements'
 import type { JobQueue } from '../../libs/job-queue'
 import type { RealtimeHub } from '../../libs/realtime-hub'
 import type { createAuthPlugin } from '../../plugins/auth'
@@ -31,6 +32,10 @@ export function createAiModule({
   keyConfig: KeyRingConfig
   env: AppEnv
 }) {
+  const requireAiAccess = async (workspaceId: string) =>
+    (await workspaceHasFeature({ dbClients, workspaceId, env, feature: 'aiByok' })) ||
+    (await workspaceHasFeature({ dbClients, workspaceId, env, feature: 'aiManaged' }))
+
   return new Elysia({ name: 'module:ai' })
     .use(authPlugin)
     .get(
@@ -68,6 +73,8 @@ export function createAiModule({
         }
       },
       async ({ params, body, user, status }) => {
+        if (!(await requireAiAccess(params.workspaceId)))
+          return status(403, { error: featureError('aiManaged') })
         const result = await upsertWorkspaceAiConfiguration({
           dbClients,
           keyConfig,
@@ -93,6 +100,8 @@ export function createAiModule({
         }
       },
       async ({ params, body, user, status }) => {
+        if (!(await requireAiAccess(params.workspaceId)))
+          return status(403, { error: featureError('aiManaged') })
         const result = await upsertAiAgent({
           dbClients,
           keyConfig,
@@ -142,6 +151,8 @@ export function createAiModule({
         }
       },
       async ({ params, body, user, status }) => {
+        if (!(await requireAiAccess(params.workspaceId)))
+          return status(403, { error: featureError('aiManaged') })
         const result = await createCopilotDraft({
           dbClients,
           realtimeHub,
@@ -175,6 +186,8 @@ export function createAiModule({
           requiredRole: 'agent'
         })
         if (!access) return status(403, { error: 'Agent role required' })
+        if (!(await requireAiAccess(params.workspaceId)))
+          return status(403, { error: featureError('aiManaged') })
         await queueAiTurn({
           jobQueue,
           dbClients,

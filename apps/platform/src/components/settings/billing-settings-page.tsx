@@ -1,32 +1,71 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import type {
-  AiCreditLedgerEntryDto,
-  BillingPlanTier,
-  WorkspaceSubscriptionDto
+import {
+  type AiCreditLedgerEntryDto,
+  type BillingInterval,
+  type BillingPlanTier,
+  getMobileMoneyPlanPrice,
+  getMobileMoneyTopupPrice,
+  type WorkspaceSubscriptionDto
 } from '@subiza/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Coins, CreditCard, ExternalLink, Lock, Sparkles, Users } from 'lucide-react'
+import { Coins, CreditCard, ExternalLink, Lock, Smartphone, Sparkles, Users } from 'lucide-react'
+import { useMemo, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
+import { Input } from '@/components/ui/input'
+import { Label } from '@/components/ui/label'
 import { PageContent, PageHeader, PageShell, StatCard } from '@/components/ui/page-shell'
+import { Select } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { buildApiUrl } from '@/lib/api'
 import { useWorkspace } from '@/lib/workspace-context'
 import { toast } from '@/stores/toast-store'
 
+interface MobileMoneyMarketDto {
+  country: string
+  countryCode: string
+  currency: 'XOF' | 'XAF' | 'GHS' | 'KES' | 'RWF' | 'TZS' | 'UGX' | 'ZMW'
+  networks: readonly string[]
+}
+
+interface PaymentIntentDto {
+  id: string
+  provider: string
+  kind: string
+  planTier: string | null
+  billingInterval: string | null
+  creditPack: number | null
+  amount: number
+  currency: string
+  status: string
+  phoneNumberMasked: string | null
+  network: string | null
+  createdAt: string
+  paidAt: string | null
+}
+
 interface BillingResponse {
   subscription: WorkspaceSubscriptionDto
+  usage: {
+    conversationsStarted: number
+    overQuotaConversations: number
+    conversationLimit: number | null
+  }
   plans: Array<{
     tier: BillingPlanTier
     name: string
-    monthlyUsdPerSeat: number
-    seatLimit: number
+    monthlyUsd: number
+    annualUsd: number
+    seatLimit: number | null
+    monthlyConversationLimit: number | null
     monthlyAiCredits: number
   }>
-  topupPack: { credits: number; priceUsd: number }
-  stripeConfigured: boolean
+  topupPacks: readonly { credits: 500 | 1000 | 2500; priceUsd: number }[]
+  mobileMoneyMarkets: readonly MobileMoneyMarketDto[]
+  providers: { polarConfigured: boolean; flutterwaveConfigured: boolean }
+  paymentIntents: PaymentIntentDto[]
   ledger: AiCreditLedgerEntryDto[]
 }
 
@@ -40,10 +79,31 @@ async function fetchBilling(workspaceId: string) {
   return { eeEnabled: true as const, data }
 }
 
+async function postBilling<T>(workspaceId: string, path: string, body?: unknown): Promise<T> {
+  const init: RequestInit = { method: 'POST', credentials: 'include' }
+  if (body) {
+    init.headers = { 'Content-Type': 'application/json' }
+    init.body = JSON.stringify(body)
+  }
+  const res = await fetch(buildApiUrl(`/api/v1/workspaces/${workspaceId}/ee/billing${path}`), init)
+  if (!res.ok) {
+    const err = (await res.json().catch(() => ({}))) as { error?: string }
+    throw new Error(err.error ?? `Billing request failed (${res.status})`)
+  }
+  return (await res.json()) as T
+}
+
 export function BillingSettingsPage() {
   const { t } = useLingui()
   const { workspaceId } = useWorkspace()
   const queryClient = useQueryClient()
+  const [interval, setInterval] = useState<BillingInterval>('monthly')
+  const [countryCode, setCountryCode] = useState('GH')
+  const [network, setNetwork] = useState('MTN')
+  const [phoneNumber, setPhoneNumber] = useState('')
+  const [mobilePurchase, setMobilePurchase] = useState<
+    'growth' | 'scale' | '500' | '1000' | '2500'
+  >('growth')
 
   const query = useQuery({
     queryKey: ['ee-billing', workspaceId],
@@ -51,74 +111,83 @@ export function BillingSettingsPage() {
     enabled: Boolean(workspaceId)
   })
 
-  const checkoutMutation = useMutation({
-    mutationFn: async (planTier: BillingPlanTier) => {
-      const res = await fetch(
-        buildApiUrl(`/api/v1/workspaces/${workspaceId}/ee/billing/checkout`),
-        {
-          method: 'POST',
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ planTier })
-        }
-      )
-      if (!res.ok) {
-        const err = (await res.json().catch(() => ({}))) as { error?: string }
-        throw new Error(err.error ?? 'Could not update plan')
-      }
-      return (await res.json()) as { mode: 'stripe' | 'direct'; checkoutUrl: string | null }
+  const invalidate = async () => {
+    await queryClient.invalidateQueries({ queryKey: ['ee-billing', workspaceId] })
+  }
+
+  const polarCheckoutMutation = useMutation({
+    mutationFn: async (planTier: 'growth' | 'scale') =>
+      postBilling<{ checkoutUrl: string | null }>(workspaceId ?? '', '/checkout/polar', {
+        planTier,
+        interval
+      }),
+    onSuccess: (res) => {
+      if (res.checkoutUrl) window.location.href = res.checkoutUrl
+      else void invalidate()
     },
-    onSuccess: async (res) => {
-      if (res.checkoutUrl) {
-        window.location.href = res.checkoutUrl
-        return
-      }
-      toast.success(t`Plan updated`)
-      await queryClient.invalidateQueries({ queryKey: ['ee-billing', workspaceId] })
-    },
-    onError: (err) => toast.error(t`Billing update failed`, err.message)
+    onError: (err) => toast.error(t`Card checkout failed`, err.message)
   })
 
-  const topupMutation = useMutation({
+  const polarTopupMutation = useMutation({
+    mutationFn: async (credits: 500 | 1000 | 2500) =>
+      postBilling<{ checkoutUrl: string | null }>(workspaceId ?? '', '/credits/topup/polar', {
+        credits
+      }),
+    onSuccess: (res) => {
+      if (res.checkoutUrl) window.location.href = res.checkoutUrl
+    },
+    onError: (err) => toast.error(t`Credit checkout failed`, err.message)
+  })
+
+  const mobileMoneyMutation = useMutation({
     mutationFn: async () => {
-      const res = await fetch(
-        buildApiUrl(`/api/v1/workspaces/${workspaceId}/ee/billing/credits/topup`),
+      const market = query.data?.data?.mobileMoneyMarkets.find(
+        (item) => item.countryCode === countryCode
+      )
+      if (!market) throw new Error(t`Choose a supported mobile money country`)
+      const base = { countryCode, network, phoneNumber }
+      if (mobilePurchase === 'growth' || mobilePurchase === 'scale') {
+        return postBilling<{ status: string; message?: string }>(
+          workspaceId ?? '',
+          '/checkout/mobile-money',
+          {
+            ...base,
+            planTier: mobilePurchase,
+            interval
+          }
+        )
+      }
+      return postBilling<{ status: string; message?: string }>(
+        workspaceId ?? '',
+        '/credits/topup/mobile-money',
         {
-          method: 'POST',
-          credentials: 'include',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ packs: 1 })
+          ...base,
+          credits: Number(mobilePurchase)
         }
       )
-      if (!res.ok) {
-        const err = (await res.json().catch(() => ({}))) as { error?: string }
-        throw new Error(err.error ?? 'Could not purchase AI credits')
-      }
-      return (await res.json()) as { mode: 'stripe' | 'direct'; checkoutUrl: string | null }
     },
     onSuccess: async (res) => {
-      if (res.checkoutUrl) {
-        window.location.href = res.checkoutUrl
-        return
-      }
-      toast.success(t`AI credits added`)
-      await queryClient.invalidateQueries({ queryKey: ['ee-billing', workspaceId] })
+      toast.success(
+        t`Mobile money charge started`,
+        res.message ?? t`Approve the prompt on the customer phone.`
+      )
+      await invalidate()
     },
-    onError: (err) => toast.error(t`Top-up failed`, err.message)
+    onError: (err) => toast.error(t`Mobile money charge failed`, err.message)
+  })
+
+  const verifyMutation = useMutation({
+    mutationFn: async (intentId: string) =>
+      postBilling<PaymentIntentDto>(workspaceId ?? '', `/payment-intents/${intentId}/verify`),
+    onSuccess: async (intent) => {
+      toast.success(t`Payment status checked`, t`Current status: ${intent.status}`)
+      await invalidate()
+    },
+    onError: (err) => toast.error(t`Payment verification failed`, err.message)
   })
 
   const portalMutation = useMutation({
-    mutationFn: async () => {
-      const res = await fetch(buildApiUrl(`/api/v1/workspaces/${workspaceId}/ee/billing/portal`), {
-        method: 'POST',
-        credentials: 'include'
-      })
-      if (!res.ok) {
-        const err = (await res.json().catch(() => ({}))) as { error?: string }
-        throw new Error(err.error ?? 'Portal unavailable')
-      }
-      return (await res.json()) as { url: string }
-    },
+    mutationFn: async () => postBilling<{ url: string }>(workspaceId ?? '', '/portal'),
     onSuccess: (res) => {
       window.location.href = res.url
     },
@@ -127,19 +196,37 @@ export function BillingSettingsPage() {
 
   const eeEnabled = query.data?.eeEnabled ?? true
   const data = query.data?.data ?? null
+  const selectedMarket = useMemo(
+    () => data?.mobileMoneyMarkets.find((item) => item.countryCode === countryCode) ?? null,
+    [data, countryCode]
+  )
+  const mobilePrice = useMemo(() => {
+    if (!selectedMarket) return null
+    if (mobilePurchase === 'growth' || mobilePurchase === 'scale') {
+      return getMobileMoneyPlanPrice({
+        currency: selectedMarket.currency,
+        tier: mobilePurchase as 'growth' | 'scale',
+        interval
+      })
+    }
+    return getMobileMoneyTopupPrice({
+      currency: selectedMarket.currency,
+      credits: Number(mobilePurchase) as 500 | 1000 | 2500
+    })
+  }, [selectedMarket, mobilePurchase, interval])
 
   return (
     <PageShell>
       <PageHeader
         title={t`Cloud Billing & AI Credits`}
-        description={t`Manage workspace plan tier, seat limits, Stripe invoices, and Managed AI credit balance.`}
+        description={t`Manage your plan, card payments, African mobile money payments, usage, and Managed AI credits.`}
         badge={
           <Badge pill tone="accent">
-            Enterprise /ee
+            Cloud
           </Badge>
         }
         actions={
-          data?.subscription.stripeCustomerId ? (
+          data?.subscription.billingProvider === 'polar' ? (
             <Button
               type="button"
               variant="secondary"
@@ -159,12 +246,12 @@ export function BillingSettingsPage() {
         ) : !eeEnabled ? (
           <EmptyState
             icon={<Lock className="h-4 w-4" />}
-            title={t`Enterprise license required`}
-            description={t`Cloud Billing & AI Credits are part of Subiza Enterprise (/ee). Set SUBIZA_LICENSE_KEY to enable this module.`}
+            title={t`Cloud billing unavailable`}
+            description={t`Set SUBIZA_LICENSE_KEY and configure Polar or Flutterwave to enable cloud billing.`}
           />
         ) : data ? (
           <div className="space-y-6">
-            <div className="grid gap-3 sm:grid-cols-3">
+            <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <StatCard
                 label={t`Current Plan`}
                 value={data.subscription.planTier.toUpperCase()}
@@ -174,125 +261,353 @@ export function BillingSettingsPage() {
               />
               <StatCard
                 label={t`Workspace Seats`}
-                value={`${data.subscription.seatsUsed} / ${data.subscription.seatLimit}`}
+                value={`${data.subscription.seatsUsed} / ${data.subscription.seatLimit ?? '∞'}`}
                 detail={t`Active workspace members`}
                 icon={<Users className="h-4 w-4" />}
               />
               <StatCard
+                label={t`Conversations`}
+                value={`${data.usage.conversationsStarted} / ${data.usage.conversationLimit ?? '∞'}`}
+                detail={t`This calendar month`}
+                icon={<Smartphone className="h-4 w-4" />}
+              />
+              <StatCard
                 label={t`AI Credit Balance`}
                 value={data.subscription.aiCreditBalance.toLocaleString()}
-                detail={t`Managed AI Gateway credits`}
+                detail={t`1 credit = $0.005 estimated provider cost`}
                 icon={<Sparkles className="h-4 w-4 text-primary-text" />}
               />
             </div>
 
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-              {data.plans.map((plan) => {
-                const isCurrent = data.subscription.planTier === plan.tier
-                return (
-                  <Card key={plan.tier} className={isCurrent ? 'border-primary/60' : undefined}>
-                    <CardHeader>
-                      <div className="flex items-center justify-between">
-                        <CardTitle>{plan.name}</CardTitle>
-                        {isCurrent ? <Badge tone="success">{t`Current`}</Badge> : null}
-                      </div>
-                      <CardDescription>
-                        ${plan.monthlyUsdPerSeat} / {t`seat / mo`}
-                      </CardDescription>
-                    </CardHeader>
-                    <CardContent className="space-y-3">
-                      <ul className="space-y-1 text-xs text-muted-foreground">
-                        <li>
-                          {plan.seatLimit} <Trans>seats included</Trans>
-                        </li>
-                        <li>
-                          {plan.monthlyAiCredits.toLocaleString()} <Trans>AI credits / mo</Trans>
-                        </li>
-                      </ul>
-                      <Button
-                        type="button"
-                        variant={isCurrent ? 'secondary' : 'primary'}
-                        size="sm"
-                        className="w-full"
-                        disabled={isCurrent || checkoutMutation.isPending}
-                        onClick={() => checkoutMutation.mutate(plan.tier)}
-                      >
-                        {isCurrent ? <Trans>Active Plan</Trans> : <Trans>Switch Plan</Trans>}
-                      </Button>
-                    </CardContent>
-                  </Card>
-                )
-              })}
-            </div>
+            {data.subscription.billingProvider === 'flutterwave' &&
+            data.subscription.currentPeriodEnd ? (
+              <Card className="border-warning/50 bg-warning/5">
+                <CardContent className="py-4 text-sm">
+                  <Trans>Mobile-money subscriptions do not renew automatically. Renew before</Trans>{' '}
+                  {new Date(data.subscription.currentPeriodEnd).toLocaleDateString()}.
+                </CardContent>
+              </Card>
+            ) : null}
 
             <Card>
-              <CardHeader className="flex flex-row items-center justify-between gap-4">
-                <div>
+              <CardHeader>
+                <CardTitle>
+                  <Trans>Choose a plan</Trans>
+                </CardTitle>
+                <CardDescription>
+                  <Trans>
+                    Annual billing includes a 20% discount. Paid upgrades by card apply immediately;
+                    downgrades apply at the next billing boundary.
+                  </Trans>
+                </CardDescription>
+              </CardHeader>
+              <CardContent className="space-y-4">
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={interval === 'monthly' ? 'primary' : 'secondary'}
+                    onClick={() => setInterval('monthly')}
+                  >
+                    <Trans>Monthly</Trans>
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant={interval === 'annual' ? 'primary' : 'secondary'}
+                    onClick={() => setInterval('annual')}
+                  >
+                    <Trans>Annual · 20% off</Trans>
+                  </Button>
+                </div>
+                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                  {data.plans.map((plan) => {
+                    const isCurrent = data.subscription.planTier === plan.tier
+                    const price = interval === 'annual' ? plan.annualUsd : plan.monthlyUsd
+                    return (
+                      <Card key={plan.tier} className={isCurrent ? 'border-primary/60' : undefined}>
+                        <CardHeader>
+                          <div className="flex items-center justify-between">
+                            <CardTitle>{plan.name}</CardTitle>
+                            {isCurrent ? <Badge tone="success">{t`Current`}</Badge> : null}
+                          </div>
+                          <CardDescription>
+                            {plan.tier === 'enterprise'
+                              ? t`Custom pricing`
+                              : `$${price.toLocaleString()} / ${interval === 'annual' ? t`year` : t`month`}`}
+                          </CardDescription>
+                        </CardHeader>
+                        <CardContent className="space-y-3 text-xs text-muted-foreground">
+                          <div>
+                            {plan.seatLimit ?? '∞'} <Trans>members</Trans>
+                          </div>
+                          <div>
+                            {plan.monthlyConversationLimit?.toLocaleString() ?? '∞'}{' '}
+                            <Trans>conversations / month</Trans>
+                          </div>
+                          <div>
+                            {plan.monthlyAiCredits.toLocaleString()}{' '}
+                            <Trans>included AI credits / month</Trans>
+                          </div>
+                          {plan.tier === 'growth' || plan.tier === 'scale' ? (
+                            <Button
+                              type="button"
+                              variant={isCurrent ? 'secondary' : 'primary'}
+                              size="sm"
+                              className="w-full"
+                              disabled={
+                                isCurrent ||
+                                !data.providers.polarConfigured ||
+                                polarCheckoutMutation.isPending
+                              }
+                              onClick={() =>
+                                polarCheckoutMutation.mutate(plan.tier as 'growth' | 'scale')
+                              }
+                            >
+                              {isCurrent ? <Trans>Active Plan</Trans> : <Trans>Pay by card</Trans>}
+                            </Button>
+                          ) : plan.tier === 'enterprise' ? (
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="sm"
+                              className="w-full"
+                              onClick={() => {
+                                window.location.href = 'mailto:sales@subiza.com'
+                              }}
+                            >
+                              <Trans>Contact sales</Trans>
+                            </Button>
+                          ) : null}
+                        </CardContent>
+                      </Card>
+                    )
+                  })}
+                </div>
+              </CardContent>
+            </Card>
+
+            <div className="grid gap-4 lg:grid-cols-2">
+              <Card>
+                <CardHeader>
                   <CardTitle className="flex items-center gap-2">
-                    <Coins className="h-4 w-4 text-primary-text" />
-                    <Trans>On-Demand AI Credit Top-Up</Trans>
+                    <Smartphone className="h-4 w-4 text-primary-text" />
+                    <Trans>Pay with mobile money</Trans>
                   </CardTitle>
                   <CardDescription>
                     <Trans>
-                      Add {data.topupPack.credits.toLocaleString()} Managed AI credits for $
-                      {data.topupPack.priceUsd}.
+                      Direct Flutterwave mobile-money charge. No webhook is used: Subiza verifies
+                      the transaction server-side before fulfillment.
                     </Trans>
                   </CardDescription>
-                </div>
-                <Button
-                  type="button"
-                  disabled={topupMutation.isPending}
-                  onClick={() => topupMutation.mutate()}
-                >
-                  <Trans>
-                    Buy {data.topupPack.credits.toLocaleString()} Credits ($
-                    {data.topupPack.priceUsd})
-                  </Trans>
-                </Button>
-              </CardHeader>
-              <CardContent>
-                {data.ledger.length === 0 ? (
-                  <p className="text-xs text-muted-foreground">
-                    <Trans>No credit ledger entries yet.</Trans>
-                  </p>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-xs">
-                      <thead>
-                        <tr className="border-b border-border/70 text-muted-foreground">
-                          <th className="pb-2 text-start font-medium">
-                            <Trans>Date</Trans>
-                          </th>
-                          <th className="pb-2 text-start font-medium">
-                            <Trans>Reason</Trans>
-                          </th>
-                          <th className="pb-2 text-end font-medium">
-                            <Trans>Delta</Trans>
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-border/60">
-                        {data.ledger.map((entry) => (
-                          <tr key={entry.id}>
-                            <td className="py-2 font-mono text-muted-foreground">
-                              {entry.createdAt.slice(0, 10)}
-                            </td>
-                            <td className="py-2">{entry.reason}</td>
-                            <td
-                              className={`py-2 text-end font-mono tabular-nums ${
-                                entry.delta >= 0 ? 'text-success' : 'text-muted-foreground'
-                              }`}
-                            >
-                              {entry.delta >= 0 ? `+${entry.delta}` : entry.delta}
-                            </td>
-                          </tr>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label>
+                        <Trans>Country</Trans>
+                      </Label>
+                      <Select
+                        value={countryCode}
+                        onChange={(event) => {
+                          const next = event.target.value
+                          setCountryCode(next)
+                          const market = data.mobileMoneyMarkets.find(
+                            (item) => item.countryCode === next
+                          )
+                          if (market?.networks[0]) setNetwork(market.networks[0])
+                        }}
+                      >
+                        {data.mobileMoneyMarkets.map((market) => (
+                          <option key={market.countryCode} value={market.countryCode}>
+                            {market.country} · {market.currency}
+                          </option>
                         ))}
-                      </tbody>
-                    </table>
+                      </Select>
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label>
+                        <Trans>Network</Trans>
+                      </Label>
+                      <Select value={network} onChange={(event) => setNetwork(event.target.value)}>
+                        {(selectedMarket?.networks ?? []).map((item) => (
+                          <option key={item} value={item}>
+                            {item}
+                          </option>
+                        ))}
+                      </Select>
+                    </div>
                   </div>
-                )}
-              </CardContent>
-            </Card>
+                  <div className="space-y-1.5">
+                    <Label>
+                      <Trans>Phone number</Trans>
+                    </Label>
+                    <Input
+                      value={phoneNumber}
+                      onChange={(event) => setPhoneNumber(event.target.value)}
+                      placeholder="+233…"
+                    />
+                  </div>
+                  <div className="space-y-1.5">
+                    <Label>
+                      <Trans>Purchase</Trans>
+                    </Label>
+                    <Select
+                      value={mobilePurchase}
+                      onChange={(event) =>
+                        setMobilePurchase(event.target.value as typeof mobilePurchase)
+                      }
+                    >
+                      <option value="growth">Growth plan</option>
+                      <option value="scale">Scale plan</option>
+                      <option value="500">500 AI credits</option>
+                      <option value="1000">1,000 AI credits</option>
+                      <option value="2500">2,500 AI credits</option>
+                    </Select>
+                  </div>
+                  <Button
+                    type="button"
+                    className="w-full"
+                    disabled={
+                      !data.providers.flutterwaveConfigured ||
+                      !phoneNumber.trim() ||
+                      mobileMoneyMutation.isPending
+                    }
+                    onClick={() => mobileMoneyMutation.mutate()}
+                  >
+                    <Trans>Charge</Trans> {mobilePrice?.toLocaleString()} {selectedMarket?.currency}
+                  </Button>
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Coins className="h-4 w-4 text-primary-text" />
+                    <Trans>AI credit top-ups</Trans>
+                  </CardTitle>
+                  <CardDescription>
+                    <Trans>
+                      Top-up credits expire after 12 months. Monthly included credits do not roll
+                      over.
+                    </Trans>
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="grid gap-3 sm:grid-cols-3">
+                  {data.topupPacks.map((pack) => (
+                    <div key={pack.credits} className="rounded-lg border p-3 text-center">
+                      <div className="font-semibold">{pack.credits.toLocaleString()}</div>
+                      <div className="text-xs text-muted-foreground">${pack.priceUsd}</div>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="secondary"
+                        className="mt-3 w-full"
+                        disabled={!data.providers.polarConfigured || polarTopupMutation.isPending}
+                        onClick={() => polarTopupMutation.mutate(pack.credits)}
+                      >
+                        <Trans>Buy by card</Trans>
+                      </Button>
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+            </div>
+
+            <div className="grid gap-4 lg:grid-cols-2">
+              <Card>
+                <CardHeader>
+                  <CardTitle>
+                    <Trans>Recent payments</Trans>
+                  </CardTitle>
+                  <CardDescription>
+                    <Trans>
+                      Mobile-money payments can be checked manually; reconciliation also retries
+                      pending transactions server-side.
+                    </Trans>
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-2">
+                  {data.paymentIntents.length === 0 ? (
+                    <p className="text-xs text-muted-foreground">
+                      <Trans>No payments yet.</Trans>
+                    </p>
+                  ) : null}
+                  {data.paymentIntents.map((intent) => (
+                    <div
+                      key={intent.id}
+                      className="flex items-center justify-between gap-3 rounded-lg border p-3 text-xs"
+                    >
+                      <div>
+                        <div className="font-medium">
+                          {intent.kind === 'plan_subscription'
+                            ? intent.planTier
+                            : `${intent.creditPack} credits`}{' '}
+                          · {intent.amount.toLocaleString()} {intent.currency}
+                        </div>
+                        <div className="text-muted-foreground">
+                          {intent.provider} · {new Date(intent.createdAt).toLocaleString()}{' '}
+                          {intent.phoneNumberMasked ? `· ${intent.phoneNumberMasked}` : ''}
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Badge
+                          tone={
+                            intent.status === 'succeeded'
+                              ? 'success'
+                              : intent.status === 'failed'
+                                ? 'destructive'
+                                : 'warning'
+                          }
+                        >
+                          {intent.status}
+                        </Badge>
+                        {intent.provider === 'flutterwave' &&
+                        intent.status !== 'succeeded' &&
+                        intent.status !== 'failed' ? (
+                          <Button
+                            type="button"
+                            size="xs"
+                            variant="secondary"
+                            disabled={verifyMutation.isPending}
+                            onClick={() => verifyMutation.mutate(intent.id)}
+                          >
+                            <Trans>Check</Trans>
+                          </Button>
+                        ) : null}
+                      </div>
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+
+              <Card>
+                <CardHeader>
+                  <CardTitle>
+                    <Trans>Credit ledger</Trans>
+                  </CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-2">
+                  {data.ledger.slice(0, 12).map((entry) => (
+                    <div
+                      key={entry.id}
+                      className="flex items-center justify-between border-b py-2 text-xs last:border-0"
+                    >
+                      <div>
+                        <div className="font-medium">{entry.reason}</div>
+                        <div className="text-muted-foreground">
+                          {new Date(entry.createdAt).toLocaleString()}
+                        </div>
+                      </div>
+                      <span className={entry.delta >= 0 ? 'text-success' : 'text-danger'}>
+                        {entry.delta >= 0 ? '+' : ''}
+                        {entry.delta}
+                      </span>
+                    </div>
+                  ))}
+                </CardContent>
+              </Card>
+            </div>
           </div>
         ) : null}
       </PageContent>

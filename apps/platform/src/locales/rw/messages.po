@@ -28,6 +28,10 @@ msgstr "{0} byakemuwe · {1} byafunguwe nanone"
 msgid "{0} tokens"
 msgstr "Ibifasha {0}"
 
+#: src/components/settings/billing-settings-page.tsx
+msgid "1 credit = $0.005 estimated provider cost"
+msgstr ""
+
 #: src/components/layout/navigation-config.ts
 msgid "2FA authenticator & language"
 msgstr "2FA n’ururimi"
@@ -63,12 +67,6 @@ msgstr "Icyiciro kiri gukora"
 #: src/components/settings/billing-settings-page.tsx
 msgid "Active workspace members"
 msgstr "Abanyamuryango bari gukora"
-
-#. placeholder {0}: data.topupPack.credits.toLocaleString()
-#. placeholder {1}: data.topupPack.priceUsd
-#: src/components/settings/billing-settings-page.tsx
-msgid "Add {0} Managed AI credits for ${1}."
-msgstr "Ongeramo inguzanyo za AI {0} kuri ${1}."
 
 #: src/components/settings/sso-settings-page.tsx
 msgid "Add Identity Provider"
@@ -107,12 +105,8 @@ msgid "AI Credit Balance"
 msgstr "Inguzanyo za AI zisigaye"
 
 #: src/components/settings/billing-settings-page.tsx
-msgid "AI credits / mo"
-msgstr "inguzanyo za AI / ukwezi"
-
-#: src/components/settings/billing-settings-page.tsx
-msgid "AI credits added"
-msgstr "Inguzanyo za AI zongerewe"
+msgid "AI credit top-ups"
+msgstr ""
 
 #: src/components/settings/analytics-dashboard.tsx
 msgid "AI Deflection"
@@ -168,9 +162,21 @@ msgstr "Imiyoboro yemewe (siga ubusa kuri yose)"
 msgid "Analytics"
 msgstr "Isesengura"
 
+#: src/components/settings/billing-settings-page.tsx
+msgid "Annual · 20% off"
+msgstr ""
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Annual billing includes a 20% discount. Paid upgrades by card apply immediately; downgrades apply at the next billing boundary."
+msgstr ""
+
 #: src/components/layout/navigation-config.ts
 msgid "API keys, webhooks & live cards"
 msgstr "Imfunguzo za API, webhooks n’amakarita"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Approve the prompt on the customer phone."
+msgstr ""
 
 #: src/components/settings/roles-settings-page.tsx
 msgid "Assign Custom Role to Member"
@@ -212,10 +218,6 @@ msgstr "Subira ku kwinjira ukoresheje imeyili n’ijambobanga"
 msgid "Billing & Credits"
 msgstr "Kwishyura n’inguzanyo"
 
-#: src/components/settings/billing-settings-page.tsx
-msgid "Billing update failed"
-msgstr "Kuvugurura ubwishyu byanze"
-
 #: src/components/analytics/sla-breaches-tab.tsx
 msgid "Breach"
 msgstr "Kurenga ku gihe"
@@ -228,11 +230,9 @@ msgstr "Amasaha y’akazi"
 msgid "Business hours avg"
 msgstr "Impuzandengo y’amasaha y’akazi"
 
-#. placeholder {0}: data.topupPack.credits.toLocaleString()
-#. placeholder {1}: data.topupPack.priceUsd
 #: src/components/settings/billing-settings-page.tsx
-msgid "Buy {0} Credits (${1})"
-msgstr "Gura inguzanyo {0} (${1})"
+msgid "Buy by card"
+msgstr ""
 
 #: src/components/layout/navigation-config.ts
 msgid "BYOK models & autonomy"
@@ -254,6 +254,10 @@ msgstr "URL y’iyohereza yakopiwe"
 msgid "Can only access assigned conversations and read-only contacts"
 msgstr "Abasha kubona gusa ibiganiro yahawe n'abakiriya bo kureba gusa"
 
+#: src/components/settings/billing-settings-page.tsx
+msgid "Card checkout failed"
+msgstr ""
+
 #: src/components/analytics/sla-breaches-tab.tsx
 msgid "Channel"
 msgstr "Umuyoboro"
@@ -267,9 +271,25 @@ msgstr "Imiyoboro"
 msgid "Channels & Widget"
 msgstr "Imiyoboro na Widget"
 
+#: src/components/settings/billing-settings-page.tsx
+msgid "Charge"
+msgstr ""
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Check"
+msgstr ""
+
 #: src/components/auth/login-form.tsx
 msgid "Checking domain..."
 msgstr "Kugenzura urubuga..."
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Choose a plan"
+msgstr ""
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Choose a supported mobile money country"
+msgstr ""
 
 #: src/components/settings/security-settings-page.tsx
 msgid "Choose your preferred dashboard language. Arabic and Hebrew automatically switch layout direction to RTL."
@@ -292,8 +312,8 @@ msgid "Cloud Billing & AI Credits"
 msgstr "Kwishyura kuri Cloud n’inguzanyo za AI"
 
 #: src/components/settings/billing-settings-page.tsx
-msgid "Cloud Billing & AI Credits are part of Subiza Enterprise (/ee). Set SUBIZA_LICENSE_KEY to enable this module."
-msgstr "Kwishyura kuri Cloud n’inguzanyo za AI biri muri Subiza Enterprise (/ee). Shyiraho SUBIZA_LICENSE_KEY kugira ngo bikore."
+msgid "Cloud billing unavailable"
+msgstr ""
 
 #: src/components/layout/secondary-sidebar.tsx
 msgid "Collapse sidebar"
@@ -318,6 +338,10 @@ msgstr "Abatanga serivisi bateguwe"
 #: src/components/layout/secondary-sidebar.tsx
 msgid "Connecting..."
 msgstr "Guhuza..."
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Contact sales"
+msgstr ""
 
 #: src/components/layout/navigation-config.ts
 msgid "Contacts"
@@ -347,6 +371,14 @@ msgstr "Imbibi z’ibiganiro"
 msgid "Conversation Volume"
 msgstr "Umubare w’ibiganiro"
 
+#: src/components/settings/billing-settings-page.tsx
+msgid "Conversations"
+msgstr ""
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "conversations / month"
+msgstr ""
+
 #: src/components/analytics/sla-breaches-tab.tsx
 msgid "Conversations that exceeded first-response or resolution SLA targets"
 msgstr "Ibiganiro byarengeje igihe cya SLA"
@@ -358,6 +390,10 @@ msgstr "Koporora URL ya ACS / Redirect"
 #: src/components/auth/login-form.tsx
 msgid "Could not verify SSO domain."
 msgstr "Ntibyashobotse kugenzura urubuga rwa SSO."
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Country"
+msgstr ""
 
 #: src/components/layout/app-shell.tsx
 msgid "Create an isolated support workspace with its own channels, AI settings, and knowledge base."
@@ -379,6 +415,14 @@ msgstr "Byakozwe"
 msgid "Creation to resolution"
 msgstr "Kuva bigitangira kugeza bikemuwe"
 
+#: src/components/settings/billing-settings-page.tsx
+msgid "Credit checkout failed"
+msgstr ""
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Credit ledger"
+msgstr ""
+
 #: src/components/layout/navigation-config.ts
 msgid "CRM"
 msgstr "CRM"
@@ -399,6 +443,11 @@ msgstr "Ubu"
 msgid "Current Plan"
 msgstr "Icyiciro cy’ubu"
 
+#. placeholder {0}: intent.status
+#: src/components/settings/billing-settings-page.tsx
+msgid "Current status: {0}"
+msgstr ""
+
 #: src/components/analytics/live-view-tab.tsx
 msgid "Currently active in inbox"
 msgstr "Biri gukora ubu mu gasanduku"
@@ -406,6 +455,10 @@ msgstr "Biri gukora ubu mu gasanduku"
 #: src/components/layout/navigation-config.ts
 msgid "Custom Attributes"
 msgstr "Ibiranga byihariye"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Custom pricing"
+msgstr ""
 
 #: src/components/settings/roles-settings-page.tsx
 msgid "Custom RBAC roles are part of Subiza Enterprise (/ee). Set SUBIZA_LICENSE_KEY to enable this module."
@@ -463,10 +516,6 @@ msgstr "Insanganyamatsiko yijimye"
 msgid "Data lifecycle & GDPR tools"
 msgstr "Gucunga amakuru na GDPR"
 
-#: src/components/settings/billing-settings-page.tsx
-msgid "Date"
-msgstr "Itariki"
-
 #: src/components/settings/sso-settings-page.tsx
 msgid "Default JIT Role"
 msgstr "Uruhare shingiro rwa JIT"
@@ -495,10 +544,6 @@ msgstr "Siba utanga serivisi"
 msgid "Delete role"
 msgstr "Siba uruhare"
 
-#: src/components/settings/billing-settings-page.tsx
-msgid "Delta"
-msgstr "Ikinyuranyo"
-
 #: src/components/settings/roles-settings-page.tsx
 msgid "Description"
 msgstr "Ibisobanuro"
@@ -518,6 +563,10 @@ msgstr "Imibare yikusanya bikikora uko ibiganiro bivuka kandi bigakemurwa."
 #: src/components/settings/analytics-dashboard.tsx
 msgid "Dimensional Rollups"
 msgstr "Isesengura ryikusanyije"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Direct Flutterwave mobile-money charge. No webhook is used: Subiza verifies the transaction server-side before fulfillment."
+msgstr ""
 
 #: src/components/settings/sso-settings-page.tsx
 msgid "Disabled"
@@ -551,7 +600,6 @@ msgstr "Birakora"
 msgid "Enter your work email to discover your organization's SAML or OIDC provider."
 msgstr "Andika imeyili y’akazi kugira ngo ubone SAML cyangwa OIDC y’ikigo cyawe."
 
-#: src/components/settings/billing-settings-page.tsx
 #: src/components/settings/roles-settings-page.tsx
 #: src/components/settings/sso-settings-page.tsx
 msgid "Enterprise license required"
@@ -641,6 +689,10 @@ msgstr "Buri saha"
 msgid "Inbox"
 msgstr "Agasanduku"
 
+#: src/components/settings/billing-settings-page.tsx
+msgid "included AI credits / month"
+msgstr ""
+
 #: src/components/layout/navigation-config.ts
 msgid "Integrations"
 msgstr "Ihuza"
@@ -695,12 +747,8 @@ msgid "Manage TOTP two-factor authentication, recovery codes, and dashboard lang
 msgstr "Cunga 2FA ya TOTP, kode z’ubutabazi n’ururimi."
 
 #: src/components/settings/billing-settings-page.tsx
-msgid "Manage workspace plan tier, seat limits, Stripe invoices, and Managed AI credit balance."
-msgstr "Cunga icyiciro, umubare w’abakozi, inyemezabuguzi za Stripe n’inguzanyo za AI."
-
-#: src/components/settings/billing-settings-page.tsx
-msgid "Managed AI Gateway credits"
-msgstr "Inguzanyo za AI Gateway"
+msgid "Manage your plan, card payments, African mobile money payments, usage, and Managed AI credits."
+msgstr ""
 
 #: src/components/layout/navigation-config.ts
 msgid "MCP Tools"
@@ -714,6 +762,7 @@ msgstr "Umunyamuryango"
 msgid "Member role updated"
 msgstr "Uruhare rw’umunyamuryango rwavuguruwe"
 
+#: src/components/settings/billing-settings-page.tsx
 #: src/components/settings/roles-settings-page.tsx
 msgid "members"
 msgstr "abanyamuryango"
@@ -722,10 +771,38 @@ msgstr "abanyamuryango"
 msgid "Metrics are served from hourly and daily dimensional rollup tables rather than raw timeline scans, keeping dashboard queries bounded as volume scales."
 msgstr "Imibare itangwa n’imbonerahamwe zikusanyije buri saha na buri munsi kugira ngo bishyikire vuba."
 
+#: src/components/settings/billing-settings-page.tsx
+msgid "Mobile money charge failed"
+msgstr ""
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Mobile money charge started"
+msgstr ""
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Mobile-money payments can be checked manually; reconciliation also retries pending transactions server-side."
+msgstr ""
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Mobile-money subscriptions do not renew automatically. Renew before"
+msgstr ""
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "month"
+msgstr ""
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Monthly"
+msgstr ""
+
 #: src/components/inbox/conversation-list.tsx
 #: src/components/layout/navigation-config.ts
 msgid "My Inbox"
 msgstr "Agasanduku kanjye"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Network"
+msgstr ""
 
 #: src/components/layout/app-shell.tsx
 #: src/components/layout/primary-rail.tsx
@@ -744,10 +821,6 @@ msgstr "Nta serivisi ya SSO ikora yateguwe kuri urwo rubuga rw’imeyili."
 msgid "No assistant rollups available yet."
 msgstr "Nta makuru y’abafasha araboneka."
 
-#: src/components/settings/billing-settings-page.tsx
-msgid "No credit ledger entries yet."
-msgstr "Nta nyandiko z’inguzanyo ziraboneka."
-
 #: src/components/analytics/csat-responses-tab.tsx
 msgid "No CSAT responses yet"
 msgstr "Nta bisubizo bya CSAT biraboneka"
@@ -763,6 +836,10 @@ msgstr "Nta gisubizo cya mbere kiratangwa"
 #: src/components/analytics/ai-handoff-tab.tsx
 msgid "No handoffs recorded"
 msgstr "Nta kohereza kwanditswe"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "No payments yet."
+msgstr ""
 
 #: src/components/analytics/sla-breaches-tab.tsx
 msgid "No SLA breaches"
@@ -792,10 +869,6 @@ msgstr "Bisanzwe"
 #: src/components/layout/secondary-sidebar.tsx
 msgid "Offline"
 msgstr "Ntabwo ari ku murongo"
-
-#: src/components/settings/billing-settings-page.tsx
-msgid "On-Demand AI Credit Top-Up"
-msgstr "Ongera inguzanyo za AI igihe ubikeneye"
 
 #: src/components/analytics/live-view-tab.tsx
 msgid "Open"
@@ -830,6 +903,22 @@ msgstr "Incamake"
 msgid "Participating"
 msgstr "Ibyo ndimo"
 
+#: src/components/settings/billing-settings-page.tsx
+msgid "Pay by card"
+msgstr ""
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Pay with mobile money"
+msgstr ""
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Payment status checked"
+msgstr ""
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Payment verification failed"
+msgstr ""
+
 #: src/components/analytics/live-view-tab.tsx
 #: src/components/inbox/conversation-list.tsx
 #: src/components/layout/navigation-config.ts
@@ -841,8 +930,8 @@ msgid "People, segments & CSV import"
 msgstr "Abantu, ibice n’iyinjiza rya CSV"
 
 #: src/components/settings/billing-settings-page.tsx
-msgid "Plan updated"
-msgstr "Icyiciro cyavuguruwe"
+msgid "Phone number"
+msgstr ""
 
 #: src/components/layout/navigation-config.ts
 msgid "Plans, seats & AI credits"
@@ -872,6 +961,10 @@ msgstr "Imbarutso zibanziriza"
 msgid "Protocol"
 msgstr "Porotokoli"
 
+#: src/components/settings/billing-settings-page.tsx
+msgid "Purchase"
+msgstr ""
+
 #: src/components/layout/secondary-sidebar.tsx
 msgid "Queues"
 msgstr "Imirongo y’ibiganiro"
@@ -893,8 +986,8 @@ msgid "Realtime sync"
 msgstr "Ihuza ry’ako kanya"
 
 #: src/components/settings/billing-settings-page.tsx
-msgid "Reason"
-msgstr "Impamvu"
+msgid "Recent payments"
+msgstr ""
 
 #: src/components/analytics/dimension-report-tab.tsx
 msgid "Reopened"
@@ -966,14 +1059,6 @@ msgstr "Imbonerahamwe zabitswe"
 msgid "Search contact or subject..."
 msgstr "Shaka umukiriya cyangwa umutwe..."
 
-#: src/components/settings/billing-settings-page.tsx
-msgid "seat / mo"
-msgstr "umwanya / ukwezi"
-
-#: src/components/settings/billing-settings-page.tsx
-msgid "seats included"
-msgstr "imyanya irimo"
-
 #: src/components/layout/secondary-sidebar.tsx
 msgid "Section navigation"
 msgstr "Icyerekezo cy’igice"
@@ -985,6 +1070,10 @@ msgstr "Hitamo umunyamuryango..."
 #: src/components/layout/primary-rail.tsx
 msgid "Session"
 msgstr "Igihe cyo gukora"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Set SUBIZA_LICENSE_KEY and configure Polar or Flutterwave to enable cloud billing."
+msgstr ""
 
 #: src/components/layout/navigation-config.ts
 msgid "Settings"
@@ -1036,10 +1125,6 @@ msgstr "Utanga SSO yashyizweho"
 msgid "SSO provider removed"
 msgstr "Utanga SSO yasibwe"
 
-#: src/components/settings/billing-settings-page.tsx
-msgid "Switch Plan"
-msgstr "Hindura icyiciro"
-
 #: src/components/layout/primary-rail.tsx
 msgid "Syncing"
 msgstr "Guhuza"
@@ -1061,6 +1146,10 @@ msgstr "Amatsinda"
 msgid "Teams & Members"
 msgstr "Amatsinda n’abanyamuryango"
 
+#: src/components/settings/billing-settings-page.tsx
+msgid "This calendar month"
+msgstr ""
+
 #: src/components/settings/roles-settings-page.tsx
 msgid "Tier 1 Support"
 msgstr "Ubufasha bwa mbere"
@@ -1070,8 +1159,8 @@ msgid "Tool policies & guardrails"
 msgstr "Amabwiriza y’ibikoresho"
 
 #: src/components/settings/billing-settings-page.tsx
-msgid "Top-up failed"
-msgstr "Kongera inguzanyo byanze"
+msgid "Top-up credits expire after 12 months. Monthly included credits do not roll over."
+msgstr ""
 
 #: src/components/layout/navigation-config.ts
 msgid "Typed CRM fields & validation"
@@ -1178,3 +1267,7 @@ msgstr "Ahantu ho gukorera"
 #: src/components/settings/roles-settings-page.tsx
 msgid "Write"
 msgstr "Kwandika"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "year"
+msgstr ""

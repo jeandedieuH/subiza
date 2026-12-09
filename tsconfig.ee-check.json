@@ -1,0 +1,18 @@
+{
+  "extends": "./tsconfig.base.json",
+  "compilerOptions": {
+    "types": ["bun", "node"],
+    "noEmit": true,
+    "paths": {
+      "@subiza/shared": ["./packages/shared/src/index.ts"],
+      "@subiza/db": ["./packages/db/src/index.ts"],
+      "@subiza/env/server": ["./packages/env/server/index.ts"],
+      "@subiza/auth": ["./packages/auth/src/index.ts"],
+      "@subiza/channels": ["./packages/channels/src/index.ts"],
+      "@subiza/ai": ["./packages/ai/src/index.ts"],
+      "elysia": ["./apps/server/node_modules/elysia"],
+      "zod": ["./apps/server/node_modules/zod"]
+    }
+  },
+  "include": ["ee/**/*.ts", "apps/server/src/libs/ee-loader.ts"]
+}

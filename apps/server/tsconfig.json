@@ -3,7 +3,11 @@
   "compilerOptions": {
     "types": ["bun"],
     "jsx": "react-jsx",
-    "noEmit": true
+    "noEmit": true,
+    "paths": {
+      "@subiza/env/server": ["../../packages/env/server/index.ts"],
+      "@subiza/shared": ["../../packages/shared/src/index.ts"]
+    }
   },
   "include": ["src/**/*.ts", "src/**/*.tsx"]
 }

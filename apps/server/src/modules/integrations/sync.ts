@@ -21,6 +21,11 @@ import {
 } from '@subiza/db'
 import type { AppEnv } from '@subiza/env/server'
 import { generateUuidV7, toPublicId } from '@subiza/shared'
+import {
+  reserveConversationQuota,
+  resolveWorkspaceEntitlement,
+  workspaceHasFeature
+} from '../../libs/entitlements'
 import type { AppLogger } from '../../libs/logger'
 import type { RealtimeHub } from '../../libs/realtime-hub'
 import { sendSystemEmail } from '../../libs/system-email'
@@ -198,7 +203,8 @@ export async function ingestExternalMessage({
   authorId,
   authorName,
   bodyMarkdown,
-  authorMeta = {}
+  authorMeta = {},
+  env
 }: {
   dbClients: DbClients
   realtimeHub: RealtimeHub | null
@@ -212,7 +218,15 @@ export async function ingestExternalMessage({
   authorName: string
   bodyMarkdown: string
   authorMeta?: Record<string, unknown>
+  env?: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'> | undefined
 }) {
+  if (
+    env &&
+    !(await workspaceHasFeature({ dbClients, workspaceId, env, feature: 'integrations' }))
+  ) {
+    return { deduplicated: true as const, conversationId: null }
+  }
+
   const externalId = externalThreadKey({ provider, channelId, threadId })
   const contactId = await findOrCreateContact({
     dbClients,
@@ -223,6 +237,9 @@ export async function ingestExternalMessage({
     meta: authorMeta
   })
 
+  const entitlement = env
+    ? await resolveWorkspaceEntitlement({ dbClients, workspaceId, env })
+    : null
   const txResult = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
     const [link] = await tx
       .select()
@@ -239,13 +256,16 @@ export async function ingestExternalMessage({
     let conversationId = link?.conversationId ?? null
     const createdConversation = !conversationId
     if (!conversationId) {
+      const quota = entitlement
+        ? await reserveConversationQuota({ tx, entitlement, workspaceId })
+        : { allowed: true }
       conversationId = generateUuidV7()
       await tx.insert(conversations).values({
         id: conversationId,
         workspaceId,
         contactId,
         channel: provider,
-        status: 'open',
+        status: quota.allowed ? 'open' : 'over_quota',
         priority: 'normal',
         subject: bodyMarkdown.slice(0, 80) || `${provider} conversation`,
         lastEventPreview: preview(bodyMarkdown),
@@ -534,6 +554,13 @@ export async function echoAgentMessageToExternalProviders({
   )
     return
 
+  if (
+    env &&
+    !(await workspaceHasFeature({ dbClients, workspaceId, env, feature: 'integrations' }))
+  ) {
+    return
+  }
+
   const links = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) =>
     tx
       .select()
@@ -661,13 +688,26 @@ export async function pollDiscordConnection({
   dbClients,
   realtimeHub,
   keyConfig,
-  connection
+  connection,
+  env
 }: {
   dbClients: DbClients
   realtimeHub: RealtimeHub | null
   keyConfig: KeyRingConfig
   connection: ConnectionRow
+  env?: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'> | undefined
 }) {
+  if (
+    env &&
+    !(await workspaceHasFeature({
+      dbClients,
+      workspaceId: connection.workspaceId,
+      env,
+      feature: 'integrations'
+    }))
+  ) {
+    return
+  }
   const config = decryptConnectionConfig<{
     botToken: string
     guildId?: string
@@ -744,7 +784,8 @@ export async function pollDiscordConnection({
         authorId: message.author.id,
         authorName: message.author.global_name ?? message.author.username ?? 'Discord user',
         bodyMarkdown: content,
-        authorMeta: { username: message.author.username }
+        authorMeta: { username: message.author.username },
+        env
       })
     }
   }
@@ -770,12 +811,14 @@ export async function pollAllDiscordConnections({
   dbClients,
   realtimeHub,
   keyConfig,
-  onError
+  onError,
+  env
 }: {
   dbClients: DbClients
   realtimeHub: RealtimeHub | null
   keyConfig: KeyRingConfig
   onError: (error: unknown) => void
+  env?: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'> | undefined
 }) {
   const rows = await dbClients.adminDb
     .select()
@@ -784,7 +827,7 @@ export async function pollAllDiscordConnections({
 
   for (const connection of rows) {
     try {
-      await pollDiscordConnection({ dbClients, realtimeHub, keyConfig, connection })
+      await pollDiscordConnection({ dbClients, realtimeHub, keyConfig, connection, env })
     } catch (error) {
       onError(error)
     }

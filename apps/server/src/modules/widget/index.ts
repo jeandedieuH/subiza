@@ -75,6 +75,7 @@ export function createWidgetModule({
           dbClients,
           realtimeHub,
           jobQueue,
+          env,
           workspaceId: claims.workspaceId,
           contactId: claims.contactId,
           input: body

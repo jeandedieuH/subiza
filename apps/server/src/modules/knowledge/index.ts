@@ -1,7 +1,9 @@
 import type { KeyRingConfig } from '@subiza/auth'
 import type { DbClients } from '@subiza/db'
 import type { AppEnv } from '@subiza/env/server'
+import { isValidUuid, safeParsePublicId } from '@subiza/shared'
 import { Elysia } from 'elysia'
+import { featureError, workspaceHasFeature } from '../../libs/entitlements'
 import { buildDownloadResponse } from '../../libs/file-response'
 import type { JobQueue } from '../../libs/job-queue'
 import type { RealtimeHub } from '../../libs/realtime-hub'
@@ -55,6 +57,18 @@ export function createKnowledgeModule({
   const keys = keyConfig ?? { currentKeyHex: env.SUBIZA_ENCRYPTION_KEY }
   return new Elysia({ name: 'module:knowledge' })
     .use(authPlugin)
+    .onBeforeHandle(async ({ params, request, status }) => {
+      const pathname = new URL(request.url).pathname
+      if (!pathname.includes('/api/v1/workspaces/') || !pathname.includes('/kb')) return
+      const raw = (params as { workspaceId?: string }).workspaceId
+      if (!raw) return
+      const workspaceId =
+        safeParsePublicId('workspace', raw) ?? (isValidUuid(raw) ? raw.toLowerCase() : null)
+      if (!workspaceId) return
+      if (!(await workspaceHasFeature({ dbClients, workspaceId, env, feature: 'helpCenter' }))) {
+        return status(403, { error: featureError('helpCenter') })
+      }
+    })
     .post(
       '/api/v1/workspaces/:workspaceId/kb/media',
       {
@@ -140,6 +154,7 @@ export function createKnowledgeModule({
           dbClients,
           workspaceId: params.workspaceId,
           userId: user.id,
+          env,
           input: body
         })
         return result.ok
@@ -166,6 +181,7 @@ export function createKnowledgeModule({
           workspaceId: params.workspaceId,
           userId: user.id,
           portalId: params.portalId,
+          env,
           input: body
         })
         return result.ok
@@ -234,6 +250,7 @@ export function createKnowledgeModule({
           dbClients,
           workspaceId: params.workspaceId,
           userId: user.id,
+          env,
           input: body
         })
         return result.ok
@@ -259,6 +276,7 @@ export function createKnowledgeModule({
           dbClients,
           workspaceId: params.workspaceId,
           userId: user.id,
+          env,
           collectionId: params.collectionId,
           input: body
         })

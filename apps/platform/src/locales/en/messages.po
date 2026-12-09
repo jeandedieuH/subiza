@@ -28,6 +28,10 @@ msgstr "{0} resolved · {1} reopened"
 msgid "{0} tokens"
 msgstr "{0} tokens"
 
+#: src/components/settings/billing-settings-page.tsx
+msgid "1 credit = $0.005 estimated provider cost"
+msgstr "1 credit = $0.005 estimated provider cost"
+
 #: src/components/layout/navigation-config.ts
 msgid "2FA authenticator & language"
 msgstr "2FA authenticator & language"
@@ -63,12 +67,6 @@ msgstr "Active Plan"
 #: src/components/settings/billing-settings-page.tsx
 msgid "Active workspace members"
 msgstr "Active workspace members"
-
-#. placeholder {0}: data.topupPack.credits.toLocaleString()
-#. placeholder {1}: data.topupPack.priceUsd
-#: src/components/settings/billing-settings-page.tsx
-msgid "Add {0} Managed AI credits for ${1}."
-msgstr "Add {0} Managed AI credits for ${1}."
 
 #: src/components/settings/sso-settings-page.tsx
 msgid "Add Identity Provider"
@@ -107,12 +105,8 @@ msgid "AI Credit Balance"
 msgstr "AI Credit Balance"
 
 #: src/components/settings/billing-settings-page.tsx
-msgid "AI credits / mo"
-msgstr "AI credits / mo"
-
-#: src/components/settings/billing-settings-page.tsx
-msgid "AI credits added"
-msgstr "AI credits added"
+msgid "AI credit top-ups"
+msgstr "AI credit top-ups"
 
 #: src/components/settings/analytics-dashboard.tsx
 msgid "AI Deflection"
@@ -168,9 +162,21 @@ msgstr "Allowed Channels (leave empty for all)"
 msgid "Analytics"
 msgstr "Analytics"
 
+#: src/components/settings/billing-settings-page.tsx
+msgid "Annual · 20% off"
+msgstr "Annual · 20% off"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Annual billing includes a 20% discount. Paid upgrades by card apply immediately; downgrades apply at the next billing boundary."
+msgstr "Annual billing includes a 20% discount. Paid upgrades by card apply immediately; downgrades apply at the next billing boundary."
+
 #: src/components/layout/navigation-config.ts
 msgid "API keys, webhooks & live cards"
 msgstr "API keys, webhooks & live cards"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Approve the prompt on the customer phone."
+msgstr "Approve the prompt on the customer phone."
 
 #: src/components/settings/roles-settings-page.tsx
 msgid "Assign Custom Role to Member"
@@ -212,10 +218,6 @@ msgstr "Back to email & password sign in"
 msgid "Billing & Credits"
 msgstr "Billing & Credits"
 
-#: src/components/settings/billing-settings-page.tsx
-msgid "Billing update failed"
-msgstr "Billing update failed"
-
 #: src/components/analytics/sla-breaches-tab.tsx
 msgid "Breach"
 msgstr "Breach"
@@ -228,11 +230,9 @@ msgstr "Business Hours"
 msgid "Business hours avg"
 msgstr "Business hours avg"
 
-#. placeholder {0}: data.topupPack.credits.toLocaleString()
-#. placeholder {1}: data.topupPack.priceUsd
 #: src/components/settings/billing-settings-page.tsx
-msgid "Buy {0} Credits (${1})"
-msgstr "Buy {0} Credits (${1})"
+msgid "Buy by card"
+msgstr "Buy by card"
 
 #: src/components/layout/navigation-config.ts
 msgid "BYOK models & autonomy"
@@ -254,6 +254,10 @@ msgstr "Callback URL copied"
 msgid "Can only access assigned conversations and read-only contacts"
 msgstr "Can only access assigned conversations and read-only contacts"
 
+#: src/components/settings/billing-settings-page.tsx
+msgid "Card checkout failed"
+msgstr "Card checkout failed"
+
 #: src/components/analytics/sla-breaches-tab.tsx
 msgid "Channel"
 msgstr "Channel"
@@ -267,9 +271,25 @@ msgstr "Channels"
 msgid "Channels & Widget"
 msgstr "Channels & Widget"
 
+#: src/components/settings/billing-settings-page.tsx
+msgid "Charge"
+msgstr "Charge"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Check"
+msgstr "Check"
+
 #: src/components/auth/login-form.tsx
 msgid "Checking domain..."
 msgstr "Checking domain..."
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Choose a plan"
+msgstr "Choose a plan"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Choose a supported mobile money country"
+msgstr "Choose a supported mobile money country"
 
 #: src/components/settings/security-settings-page.tsx
 msgid "Choose your preferred dashboard language. Arabic and Hebrew automatically switch layout direction to RTL."
@@ -292,8 +312,8 @@ msgid "Cloud Billing & AI Credits"
 msgstr "Cloud Billing & AI Credits"
 
 #: src/components/settings/billing-settings-page.tsx
-msgid "Cloud Billing & AI Credits are part of Subiza Enterprise (/ee). Set SUBIZA_LICENSE_KEY to enable this module."
-msgstr "Cloud Billing & AI Credits are part of Subiza Enterprise (/ee). Set SUBIZA_LICENSE_KEY to enable this module."
+msgid "Cloud billing unavailable"
+msgstr "Cloud billing unavailable"
 
 #: src/components/layout/secondary-sidebar.tsx
 msgid "Collapse sidebar"
@@ -318,6 +338,10 @@ msgstr "Configured Providers"
 #: src/components/layout/secondary-sidebar.tsx
 msgid "Connecting..."
 msgstr "Connecting..."
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Contact sales"
+msgstr "Contact sales"
 
 #: src/components/layout/navigation-config.ts
 msgid "Contacts"
@@ -347,6 +371,14 @@ msgstr "Conversation Scope"
 msgid "Conversation Volume"
 msgstr "Conversation Volume"
 
+#: src/components/settings/billing-settings-page.tsx
+msgid "Conversations"
+msgstr "Conversations"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "conversations / month"
+msgstr "conversations / month"
+
 #: src/components/analytics/sla-breaches-tab.tsx
 msgid "Conversations that exceeded first-response or resolution SLA targets"
 msgstr "Conversations that exceeded first-response or resolution SLA targets"
@@ -358,6 +390,10 @@ msgstr "Copy ACS / Redirect URL"
 #: src/components/auth/login-form.tsx
 msgid "Could not verify SSO domain."
 msgstr "Could not verify SSO domain."
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Country"
+msgstr "Country"
 
 #: src/components/layout/app-shell.tsx
 msgid "Create an isolated support workspace with its own channels, AI settings, and knowledge base."
@@ -379,6 +415,14 @@ msgstr "Created"
 msgid "Creation to resolution"
 msgstr "Creation to resolution"
 
+#: src/components/settings/billing-settings-page.tsx
+msgid "Credit checkout failed"
+msgstr "Credit checkout failed"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Credit ledger"
+msgstr "Credit ledger"
+
 #: src/components/layout/navigation-config.ts
 msgid "CRM"
 msgstr "CRM"
@@ -399,6 +443,11 @@ msgstr "Current"
 msgid "Current Plan"
 msgstr "Current Plan"
 
+#. placeholder {0}: intent.status
+#: src/components/settings/billing-settings-page.tsx
+msgid "Current status: {0}"
+msgstr "Current status: {0}"
+
 #: src/components/analytics/live-view-tab.tsx
 msgid "Currently active in inbox"
 msgstr "Currently active in inbox"
@@ -406,6 +455,10 @@ msgstr "Currently active in inbox"
 #: src/components/layout/navigation-config.ts
 msgid "Custom Attributes"
 msgstr "Custom Attributes"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Custom pricing"
+msgstr "Custom pricing"
 
 #: src/components/settings/roles-settings-page.tsx
 msgid "Custom RBAC roles are part of Subiza Enterprise (/ee). Set SUBIZA_LICENSE_KEY to enable this module."
@@ -463,10 +516,6 @@ msgstr "Dark theme"
 msgid "Data lifecycle & GDPR tools"
 msgstr "Data lifecycle & GDPR tools"
 
-#: src/components/settings/billing-settings-page.tsx
-msgid "Date"
-msgstr "Date"
-
 #: src/components/settings/sso-settings-page.tsx
 msgid "Default JIT Role"
 msgstr "Default JIT Role"
@@ -495,10 +544,6 @@ msgstr "Delete provider"
 msgid "Delete role"
 msgstr "Delete role"
 
-#: src/components/settings/billing-settings-page.tsx
-msgid "Delta"
-msgstr "Delta"
-
 #: src/components/settings/roles-settings-page.tsx
 msgid "Description"
 msgstr "Description"
@@ -518,6 +563,10 @@ msgstr "Dimensional rollup buckets populate automatically as conversations are c
 #: src/components/settings/analytics-dashboard.tsx
 msgid "Dimensional Rollups"
 msgstr "Dimensional Rollups"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Direct Flutterwave mobile-money charge. No webhook is used: Subiza verifies the transaction server-side before fulfillment."
+msgstr "Direct Flutterwave mobile-money charge. No webhook is used: Subiza verifies the transaction server-side before fulfillment."
 
 #: src/components/settings/sso-settings-page.tsx
 msgid "Disabled"
@@ -551,7 +600,6 @@ msgstr "Enabled"
 msgid "Enter your work email to discover your organization's SAML or OIDC provider."
 msgstr "Enter your work email to discover your organization's SAML or OIDC provider."
 
-#: src/components/settings/billing-settings-page.tsx
 #: src/components/settings/roles-settings-page.tsx
 #: src/components/settings/sso-settings-page.tsx
 msgid "Enterprise license required"
@@ -641,6 +689,10 @@ msgstr "Hourly"
 msgid "Inbox"
 msgstr "Inbox"
 
+#: src/components/settings/billing-settings-page.tsx
+msgid "included AI credits / month"
+msgstr "included AI credits / month"
+
 #: src/components/layout/navigation-config.ts
 msgid "Integrations"
 msgstr "Integrations"
@@ -695,12 +747,8 @@ msgid "Manage TOTP two-factor authentication, recovery codes, and dashboard lang
 msgstr "Manage TOTP two-factor authentication, recovery codes, and dashboard language."
 
 #: src/components/settings/billing-settings-page.tsx
-msgid "Manage workspace plan tier, seat limits, Stripe invoices, and Managed AI credit balance."
-msgstr "Manage workspace plan tier, seat limits, Stripe invoices, and Managed AI credit balance."
-
-#: src/components/settings/billing-settings-page.tsx
-msgid "Managed AI Gateway credits"
-msgstr "Managed AI Gateway credits"
+msgid "Manage your plan, card payments, African mobile money payments, usage, and Managed AI credits."
+msgstr "Manage your plan, card payments, African mobile money payments, usage, and Managed AI credits."
 
 #: src/components/layout/navigation-config.ts
 msgid "MCP Tools"
@@ -714,6 +762,7 @@ msgstr "Member"
 msgid "Member role updated"
 msgstr "Member role updated"
 
+#: src/components/settings/billing-settings-page.tsx
 #: src/components/settings/roles-settings-page.tsx
 msgid "members"
 msgstr "members"
@@ -722,10 +771,38 @@ msgstr "members"
 msgid "Metrics are served from hourly and daily dimensional rollup tables rather than raw timeline scans, keeping dashboard queries bounded as volume scales."
 msgstr "Metrics are served from hourly and daily dimensional rollup tables rather than raw timeline scans, keeping dashboard queries bounded as volume scales."
 
+#: src/components/settings/billing-settings-page.tsx
+msgid "Mobile money charge failed"
+msgstr "Mobile money charge failed"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Mobile money charge started"
+msgstr "Mobile money charge started"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Mobile-money payments can be checked manually; reconciliation also retries pending transactions server-side."
+msgstr "Mobile-money payments can be checked manually; reconciliation also retries pending transactions server-side."
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Mobile-money subscriptions do not renew automatically. Renew before"
+msgstr "Mobile-money subscriptions do not renew automatically. Renew before"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "month"
+msgstr "month"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Monthly"
+msgstr "Monthly"
+
 #: src/components/inbox/conversation-list.tsx
 #: src/components/layout/navigation-config.ts
 msgid "My Inbox"
 msgstr "My Inbox"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Network"
+msgstr "Network"
 
 #: src/components/layout/app-shell.tsx
 #: src/components/layout/primary-rail.tsx
@@ -744,10 +821,6 @@ msgstr "No active SSO provider is configured for that email domain."
 msgid "No assistant rollups available yet."
 msgstr "No assistant rollups available yet."
 
-#: src/components/settings/billing-settings-page.tsx
-msgid "No credit ledger entries yet."
-msgstr "No credit ledger entries yet."
-
 #: src/components/analytics/csat-responses-tab.tsx
 msgid "No CSAT responses yet"
 msgstr "No CSAT responses yet"
@@ -763,6 +836,10 @@ msgstr "No first response yet"
 #: src/components/analytics/ai-handoff-tab.tsx
 msgid "No handoffs recorded"
 msgstr "No handoffs recorded"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "No payments yet."
+msgstr "No payments yet."
 
 #: src/components/analytics/sla-breaches-tab.tsx
 msgid "No SLA breaches"
@@ -792,10 +869,6 @@ msgstr "Normal"
 #: src/components/layout/secondary-sidebar.tsx
 msgid "Offline"
 msgstr "Offline"
-
-#: src/components/settings/billing-settings-page.tsx
-msgid "On-Demand AI Credit Top-Up"
-msgstr "On-Demand AI Credit Top-Up"
 
 #: src/components/analytics/live-view-tab.tsx
 msgid "Open"
@@ -830,6 +903,22 @@ msgstr "Overview"
 msgid "Participating"
 msgstr "Participating"
 
+#: src/components/settings/billing-settings-page.tsx
+msgid "Pay by card"
+msgstr "Pay by card"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Pay with mobile money"
+msgstr "Pay with mobile money"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Payment status checked"
+msgstr "Payment status checked"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Payment verification failed"
+msgstr "Payment verification failed"
+
 #: src/components/analytics/live-view-tab.tsx
 #: src/components/inbox/conversation-list.tsx
 #: src/components/layout/navigation-config.ts
@@ -841,8 +930,8 @@ msgid "People, segments & CSV import"
 msgstr "People, segments & CSV import"
 
 #: src/components/settings/billing-settings-page.tsx
-msgid "Plan updated"
-msgstr "Plan updated"
+msgid "Phone number"
+msgstr "Phone number"
 
 #: src/components/layout/navigation-config.ts
 msgid "Plans, seats & AI credits"
@@ -872,6 +961,10 @@ msgstr "Proactive Triggers"
 msgid "Protocol"
 msgstr "Protocol"
 
+#: src/components/settings/billing-settings-page.tsx
+msgid "Purchase"
+msgstr "Purchase"
+
 #: src/components/layout/secondary-sidebar.tsx
 msgid "Queues"
 msgstr "Queues"
@@ -893,8 +986,8 @@ msgid "Realtime sync"
 msgstr "Realtime sync"
 
 #: src/components/settings/billing-settings-page.tsx
-msgid "Reason"
-msgstr "Reason"
+msgid "Recent payments"
+msgstr "Recent payments"
 
 #: src/components/analytics/dimension-report-tab.tsx
 msgid "Reopened"
@@ -966,14 +1059,6 @@ msgstr "Saved Views"
 msgid "Search contact or subject..."
 msgstr "Search contact or subject..."
 
-#: src/components/settings/billing-settings-page.tsx
-msgid "seat / mo"
-msgstr "seat / mo"
-
-#: src/components/settings/billing-settings-page.tsx
-msgid "seats included"
-msgstr "seats included"
-
 #: src/components/layout/secondary-sidebar.tsx
 msgid "Section navigation"
 msgstr "Section navigation"
@@ -985,6 +1070,10 @@ msgstr "Select member..."
 #: src/components/layout/primary-rail.tsx
 msgid "Session"
 msgstr "Session"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Set SUBIZA_LICENSE_KEY and configure Polar or Flutterwave to enable cloud billing."
+msgstr "Set SUBIZA_LICENSE_KEY and configure Polar or Flutterwave to enable cloud billing."
 
 #: src/components/layout/navigation-config.ts
 msgid "Settings"
@@ -1036,10 +1125,6 @@ msgstr "SSO provider configured"
 msgid "SSO provider removed"
 msgstr "SSO provider removed"
 
-#: src/components/settings/billing-settings-page.tsx
-msgid "Switch Plan"
-msgstr "Switch Plan"
-
 #: src/components/layout/primary-rail.tsx
 msgid "Syncing"
 msgstr "Syncing"
@@ -1061,6 +1146,10 @@ msgstr "Teams"
 msgid "Teams & Members"
 msgstr "Teams & Members"
 
+#: src/components/settings/billing-settings-page.tsx
+msgid "This calendar month"
+msgstr "This calendar month"
+
 #: src/components/settings/roles-settings-page.tsx
 msgid "Tier 1 Support"
 msgstr "Tier 1 Support"
@@ -1070,8 +1159,8 @@ msgid "Tool policies & guardrails"
 msgstr "Tool policies & guardrails"
 
 #: src/components/settings/billing-settings-page.tsx
-msgid "Top-up failed"
-msgstr "Top-up failed"
+msgid "Top-up credits expire after 12 months. Monthly included credits do not roll over."
+msgstr "Top-up credits expire after 12 months. Monthly included credits do not roll over."
 
 #: src/components/layout/navigation-config.ts
 msgid "Typed CRM fields & validation"
@@ -1178,3 +1267,7 @@ msgstr "Workspaces"
 #: src/components/settings/roles-settings-page.tsx
 msgid "Write"
 msgstr "Write"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "year"
+msgstr "year"

@@ -43,6 +43,7 @@ import {
   workflowToYaml
 } from '@subiza/workflows'
 import { z } from 'zod'
+import { featureError, workspaceHasFeature } from '../../libs/entitlements'
 import type { JobQueue } from '../../libs/job-queue'
 import type { RealtimeHub } from '../../libs/realtime-hub'
 import { aiJobNames } from '../ai/jobs'
@@ -131,6 +132,23 @@ function mapMacro(row: typeof macros.$inferSelect): MacroDto {
   }
 }
 
+type EntitlementEnv = Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'>
+
+async function workflowFeatureDenied({
+  dbClients,
+  workspaceId,
+  env
+}: {
+  dbClients: DbClients
+  workspaceId: string
+  env: EntitlementEnv
+}) {
+  const allowed = await workspaceHasFeature({ dbClients, workspaceId, env, feature: 'workflows' })
+  return allowed
+    ? null
+    : { ok: false as const, statusCode: 403 as const, error: featureError('workflows') }
+}
+
 export async function validateWorkflowInput(input: {
   yamlSource?: string | undefined
   definition?: unknown
@@ -146,7 +164,14 @@ export async function validateWorkflowInput(input: {
   }
 }
 
-export async function listWorkflows({ dbClients, workspaceId, userId }: AccessInput) {
+export async function listWorkflows({
+  dbClients,
+  workspaceId,
+  userId,
+  env
+}: AccessInput & { env: EntitlementEnv }) {
+  const denied = await workflowFeatureDenied({ dbClients, workspaceId, env })
+  if (denied) return denied
   if (!(await hasAccess({ dbClients, workspaceId, userId }, 'agent')))
     return { ok: false as const, statusCode: 403 as const, error: 'Forbidden' }
   const rows = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) =>
@@ -163,9 +188,11 @@ export async function upsertWorkflow({
   dbClients,
   workspaceId,
   userId,
+  env,
   workflowId,
   input
 }: AccessInput & {
+  env: EntitlementEnv
   workflowId?: string
   input: {
     name?: string | undefined
@@ -174,6 +201,8 @@ export async function upsertWorkflow({
     enabled?: boolean | undefined
   }
 }) {
+  const denied = await workflowFeatureDenied({ dbClients, workspaceId, env })
+  if (denied) return denied
   if (!(await hasAccess({ dbClients, workspaceId, userId }, 'admin')))
     return { ok: false as const, statusCode: 403 as const, error: 'Forbidden' }
   const validated = await validateWorkflowInput({
@@ -241,8 +270,11 @@ export async function deleteWorkflow({
   dbClients,
   workspaceId,
   userId,
-  workflowId
-}: AccessInput & { workflowId: string }) {
+  workflowId,
+  env
+}: AccessInput & { workflowId: string; env: EntitlementEnv }) {
+  const denied = await workflowFeatureDenied({ dbClients, workspaceId, env })
+  if (denied) return denied
   if (!(await hasAccess({ dbClients, workspaceId, userId }, 'admin')))
     return { ok: false as const, statusCode: 403 as const, error: 'Forbidden' }
   const rows = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) =>
@@ -261,7 +293,14 @@ export async function deleteWorkflow({
   return { ok: true as const }
 }
 
-export async function listWorkflowRuns({ dbClients, workspaceId, userId }: AccessInput) {
+export async function listWorkflowRuns({
+  dbClients,
+  workspaceId,
+  userId,
+  env
+}: AccessInput & { env: EntitlementEnv }) {
+  const denied = await workflowFeatureDenied({ dbClients, workspaceId, env })
+  if (denied) return denied
   if (!(await hasAccess({ dbClients, workspaceId, userId }, 'agent')))
     return { ok: false as const, statusCode: 403 as const, error: 'Forbidden' }
   const rows = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) =>
@@ -757,6 +796,10 @@ export async function executeWorkflowsForEvent({
   timelineEventId?: string | null | undefined
   manualMacro?: string | undefined
 }) {
+  if (env && !(await workspaceHasFeature({ dbClients, workspaceId, env, feature: 'workflows' }))) {
+    return
+  }
+
   const workflows = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) =>
     tx
       .select()
@@ -1066,12 +1109,15 @@ export async function applyMatchingSlaPolicy({
 export async function scanSlaViolations({
   dbClients,
   realtimeHub,
-  workspaceId
+  workspaceId,
+  env
 }: {
   dbClients: DbClients
   realtimeHub: RealtimeHub | null
   workspaceId: string
+  env: EntitlementEnv
 }) {
+  if (!(await workspaceHasFeature({ dbClients, workspaceId, env, feature: 'workflows' }))) return
   const rows = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
     const convs = await tx
       .select()
@@ -1173,7 +1219,14 @@ export async function scanSlaViolations({
   }
 }
 
-export async function listSlaPolicies({ dbClients, workspaceId, userId }: AccessInput) {
+export async function listSlaPolicies({
+  dbClients,
+  workspaceId,
+  userId,
+  env
+}: AccessInput & { env: EntitlementEnv }) {
+  const denied = await workflowFeatureDenied({ dbClients, workspaceId, env })
+  if (denied) return denied
   if (!(await hasAccess({ dbClients, workspaceId, userId }, 'agent')))
     return { ok: false as const, statusCode: 403 as const, error: 'Forbidden' }
   const rows = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) =>
@@ -1190,12 +1243,16 @@ export async function upsertSlaPolicy({
   dbClients,
   workspaceId,
   userId,
+  env,
   slaPolicyId,
   input
 }: AccessInput & {
+  env: EntitlementEnv
   slaPolicyId?: string
   input: Omit<SlaPolicyDto, 'id' | 'workspaceId' | 'createdAt' | 'updatedAt'>
 }) {
+  const denied = await workflowFeatureDenied({ dbClients, workspaceId, env })
+  if (denied) return denied
   if (!(await hasAccess({ dbClients, workspaceId, userId }, 'admin')))
     return { ok: false as const, statusCode: 403 as const, error: 'Forbidden' }
   const values = {

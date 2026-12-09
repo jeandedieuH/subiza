@@ -58,7 +58,9 @@ export const ID_PREFIXES = {
   customRole: 'role',
   ssoProvider: 'sso',
   subscription: 'sub',
-  aiCreditEntry: 'crd'
+  aiCreditEntry: 'crd',
+  aiCreditLot: 'lot',
+  paymentIntent: 'pay'
 } as const
 
 export type IdEntity = keyof typeof ID_PREFIXES

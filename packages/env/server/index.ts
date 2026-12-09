@@ -130,12 +130,21 @@ const serverSchema = {
   VAPID_PRIVATE_KEY: z.string().min(1).optional(),
   VAPID_SUBJECT: z.string().min(1).optional(),
   // Optional Stripe billing configuration for /ee cloud billing
-  STRIPE_SECRET_KEY: z.string().min(1).optional(),
-  STRIPE_WEBHOOK_SECRET: z.string().min(1).optional(),
-  STRIPE_PRICE_STARTER: z.string().min(1).optional(),
-  STRIPE_PRICE_PRO: z.string().min(1).optional(),
-  STRIPE_PRICE_ENTERPRISE: z.string().min(1).optional(),
-  STRIPE_PRICE_AI_CREDITS_1000: z.string().min(1).optional()
+  // Polar card/global payments. Product IDs are environment-specific and intentionally not hard-coded.
+  POLAR_ACCESS_TOKEN: z.string().min(1).optional(),
+  POLAR_WEBHOOK_SECRET: z.string().min(1).optional(),
+  POLAR_API_BASE_URL: httpEndpointSchema.default('https://api.polar.sh'),
+  POLAR_PRODUCT_GROWTH_MONTHLY: z.string().min(1).optional(),
+  POLAR_PRODUCT_GROWTH_ANNUAL: z.string().min(1).optional(),
+  POLAR_PRODUCT_SCALE_MONTHLY: z.string().min(1).optional(),
+  POLAR_PRODUCT_SCALE_ANNUAL: z.string().min(1).optional(),
+  POLAR_PRODUCT_CREDITS_500: z.string().min(1).optional(),
+  POLAR_PRODUCT_CREDITS_1000: z.string().min(1).optional(),
+  POLAR_PRODUCT_CREDITS_2500: z.string().min(1).optional(),
+  // Flutterwave direct mobile-money charges. There is intentionally no webhook secret:
+  // payment state is hardened through server-side transaction verification and reconciliation.
+  FLUTTERWAVE_SECRET_KEY: z.string().min(1).optional(),
+  FLUTTERWAVE_API_BASE_URL: httpEndpointSchema.default('https://api.flutterwave.com')
 } as const
 
 /**

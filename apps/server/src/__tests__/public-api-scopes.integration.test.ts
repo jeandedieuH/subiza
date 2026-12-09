@@ -53,7 +53,8 @@ describe.skipIf(!hasDbEnv)('M10 public API scope enforcement (PostgreSQL)', () =
     app = createDeveloperExpandedPublicApiModule({
       dbClients: clients,
       keyConfig,
-      jobQueue: createMemoryJobQueue()
+      jobQueue: createMemoryJobQueue(),
+      env: { SUBIZA_DEPLOYMENT_MODE: 'self-hosted' }
     })
   })
 

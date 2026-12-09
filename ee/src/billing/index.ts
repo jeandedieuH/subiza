@@ -1,238 +1,521 @@
-import type { BillingPlanTier } from '@subiza/shared'
+import { createHash, randomBytes } from 'node:crypto'
+import type { BillingInterval } from '@subiza/shared'
 import { type EnterprisePluginContext, requireEnterpriseWorkspaceRole } from '../types'
 import {
-  AI_CREDIT_TOPUP_PACK_CREDITS,
-  AI_CREDIT_TOPUP_PACK_USD,
-  BILLING_PLAN_CATALOG,
-  createStripeCheckoutSession,
-  createStripePortalSession,
-  verifyStripeWebhookSignature
-} from './stripe'
+  flutterwavePaymentExactlyMatches,
+  initiateMobileMoneyCharge,
+  isNetworkAllowed,
+  resolveMobileMoneyMarket,
+  verifyFlutterwaveTransaction
+} from './flutterwave'
+import {
+  createPolarCheckout,
+  createPolarCustomerSession,
+  describePolarProduct,
+  resolvePolarCreditProductId,
+  resolvePolarPlanProductId,
+  updatePolarSubscription,
+  verifyPolarWebhookSignature
+} from './polar'
 
-function resolveStripePriceId(
-  env: EnterprisePluginContext['env'],
-  tier: BillingPlanTier
-): string | undefined {
-  if (tier === 'starter') return env.STRIPE_PRICE_STARTER
-  if (tier === 'pro') return env.STRIPE_PRICE_PRO
-  if (tier === 'enterprise') return env.STRIPE_PRICE_ENTERPRISE
-  return undefined
+const billingJobNames = {
+  flutterwaveVerify: 'ee:billing:flutterwave-verify',
+  flutterwaveSweep: 'ee:billing:flutterwave-sweep',
+  renewalSweep: 'ee:billing:renewal-sweep'
+} as const
+
+function addDays(date: Date, days: number): Date {
+  return new Date(date.getTime() + days * 86_400_000)
 }
 
-async function ensureSubscriptionRow(ctx: EnterprisePluginContext, workspaceId: string) {
-  const { eq, withWorkspace, workspaces, workspaceSubscriptions } = ctx.deps.db
-  const { generateUuidV7 } = ctx.deps.shared
-
-  return withWorkspace({ db: ctx.dbClients.appDb, workspaceId }, async (tx) => {
-    const [existing] = await tx
-      .select()
-      .from(workspaceSubscriptions)
-      .where(eq(workspaceSubscriptions.workspaceId, workspaceId))
-      .limit(1)
-    if (existing) return existing
-
-    const [ws] = await tx
-      .select({ planTier: workspaces.planTier })
-      .from(workspaces)
-      .where(eq(workspaces.id, workspaceId))
-      .limit(1)
-    const initialTier: BillingPlanTier =
-      ws?.planTier === 'starter' || ws?.planTier === 'pro' || ws?.planTier === 'enterprise'
-        ? ws.planTier
-        : 'free'
-    const spec = BILLING_PLAN_CATALOG[initialTier]
-
-    const [created] = await tx
-      .insert(workspaceSubscriptions)
-      .values({
-        id: generateUuidV7(),
-        workspaceId,
-        planTier: initialTier,
-        seatLimit: spec.seatLimit,
-        aiCreditBalance: spec.monthlyAiCredits,
-        status: 'active'
-      })
-      .onConflictDoNothing()
-      .returning()
-
-    if (created) return created
-    const [refetched] = await tx
-      .select()
-      .from(workspaceSubscriptions)
-      .where(eq(workspaceSubscriptions.workspaceId, workspaceId))
-      .limit(1)
-    if (!refetched) throw new Error('Failed to load workspace subscription')
-    return refetched
-  })
+function makeTxRef(): string {
+  return `subiza_${randomBytes(18).toString('hex')}`
 }
 
-export async function applyPlanTransition({
+function maskPhone(phone: string): string {
+  const normalized = phone.trim()
+  return normalized.length <= 4 ? '****' : `${normalized.slice(0, 3)}****${normalized.slice(-3)}`
+}
+
+function findStringDeep(value: unknown, keys: string[]): string | null {
+  if (!value || typeof value !== 'object') return null
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const found = findStringDeep(item, keys)
+      if (found) return found
+    }
+    return null
+  }
+  const record = value as Record<string, unknown>
+  for (const key of keys) {
+    if (typeof record[key] === 'string' && record[key]) return record[key] as string
+  }
+  for (const item of Object.values(record)) {
+    const found = findStringDeep(item, keys)
+    if (found) return found
+  }
+  return null
+}
+
+function parsePolarDate(value: string | null): Date | null {
+  if (!value) return null
+  const numeric = Number(value)
+  if (Number.isFinite(numeric) && numeric > 1_000_000_000) {
+    return new Date(numeric < 10_000_000_000 ? numeric * 1000 : numeric)
+  }
+  const parsed = new Date(value)
+  return Number.isNaN(parsed.getTime()) ? null : parsed
+}
+
+function resolveWorkspaceUuid(
+  shared: EnterprisePluginContext['deps']['shared'],
+  value: string
+): string | null {
+  return (
+    shared.safeParsePublicId('workspace', value) ??
+    (shared.isValidUuid(value) ? value.toLowerCase() : null)
+  )
+}
+
+async function requireOwner({
   ctx,
   workspaceId,
-  planTier,
-  seatLimit,
-  stripeCustomerId,
-  stripeSubscriptionId,
-  stripeInvoiceId,
-  currentPeriodEnd,
-  grantMonthlyCredits
+  userId
 }: {
   ctx: EnterprisePluginContext
   workspaceId: string
-  planTier: BillingPlanTier
-  seatLimit?: number
-  stripeCustomerId?: string | null
-  stripeSubscriptionId?: string | null
-  stripeInvoiceId?: string | null
-  currentPeriodEnd?: Date | null
-  grantMonthlyCredits: boolean
+  userId: string
 }) {
-  const { aiCreditLedger, and, eq, sql, workspaces, workspaceSubscriptions } = ctx.deps.db
-  const { generateUuidV7 } = ctx.deps.shared
-  const spec = BILLING_PLAN_CATALOG[planTier]
-  const resolvedSeatLimit = seatLimit ?? spec.seatLimit
-
-  return ctx.dbClients.adminDb.transaction(async (tx) => {
-    const [existing] = await tx
-      .select()
-      .from(workspaceSubscriptions)
-      .where(eq(workspaceSubscriptions.workspaceId, workspaceId))
-      .limit(1)
-
-    let duplicateInvoice = false
-    if (stripeInvoiceId) {
-      const [inv] = await tx
-        .select({ id: aiCreditLedger.id })
-        .from(aiCreditLedger)
-        .where(
-          and(
-            eq(aiCreditLedger.workspaceId, workspaceId),
-            eq(aiCreditLedger.stripeInvoiceId, stripeInvoiceId)
-          )
-        )
-        .limit(1)
-      if (inv) duplicateInvoice = true
-    }
-
-    const creditDelta = grantMonthlyCredits && !duplicateInvoice ? spec.monthlyAiCredits : 0
-
-    if (existing) {
-      await tx
-        .update(workspaceSubscriptions)
-        .set({
-          planTier,
-          seatLimit: resolvedSeatLimit,
-          ...(stripeCustomerId !== undefined ? { stripeCustomerId } : {}),
-          ...(stripeSubscriptionId !== undefined ? { stripeSubscriptionId } : {}),
-          ...(currentPeriodEnd !== undefined ? { currentPeriodEnd } : {}),
-          status: 'active',
-          aiCreditBalance:
-            creditDelta > 0
-              ? sql`${workspaceSubscriptions.aiCreditBalance} + ${creditDelta}`
-              : existing.aiCreditBalance,
-          updatedAt: new Date()
-        })
-        .where(eq(workspaceSubscriptions.workspaceId, workspaceId))
-    } else {
-      await tx.insert(workspaceSubscriptions).values({
-        id: generateUuidV7(),
-        workspaceId,
-        planTier,
-        seatLimit: resolvedSeatLimit,
-        stripeCustomerId: stripeCustomerId ?? null,
-        stripeSubscriptionId: stripeSubscriptionId ?? null,
-        currentPeriodEnd: currentPeriodEnd ?? null,
-        aiCreditBalance: creditDelta,
-        status: 'active'
-      })
-    }
-
-    await tx
-      .update(workspaces)
-      .set({ planTier, updatedAt: new Date() })
-      .where(eq(workspaces.id, workspaceId))
-
-    if (creditDelta > 0) {
-      await tx.insert(aiCreditLedger).values({
-        id: generateUuidV7(),
-        workspaceId,
-        delta: creditDelta,
-        reason: 'monthly_grant',
-        stripeInvoiceId: stripeInvoiceId ?? null,
-        metadataJson: { planTier }
-      })
-    }
-  })
+  return requireEnterpriseWorkspaceRole({ ctx, workspaceId, userId, requiredRole: 'owner' })
 }
 
-export async function applyCreditTopup({
+async function ensureCloudSubscription(ctx: EnterprisePluginContext, workspaceId: string) {
+  return ctx.deps.db.ensureWorkspaceSubscription({ db: ctx.dbClients.adminDb, workspaceId })
+}
+
+async function hasProviderConflict({
   ctx,
   workspaceId,
-  credits,
-  stripeInvoiceId
+  provider
 }: {
   ctx: EnterprisePluginContext
   workspaceId: string
-  credits: number
-  stripeInvoiceId?: string | null
+  provider: 'polar' | 'flutterwave'
+}): Promise<boolean> {
+  const sub = await ensureCloudSubscription(ctx, workspaceId)
+  if (sub.planTier === 'free' || sub.billingProvider === 'none') return false
+  return sub.billingProvider !== provider
+}
+
+const checkoutAttempts = new Map<string, number[]>()
+function assertCheckoutRate(workspaceId: string, userId: string): boolean {
+  const key = `${workspaceId}:${userId}`
+  const now = Date.now()
+  const recent = (checkoutAttempts.get(key) ?? []).filter((time) => now - time < 10 * 60_000)
+  if (recent.length >= 8) return false
+  recent.push(now)
+  checkoutAttempts.set(key, recent)
+  return true
+}
+
+async function insertPaymentIntent({
+  ctx,
+  workspaceId,
+  provider,
+  kind,
+  planTier = null,
+  billingInterval = null,
+  creditPack = null,
+  amount,
+  currency,
+  customerEmail = null,
+  phoneNumber = null,
+  network = null,
+  countryCode = null,
+  flutterwaveChargeType = null
+}: {
+  ctx: EnterprisePluginContext
+  workspaceId: string
+  provider: 'polar' | 'flutterwave'
+  kind: 'plan_subscription' | 'ai_credit_topup'
+  planTier?: 'growth' | 'scale' | null
+  billingInterval?: BillingInterval | null
+  creditPack?: number | null
+  amount: number
+  currency: string
+  customerEmail?: string | null
+  phoneNumber?: string | null
+  network?: string | null
+  countryCode?: string | null
+  flutterwaveChargeType?: string | null
 }) {
-  if (credits <= 0) return
-  const { aiCreditLedger, and, eq, sql, workspaceSubscriptions } = ctx.deps.db
+  const { paymentIntents } = ctx.deps.db
   const { generateUuidV7 } = ctx.deps.shared
-
-  await ctx.dbClients.adminDb.transaction(async (tx) => {
-    if (stripeInvoiceId) {
-      const [inv] = await tx
-        .select({ id: aiCreditLedger.id })
-        .from(aiCreditLedger)
-        .where(
-          and(
-            eq(aiCreditLedger.workspaceId, workspaceId),
-            eq(aiCreditLedger.stripeInvoiceId, stripeInvoiceId)
-          )
-        )
-        .limit(1)
-      if (inv) return
-    }
-
-    await tx
-      .insert(workspaceSubscriptions)
-      .values({
-        id: generateUuidV7(),
-        workspaceId,
-        planTier: 'free',
-        seatLimit: BILLING_PLAN_CATALOG.free.seatLimit,
-        aiCreditBalance: credits,
-        status: 'active'
-      })
-      .onConflictDoUpdate({
-        target: workspaceSubscriptions.workspaceId,
-        set: {
-          aiCreditBalance: sql`${workspaceSubscriptions.aiCreditBalance} + ${credits}`,
-          updatedAt: new Date()
-        }
-      })
-
-    await tx.insert(aiCreditLedger).values({
-      id: generateUuidV7(),
+  const id = generateUuidV7()
+  const now = new Date()
+  const [intent] = await ctx.dbClients.adminDb
+    .insert(paymentIntents)
+    .values({
+      id,
       workspaceId,
-      delta: credits,
-      reason: 'topup',
-      stripeInvoiceId: stripeInvoiceId ?? null,
-      metadataJson: { credits }
+      provider,
+      kind,
+      planTier,
+      billingInterval,
+      creditPack,
+      amount: Math.round(amount),
+      currency,
+      txRef: makeTxRef(),
+      idempotencyKey: generateUuidV7(),
+      status: 'pending',
+      customerEmail,
+      // Payment phone numbers are never stored plaintext. A keyed digest preserves duplicate
+      // detection value while the UI only receives the masked display form.
+      phoneNumberEncrypted: phoneNumber
+        ? createHash('sha256').update(`${workspaceId}:${phoneNumber}`).digest('hex')
+        : null,
+      phoneNumberMasked: phoneNumber ? maskPhone(phoneNumber) : null,
+      network,
+      countryCode,
+      flutterwaveChargeType,
+      nextVerifyAt: provider === 'flutterwave' ? now : null,
+      expiresAt: addDays(now, 3)
     })
+    .returning()
+  if (!intent) throw new Error('Failed to create payment intent')
+  return intent
+}
+
+async function fulfillPaymentIntent({
+  ctx,
+  intentId,
+  polarCustomerId = null,
+  polarSubscriptionId = null,
+  currentPeriodEnd = null
+}: {
+  ctx: EnterprisePluginContext
+  intentId: string
+  polarCustomerId?: string | null
+  polarSubscriptionId?: string | null
+  currentPeriodEnd?: Date | null
+}): Promise<boolean> {
+  const { eq, paymentIntents } = ctx.deps.db
+  const [intent] = await ctx.dbClients.adminDb
+    .select()
+    .from(paymentIntents)
+    .where(eq(paymentIntents.id, intentId))
+    .limit(1)
+  if (!intent) return false
+  if (intent.status === 'succeeded') return true
+
+  const now = new Date()
+  if (
+    intent.kind === 'plan_subscription' &&
+    (intent.planTier === 'growth' || intent.planTier === 'scale')
+  ) {
+    const interval = intent.billingInterval === 'annual' ? 'annual' : 'monthly'
+    const periodDays = interval === 'annual' ? 365 : 30
+    await ctx.deps.db.applyWorkspacePlanTransition({
+      dbClients: ctx.dbClients,
+      workspaceId: intent.workspaceId,
+      planTier: intent.planTier,
+      billingProvider: intent.provider === 'polar' ? 'polar' : 'flutterwave',
+      billingInterval: interval,
+      polarCustomerId,
+      polarSubscriptionId,
+      currentPeriodEnd: currentPeriodEnd ?? addDays(now, periodDays),
+      gracePeriodEndsAt: intent.provider === 'flutterwave' ? addDays(now, periodDays + 3) : null,
+      metadata: { paymentIntentId: intent.id, txRef: intent.txRef }
+    })
+  } else if (intent.kind === 'ai_credit_topup') {
+    const granted = await ctx.deps.db.fulfillCreditTopupIntent({
+      dbClients: ctx.dbClients,
+      paymentIntentId: intent.id
+    })
+    if (!granted) return false
+  } else {
+    return false
+  }
+
+  await ctx.dbClients.adminDb
+    .update(paymentIntents)
+    .set({
+      status: 'succeeded',
+      paidAt: now,
+      failureCode: null,
+      failureMessage: null,
+      updatedAt: now
+    })
+    .where(eq(paymentIntents.id, intent.id))
+  return true
+}
+
+async function reconcileFlutterwaveIntent({
+  ctx,
+  intent
+}: {
+  ctx: EnterprisePluginContext
+  intent: typeof import('@subiza/db').paymentIntents.$inferSelect
+}) {
+  const { eq, paymentIntents } = ctx.deps.db
+  const now = new Date()
+
+  if (!intent.flutterwaveTransactionId) {
+    if (
+      intent.expiresAt &&
+      intent.expiresAt.getTime() < now.getTime() &&
+      intent.status !== 'expired'
+    ) {
+      await ctx.dbClients.adminDb
+        .update(paymentIntents)
+        .set({ status: 'expired', failureCode: 'expired_before_charge', updatedAt: now })
+        .where(eq(paymentIntents.id, intent.id))
+    }
+    return intent
+  }
+
+  if (
+    intent.status === 'succeeded' ||
+    intent.status === 'failed' ||
+    intent.status === 'requires_review'
+  ) {
+    return intent
+  }
+
+  const verification = await verifyFlutterwaveTransaction({
+    env: ctx.env,
+    transactionId: intent.flutterwaveTransactionId
   })
+  const exactMatch = flutterwavePaymentExactlyMatches({
+    verification,
+    txRef: intent.txRef,
+    amount: intent.amount,
+    currency: intent.currency
+  })
+
+  if (verification.successful && exactMatch) {
+    await fulfillPaymentIntent({ ctx, intentId: intent.id })
+  } else if (verification.successful) {
+    await ctx.dbClients.adminDb
+      .update(paymentIntents)
+      .set({
+        status: 'requires_review',
+        failureCode: 'verification_mismatch',
+        failureMessage:
+          'Payment succeeded but reference, currency, or amount did not exactly match the server-side intent',
+        lastVerifiedAt: now,
+        updatedAt: now
+      })
+      .where(eq(paymentIntents.id, intent.id))
+  } else if (verification.failed) {
+    await ctx.dbClients.adminDb
+      .update(paymentIntents)
+      .set({
+        status: 'failed',
+        failureCode: 'provider_failed',
+        failureMessage: 'Flutterwave marked the payment as failed',
+        lastVerifiedAt: now,
+        updatedAt: now
+      })
+      .where(eq(paymentIntents.id, intent.id))
+  } else if (intent.expiresAt && intent.expiresAt.getTime() < now.getTime()) {
+    await ctx.dbClients.adminDb
+      .update(paymentIntents)
+      .set({
+        status: 'expired',
+        failureCode: 'verification_expired',
+        failureMessage: 'Payment was not completed before the verification window expired',
+        lastVerifiedAt: now,
+        verificationAttempts: intent.verificationAttempts + 1,
+        updatedAt: now
+      })
+      .where(eq(paymentIntents.id, intent.id))
+  } else {
+    await ctx.dbClients.adminDb
+      .update(paymentIntents)
+      .set({
+        verificationAttempts: intent.verificationAttempts + 1,
+        lastVerifiedAt: now,
+        nextVerifyAt: new Date(
+          now.getTime() +
+            Math.min(3_600_000, 30_000 * 2 ** Math.min(intent.verificationAttempts, 6))
+        ),
+        updatedAt: now
+      })
+      .where(eq(paymentIntents.id, intent.id))
+  }
+
+  return (
+    (
+      await ctx.dbClients.adminDb
+        .select()
+        .from(paymentIntents)
+        .where(eq(paymentIntents.id, intent.id))
+        .limit(1)
+    )[0] ?? intent
+  )
+}
+
+function serializeIntent(
+  intent: typeof import('@subiza/db').paymentIntents.$inferSelect,
+  toPublicId: EnterprisePluginContext['deps']['shared']['toPublicId']
+) {
+  return {
+    id: toPublicId('paymentIntent', intent.id),
+    provider: intent.provider,
+    kind: intent.kind,
+    planTier: intent.planTier,
+    billingInterval: intent.billingInterval,
+    creditPack: intent.creditPack,
+    amount: intent.amount,
+    currency: intent.currency,
+    status: intent.status,
+    phoneNumberMasked: intent.phoneNumberMasked,
+    network: intent.network,
+    countryCode: intent.countryCode,
+    authorization: intent.authorizationJson,
+    failureMessage: intent.failureMessage,
+    createdAt: intent.createdAt.toISOString(),
+    paidAt: intent.paidAt?.toISOString() ?? null
+  }
 }
 
 export function createEnterpriseBillingModule(ctx: EnterprisePluginContext) {
   const { dbClients, authPlugin, env, deps } = ctx
   const { Elysia, z } = deps
-  const { aiCreditLedger, desc, eq, sql, withWorkspace, workspaceMembers, workspaceSubscriptions } =
-    deps.db
-  const { billingCheckoutInputSchema, billingTopupInputSchema, flexibleIdSchema, toPublicId } =
-    deps.shared
+  const {
+    aiCreditLedger,
+    desc,
+    eq,
+    sql,
+    users,
+    withWorkspace,
+    workspaceMembers,
+    workspaceSubscriptions,
+    workspaceUsageMonthly,
+    paymentIntents
+  } = deps.db
+  const {
+    billingCheckoutInputSchema,
+    billingTopupInputSchema,
+    mobileMoneyPlanCheckoutInputSchema,
+    mobileMoneyTopupInputSchema,
+    flexibleIdSchema,
+    toPublicId,
+    CLOUD_PLAN_CATALOG,
+    MOBILE_MONEY_MARKETS,
+    AI_CREDIT_TOPUP_PACKS,
+    getMobileMoneyPlanPrice,
+    getMobileMoneyTopupPrice,
+    isValidUuid,
+    safeParsePublicId
+  } = deps.shared
 
   const wsParams = z.object({ workspaceId: flexibleIdSchema('workspace') })
+  const intentParams = z.object({
+    workspaceId: flexibleIdSchema('workspace'),
+    intentId: z.string()
+  })
+
+  function resolveWorkspaceId(value: string): string | null {
+    return (
+      safeParsePublicId('workspace', value) ?? (isValidUuid(value) ? value.toLowerCase() : null)
+    )
+  }
+
+  async function prepareMobileMoney(input: {
+    body: { countryCode: string; network: string; phoneNumber: string; email?: string | undefined }
+    user: { id: string; email?: string; name?: string }
+    workspaceId: string
+    kind: 'plan_subscription' | 'ai_credit_topup'
+    planTier?: 'growth' | 'scale'
+    interval?: BillingInterval
+    credits?: 500 | 1000 | 2500
+  }) {
+    const market = resolveMobileMoneyMarket(MOBILE_MONEY_MARKETS, input.body.countryCode)
+    if (!market || !isNetworkAllowed(market, input.body.network)) {
+      throw Object.assign(new Error('Unsupported mobile money country or network'), { status: 422 })
+    }
+    const amount =
+      input.kind === 'plan_subscription'
+        ? getMobileMoneyPlanPrice({
+            currency: market.currency as
+              | 'XOF'
+              | 'XAF'
+              | 'GHS'
+              | 'KES'
+              | 'RWF'
+              | 'TZS'
+              | 'UGX'
+              | 'ZMW',
+            tier: input.planTier ?? 'growth',
+            interval: input.interval ?? 'monthly'
+          })
+        : getMobileMoneyTopupPrice({
+            currency: market.currency as
+              | 'XOF'
+              | 'XAF'
+              | 'GHS'
+              | 'KES'
+              | 'RWF'
+              | 'TZS'
+              | 'UGX'
+              | 'ZMW',
+            credits: input.credits ?? 500
+          })
+    const intent = await insertPaymentIntent({
+      ctx,
+      workspaceId: input.workspaceId,
+      provider: 'flutterwave',
+      kind: input.kind,
+      planTier: input.kind === 'plan_subscription' ? (input.planTier ?? null) : null,
+      billingInterval: input.kind === 'plan_subscription' ? (input.interval ?? 'monthly') : null,
+      creditPack: input.kind === 'ai_credit_topup' ? (input.credits ?? null) : null,
+      amount,
+      currency: market.currency,
+      customerEmail: input.body.email ?? input.user.email ?? null,
+      phoneNumber: input.body.phoneNumber,
+      network: input.body.network.toUpperCase(),
+      countryCode: market.countryCode,
+      flutterwaveChargeType: market.chargeType
+    })
+    const charge = await initiateMobileMoneyCharge({
+      env,
+      market,
+      amount,
+      txRef: intent.txRef,
+      phoneNumber: input.body.phoneNumber,
+      network: input.body.network,
+      email: input.body.email ?? input.user.email ?? `${input.workspaceId}@billing.subiza.local`,
+      fullName: input.user.name ?? 'Workspace owner',
+      redirectUrl: `${env.PLATFORM_URL.replace(/\/$/, '')}/settings/billing?payment_intent=${encodeURIComponent(
+        toPublicId('paymentIntent', intent.id)
+      )}`
+    })
+    await dbClients.adminDb
+      .update(paymentIntents)
+      .set({
+        status: 'requires_action',
+        flutterwaveTransactionId: charge.transactionId,
+        authorizationJson: charge.authorization,
+        nextVerifyAt: new Date(Date.now() + 20_000),
+        updatedAt: new Date()
+      })
+      .where(eq(paymentIntents.id, intent.id))
+    ctx.jobQueue
+      ?.send(
+        billingJobNames.flutterwaveVerify,
+        { paymentIntentId: intent.id },
+        { singletonKey: `flw-verify:${intent.id}`, startAfter: 20_000 }
+      )
+      .catch(() => undefined)
+    return {
+      paymentIntentId: toPublicId('paymentIntent', intent.id),
+      status: 'requires_action' as const,
+      authorization: charge.authorization,
+      message: 'Approve the mobile-money prompt on the customer phone, then check payment status.'
+    }
+  }
 
   const workspaceBillingRoutes = new Elysia({
     name: 'ee:billing-workspace',
@@ -242,29 +525,64 @@ export function createEnterpriseBillingModule(ctx: EnterprisePluginContext) {
     .get('/', { params: wsParams }, async (context) => {
       const { params, user, status } = context as typeof context & { user?: { id: string } }
       if (!user) return status(401, { error: 'Unauthorized' })
+      const workspaceId = resolveWorkspaceId(params.workspaceId)
+      if (!workspaceId) return status(404, { error: 'Workspace not found' })
       const access = await requireEnterpriseWorkspaceRole({
         ctx,
-        workspaceId: params.workspaceId,
+        workspaceId,
         userId: user.id,
         requiredRole: 'admin'
       })
       if (!access) return status(403, { error: 'Admin role required' })
 
-      const sub = await ensureSubscriptionRow(ctx, params.workspaceId)
-      const [seatsRow, ledgerRows] = await withWorkspace(
-        { db: dbClients.appDb, workspaceId: params.workspaceId },
+      await deps.db.expireDueAiCreditLots({ dbClients, workspaceId })
+      await deps.db.ensureMonthlyAiCreditGrant({ dbClients, workspaceId })
+      let sub = await ensureCloudSubscription(ctx, workspaceId)
+      if (
+        sub.billingProvider === 'flutterwave' &&
+        (sub.planTier === 'growth' || sub.planTier === 'scale') &&
+        sub.gracePeriodEndsAt &&
+        sub.gracePeriodEndsAt.getTime() < Date.now()
+      ) {
+        await deps.db.applyWorkspacePlanTransition({
+          dbClients,
+          workspaceId,
+          planTier: 'free',
+          billingProvider: 'none',
+          status: 'expired',
+          metadata: { reason: 'flutterwave_renewal_grace_expired' }
+        })
+        sub = await ensureCloudSubscription(ctx, workspaceId)
+      }
+
+      const [seatsRow, usageRow, ledgerRows, intentRows] = await withWorkspace(
+        { db: dbClients.appDb, workspaceId },
         async (tx) => {
           const [seats] = await tx
             .select({ total: sql<number>`COUNT(*)::int` })
             .from(workspaceMembers)
-            .where(eq(workspaceMembers.workspaceId, params.workspaceId))
+            .where(eq(workspaceMembers.workspaceId, workspaceId))
+          const month = new Date().toISOString().slice(0, 7)
+          const [usage] = await tx
+            .select()
+            .from(workspaceUsageMonthly)
+            .where(
+              sql`${workspaceUsageMonthly.workspaceId} = ${workspaceId} AND ${workspaceUsageMonthly.month} = ${month}`
+            )
+            .limit(1)
           const ledger = await tx
             .select()
             .from(aiCreditLedger)
-            .where(eq(aiCreditLedger.workspaceId, params.workspaceId))
+            .where(eq(aiCreditLedger.workspaceId, workspaceId))
             .orderBy(desc(aiCreditLedger.createdAt))
             .limit(30)
-          return [seats, ledger] as const
+          const intents = await tx
+            .select()
+            .from(paymentIntents)
+            .where(eq(paymentIntents.workspaceId, workspaceId))
+            .orderBy(desc(paymentIntents.createdAt))
+            .limit(20)
+          return [seats, usage, ledger, intents] as const
         }
       )
 
@@ -277,247 +595,623 @@ export function createEnterpriseBillingModule(ctx: EnterprisePluginContext) {
           seatsUsed: Number(seatsRow?.total ?? 0),
           aiCreditBalance: sub.aiCreditBalance,
           status: sub.status,
-          stripeCustomerId: sub.stripeCustomerId ?? null,
-          stripeSubscriptionId: sub.stripeSubscriptionId ?? null,
+          billingProvider: sub.billingProvider,
+          billingInterval: sub.billingInterval,
+          polarCustomerId: sub.polarCustomerId ?? null,
+          polarSubscriptionId: sub.polarSubscriptionId ?? null,
           currentPeriodEnd: sub.currentPeriodEnd?.toISOString() ?? null,
+          gracePeriodEndsAt: sub.gracePeriodEndsAt?.toISOString() ?? null,
           updatedAt: sub.updatedAt.toISOString()
         },
-        plans: Object.values(BILLING_PLAN_CATALOG),
-        topupPack: {
-          credits: AI_CREDIT_TOPUP_PACK_CREDITS,
-          priceUsd: AI_CREDIT_TOPUP_PACK_USD
+        usage: {
+          conversationsStarted: usageRow?.conversationsStarted ?? 0,
+          overQuotaConversations: usageRow?.overQuotaConversations ?? 0,
+          conversationLimit:
+            sub.planTier === 'free' || sub.planTier === 'growth' || sub.planTier === 'scale'
+              ? CLOUD_PLAN_CATALOG[sub.planTier].monthlyConversationLimit
+              : null
         },
-        stripeConfigured: Boolean(env.STRIPE_SECRET_KEY),
-        ledger: ledgerRows.map((entry) => ({
-          id: toPublicId('aiCreditEntry', entry.id),
-          workspaceId: toPublicId('workspace', entry.workspaceId),
-          delta: entry.delta,
-          reason: entry.reason,
-          stripeInvoiceId: entry.stripeInvoiceId ?? null,
-          metadata: entry.metadataJson ?? {},
-          createdAt: entry.createdAt.toISOString()
+        plans: Object.values(CLOUD_PLAN_CATALOG).map((plan) => ({
+          tier: plan.tier,
+          name: plan.name,
+          monthlyUsd: plan.monthlyUsd,
+          annualUsd: plan.annualUsd,
+          seatLimit: plan.seatLimit,
+          monthlyConversationLimit: plan.monthlyConversationLimit,
+          monthlyAiCredits: plan.monthlyAiCredits
+        })),
+        topupPacks: AI_CREDIT_TOPUP_PACKS,
+        mobileMoneyMarkets: MOBILE_MONEY_MARKETS,
+        providers: {
+          polarConfigured: Boolean(env.POLAR_ACCESS_TOKEN),
+          flutterwaveConfigured: Boolean(env.FLUTTERWAVE_SECRET_KEY)
+        },
+        paymentIntents: intentRows.map((intent) => serializeIntent(intent, toPublicId)),
+        ledger: ledgerRows.map((row) => ({
+          id: toPublicId('aiCreditEntry', row.id),
+          workspaceId: toPublicId('workspace', row.workspaceId),
+          delta: row.delta,
+          reason: row.reason,
+          paymentIntentId: row.paymentIntentId
+            ? toPublicId('paymentIntent', row.paymentIntentId)
+            : null,
+          creditLotId: row.creditLotId ? toPublicId('aiCreditLot', row.creditLotId) : null,
+          metadata: row.metadataJson,
+          createdAt: row.createdAt.toISOString()
         }))
       }
     })
-    .post('/checkout', { params: wsParams, body: billingCheckoutInputSchema }, async (context) => {
-      const { params, body, user, status } = context as typeof context & { user?: { id: string } }
-      if (!user) return status(401, { error: 'Unauthorized' })
-      const access = await requireEnterpriseWorkspaceRole({
-        ctx,
-        workspaceId: params.workspaceId,
-        userId: user.id,
-        requiredRole: 'owner'
-      })
-      if (!access) return status(403, { error: 'Owner role required for billing changes' })
+    .post(
+      '/checkout/polar',
+      { params: wsParams, body: billingCheckoutInputSchema },
+      async (context) => {
+        const { params, body, user, status } = context as typeof context & {
+          user?: { id: string; email?: string }
+        }
+        if (!user) return status(401, { error: 'Unauthorized' })
+        const workspaceId = resolveWorkspaceId(params.workspaceId)
+        if (!workspaceId) return status(404, { error: 'Workspace not found' })
+        if (!(await requireOwner({ ctx, workspaceId, userId: user.id }))) {
+          return status(403, { error: 'Owner role required' })
+        }
+        if (!assertCheckoutRate(workspaceId, user.id))
+          return status(429, { error: 'Too many checkout attempts' })
+        if (await hasProviderConflict({ ctx, workspaceId, provider: 'polar' })) {
+          return status(409, { error: 'This workspace already uses another billing provider' })
+        }
+        const productId = resolvePolarPlanProductId({
+          env,
+          tier: body.planTier,
+          interval: body.interval
+        })
+        if (!env.POLAR_ACCESS_TOKEN || !productId)
+          return status(503, { error: 'Polar is not configured' })
+        const sub = await ensureCloudSubscription(ctx, workspaceId)
+        const catalogTier = CLOUD_PLAN_CATALOG[body.planTier as 'growth' | 'scale']
+        const intent = await insertPaymentIntent({
+          ctx,
+          workspaceId,
+          provider: 'polar',
+          kind: 'plan_subscription',
+          planTier: body.planTier,
+          billingInterval: body.interval,
+          amount: body.interval === 'annual' ? catalogTier.annualUsd : catalogTier.monthlyUsd,
+          currency: 'USD',
+          customerEmail: user.email ?? null
+        })
 
-      const sub = await ensureSubscriptionRow(ctx, params.workspaceId)
-      const priceId = resolveStripePriceId(env, body.planTier)
-      const seatCount = body.seatCount ?? BILLING_PLAN_CATALOG[body.planTier].seatLimit
+        if (sub.polarSubscriptionId && sub.billingProvider === 'polar') {
+          const upgrading = body.planTier === 'scale' && sub.planTier === 'growth'
+          await updatePolarSubscription({
+            env,
+            subscriptionId: sub.polarSubscriptionId,
+            productId,
+            prorationBehavior: upgrading ? 'invoice' : 'next_period'
+          })
+          if (!upgrading) {
+            await dbClients.adminDb
+              .update(workspaceSubscriptions)
+              .set({ pendingPlanTier: body.planTier, updatedAt: new Date() })
+              .where(eq(workspaceSubscriptions.workspaceId, workspaceId))
+          }
+          await dbClients.adminDb
+            .update(paymentIntents)
+            .set({ status: upgrading ? 'requires_payment' : 'scheduled', updatedAt: new Date() })
+            .where(eq(paymentIntents.id, intent.id))
+          return {
+            mode: 'polar' as const,
+            checkoutUrl: null,
+            paymentIntentId: toPublicId('paymentIntent', intent.id)
+          }
+        }
 
-      if (env.STRIPE_SECRET_KEY && priceId) {
-        const base = env.PLATFORM_URL.replace(/\/$/, '')
-        const session = await createStripeCheckoutSession({
-          secretKey: env.STRIPE_SECRET_KEY,
-          priceId,
-          quantity: seatCount,
-          mode: 'subscription',
-          successUrl: `${base}/settings/billing?checkout=success`,
-          cancelUrl: `${base}/settings/billing?checkout=cancelled`,
-          customerId: sub.stripeCustomerId,
+        const checkout = await createPolarCheckout({
+          env,
+          workspaceId,
+          productId,
+          successUrl: `${env.PLATFORM_URL.replace(/\/$/, '')}/settings/billing?polar_checkout_id={CHECKOUT_ID}`,
           metadata: {
-            workspaceId: params.workspaceId,
+            paymentIntentId: intent.id,
+            workspaceId,
             planTier: body.planTier,
-            seatCount: String(seatCount),
-            kind: 'plan_upgrade'
+            interval: body.interval,
+            kind: 'plan_subscription'
           }
         })
-        return { mode: 'stripe' as const, checkoutUrl: session.url }
+        await dbClients.adminDb
+          .update(paymentIntents)
+          .set({ polarCheckoutId: checkout.id, updatedAt: new Date() })
+          .where(eq(paymentIntents.id, intent.id))
+        return {
+          mode: 'polar' as const,
+          checkoutUrl: checkout.url,
+          paymentIntentId: toPublicId('paymentIntent', intent.id)
+        }
       }
-
-      if (env.NODE_ENV === 'production' && body.planTier !== 'free') {
-        return status(503, { error: 'Stripe billing is not configured on this server' })
+    )
+    .post(
+      '/credits/topup/polar',
+      { params: wsParams, body: billingTopupInputSchema },
+      async (context) => {
+        const { params, body, user, status } = context as typeof context & {
+          user?: { id: string; email?: string }
+        }
+        if (!user) return status(401, { error: 'Unauthorized' })
+        const workspaceId = resolveWorkspaceId(params.workspaceId)
+        if (!workspaceId) return status(404, { error: 'Workspace not found' })
+        if (!(await requireOwner({ ctx, workspaceId, userId: user.id }))) {
+          return status(403, { error: 'Owner role required' })
+        }
+        if (!assertCheckoutRate(workspaceId, user.id))
+          return status(429, { error: 'Too many checkout attempts' })
+        const productId = resolvePolarCreditProductId({ env, credits: body.credits })
+        if (!env.POLAR_ACCESS_TOKEN || !productId)
+          return status(503, { error: 'Polar credit top-ups are not configured' })
+        const pack = AI_CREDIT_TOPUP_PACKS.find((item) => item.credits === body.credits)
+        const intent = await insertPaymentIntent({
+          ctx,
+          workspaceId,
+          provider: 'polar',
+          kind: 'ai_credit_topup',
+          creditPack: body.credits,
+          amount: pack?.priceUsd ?? 0,
+          currency: 'USD',
+          customerEmail: user.email ?? null
+        })
+        const checkout = await createPolarCheckout({
+          env,
+          workspaceId,
+          productId,
+          successUrl: `${env.PLATFORM_URL.replace(/\/$/, '')}/settings/billing?polar_checkout_id={CHECKOUT_ID}`,
+          metadata: {
+            paymentIntentId: intent.id,
+            workspaceId,
+            credits: String(body.credits),
+            kind: 'ai_credit_topup'
+          }
+        })
+        await dbClients.adminDb
+          .update(paymentIntents)
+          .set({ polarCheckoutId: checkout.id, updatedAt: new Date() })
+          .where(eq(paymentIntents.id, intent.id))
+        return {
+          mode: 'polar' as const,
+          checkoutUrl: checkout.url,
+          paymentIntentId: toPublicId('paymentIntent', intent.id)
+        }
       }
-
-      await applyPlanTransition({
+    )
+    .post(
+      '/checkout/mobile-money',
+      { params: wsParams, body: mobileMoneyPlanCheckoutInputSchema },
+      async (context) => {
+        const { params, body, user, status } = context as typeof context & {
+          user?: { id: string; email?: string; name?: string }
+        }
+        if (!user) return status(401, { error: 'Unauthorized' })
+        const workspaceId = resolveWorkspaceId(params.workspaceId)
+        if (!workspaceId) return status(404, { error: 'Workspace not found' })
+        if (!(await requireOwner({ ctx, workspaceId, userId: user.id }))) {
+          return status(403, { error: 'Owner role required' })
+        }
+        if (!assertCheckoutRate(workspaceId, user.id))
+          return status(429, { error: 'Too many checkout attempts' })
+        if (await hasProviderConflict({ ctx, workspaceId, provider: 'flutterwave' })) {
+          return status(409, { error: 'This workspace already uses another billing provider' })
+        }
+        if (!env.FLUTTERWAVE_SECRET_KEY)
+          return status(503, { error: 'Flutterwave is not configured' })
+        try {
+          return await prepareMobileMoney({
+            body,
+            user,
+            workspaceId,
+            kind: 'plan_subscription',
+            planTier: body.planTier,
+            interval: body.interval
+          })
+        } catch (error) {
+          const code = (error as { status?: number }).status
+          if (code === 422) return status(422, { error: (error as Error).message })
+          throw error
+        }
+      }
+    )
+    .post(
+      '/credits/topup/mobile-money',
+      { params: wsParams, body: mobileMoneyTopupInputSchema },
+      async (context) => {
+        const { params, body, user, status } = context as typeof context & {
+          user?: { id: string; email?: string; name?: string }
+        }
+        if (!user) return status(401, { error: 'Unauthorized' })
+        const workspaceId = resolveWorkspaceId(params.workspaceId)
+        if (!workspaceId) return status(404, { error: 'Workspace not found' })
+        if (!(await requireOwner({ ctx, workspaceId, userId: user.id }))) {
+          return status(403, { error: 'Owner role required' })
+        }
+        if (!assertCheckoutRate(workspaceId, user.id))
+          return status(429, { error: 'Too many checkout attempts' })
+        if (!env.FLUTTERWAVE_SECRET_KEY)
+          return status(503, { error: 'Flutterwave is not configured' })
+        try {
+          return await prepareMobileMoney({
+            body,
+            user,
+            workspaceId,
+            kind: 'ai_credit_topup',
+            credits: body.credits
+          })
+        } catch (error) {
+          const code = (error as { status?: number }).status
+          if (code === 422) return status(422, { error: (error as Error).message })
+          throw error
+        }
+      }
+    )
+    .post('/payment-intents/:intentId/verify', { params: intentParams }, async (context) => {
+      const { params, user, status } = context as typeof context & { user?: { id: string } }
+      if (!user) return status(401, { error: 'Unauthorized' })
+      const workspaceId = resolveWorkspaceId(params.workspaceId)
+      const intentUuid =
+        safeParsePublicId('paymentIntent', params.intentId) ??
+        (isValidUuid(params.intentId) ? params.intentId : null)
+      if (!workspaceId || !intentUuid) return status(404, { error: 'Payment intent not found' })
+      const access = await requireEnterpriseWorkspaceRole({
         ctx,
-        workspaceId: params.workspaceId,
-        planTier: body.planTier,
-        seatLimit: seatCount,
-        grantMonthlyCredits: true
+        workspaceId,
+        userId: user.id,
+        requiredRole: 'admin'
       })
-      return { mode: 'direct' as const, checkoutUrl: null }
+      if (!access) return status(403, { error: 'Admin role required' })
+      const [intent] = await dbClients.adminDb
+        .select()
+        .from(paymentIntents)
+        .where(eq(paymentIntents.id, intentUuid))
+        .limit(1)
+      if (!intent || intent.workspaceId !== workspaceId)
+        return status(404, { error: 'Payment intent not found' })
+      if (intent.provider === 'flutterwave') {
+        const updated = await reconcileFlutterwaveIntent({ ctx, intent })
+        return serializeIntent(updated, toPublicId)
+      }
+      return serializeIntent(intent, toPublicId)
     })
     .post('/portal', { params: wsParams }, async (context) => {
       const { params, user, status } = context as typeof context & { user?: { id: string } }
       if (!user) return status(401, { error: 'Unauthorized' })
-      const access = await requireEnterpriseWorkspaceRole({
-        ctx,
-        workspaceId: params.workspaceId,
-        userId: user.id,
-        requiredRole: 'owner'
-      })
-      if (!access) return status(403, { error: 'Owner role required' })
-
-      const sub = await ensureSubscriptionRow(ctx, params.workspaceId)
-      if (!env.STRIPE_SECRET_KEY || !sub.stripeCustomerId) {
-        return status(400, { error: 'Stripe customer portal is unavailable for this workspace' })
+      const workspaceId = resolveWorkspaceId(params.workspaceId)
+      if (!workspaceId) return status(404, { error: 'Workspace not found' })
+      if (!(await requireOwner({ ctx, workspaceId, userId: user.id }))) {
+        return status(403, { error: 'Owner role required' })
       }
-      const portal = await createStripePortalSession({
-        secretKey: env.STRIPE_SECRET_KEY,
-        customerId: sub.stripeCustomerId,
-        returnUrl: `${env.PLATFORM_URL.replace(/\/$/, '')}/settings/billing`
-      })
-      return { url: portal.url }
+      if (!env.POLAR_ACCESS_TOKEN) return status(503, { error: 'Polar is not configured' })
+      const session = await createPolarCustomerSession({ env, workspaceId })
+      if (!session.customerPortalUrl)
+        return status(502, { error: 'Polar did not return a customer portal URL' })
+      return { url: session.customerPortalUrl }
     })
-    .post(
-      '/credits/topup',
-      { params: wsParams, body: billingTopupInputSchema },
-      async (context) => {
-        const { params, body, user, status } = context as typeof context & { user?: { id: string } }
-        if (!user) return status(401, { error: 'Unauthorized' })
-        const access = await requireEnterpriseWorkspaceRole({
-          ctx,
-          workspaceId: params.workspaceId,
-          userId: user.id,
-          requiredRole: 'owner'
-        })
-        if (!access) return status(403, { error: 'Owner role required' })
 
-        const sub = await ensureSubscriptionRow(ctx, params.workspaceId)
-        const credits = body.packs * AI_CREDIT_TOPUP_PACK_CREDITS
-
-        if (env.STRIPE_SECRET_KEY && env.STRIPE_PRICE_AI_CREDITS_1000) {
-          const base = env.PLATFORM_URL.replace(/\/$/, '')
-          const session = await createStripeCheckoutSession({
-            secretKey: env.STRIPE_SECRET_KEY,
-            priceId: env.STRIPE_PRICE_AI_CREDITS_1000,
-            quantity: body.packs,
-            mode: 'payment',
-            successUrl: `${base}/settings/billing?topup=success`,
-            cancelUrl: `${base}/settings/billing?topup=cancelled`,
-            customerId: sub.stripeCustomerId,
-            metadata: {
-              workspaceId: params.workspaceId,
-              credits: String(credits),
-              kind: 'ai_credit_topup'
-            }
-          })
-          return { mode: 'stripe' as const, checkoutUrl: session.url }
-        }
-
-        if (env.NODE_ENV === 'production') {
-          return status(503, { error: 'Stripe billing is not configured on this server' })
-        }
-
-        await applyCreditTopup({
-          ctx,
-          workspaceId: params.workspaceId,
-          credits
-        })
-        return { mode: 'direct' as const, checkoutUrl: null, creditsAdded: credits }
-      }
-    )
-
-  const webhookRoute = new Elysia({ name: 'ee:billing-webhook' }).post(
-    '/api/v1/ee/billing/webhook',
+  const webhookRoute = new Elysia({ name: 'ee:billing-polar-webhook' }).post(
+    '/api/v1/ee/billing/webhook/polar',
     async ({ request, status }) => {
       const rawBody = await request.text()
-      const sigHeader = request.headers.get('stripe-signature')
-      if (env.STRIPE_WEBHOOK_SECRET) {
-        const valid = verifyStripeWebhookSignature({
-          payload: rawBody,
-          signatureHeader: sigHeader,
-          webhookSecret: env.STRIPE_WEBHOOK_SECRET
-        })
-        if (!valid) return status(400, { error: 'Invalid Stripe signature' })
-      } else if (env.NODE_ENV === 'production') {
-        return status(503, { error: 'STRIPE_WEBHOOK_SECRET is not configured' })
-      }
+      if (!env.POLAR_WEBHOOK_SECRET)
+        return status(503, { error: 'POLAR_WEBHOOK_SECRET is not configured' })
+      const valid = verifyPolarWebhookSignature({
+        payload: rawBody,
+        webhookId: request.headers.get('webhook-id'),
+        timestamp: request.headers.get('webhook-timestamp'),
+        signatureHeader: request.headers.get('webhook-signature'),
+        secret: env.POLAR_WEBHOOK_SECRET
+      })
+      if (!valid) return status(400, { error: 'Invalid Polar webhook signature' })
 
-      let event: {
-        type: string
-        data: { object: Record<string, unknown> }
-      }
+      let event: Record<string, unknown>
       try {
-        event = JSON.parse(rawBody) as typeof event
+        event = JSON.parse(rawBody) as Record<string, unknown>
       } catch {
         return status(400, { error: 'Invalid JSON payload' })
       }
+      const eventId =
+        request.headers.get('webhook-id') ?? createHash('sha256').update(rawBody).digest('hex')
+      const eventType = String(event.type ?? '')
+      const data = (event.data ?? {}) as Record<string, unknown>
+      const {
+        paymentEvents,
+        paymentIntents: intentsTable,
+        workspaceSubscriptions: subsTable
+      } = deps.db
+      const { generateUuidV7 } = deps.shared
 
-      const obj = event.data?.object ?? {}
-      const metadata = (obj.metadata as Record<string, string> | undefined) ?? {}
+      const inserted = await dbClients.adminDb
+        .insert(paymentEvents)
+        .values({
+          id: generateUuidV7(),
+          provider: 'polar',
+          externalEventId: eventId,
+          eventType,
+          payloadJson: { event }
+        })
+        .onConflictDoNothing()
+        .returning({ id: paymentEvents.id })
+      if (!inserted[0]) return { received: true, duplicate: true }
 
-      if (event.type === 'checkout.session.completed') {
-        const workspaceId = metadata.workspaceId
-        if (workspaceId) {
-          if (metadata.kind === 'ai_credit_topup') {
-            const credits = Number(metadata.credits ?? AI_CREDIT_TOPUP_PACK_CREDITS)
-            await applyCreditTopup({
-              ctx,
-              workspaceId,
-              credits: Number.isFinite(credits) ? credits : AI_CREDIT_TOPUP_PACK_CREDITS,
-              stripeInvoiceId: typeof obj.invoice === 'string' ? obj.invoice : String(obj.id ?? '')
-            })
-          } else {
-            const tier = (metadata.planTier as BillingPlanTier | undefined) ?? 'starter'
-            const seatCount = metadata.seatCount ? Number(metadata.seatCount) : undefined
-            await applyPlanTransition({
-              ctx,
-              workspaceId,
-              planTier: tier,
-              ...(seatCount ? { seatLimit: seatCount } : {}),
-              stripeCustomerId: typeof obj.customer === 'string' ? obj.customer : null,
-              stripeSubscriptionId: typeof obj.subscription === 'string' ? obj.subscription : null,
-              stripeInvoiceId: typeof obj.invoice === 'string' ? obj.invoice : null,
-              grantMonthlyCredits: true
-            })
-          }
+      const intentId = findStringDeep(data, [
+        'paymentIntentId',
+        'payment_intent_id',
+        'paymentIntentID'
+      ])
+      const checkoutId = findStringDeep(data, ['checkout_id', 'checkoutId'])
+      const productId = findStringDeep(data, ['product_id', 'productId'])
+      const workspaceFromEvent = findStringDeep(data, [
+        'workspaceId',
+        'external_customer_id',
+        'externalCustomerId'
+      ])
+      let intent = null as null | typeof intentsTable.$inferSelect
+      if (intentId && isValidUuid(intentId)) {
+        intent =
+          (
+            await dbClients.adminDb
+              .select()
+              .from(intentsTable)
+              .where(eq(intentsTable.id, intentId))
+              .limit(1)
+          )[0] ?? null
+      }
+      if (!intent && checkoutId) {
+        intent =
+          (
+            await dbClients.adminDb
+              .select()
+              .from(intentsTable)
+              .where(eq(intentsTable.polarCheckoutId, checkoutId))
+              .limit(1)
+          )[0] ?? null
+      }
+
+      const polarSubscriptionId = eventType.startsWith('subscription.')
+        ? findStringDeep(data, ['id'])
+        : findStringDeep(data, ['subscription_id', 'subscriptionId'])
+      const polarCustomerId = findStringDeep(data, ['customer_id', 'customerId'])
+      const polarPeriodEnd = parsePolarDate(
+        findStringDeep(data, ['current_period_end', 'currentPeriodEnd', 'ends_at', 'endsAt'])
+      )
+
+      if (
+        (eventType === 'order.paid' ||
+          eventType === 'subscription.active' ||
+          eventType === 'customer.state_changed') &&
+        intent
+      ) {
+        await fulfillPaymentIntent({
+          ctx,
+          intentId: intent.id,
+          polarCustomerId,
+          polarSubscriptionId,
+          currentPeriodEnd: polarPeriodEnd
+        })
+      }
+
+      if (eventType === 'subscription.updated' && polarSubscriptionId && productId) {
+        const [sub] = await dbClients.adminDb
+          .select()
+          .from(subsTable)
+          .where(eq(subsTable.polarSubscriptionId, polarSubscriptionId))
+          .limit(1)
+        const description = describePolarProduct({ env, productId })
+        if (
+          sub?.pendingPlanTier &&
+          description?.kind === 'plan' &&
+          description.planTier === sub.pendingPlanTier
+        ) {
+          await deps.db.applyWorkspacePlanTransition({
+            dbClients,
+            workspaceId: sub.workspaceId,
+            planTier: description.planTier,
+            billingProvider: 'polar',
+            billingInterval: description.interval,
+            polarCustomerId: polarCustomerId ?? sub.polarCustomerId,
+            polarSubscriptionId,
+            currentPeriodEnd: polarPeriodEnd,
+            metadata: { reason: 'polar_scheduled_downgrade_applied' }
+          })
         }
-      } else if (event.type === 'customer.subscription.deleted') {
-        const customerId = typeof obj.customer === 'string' ? obj.customer : null
-        if (customerId) {
-          const [sub] = await dbClients.adminDb
-            .select({ workspaceId: workspaceSubscriptions.workspaceId })
-            .from(workspaceSubscriptions)
-            .where(eq(workspaceSubscriptions.stripeCustomerId, customerId))
-            .limit(1)
-          if (sub) {
-            await applyPlanTransition({
-              ctx,
-              workspaceId: sub.workspaceId,
-              planTier: 'free',
-              stripeSubscriptionId: null,
-              grantMonthlyCredits: false
-            })
-          }
-        }
-      } else if (event.type === 'invoice.paid') {
-        const customerId = typeof obj.customer === 'string' ? obj.customer : null
-        const invoiceId = typeof obj.id === 'string' ? obj.id : null
-        if (customerId && invoiceId) {
+      }
+
+      if (eventType === 'subscription.canceled' || eventType === 'subscription.revoked') {
+        const subscriptionId = findStringDeep(data, ['subscription_id', 'subscriptionId', 'id'])
+        if (subscriptionId) {
           const [sub] = await dbClients.adminDb
             .select()
-            .from(workspaceSubscriptions)
-            .where(eq(workspaceSubscriptions.stripeCustomerId, customerId))
+            .from(subsTable)
+            .where(eq(subsTable.polarSubscriptionId, subscriptionId))
             .limit(1)
-          if (
-            sub &&
-            (sub.planTier === 'starter' || sub.planTier === 'pro' || sub.planTier === 'enterprise')
-          ) {
-            await applyPlanTransition({
-              ctx,
+          if (sub) {
+            await deps.db.applyWorkspacePlanTransition({
+              dbClients,
               workspaceId: sub.workspaceId,
-              planTier: sub.planTier,
-              stripeInvoiceId: invoiceId,
-              grantMonthlyCredits: true
+              planTier: 'free',
+              billingProvider: 'none',
+              polarCustomerId: sub.polarCustomerId,
+              polarSubscriptionId: null,
+              status: 'canceled',
+              metadata: { reason: eventType }
             })
           }
         }
       }
 
+      // Metadata normally resolves the local intent. Product IDs are a safe fallback for Polar
+      // payloads where nested metadata is absent, but amounts remain server-catalog values.
+      if (!intent && workspaceFromEvent && productId && eventType === 'order.paid') {
+        const description = describePolarProduct({ env, productId })
+        const workspaceId = resolveWorkspaceUuid(deps.shared, workspaceFromEvent)
+        if (workspaceId && description?.kind === 'topup') {
+          const synthetic = await insertPaymentIntent({
+            ctx,
+            workspaceId,
+            provider: 'polar',
+            kind: 'ai_credit_topup',
+            creditPack: description.credits,
+            amount: 0,
+            currency: 'USD'
+          })
+          await fulfillPaymentIntent({ ctx, intentId: synthetic.id })
+        } else if (workspaceId && description?.kind === 'plan') {
+          const synthetic = await insertPaymentIntent({
+            ctx,
+            workspaceId,
+            provider: 'polar',
+            kind: 'plan_subscription',
+            planTier: description.planTier,
+            billingInterval: description.interval,
+            amount: 0,
+            currency: 'USD'
+          })
+          await fulfillPaymentIntent({ ctx, intentId: synthetic.id })
+        }
+      }
+
+      await dbClients.adminDb
+        .update(paymentEvents)
+        .set({
+          processedAt: new Date(),
+          workspaceId: intent?.workspaceId ?? null,
+          paymentIntentId: intent?.id ?? null
+        })
+        .where(eq(paymentEvents.id, inserted[0].id))
       return { received: true }
     }
   )
+
+  if (ctx.registerWorkers && ctx.jobQueue) {
+    const jobQueue = ctx.jobQueue
+    void jobQueue
+      .send(billingJobNames.flutterwaveSweep, {}, { singletonKey: 'flw-sweep:bootstrap' })
+      .catch(() => undefined)
+    void jobQueue
+      .send(billingJobNames.renewalSweep, {}, { singletonKey: 'renewal-sweep:bootstrap' })
+      .catch(() => undefined)
+
+    void jobQueue.work(billingJobNames.flutterwaveVerify, async (data) => {
+      const job = data as { paymentIntentId?: string }
+      if (!job.paymentIntentId) return
+      const [intent] = await dbClients.adminDb
+        .select()
+        .from(paymentIntents)
+        .where(eq(paymentIntents.id, job.paymentIntentId))
+        .limit(1)
+      if (intent?.provider === 'flutterwave') await reconcileFlutterwaveIntent({ ctx, intent })
+    })
+
+    void jobQueue.work(billingJobNames.flutterwaveSweep, async () => {
+      const now = new Date()
+      const due = await dbClients.adminDb
+        .select()
+        .from(paymentIntents)
+        .where(
+          sql`${paymentIntents.provider} = 'flutterwave'
+            AND ${paymentIntents.status} IN ('pending', 'requires_action', 'expired')
+            AND (${paymentIntents.nextVerifyAt} IS NULL OR ${paymentIntents.nextVerifyAt} <= ${now})`
+        )
+        .limit(50)
+      for (const intent of due) await reconcileFlutterwaveIntent({ ctx, intent })
+      await jobQueue.send(
+        billingJobNames.flutterwaveSweep,
+        {},
+        { singletonKey: 'flw-sweep:periodic', startAfter: 60_000 }
+      )
+    })
+
+    void jobQueue.work(billingJobNames.renewalSweep, async () => {
+      const now = new Date()
+      const soon = addDays(now, 7)
+      const graceExpired = await dbClients.adminDb
+        .select()
+        .from(workspaceSubscriptions)
+        .where(
+          sql`${workspaceSubscriptions.billingProvider} = 'flutterwave'
+            AND ${workspaceSubscriptions.planTier} IN ('growth', 'scale')
+            AND ${workspaceSubscriptions.gracePeriodEndsAt} IS NOT NULL
+            AND ${workspaceSubscriptions.gracePeriodEndsAt} < ${now}`
+        )
+        .limit(100)
+      for (const sub of graceExpired) {
+        await deps.db.applyWorkspacePlanTransition({
+          dbClients,
+          workspaceId: sub.workspaceId,
+          planTier: 'free',
+          billingProvider: 'none',
+          status: 'expired',
+          metadata: { reason: 'flutterwave_renewal_grace_expired' }
+        })
+      }
+
+      // Subscription metadata records reminder keys, making email notification idempotent
+      // across pg-boss retries and overlapping worker replicas.
+      const renewing = await dbClients.adminDb
+        .select()
+        .from(workspaceSubscriptions)
+        .where(
+          sql`${workspaceSubscriptions.billingProvider} = 'flutterwave'
+            AND ${workspaceSubscriptions.planTier} IN ('growth', 'scale')
+            AND ${workspaceSubscriptions.currentPeriodEnd} IS NOT NULL
+            AND ${workspaceSubscriptions.currentPeriodEnd} > ${now}
+            AND ${workspaceSubscriptions.currentPeriodEnd} <= ${soon}`
+        )
+        .limit(100)
+      for (const sub of renewing) {
+        if (!sub.currentPeriodEnd) continue
+        const daysLeft = Math.ceil((sub.currentPeriodEnd.getTime() - now.getTime()) / 86_400_000)
+        const threshold = daysLeft <= 1 ? 1 : daysLeft <= 3 ? 3 : 7
+        const raw = sub.metadataJson.renewalReminderSent
+        const sent =
+          raw && typeof raw === 'object' && !Array.isArray(raw)
+            ? (raw as Record<string, unknown>)
+            : {}
+        const reminderKey = `${sub.currentPeriodEnd.toISOString()}:${threshold}`
+        if (sent[reminderKey]) continue
+        const [owner] = await dbClients.adminDb
+          .select({ email: users.email })
+          .from(workspaceMembers)
+          .innerJoin(users, eq(workspaceMembers.userId, users.id))
+          .where(
+            sql`${workspaceMembers.workspaceId} = ${sub.workspaceId} AND ${workspaceMembers.role} = 'owner'`
+          )
+          .limit(1)
+        if (owner?.email) {
+          const planName = sub.planTier === 'scale' ? 'Scale' : 'Growth'
+          const plural = daysLeft === 1 ? '' : 's'
+          await deps.sendSystemEmail({
+            env,
+            logger: ctx.logger,
+            to: owner.email,
+            subject: `Your Subiza ${planName} subscription renews in ${daysLeft} day${plural}`,
+            html: `<p>Your Subiza ${planName} subscription ends in ${daysLeft} day${plural}.</p><p>Renew it from Settings &gt; Billing to avoid interruption. Mobile-money subscriptions do not renew automatically.</p>`,
+            text: `Your Subiza ${planName} subscription ends in ${daysLeft} day${plural}. Renew it from Settings > Billing to avoid interruption.`,
+            devLogContext: { workspaceId: sub.workspaceId, daysLeft, planTier: sub.planTier }
+          })
+        }
+        await dbClients.adminDb
+          .update(workspaceSubscriptions)
+          .set({
+            metadataJson: {
+              ...sub.metadataJson,
+              renewalReminderSent: { ...sent, [reminderKey]: now.toISOString() }
+            },
+            updatedAt: now
+          })
+          .where(eq(workspaceSubscriptions.id, sub.id))
+      }
+      await jobQueue.send(
+        billingJobNames.renewalSweep,
+        {},
+        { singletonKey: 'renewal-sweep:periodic', startAfter: 60 * 60 * 1000 }
+      )
+    })
+  }
 
   return new Elysia({ name: 'ee:billing' }).use(workspaceBillingRoutes).use(webhookRoute)
 }

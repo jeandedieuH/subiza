@@ -4,6 +4,8 @@ import type { AppEnv } from '@subiza/env/server'
 import type { WorkspaceRole } from '@subiza/shared'
 import type { AnyElysia } from 'elysia'
 import type { EnterpriseDeps } from '../../apps/server/src/libs/ee-loader'
+import type { JobQueue } from '../../apps/server/src/libs/job-queue'
+import type { AppLogger } from '../../apps/server/src/libs/logger'
 
 export interface EnterpriseLogger {
   info: (obj: unknown, msg?: string) => void
@@ -19,7 +21,9 @@ export interface EnterprisePluginContext {
   authPlugin: AnyElysia
   keyConfig: KeyRingConfig
   env: AppEnv
-  logger: EnterpriseLogger
+  jobQueue?: JobQueue
+  registerWorkers?: boolean
+  logger: AppLogger
   deps: EnterpriseDeps
 }
 

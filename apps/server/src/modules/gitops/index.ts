@@ -1,8 +1,10 @@
 import type { KeyRingConfig } from '@subiza/auth'
 import type { DbClients } from '@subiza/db'
+import type { AppEnv } from '@subiza/env/server'
 import { docsSyncInputSchema, flexibleIdSchema, workflowSyncInputSchema } from '@subiza/shared'
 import { Elysia } from 'elysia'
 import { z } from 'zod'
+import { featureError, workspaceHasFeature } from '../../libs/entitlements'
 import type { JobQueue } from '../../libs/job-queue'
 import { authenticateWorkspaceApiKey } from '../developer/service'
 import { syncDocsToKnowledge, syncWorkflowDefinitions } from './service'
@@ -27,11 +29,13 @@ async function requireGitopsScope({
 export function createGitopsModule({
   dbClients,
   keyConfig,
-  jobQueue
+  jobQueue,
+  env
 }: {
   dbClients: DbClients
   keyConfig: KeyRingConfig
   jobQueue: JobQueue
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'>
 }) {
   return new Elysia({ name: 'module:gitops', prefix: '/api/v1/public/workspaces' })
     .post(
@@ -45,6 +49,27 @@ export function createGitopsModule({
           scope: 'knowledge:write'
         })
         if (!auth) return status(401, { error: 'Invalid or insufficient API key' })
+        if (
+          !(await workspaceHasFeature({
+            dbClients,
+            workspaceId: params.workspaceId,
+            env,
+            feature: 'helpCenter'
+          }))
+        ) {
+          return status(403, { error: featureError('helpCenter') })
+        }
+        if (
+          body.collection.visibility === 'private' &&
+          !(await workspaceHasFeature({
+            dbClients,
+            workspaceId: params.workspaceId,
+            env,
+            feature: 'privatePortals'
+          }))
+        ) {
+          return status(403, { error: featureError('privatePortals') })
+        }
         try {
           return await syncDocsToKnowledge({
             dbClients,
@@ -71,6 +96,16 @@ export function createGitopsModule({
           scope: 'workflows:manage'
         })
         if (!auth) return status(401, { error: 'Invalid or insufficient API key' })
+        if (
+          !(await workspaceHasFeature({
+            dbClients,
+            workspaceId: params.workspaceId,
+            env,
+            feature: 'workflows'
+          }))
+        ) {
+          return status(403, { error: featureError('workflows') })
+        }
         try {
           return await syncWorkflowDefinitions({
             dbClients,

@@ -154,6 +154,7 @@ export function createHeadlessClientApiModule({
         const result = await sendWidgetMessage({
           dbClients,
           realtimeHub,
+          env,
           workspaceId: clientAuth.workspaceId,
           contactId: clientAuth.contactId,
           input: {
@@ -198,6 +199,7 @@ export function createHeadlessClientApiModule({
         const result = await sendWidgetMessage({
           dbClients,
           realtimeHub,
+          env,
           workspaceId: clientAuth.workspaceId,
           contactId: clientAuth.contactId,
           input: {

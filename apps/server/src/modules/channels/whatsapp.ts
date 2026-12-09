@@ -33,6 +33,12 @@ import {
   type WhatsappConnectionSummaryDto,
   type WhatsappTemplateDto
 } from '@subiza/shared'
+import {
+  featureError,
+  reserveConversationQuota,
+  resolveWorkspaceEntitlement,
+  workspaceHasFeature
+} from '../../libs/entitlements'
 import type { AppLogger } from '../../libs/logger'
 import type { RealtimeHub } from '../../libs/realtime-hub'
 import { type StorageDriver, validateAttachmentUpload } from '../../libs/storage'
@@ -135,6 +141,9 @@ export async function createWhatsappConnection({
     requiredRole: 'admin'
   })
   if (!access) return { ok: false as const, statusCode: 403 as const, error: 'Admin role required' }
+  if (!(await workspaceHasFeature({ dbClients, workspaceId, env, feature: 'whatsapp' }))) {
+    return { ok: false as const, statusCode: 403 as const, error: featureError('whatsapp') }
+  }
   if (!config.appSecret?.trim() || !config.webhookVerifyToken?.trim()) {
     return {
       ok: false as const,
@@ -336,6 +345,8 @@ export async function ingestInboundWhatsappMessage({
   message: NormalizedInboundWhatsAppMessage
   logger?: AppLogger | undefined
 }) {
+  const entitlement = await resolveWorkspaceEntitlement({ dbClients, workspaceId, env })
+
   // Pre-check deduplication before performing external media download or object-store writes.
   const preExisting = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
     const [row] = await tx
@@ -488,12 +499,13 @@ export async function ingestInboundWhatsappMessage({
         !existingConversation || existingConversation.status === 'resolved'
       const conversationId = createdConversation ? generateUuidV7() : existingConversation.id
       if (createdConversation) {
+        const quota = await reserveConversationQuota({ tx, entitlement, workspaceId, now })
         await tx.insert(conversations).values({
           id: conversationId,
           workspaceId,
           contactId,
           channel: 'whatsapp',
-          status: 'open',
+          status: quota.allowed ? 'open' : 'over_quota',
           subject: `WhatsApp ${phone}`,
           createdAt: now,
           updatedAt: now

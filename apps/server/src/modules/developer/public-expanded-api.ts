@@ -28,10 +28,12 @@ import {
   workflowRuns,
   workspaceLabels
 } from '@subiza/db'
-import { type ApiKeyScope, flexibleIdSchema, toPublicId } from '@subiza/shared'
+import type { AppEnv } from '@subiza/env/server'
+import { type ApiKeyScope, flexibleIdSchema, type PlanFeatureKey, toPublicId } from '@subiza/shared'
 import { parseWorkflowYaml, validateWorkflowDefinition, workflowToYaml } from '@subiza/workflows'
 import { Elysia } from 'elysia'
 import { z } from 'zod'
+import { featureError, workspaceHasFeature } from '../../libs/entitlements'
 import type { JobQueue } from '../../libs/job-queue'
 import type { StorageDriver } from '../../libs/storage'
 import { cryptographicallyEraseContact } from '../engagement'
@@ -194,12 +196,14 @@ export function createDeveloperExpandedPublicApiModule({
   dbClients,
   keyConfig,
   jobQueue,
-  storageDriver
+  storageDriver,
+  env
 }: {
   dbClients: DbClients
   keyConfig: KeyRingConfig
   jobQueue: JobQueue | null
   storageDriver?: StorageDriver | undefined
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'>
 }) {
   async function requireScope(request: Request, workspaceId: string, scope: ApiKeyScope) {
     return authenticateWorkspaceApiKey({
@@ -219,7 +223,27 @@ export function createDeveloperExpandedPublicApiModule({
   ) {
     const auth = await requireScope(request, workspaceId, scope)
     if (!auth) return status(401, { error: 'Invalid or insufficient API key' })
+
+    // Public API keys must not bypass plan entitlements. Feature boundaries are derived
+    // from the route family so direct SQL-backed endpoints cannot become a backdoor.
+    const pathname = new URL(request.url).pathname
+    const feature: PlanFeatureKey | null = pathname.includes('/knowledge/')
+      ? 'helpCenter'
+      : pathname.includes('/workflows') || pathname.includes('/workflow-runs')
+        ? 'workflows'
+        : pathname.includes('/integrations')
+          ? 'integrations'
+          : null
+    if (feature && !(await workspaceHasFeature({ dbClients, workspaceId, env, feature }))) {
+      return status(403, { error: featureError(feature) })
+    }
     return run()
+  }
+
+  function channelProviderFeature(provider: string): PlanFeatureKey {
+    if (provider === 'whatsapp') return 'whatsapp'
+    if (provider.startsWith('email')) return 'emailChannel'
+    return 'integrations'
   }
 
   const upsertLabelBody = z.object({
@@ -407,6 +431,17 @@ export function createDeveloperExpandedPublicApiModule({
       { params: workspaceParamsSchema, body: collectionBody },
       async ({ params, body, request, status }) =>
         scoped(request, params.workspaceId, 'knowledge:write', status, async () => {
+          if (
+            body.visibility === 'private' &&
+            !(await workspaceHasFeature({
+              dbClients,
+              workspaceId: params.workspaceId,
+              env,
+              feature: 'privatePortals'
+            }))
+          ) {
+            return status(403, { error: featureError('privatePortals') })
+          }
           const [row] = await withWorkspace(
             { db: dbClients.appDb, workspaceId: params.workspaceId },
             (tx) =>
@@ -957,6 +992,17 @@ export function createDeveloperExpandedPublicApiModule({
       },
       async ({ params, body, request, status }) =>
         scoped(request, params.workspaceId, 'channels:manage', status, async () => {
+          const feature = channelProviderFeature(body.provider)
+          if (
+            !(await workspaceHasFeature({
+              dbClients,
+              workspaceId: params.workspaceId,
+              env,
+              feature
+            }))
+          ) {
+            return status(403, { error: featureError(feature) })
+          }
           const [row] = await withWorkspace(
             { db: dbClients.appDb, workspaceId: params.workspaceId },
             (tx) =>

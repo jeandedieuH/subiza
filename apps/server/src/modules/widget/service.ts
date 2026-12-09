@@ -40,6 +40,11 @@ import {
   safeParsePublicId,
   toPublicId
 } from '@subiza/shared'
+import {
+  reserveConversationQuota,
+  resolveWorkspaceEntitlement,
+  workspaceHasFeature
+} from '../../libs/entitlements'
 import type { JobQueue } from '../../libs/job-queue'
 import type { RealtimeHub } from '../../libs/realtime-hub'
 import { aiJobNames } from '../ai/jobs'
@@ -160,6 +165,13 @@ export async function initWidgetSession({
   if (!workspaceUuid) {
     return { ok: false, statusCode: 404, error: 'Workspace not found' }
   }
+
+  const allowWhiteLabel = await workspaceHasFeature({
+    dbClients,
+    workspaceId: workspaceUuid,
+    env,
+    feature: 'whiteLabel'
+  })
 
   const txOutcome = await withWorkspace(
     { db: dbClients.appDb, workspaceId: workspaceUuid },
@@ -487,7 +499,7 @@ export async function initWidgetSession({
             brandColor: workspace.settingsJson.brandColor ?? DEFAULT_BRAND_COLOR,
             defaultLocale: workspace.settingsJson.defaultLocale ?? 'en',
             logoUrl: workspace.logoUrl,
-            hidePoweredBy: workspace.whiteLabelHidePoweredBy,
+            hidePoweredBy: workspace.whiteLabelHidePoweredBy && allowWhiteLabel,
             prechat: workspace.prechatConfigJson
           },
           messages: messageRows.map(toWidgetMessage)
@@ -517,12 +529,14 @@ export async function sendWidgetMessage({
   dbClients,
   realtimeHub,
   jobQueue,
+  env,
   workspaceId,
   contactId,
   input
 }: {
   dbClients: DbClients
   realtimeHub: RealtimeHub
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'>
   jobQueue?: JobQueue | null | undefined
   workspaceId: string
   contactId: string
@@ -532,6 +546,8 @@ export async function sendWidgetMessage({
     ? (safeParsePublicId('conversation', input.conversationId) ??
       (isValidUuid(input.conversationId) ? input.conversationId.toLowerCase() : null))
     : null
+
+  const entitlement = await resolveWorkspaceEntitlement({ dbClients, workspaceId, env })
 
   const txResult = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
     const [wsRow] = await tx
@@ -603,6 +619,8 @@ export async function sendWidgetMessage({
 
     const createdConversation = !conversationId
     if (!conversationId) {
+      const quota = await reserveConversationQuota({ tx, entitlement, workspaceId, now })
+      if (!quota.allowed) return { kind: 'quota_blocked' as const }
       conversationId = generateUuidV7()
       await tx.insert(conversations).values({
         id: conversationId,
@@ -727,6 +745,14 @@ export async function sendWidgetMessage({
   if (!txResult) return { ok: false, statusCode: 404, error: 'Contact not found' }
   if ('kind' in txResult && txResult.kind === 'blocked') {
     return { ok: false, statusCode: 403, error: 'Contact is blocked' }
+  }
+  if ('kind' in txResult && txResult.kind === 'quota_blocked') {
+    return {
+      ok: false,
+      statusCode: 422,
+      error:
+        'This workspace has reached its monthly conversation limit. Please try again next month or contact the business through another channel.'
+    }
   }
 
   const eventDto = mapTimelineEventRow(txResult.inserted)

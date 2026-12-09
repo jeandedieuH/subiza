@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 
 const TIER_COLUMNS = [
   { key: 'selfHosted', label: 'Self-Hosted' },
-  { key: 'starter', label: 'Starter' },
+  { key: 'free', label: 'Free' },
   { key: 'growth', label: 'Growth' },
   { key: 'scale', label: 'Scale' },
   { key: 'enterprise', label: 'Enterprise' }

@@ -3,6 +3,7 @@ import type { DbClients } from '@subiza/db'
 import type { AppEnv } from '@subiza/env/server'
 import { safeParsePublicId } from '@subiza/shared'
 import { Elysia } from 'elysia'
+import { featureError, workspaceHasFeature } from '../../libs/entitlements'
 import type { JobQueue } from '../../libs/job-queue'
 import type { RealtimeHub } from '../../libs/realtime-hub'
 import type { createAuthPlugin } from '../../plugins/auth'
@@ -57,7 +58,8 @@ export function createAutomationModule({
         const result = await listWorkflows({
           dbClients,
           workspaceId: params.workspaceId,
-          userId: user.id
+          userId: user.id,
+          env
         })
         if (!result.ok) return status(result.statusCode, { error: result.error })
         return { workflows: result.workflows }
@@ -71,6 +73,7 @@ export function createAutomationModule({
           dbClients,
           workspaceId: params.workspaceId,
           userId: user.id,
+          env,
           input: body
         })
         if (!result.ok) return status(result.statusCode, { error: result.error })
@@ -85,6 +88,7 @@ export function createAutomationModule({
           dbClients,
           workspaceId: params.workspaceId,
           userId: user.id,
+          env,
           workflowId: safeParsePublicId('workflow', params.workflowId) ?? params.workflowId,
           input: body
         })
@@ -100,6 +104,7 @@ export function createAutomationModule({
           dbClients,
           workspaceId: params.workspaceId,
           userId: user.id,
+          env,
           workflowId: safeParsePublicId('workflow', params.workflowId) ?? params.workflowId
         })
         if (!result.ok) return status(result.statusCode, { error: result.error })
@@ -117,6 +122,16 @@ export function createAutomationModule({
           requiredRole: 'agent'
         })
         if (!access) return status(403, { error: 'Forbidden' })
+        if (
+          !(await workspaceHasFeature({
+            dbClients,
+            workspaceId: params.workspaceId,
+            env,
+            feature: 'workflows'
+          }))
+        ) {
+          return status(403, { error: featureError('workflows') })
+        }
         return validateWorkflowInput(body)
       }
     )
@@ -127,7 +142,8 @@ export function createAutomationModule({
         const result = await listWorkflows({
           dbClients,
           workspaceId: params.workspaceId,
-          userId: user.id
+          userId: user.id,
+          env
         })
         if (!result.ok) return status(result.statusCode, { error: result.error })
         const workflowUuid = safeParsePublicId('workflow', params.workflowId) ?? params.workflowId
@@ -146,7 +162,8 @@ export function createAutomationModule({
         const result = await listWorkflowRuns({
           dbClients,
           workspaceId: params.workspaceId,
-          userId: user.id
+          userId: user.id,
+          env
         })
         if (!result.ok) return status(result.statusCode, { error: result.error })
         return { runs: result.runs }
@@ -159,7 +176,8 @@ export function createAutomationModule({
         const result = await listSlaPolicies({
           dbClients,
           workspaceId: params.workspaceId,
-          userId: user.id
+          userId: user.id,
+          env
         })
         if (!result.ok) return status(result.statusCode, { error: result.error })
         return { policies: result.policies }
@@ -173,6 +191,7 @@ export function createAutomationModule({
           dbClients,
           workspaceId: params.workspaceId,
           userId: user.id,
+          env,
           input: body
         })
         if (!result.ok) return status(result.statusCode, { error: result.error })
@@ -187,6 +206,7 @@ export function createAutomationModule({
           dbClients,
           workspaceId: params.workspaceId,
           userId: user.id,
+          env,
           slaPolicyId: params.slaPolicyId,
           input: body
         })

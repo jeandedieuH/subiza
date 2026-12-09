@@ -7,7 +7,9 @@ import * as sharedModule from '@subiza/shared'
 import { type AnyElysia, Elysia } from 'elysia'
 import { z } from 'zod'
 import type { createAuthPlugin } from '../plugins/auth'
+import type { JobQueue } from './job-queue'
 import type { AppLogger } from './logger'
+import { sendSystemEmail } from './system-email'
 
 export interface EnterpriseDeps {
   Elysia: typeof Elysia
@@ -15,6 +17,7 @@ export interface EnterpriseDeps {
   encryptSecret: typeof encryptSecret
   db: typeof dbModule
   shared: typeof sharedModule
+  sendSystemEmail: typeof sendSystemEmail
 }
 
 export interface LoadEnterprisePluginsInput {
@@ -24,8 +27,10 @@ export interface LoadEnterprisePluginsInput {
   authPlugin?: ReturnType<typeof createAuthPlugin> | undefined
   keyConfig?: KeyRingConfig | undefined
   env?: AppEnv | undefined
+  jobQueue?: JobQueue | undefined
   licenseKey?: string | undefined
   logger: AppLogger
+  registerWorkers?: boolean | undefined
   eeEntryPath?: string | undefined
 }
 
@@ -41,8 +46,10 @@ export async function loadEnterprisePlugins({
   authPlugin,
   keyConfig,
   env,
+  jobQueue,
   licenseKey,
   logger,
+  registerWorkers = false,
   eeEntryPath
 }: LoadEnterprisePluginsInput): Promise<void> {
   if (!licenseKey) return
@@ -62,7 +69,9 @@ export async function loadEnterprisePlugins({
         authPlugin?: ReturnType<typeof createAuthPlugin> | undefined
         keyConfig?: KeyRingConfig | undefined
         env?: AppEnv | undefined
+        jobQueue?: JobQueue | undefined
         logger: AppLogger
+        registerWorkers?: boolean | undefined
         deps: EnterpriseDeps
       },
       key: string
@@ -77,13 +86,16 @@ export async function loadEnterprisePlugins({
         authPlugin,
         keyConfig,
         env,
+        jobQueue,
         logger,
+        registerWorkers,
         deps: {
           Elysia,
           z,
           encryptSecret,
           db: dbModule,
-          shared: sharedModule
+          shared: sharedModule,
+          sendSystemEmail
         }
       },
       licenseKey

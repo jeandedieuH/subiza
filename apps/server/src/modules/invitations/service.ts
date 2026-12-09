@@ -25,6 +25,7 @@ import {
   toPublicId
 } from '@subiza/shared'
 import { renderWorkspaceInvitationEmail } from '../../emails/render'
+import { canAddWorkspaceMember } from '../../libs/entitlements'
 import type { AppLogger } from '../../libs/logger'
 import { runWithTrustedSignup } from '../../libs/signup-context'
 import { sendSystemEmail } from '../../libs/system-email'
@@ -205,6 +206,15 @@ export async function createWorkspaceInvitation({
     requiredRole: 'admin'
   })
   if (!access) return { ok: false, statusCode: 403, error: 'Admin role required' }
+
+  const seatCheck = await canAddWorkspaceMember({ dbClients, workspaceId, env })
+  if (!seatCheck.allowed) {
+    return {
+      ok: false,
+      statusCode: 403,
+      error: seatCheck.error ?? 'Workspace member limit reached'
+    }
+  }
 
   const normalizedEmail = input.email.trim().toLowerCase()
   const rawToken = randomBytes(32).toString('base64url')
@@ -635,6 +645,21 @@ export async function acceptWorkspaceInvitation({
       ok: false,
       statusCode: 403,
       error: `This invitation is for ${invite.email}. Sign in with that email address to accept it.`
+    }
+  }
+
+  if (env) {
+    const seatCheck = await canAddWorkspaceMember({
+      dbClients,
+      workspaceId: invite.workspace_id,
+      env
+    })
+    if (!seatCheck.allowed) {
+      return {
+        ok: false,
+        statusCode: 403,
+        error: seatCheck.error ?? 'Workspace member limit reached'
+      }
     }
   }
 

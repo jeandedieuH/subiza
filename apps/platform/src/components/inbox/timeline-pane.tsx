@@ -97,7 +97,8 @@ const STATUS_BADGE_MAP: Record<
   open: { label: 'Open', tone: 'neutral' },
   pending_ai: { label: 'Pending AI', tone: 'info' },
   snoozed: { label: 'Snoozed', tone: 'warning' },
-  resolved: { label: 'Resolved', tone: 'success' }
+  resolved: { label: 'Resolved', tone: 'success' },
+  over_quota: { label: 'Over quota', tone: 'warning' }
 }
 
 const PRIORITY_DOT_MAP: Record<ConversationPriority, string> = {

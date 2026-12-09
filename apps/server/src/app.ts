@@ -10,6 +10,7 @@ import type { AppEnv } from '@subiza/env/server'
 import { safeParsePublicId } from '@subiza/shared'
 import { Elysia, NotFound, ValidationError } from 'elysia'
 import { loadEnterprisePlugins } from './libs/ee-loader'
+import { entitlementJobNames, releaseOverQuotaConversations } from './libs/entitlements'
 import { createMemoryJobQueue, PgBossJobQueue } from './libs/job-queue'
 import type { AppLogger } from './libs/logger'
 import { createObservability } from './libs/observability'
@@ -449,7 +450,8 @@ export async function createApp({
         dbClients,
         request,
         workspaceKey: host,
-        byDomain: true
+        byDomain: true,
+        env
       })
       observability.finishRequest(request, result.status)
       if (result.status === 304) {
@@ -607,12 +609,12 @@ export async function createApp({
       .use(createDeveloperModule({ dbClients, authPlugin, keyConfig, jobQueue, env }))
       .use(createAutomationModule({ dbClients, authPlugin, keyConfig, realtimeHub, jobQueue, env }))
       .use(createNotificationsModule({ dbClients, authPlugin, realtimeHub, env }))
-      .use(createIntegrationsModule({ dbClients, authPlugin, keyConfig, realtimeHub }))
+      .use(createIntegrationsModule({ dbClients, authPlugin, keyConfig, realtimeHub, env }))
       .use(createDeveloperPublicApiModule({ dbClients, realtimeHub }))
-      .use(createGitopsModule({ dbClients, keyConfig, jobQueue }))
+      .use(createGitopsModule({ dbClients, keyConfig, jobQueue, env }))
       .use(createImportersModule({ dbClients, keyConfig, jobQueue }))
-      .use(createIntegrationWebhooksModule({ dbClients, keyConfig, realtimeHub }))
-      .use(createHelpCenterModule({ dbClients, auth }))
+      .use(createIntegrationWebhooksModule({ dbClients, keyConfig, realtimeHub, env }))
+      .use(createHelpCenterModule({ dbClients, auth, env }))
       .use(createWidgetModule({ dbClients, env, keyConfig, realtimeHub, jobQueue }))
       .use(createRealtimeModule({ dbClients, auth, env, realtimeHub }))
 
@@ -623,18 +625,22 @@ export async function createApp({
   // full Elysia route type on `App` for Eden Treaty clients.
   const app = (serveHttp ? mountHttpApp() : coreApp) as ReturnType<typeof mountHttpApp>
 
-  if (serveHttp) {
-    await loadEnterprisePlugins({
-      app,
-      dbClients,
-      auth,
-      authPlugin,
-      keyConfig,
-      env,
-      licenseKey: env.SUBIZA_LICENSE_KEY,
-      logger
-    })
+  const enterpriseWorkersEnabled =
+    enableWorkers && (roles.includes('all') || roles.includes('worker'))
+  await loadEnterprisePlugins({
+    app,
+    dbClients,
+    auth,
+    authPlugin,
+    keyConfig,
+    env,
+    jobQueue,
+    licenseKey: env.SUBIZA_LICENSE_KEY,
+    logger,
+    registerWorkers: enterpriseWorkersEnabled
+  })
 
+  if (serveHttp) {
     // These expansion routers are mounted after the typed root-app boundary. Runtime behavior
     // is identical, while keeping the already-large Eden route type below TS2589.
     app.use(createEmailOAuthModule({ dbClients, authPlugin, keyConfig, env }) as never)
@@ -645,7 +651,8 @@ export async function createApp({
         dbClients,
         keyConfig,
         jobQueue,
-        storageDriver
+        storageDriver,
+        env
       }) as never
     )
     app.use(createHeadlessClientApiModule({ dbClients, env, realtimeHub }) as never)
@@ -916,7 +923,7 @@ export async function createApp({
       await rescheduling(automationJobNames.slaScan, 60_000, async () => {
         const rows = await dbClients.adminDb.query.workspaces.findMany()
         for (const workspace of rows) {
-          await scanSlaViolations({ dbClients, realtimeHub, workspaceId: workspace.id })
+          await scanSlaViolations({ dbClients, realtimeHub, env, workspaceId: workspace.id })
         }
       })
     })
@@ -956,9 +963,18 @@ export async function createApp({
         })
       })
     })
+    await jobQueue.work(entitlementJobNames.releaseOverQuota, async () => {
+      await rescheduling(entitlementJobNames.releaseOverQuota, 60_000, async () => {
+        const rows = await dbClients.adminDb.query.workspaces.findMany()
+        for (const workspace of rows) {
+          await releaseOverQuotaConversations({ dbClients, env, workspaceId: workspace.id })
+        }
+      })
+    })
     await jobQueue.work(integrationJobNames.discordPoll, async () => {
       await rescheduling(integrationJobNames.discordPoll, 30_000, async () => {
         await pollAllDiscordConnections({
+          env,
           dbClients,
           realtimeHub,
           keyConfig,
@@ -997,6 +1013,11 @@ export async function createApp({
       automationJobNames.autoResolve,
       {},
       { singletonKey: `${automationJobNames.autoResolve}-bootstrap` }
+    )
+    await jobQueue.send(
+      entitlementJobNames.releaseOverQuota,
+      {},
+      { singletonKey: `${entitlementJobNames.releaseOverQuota}-bootstrap` }
     )
     await jobQueue.send(
       integrationJobNames.discordPoll,

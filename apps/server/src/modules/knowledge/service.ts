@@ -51,6 +51,7 @@ import type {
   UpdateKbPortalInput,
   UrlCrawlerKbSourceConfig
 } from '@subiza/shared'
+import { featureError, workspaceHasFeature } from '../../libs/entitlements'
 import type { JobQueue } from '../../libs/job-queue'
 import { resolveEffectiveEmbeddingConfig } from '../ai/managed-runtime'
 import { invalidateHelpCenterCache } from '../help-center/service'
@@ -297,15 +298,32 @@ export async function createKbPortal({
   dbClients,
   workspaceId,
   userId,
+  env,
   input
 }: {
   dbClients: DbClients
   workspaceId: string
   userId: string
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'>
   input: CreateKbPortalInput
 }) {
   if (!(await requireKbAccess({ db: dbClients.appDb, workspaceId, userId, role: 'admin' })))
     return { ok: false as const, statusCode: 403 as const, error: 'Admin role required' }
+  if (
+    input.customDomain &&
+    !(await workspaceHasFeature({
+      dbClients,
+      workspaceId,
+      env,
+      feature: 'customHelpCenterDomain'
+    }))
+  ) {
+    return {
+      ok: false as const,
+      statusCode: 403 as const,
+      error: featureError('customHelpCenterDomain')
+    }
+  }
   try {
     const row = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
       const [created] = await tx
@@ -343,16 +361,33 @@ export async function updateKbPortal({
   workspaceId,
   userId,
   portalId,
+  env,
   input
 }: {
   dbClients: DbClients
   workspaceId: string
   userId: string
   portalId: string
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'>
   input: UpdateKbPortalInput
 }) {
   if (!(await requireKbAccess({ db: dbClients.appDb, workspaceId, userId, role: 'admin' })))
     return { ok: false as const, statusCode: 403 as const, error: 'Admin role required' }
+  if (
+    input.customDomain &&
+    !(await workspaceHasFeature({
+      dbClients,
+      workspaceId,
+      env,
+      feature: 'customHelpCenterDomain'
+    }))
+  ) {
+    return {
+      ok: false as const,
+      statusCode: 403 as const,
+      error: featureError('customHelpCenterDomain')
+    }
+  }
   const row = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
     const [updated] = await tx
       .update(kbPortals)
@@ -434,15 +469,23 @@ export async function createKbCollection({
   dbClients,
   workspaceId,
   userId,
+  env,
   input
 }: {
   dbClients: DbClients
   workspaceId: string
   userId: string
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'>
   input: CreateKbCollectionInput
 }) {
   if (!(await requireKbAccess({ db: dbClients.appDb, workspaceId, userId })))
     return { ok: false as const, statusCode: 403 as const, error: 'Forbidden' }
+  if (
+    input.visibility === 'private' &&
+    !(await workspaceHasFeature({ dbClients, workspaceId, env, feature: 'privatePortals' }))
+  ) {
+    return { ok: false as const, statusCode: 403 as const, error: featureError('privatePortals') }
+  }
   const row = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
     const [created] = await tx
       .insert(kbCollections)
@@ -470,16 +513,24 @@ export async function updateKbCollection({
   workspaceId,
   userId,
   collectionId,
+  env,
   input
 }: {
   dbClients: DbClients
   workspaceId: string
   userId: string
   collectionId: string
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'>
   input: UpdateKbCollectionInput
 }) {
   if (!(await requireKbAccess({ db: dbClients.appDb, workspaceId, userId })))
     return { ok: false as const, statusCode: 403 as const, error: 'Forbidden' }
+  if (
+    input.visibility === 'private' &&
+    !(await workspaceHasFeature({ dbClients, workspaceId, env, feature: 'privatePortals' }))
+  ) {
+    return { ok: false as const, statusCode: 403 as const, error: featureError('privatePortals') }
+  }
   const row = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
     const [updated] = await tx
       .update(kbCollections)

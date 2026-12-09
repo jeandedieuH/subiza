@@ -50,6 +50,7 @@ export interface ProvisionWorkspaceInput {
   name: string
   slug: string
   auditAction: 'workspace.initialized' | 'workspace.created'
+  initialPlanTier?: 'oss' | 'free'
 }
 
 /**
@@ -63,7 +64,8 @@ export async function provisionWorkspace({
   ownerUserId,
   name,
   slug,
-  auditAction
+  auditAction,
+  initialPlanTier = 'oss'
 }: ProvisionWorkspaceInput): Promise<WorkspaceSummary> {
   const workspaceId = generateUuidV7()
   const normalizedSlug = slug.trim().toLowerCase()
@@ -81,7 +83,8 @@ export async function provisionWorkspace({
         id: workspaceId,
         slug: normalizedSlug,
         name,
-        hmacSecretEncrypted
+        hmacSecretEncrypted,
+        planTier: initialPlanTier
       })
       .returning()
 

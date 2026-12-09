@@ -77,12 +77,19 @@ export const CONVERSATION_STATUSES = {
   open: 'open',
   snoozed: 'snoozed',
   pendingAi: 'pending_ai',
-  resolved: 'resolved'
+  resolved: 'resolved',
+  overQuota: 'over_quota'
 } as const
 
 export type ConversationStatus = (typeof CONVERSATION_STATUSES)[keyof typeof CONVERSATION_STATUSES]
 
-export const CONVERSATION_STATUS_VALUES = ['open', 'snoozed', 'pending_ai', 'resolved'] as const
+export const CONVERSATION_STATUS_VALUES = [
+  'open',
+  'snoozed',
+  'pending_ai',
+  'resolved',
+  'over_quota'
+] as const
 
 export const CONVERSATION_PRIORITIES = {
   urgent: 'urgent',

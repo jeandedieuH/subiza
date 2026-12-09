@@ -10,6 +10,7 @@ import {
   timelineEvents,
   withWorkspace
 } from '@subiza/db'
+import type { AppEnv } from '@subiza/env/server'
 import { generateUuidV7, safeParsePublicId } from '@subiza/shared'
 import { Elysia } from 'elysia'
 import { z } from 'zod'
@@ -168,11 +169,13 @@ function jsonResponse(payload: unknown, statusCode = 200) {
 export function createIntegrationWebhooksModule({
   dbClients,
   keyConfig,
-  realtimeHub
+  realtimeHub,
+  env
 }: {
   dbClients: DbClients
   keyConfig: KeyRingConfig
   realtimeHub: RealtimeHub
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'>
 }) {
   return new Elysia({
     name: 'module:integration-webhooks',
@@ -240,7 +243,8 @@ export function createIntegrationWebhooksModule({
             authorId: event.user,
             authorName: `Slack user ${event.user}`,
             bodyMarkdown: event.text,
-            authorMeta: { slackUserId: event.user }
+            authorMeta: { slackUserId: event.user },
+            env
           })
           return jsonResponse({ ok: true, deduplicated: result.deduplicated })
         }
@@ -292,7 +296,8 @@ export function createIntegrationWebhooksModule({
             authorId: user.id,
             authorName: user.global_name ?? user.username ?? 'Discord user',
             bodyMarkdown: text,
-            authorMeta: { username: user.username }
+            authorMeta: { username: user.username },
+            env
           })
           return jsonResponse({
             type: 4,

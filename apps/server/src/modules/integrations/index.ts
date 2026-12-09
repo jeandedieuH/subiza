@@ -1,7 +1,9 @@
 import type { KeyRingConfig } from '@subiza/auth'
 import type { DbClients } from '@subiza/db'
-import { safeParsePublicId } from '@subiza/shared'
+import type { AppEnv } from '@subiza/env/server'
+import { isValidUuid, safeParsePublicId } from '@subiza/shared'
 import { Elysia } from 'elysia'
+import { featureError, workspaceHasFeature } from '../../libs/entitlements'
 import type { RealtimeHub } from '../../libs/realtime-hub'
 import type { createAuthPlugin } from '../../plugins/auth'
 import { IntegrationModel as M } from './model'
@@ -18,15 +20,27 @@ export function createIntegrationsModule({
   dbClients,
   authPlugin,
   keyConfig,
-  realtimeHub
+  realtimeHub,
+  env
 }: {
   dbClients: DbClients
   authPlugin: ReturnType<typeof createAuthPlugin>
   keyConfig: KeyRingConfig
   realtimeHub: RealtimeHub
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'>
 }) {
   return new Elysia({ name: 'module:integrations', prefix: '/api/v1/workspaces' })
     .use(authPlugin)
+    .onBeforeHandle(async ({ params, status }) => {
+      const raw = (params as { workspaceId?: string }).workspaceId
+      if (!raw) return
+      const workspaceId =
+        safeParsePublicId('workspace', raw) ?? (isValidUuid(raw) ? raw.toLowerCase() : null)
+      if (!workspaceId) return
+      if (!(await workspaceHasFeature({ dbClients, workspaceId, env, feature: 'integrations' }))) {
+        return status(403, { error: featureError('integrations') })
+      }
+    })
     .get(
       '/:workspaceId/integrations',
       {

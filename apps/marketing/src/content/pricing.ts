@@ -1,7 +1,7 @@
 import type { EnterpriseInterest } from '@/stores/modal-store'
 
 export interface PricingTier {
-  id: 'starter' | 'growth' | 'scale' | 'enterprise'
+  id: 'free' | 'growth' | 'scale' | 'enterprise'
   name: string
   tagline: string
   monthlyPrice: number | null
@@ -16,7 +16,7 @@ export interface PricingTier {
 export interface ComparisonRow {
   feature: string
   selfHosted: string | boolean
-  starter: string | boolean
+  free: string | boolean
   growth: string | boolean
   scale: string | boolean
   enterprise: string | boolean
@@ -35,19 +35,19 @@ export interface FaqItem {
 
 export const CLOUD_TIERS: ReadonlyArray<PricingTier> = [
   {
-    id: 'starter',
-    name: 'Starter',
+    id: 'free',
+    name: 'Free',
     tagline: 'For indie founders & early product launches.',
     monthlyPrice: 0,
     annualMonthlyPrice: 0,
     ctaLabel: 'Start Free',
-    ctaPlanQuery: 'starter',
+    ctaPlanQuery: 'free',
     features: [
-      'Up to 3 team agents',
-      '500 conversations / month',
+      'Up to 2 team members including owner',
+      '300 conversations / month',
       '< 15 KB Shadow DOM widget',
-      'Bi-directional email + SSR Help Center',
-      'BYOK AI + MCP ($0 token markup)',
+      'Manual live-chat widget only',
+      'No AI, email channel, Help Center, integrations, or workflows',
       '30-day timeline & audit retention'
     ]
   },
@@ -58,7 +58,7 @@ export const CLOUD_TIERS: ReadonlyArray<PricingTier> = [
     monthlyPrice: 39,
     annualMonthlyPrice: 31,
     highlighted: true,
-    ctaLabel: 'Start 14-Day Free Trial',
+    ctaLabel: 'Start with Growth',
     ctaPlanQuery: 'growth',
     features: [
       'Unlimited team agents ($0/seat)',
@@ -75,7 +75,7 @@ export const CLOUD_TIERS: ReadonlyArray<PricingTier> = [
     tagline: 'For high-volume multi-channel customer operations.',
     monthlyPrice: 129,
     annualMonthlyPrice: 103,
-    ctaLabel: 'Start 14-Day Free Trial',
+    ctaLabel: 'Start with Scale',
     ctaPlanQuery: 'scale',
     features: [
       'Unlimited team agents ($0/seat)',
@@ -184,7 +184,7 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
       {
         feature: 'Team Agents / Seats',
         selfHosted: 'Unlimited',
-        starter: 'Up to 3',
+        free: 'Up to 2',
         growth: 'Unlimited',
         scale: 'Unlimited',
         enterprise: 'Unlimited'
@@ -192,7 +192,7 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
       {
         feature: 'Conversations / Month',
         selfHosted: 'Unlimited',
-        starter: '500',
+        free: '300',
         growth: '5,000',
         scale: '25,000',
         enterprise: 'Custom'
@@ -200,7 +200,7 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
       {
         feature: 'History Retention',
         selfHosted: 'Configurable',
-        starter: '30 days',
+        free: '30 days',
         growth: '1 year',
         scale: '2 years',
         enterprise: 'Custom / Unlimited'
@@ -208,7 +208,7 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
       {
         feature: 'White-Label (Remove Branding)',
         selfHosted: 'With /ee license',
-        starter: false,
+        free: false,
         growth: false,
         scale: true,
         enterprise: true
@@ -221,7 +221,7 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
       {
         feature: '3-Pane Keyboard Inbox + ⌘K',
         selfHosted: true,
-        starter: true,
+        free: true,
         growth: true,
         scale: true,
         enterprise: true
@@ -229,7 +229,7 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
       {
         feature: '< 15 KB Shadow DOM Widget',
         selfHosted: true,
-        starter: true,
+        free: true,
         growth: true,
         scale: true,
         enterprise: true
@@ -237,7 +237,7 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
       {
         feature: 'Bi-Directional Email (Webhook + SMTP/IMAP)',
         selfHosted: true,
-        starter: true,
+        free: false,
         growth: true,
         scale: true,
         enterprise: true
@@ -245,7 +245,7 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
       {
         feature: 'Slack Connect & Discord Bridge',
         selfHosted: true,
-        starter: false,
+        free: false,
         growth: true,
         scale: true,
         enterprise: true
@@ -253,7 +253,7 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
       {
         feature: 'GitHub Issues & Linear 2-Way Sync',
         selfHosted: true,
-        starter: false,
+        free: false,
         growth: true,
         scale: true,
         enterprise: true
@@ -261,7 +261,7 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
       {
         feature: 'WhatsApp Cloud API & Expo SDK',
         selfHosted: true,
-        starter: false,
+        free: false,
         growth: false,
         scale: true,
         enterprise: true
@@ -274,7 +274,7 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
       {
         feature: 'BYOK Multi-Provider AI ($0 Markup)',
         selfHosted: true,
-        starter: true,
+        free: false,
         growth: true,
         scale: true,
         enterprise: true
@@ -282,7 +282,7 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
       {
         feature: 'Optional Managed AI Credits',
         selfHosted: false,
-        starter: false,
+        free: false,
         growth: true,
         scale: true,
         enterprise: true
@@ -290,7 +290,7 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
       {
         feature: 'Hybrid RAG (halfvec HNSW + tsvector RRF)',
         selfHosted: true,
-        starter: true,
+        free: false,
         growth: true,
         scale: true,
         enterprise: true
@@ -298,7 +298,7 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
       {
         feature: 'MCP Tool Runner + Inline Approvals',
         selfHosted: true,
-        starter: true,
+        free: false,
         growth: true,
         scale: true,
         enterprise: true
@@ -306,7 +306,7 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
       {
         feature: 'Pre-LLM PII Redaction & Zod Guardrails',
         selfHosted: true,
-        starter: true,
+        free: false,
         growth: true,
         scale: true,
         enterprise: true
@@ -319,7 +319,7 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
       {
         feature: 'Bun-Native SSR Help Center (< 15 ms)',
         selfHosted: true,
-        starter: true,
+        free: false,
         growth: true,
         scale: true,
         enterprise: true
@@ -327,7 +327,7 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
       {
         feature: 'Custom Help Center Domain + Auto TLS',
         selfHosted: true,
-        starter: false,
+        free: false,
         growth: true,
         scale: true,
         enterprise: true
@@ -335,7 +335,7 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
       {
         feature: 'GitHub Docs Sync & URL Crawler',
         selfHosted: true,
-        starter: true,
+        free: false,
         growth: true,
         scale: true,
         enterprise: true
@@ -343,7 +343,7 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
       {
         feature: 'Private JWT B2B Help Portals',
         selfHosted: true,
-        starter: false,
+        free: false,
         growth: false,
         scale: true,
         enterprise: true
@@ -351,7 +351,7 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
       {
         feature: '/llms.txt & Raw .md Routes',
         selfHosted: true,
-        starter: true,
+        free: false,
         growth: true,
         scale: true,
         enterprise: true
@@ -364,7 +364,7 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
       {
         feature: 'Structured Workflows & YAML GitOps',
         selfHosted: true,
-        starter: false,
+        free: false,
         growth: true,
         scale: true,
         enterprise: true
@@ -372,7 +372,7 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
       {
         feature: 'Business-Hours SLA Policies',
         selfHosted: true,
-        starter: false,
+        free: false,
         growth: true,
         scale: true,
         enterprise: true
@@ -380,7 +380,7 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
       {
         feature: 'Live Customer Cards & Standard Webhooks',
         selfHosted: true,
-        starter: false,
+        free: false,
         growth: true,
         scale: true,
         enterprise: true
@@ -388,7 +388,7 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
       {
         feature: 'Analytics Rollups, CSAT & @subiza/cli',
         selfHosted: true,
-        starter: true,
+        free: false,
         growth: true,
         scale: true,
         enterprise: true
@@ -401,7 +401,7 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
       {
         feature: 'Postgres RLS + AES-256-GCM + SSRF Guard',
         selfHosted: true,
-        starter: true,
+        free: true,
         growth: true,
         scale: true,
         enterprise: true
@@ -409,7 +409,7 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
       {
         feature: 'MFA, Magic Links & GDPR Export/Erasure',
         selfHosted: true,
-        starter: true,
+        free: true,
         growth: true,
         scale: true,
         enterprise: true
@@ -417,7 +417,7 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
       {
         feature: 'SAML 2.0 / OIDC SSO & SCIM Provisioning',
         selfHosted: 'With /ee license',
-        starter: false,
+        free: false,
         growth: false,
         scale: false,
         enterprise: true
@@ -425,7 +425,7 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
       {
         feature: 'Custom Granular RBAC & SIEM Audit Export',
         selfHosted: 'With /ee license',
-        starter: false,
+        free: false,
         growth: false,
         scale: false,
         enterprise: true

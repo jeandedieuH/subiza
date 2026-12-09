@@ -12,10 +12,12 @@ import {
   sql,
   workspaces
 } from '@subiza/db'
+import type { AppEnv } from '@subiza/env/server'
 import { renderMarkdownToSafeHtml } from '@subiza/kb'
 import { isValidUuid, safeParsePublicId } from '@subiza/shared'
 import React from 'react'
 import { renderToString } from 'react-dom/server'
+import { workspaceHasFeature } from '../../libs/entitlements'
 import { requireWorkspaceAccess } from '../workspaces/service'
 import { chooseLocalizedRows, sortCollectionsByLocale } from './locale'
 
@@ -301,17 +303,29 @@ export async function renderHelpCenter({
   dbClients,
   request,
   workspaceKey,
-  byDomain = false
+  byDomain = false,
+  env
 }: {
   auth: SubizaAuth
   dbClients: DbClients
   request: Request
   workspaceKey: string
   byDomain?: boolean
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'>
 }): Promise<HelpRenderResult> {
   const context = await resolvePortalContext(dbClients, workspaceKey, byDomain)
   if (!context) return { status: 404, body: '<h1>Help center not found</h1>' }
   const { workspace, portal } = context
+  if (
+    !(await workspaceHasFeature({
+      dbClients,
+      workspaceId: workspace.id,
+      env,
+      feature: 'helpCenter'
+    }))
+  ) {
+    return { status: 403, body: '<h1>Help Center is not available on this plan</h1>' }
+  }
 
   const includePrivate = await canReadPrivate({
     auth,
@@ -538,6 +552,7 @@ Sitemap: ${url.protocol}//${url.host}${byDomain ? '' : `/help/${workspace.slug}`
 
 export async function submitPublicArticleFeedback({
   dbClients,
+  env,
   workspaceSlug,
   articleSlug,
   helpful,
@@ -545,6 +560,7 @@ export async function submitPublicArticleFeedback({
   visitorHash
 }: {
   dbClients: DbClients
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'>
   workspaceSlug: string
   articleSlug: string
   helpful: boolean
@@ -554,6 +570,16 @@ export async function submitPublicArticleFeedback({
   const context = await resolvePortalContext(dbClients, workspaceSlug, false)
   if (!context) return false
   const { workspace, portal } = context
+  if (
+    !(await workspaceHasFeature({
+      dbClients,
+      workspaceId: workspace.id,
+      env,
+      feature: 'helpCenter'
+    }))
+  ) {
+    return false
+  }
   const [article] = await dbClients.adminDb
     .select()
     .from(kbArticles)
@@ -589,11 +615,13 @@ export async function submitPublicArticleFeedback({
 
 export async function searchPublicHelpCenter({
   dbClients,
+  env,
   workspaceKey,
   query,
   locale
 }: {
   dbClients: DbClients
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'>
   workspaceKey: string
   query: string
   locale?: string | undefined
@@ -601,6 +629,16 @@ export async function searchPublicHelpCenter({
   const context = await resolvePortalContext(dbClients, workspaceKey, false)
   if (!context) return []
   const { workspace, portal } = context
+  if (
+    !(await workspaceHasFeature({
+      dbClients,
+      workspaceId: workspace.id,
+      env,
+      feature: 'helpCenter'
+    }))
+  ) {
+    return []
+  }
   const q = `%${query.replace(/[\\%_]/g, (ch) => `\\${ch}`)}%`
   const rows = await dbClients.adminDb
     .select({
@@ -657,9 +695,11 @@ export function invalidateHelpCenterCache(
 
 export async function hasHelpCenterCustomDomain({
   dbClients,
+  env,
   domain
 }: {
   dbClients: DbClients
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'>
   domain: string
 }): Promise<boolean> {
   if (
@@ -670,15 +710,28 @@ export async function hasHelpCenterCustomDomain({
     return false
   }
   const [portal] = await dbClients.adminDb
-    .select({ id: kbPortals.id })
+    .select({ id: kbPortals.id, workspaceId: kbPortals.workspaceId })
     .from(kbPortals)
     .where(eq(kbPortals.customDomain, domain))
     .limit(1)
-  if (portal) return true
+  if (portal) {
+    return workspaceHasFeature({
+      dbClients,
+      workspaceId: portal.workspaceId,
+      env,
+      feature: 'customHelpCenterDomain'
+    })
+  }
   const [workspace] = await dbClients.adminDb
     .select({ id: workspaces.id })
     .from(workspaces)
     .where(eq(workspaces.customDomain, domain))
     .limit(1)
-  return Boolean(workspace)
+  if (!workspace) return false
+  return workspaceHasFeature({
+    dbClients,
+    workspaceId: workspace.id,
+    env,
+    feature: 'customHelpCenterDomain'
+  })
 }

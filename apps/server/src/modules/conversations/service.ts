@@ -312,12 +312,12 @@ export async function listConversations({
 
     const [countRow] = await tx
       .select({
-        my_inbox: sql<number>`COUNT(*) FILTER (WHERE ${conversations.status} <> 'resolved' AND ${conversations.status} <> 'snoozed' AND ${conversations.assigneeId} = ${userId})::int`,
-        participating: sql<number>`COUNT(*) FILTER (WHERE ${conversations.status} <> 'resolved' AND ${conversations.status} <> 'snoozed' AND ${participatingSql})::int`,
-        unassigned: sql<number>`COUNT(*) FILTER (WHERE ${conversations.status} <> 'resolved' AND ${conversations.status} <> 'snoozed' AND ${conversations.assigneeId} IS NULL)::int`,
+        my_inbox: sql<number>`COUNT(*) FILTER (WHERE ${conversations.status} <> 'resolved' AND ${conversations.status} <> 'snoozed' AND ${conversations.status} <> 'over_quota' AND ${conversations.assigneeId} = ${userId})::int`,
+        participating: sql<number>`COUNT(*) FILTER (WHERE ${conversations.status} <> 'resolved' AND ${conversations.status} <> 'snoozed' AND ${conversations.status} <> 'over_quota' AND ${participatingSql})::int`,
+        unassigned: sql<number>`COUNT(*) FILTER (WHERE ${conversations.status} <> 'resolved' AND ${conversations.status} <> 'snoozed' AND ${conversations.status} <> 'over_quota' AND ${conversations.assigneeId} IS NULL)::int`,
         pending_ai: sql<number>`COUNT(*) FILTER (WHERE ${conversations.status} = 'pending_ai')::int`,
         snoozed: sql<number>`COUNT(*) FILTER (WHERE ${conversations.status} = 'snoozed')::int`,
-        all_open: sql<number>`COUNT(*) FILTER (WHERE ${conversations.status} <> 'resolved' AND ${conversations.status} <> 'snoozed')::int`,
+        all_open: sql<number>`COUNT(*) FILTER (WHERE ${conversations.status} <> 'resolved' AND ${conversations.status} <> 'snoozed' AND ${conversations.status} <> 'over_quota')::int`,
         resolved: sql<number>`COUNT(*) FILTER (WHERE ${conversations.status} = 'resolved')::int`
       })
       .from(conversations)

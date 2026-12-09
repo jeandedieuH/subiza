@@ -104,20 +104,23 @@ export const ssoDiscoverResponseSchema = z.object({
 })
 export type SsoDiscoverResponseDto = z.infer<typeof ssoDiscoverResponseSchema>
 
-export const BILLING_PLAN_TIERS = ['free', 'starter', 'pro', 'enterprise'] as const
+export const BILLING_PLAN_TIERS = ['free', 'growth', 'scale', 'enterprise'] as const
 export type BillingPlanTier = (typeof BILLING_PLAN_TIERS)[number]
 
 export const workspaceSubscriptionDtoSchema = z.object({
   id: z.string(),
   workspaceId: z.string(),
-  planTier: z.enum(['oss', 'free', 'starter', 'pro', 'enterprise']),
-  seatLimit: z.number().int(),
+  planTier: z.enum(['oss', 'free', 'growth', 'scale', 'enterprise']),
+  seatLimit: z.number().int().nullable(),
   seatsUsed: z.number().int(),
   aiCreditBalance: z.number().int(),
   status: z.string(),
-  stripeCustomerId: z.string().nullable(),
-  stripeSubscriptionId: z.string().nullable(),
+  billingProvider: z.enum(['none', 'polar', 'flutterwave', 'manual']),
+  billingInterval: z.enum(['monthly', 'annual']).nullable(),
+  polarCustomerId: z.string().nullable(),
+  polarSubscriptionId: z.string().nullable(),
   currentPeriodEnd: z.string().nullable(),
+  gracePeriodEndsAt: z.string().nullable(),
   updatedAt: z.string()
 })
 export type WorkspaceSubscriptionDto = z.infer<typeof workspaceSubscriptionDtoSchema>
@@ -126,20 +129,40 @@ export const aiCreditLedgerEntrySchema = z.object({
   id: z.string(),
   workspaceId: z.string(),
   delta: z.number().int(),
-  reason: z.enum(['monthly_grant', 'topup', 'usage']),
-  stripeInvoiceId: z.string().nullable(),
+  reason: z.enum(['monthly_grant', 'topup', 'usage', 'manual_grant', 'expiration', 'adjustment']),
+  paymentIntentId: z.string().nullable(),
+  creditLotId: z.string().nullable(),
   metadata: z.record(z.string(), z.unknown()),
   createdAt: z.string()
 })
 export type AiCreditLedgerEntryDto = z.infer<typeof aiCreditLedgerEntrySchema>
 
 export const billingCheckoutInputSchema = z.object({
-  planTier: z.enum(BILLING_PLAN_TIERS),
-  seatCount: z.number().int().min(1).max(1000).optional()
+  planTier: z.enum(['growth', 'scale']),
+  interval: z.enum(['monthly', 'annual']).default('monthly')
 })
 export type BillingCheckoutInput = z.infer<typeof billingCheckoutInputSchema>
 
 export const billingTopupInputSchema = z.object({
-  packs: z.number().int().min(1).max(100).default(1)
+  credits: z.union([z.literal(500), z.literal(1000), z.literal(2500)])
 })
 export type BillingTopupInput = z.infer<typeof billingTopupInputSchema>
+
+export const mobileMoneyPaymentInputSchema = z.object({
+  countryCode: z.enum(['BF', 'CM', 'CI', 'SN', 'GH', 'KE', 'RW', 'TZ', 'UG', 'ZM']),
+  network: z.string().trim().min(2).max(32),
+  phoneNumber: z.string().trim().min(7).max(24),
+  email: z.string().email().optional()
+})
+export type MobileMoneyPaymentInput = z.infer<typeof mobileMoneyPaymentInputSchema>
+
+export const mobileMoneyPlanCheckoutInputSchema = mobileMoneyPaymentInputSchema.extend({
+  planTier: z.enum(['growth', 'scale']),
+  interval: z.enum(['monthly', 'annual']).default('monthly')
+})
+export type MobileMoneyPlanCheckoutInput = z.infer<typeof mobileMoneyPlanCheckoutInputSchema>
+
+export const mobileMoneyTopupInputSchema = mobileMoneyPaymentInputSchema.extend({
+  credits: z.union([z.literal(500), z.literal(1000), z.literal(2500)])
+})
+export type MobileMoneyTopupInput = z.infer<typeof mobileMoneyTopupInputSchema>

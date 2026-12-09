@@ -5,9 +5,9 @@ import {
 } from '@subiza/ai'
 import { decryptSecret, encryptSecret, type KeyRingConfig } from '@subiza/auth'
 import {
-  aiCreditLedger,
   aiUsageLedger,
   and,
+  consumeAiCredits,
   type DbClients,
   eq,
   gte,
@@ -16,7 +16,6 @@ import {
   platformAiRoutingProfiles,
   platformSettings,
   sql,
-  withWorkspace,
   workspaceSubscriptions,
   workspaces
 } from '@subiza/db'
@@ -28,7 +27,6 @@ import {
   type AiQuotaPolicy,
   type AiRoutingSlots,
   type EmbeddingConfig,
-  generateUuidV7,
   type ManagedAiStatusDto,
   type PlatformAiRoutingProfileDto,
   type WorkspaceAiConfig,
@@ -471,7 +469,10 @@ export async function resolveEffectiveWorkspaceAi({
 
   const quotaExceeded = budgetExceeded || tokensExceeded || subscriptionCreditDepleted
 
-  const usingByok = Boolean(aiPolicy.allowByokOverride && hasAnyEnabledProvider(byokConfig))
+  const planAllowsAi = planTier !== 'free'
+  const usingByok = Boolean(
+    planAllowsAi && aiPolicy.allowByokOverride && hasAnyEnabledProvider(byokConfig)
+  )
 
   let effectiveAutonomyMode = configuredAutonomyMode
   let blockedReason: string | null = null
@@ -489,7 +490,10 @@ export async function resolveEffectiveWorkspaceAi({
     effectiveAutonomyMode = 'copilot_only'
   }
 
-  if (!usingByok && quotaExceeded && blockedReason === null) {
+  if (!planAllowsAi && blockedReason === null) {
+    effectiveAutonomyMode = 'off'
+    blockedReason = 'AI is not included in the Free plan'
+  } else if (!usingByok && quotaExceeded && blockedReason === null) {
     if (overBudgetAction === 'pause_ai') {
       effectiveAutonomyMode = 'off'
       blockedReason = 'Monthly workspace AI quota exceeded'
@@ -727,32 +731,12 @@ export async function recordManagedAiCreditUsage({
   workspaceId: string
   credits: number
   metadata?: Record<string, unknown>
-}): Promise<void> {
-  if (credits <= 0) return
+}): Promise<boolean> {
+  if (credits <= 0) return true
   try {
-    await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
-      const [updated] = await tx
-        .update(workspaceSubscriptions)
-        .set({
-          aiCreditBalance: sql`GREATEST(0, ${workspaceSubscriptions.aiCreditBalance} - ${credits})`,
-          updatedAt: new Date()
-        })
-        .where(eq(workspaceSubscriptions.workspaceId, workspaceId))
-        .returning({ id: workspaceSubscriptions.id })
-
-      if (!updated) return
-
-      await tx.insert(aiCreditLedger).values({
-        id: generateUuidV7(),
-        workspaceId,
-        delta: -credits,
-        reason: 'usage',
-        stripeInvoiceId: null,
-        metadataJson: metadata,
-        createdAt: new Date()
-      })
-    })
+    return await consumeAiCredits({ dbClients, workspaceId, credits, metadata })
   } catch {
-    // Non-fatal in OSS/test environments where workspace_subscriptions has no row
+    // Non-fatal in OSS/test environments where cloud billing tables have not been initialized.
+    return true
   }
 }
