@@ -414,15 +414,6 @@ export async function createApp({
         return status(403, { error: 'Impersonation session is read-only' })
       }
     })
-    .onError(ValidationError, ({ error, request, set, status }) => {
-      const ctx = observability.startRequest(request)
-      set.headers['x-request-id'] = ctx.requestId
-      observability.finishRequest(request, 422)
-      return status(422, {
-        error: 'Validation failed',
-        details: error.message
-      })
-    })
     .onRequest(async ({ request, set }) => {
       const ctx = observability.startRequest(request)
       set.headers['x-request-id'] = ctx.requestId
@@ -485,33 +476,47 @@ export async function createApp({
         }
       })
     })
-    .onError(NotFound, async ({ request, set, status }) => {
+    // Error dispatch must stay a single untyped hook. Typed hooks (`onError(ValidationError, …)`)
+    // wrap the handler in Elysia's `createErrorEventHandler` closure, which passes the whole
+    // context object through — Elysia's static analysis (sucrose) then conservatively assumes
+    // `body` is read and parses the request body for every route in scope. That consumed the
+    // stream before pass-through handlers (Better Auth at /api/auth/*, raw-body webhooks) could
+    // read it, surfacing as `TypeError: Body is disturbed or locked` (ERR_BODY_ALREADY_USED).
+    .onError(async ({ error, request, set, status }) => {
       const ctx = observability.startRequest(request)
       set.headers['x-request-id'] = ctx.requestId
-      if (!serveHttp) {
+
+      if (error instanceof ValidationError) {
+        observability.finishRequest(request, 422)
+        return status(422, {
+          error: 'Validation failed',
+          details: error.message
+        })
+      }
+
+      if (error instanceof NotFound) {
+        if (!serveHttp) {
+          observability.finishRequest(request, 404)
+          return status(404, { error: 'Not found' })
+        }
+        const pathname = new URL(request.url).pathname
+        if (
+          request.method === 'GET' &&
+          !pathname.startsWith('/api/') &&
+          !pathname.startsWith('/health/') &&
+          pathname !== '/metrics' &&
+          !pathname.startsWith('/widget/') &&
+          !pathname.startsWith('/ws/') &&
+          !pathname.startsWith('/help/') &&
+          hasPlatformDist
+        ) {
+          observability.finishRequest(request, 200)
+          return Bun.file(indexHtmlPath)
+        }
         observability.finishRequest(request, 404)
         return status(404, { error: 'Not found' })
       }
-      const pathname = new URL(request.url).pathname
-      if (
-        request.method === 'GET' &&
-        !pathname.startsWith('/api/') &&
-        !pathname.startsWith('/health/') &&
-        pathname !== '/metrics' &&
-        !pathname.startsWith('/widget/') &&
-        !pathname.startsWith('/ws/') &&
-        !pathname.startsWith('/help/') &&
-        hasPlatformDist
-      ) {
-        observability.finishRequest(request, 200)
-        return Bun.file(indexHtmlPath)
-      }
-      observability.finishRequest(request, 404)
-      return status(404, { error: 'Not found' })
-    })
-    .onError(({ error, request, set, status }) => {
-      const ctx = observability.startRequest(request)
-      set.headers['x-request-id'] = ctx.requestId
+
       observability.finishRequest(request, 500)
       logger.error(
         {
