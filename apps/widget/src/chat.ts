@@ -9,6 +9,7 @@ import { CHAT_CSS } from './styles/chat'
 import type {
   AttachmentItem,
   InitResponse,
+  SubizaChatController,
   SubizaIdentifyPayload,
   SubizaMountContext,
   SubizaWidgetSettings,
@@ -22,7 +23,7 @@ function toWsBase(apiUrl: string): string {
   return url.origin
 }
 
-export function mountSubizaChat(ctx: SubizaMountContext): void {
+export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
   appendSheet(ctx.shadowRoot, CHAT_CSS, 'chat')
 
   let settings: SubizaWidgetSettings = ctx.settings
@@ -67,10 +68,12 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
   let typingTimer: number | null = null
   let supportTypingTimer: number | null = null
   let pingTimer: number | null = null
+  const proactiveTimers = new Set<number>()
   let stopPoller: (() => void) | undefined
   let cleanupCsat: (() => void) | undefined
   let activeCsatUrl: string | null = null
   let prechatComplete = false
+  let disposed = false
 
   const renderedMsgs = new Map<
     string,
@@ -392,6 +395,30 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
 
   const activeLocale = () => settings.locale ?? branding.defaultLocale
 
+  const updateSettings = (next: SubizaWidgetSettings) => {
+    if (disposed) return
+    const previousLocale = activeLocale()
+    const previousTheme = settings.theme
+    const previousSound = settings.sound
+    settings = { ...next }
+
+    // Manual header toggles remain sticky until the embedder actually changes
+    // the corresponding setting; then the embedder-owned value wins again.
+    if (next.theme !== previousTheme) {
+      isDark =
+        next.theme === 'dark' ||
+        (next.theme !== 'light' &&
+          (window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false))
+    }
+    if (next.sound !== previousSound) isMuted = next.sound === false
+
+    ctx.applyBrand(next.brandColor ?? branding.brandColor)
+    syncWrap()
+    renderPanel()
+    const nextLocale = activeLocale()
+    if (nextLocale !== previousLocale) void syncLocale(nextLocale)
+  }
+
   const renderHeader = () => {
     header.update({
       workspaceName: branding.workspaceName,
@@ -675,11 +702,11 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
       window.clearInterval(pingTimer)
       pingTimer = null
     }
-    if (!sessionToken) return
+    if (!sessionToken || disposed) return
     let attempt = 0
 
     const openSocket = () => {
-      if (!sessionToken) return
+      if (!sessionToken || disposed) return
       const socket = new WebSocket(
         `${toWsBase(apiUrl)}/ws/widget?token=${encodeURIComponent(sessionToken)}`
       )
@@ -823,9 +850,18 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
 
   const startProactive = () => {
     stopPoller?.()
-    if (!sessionToken) return
+    for (const timer of proactiveTimers) window.clearTimeout(timer)
+    proactiveTimers.clear()
+    if (!sessionToken || disposed) return
     const tok = sessionToken
-    window.setTimeout(() => {
+    const scheduleProactive = (fn: () => void, ms: number) => {
+      const id = window.setTimeout(() => {
+        proactiveTimers.delete(id)
+        if (!disposed) fn()
+      }, ms)
+      proactiveTimers.add(id)
+    }
+    scheduleProactive(() => {
       void loadWidgetChunk<{
         startProactivePoller: (o: {
           apiUrl: string
@@ -835,13 +871,14 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
           onTrigger: (t: { id: string; messageMarkdown: string; delaySeconds: number }) => void
         }) => () => void
       }>(ctx.moduleBaseUrl, 'extras.js').then((mod) => {
+        if (disposed) return
         stopPoller = mod.startProactivePoller({
           apiUrl,
           sessionToken: tok,
           workspaceId: settings.workspaceId,
           attributes: settings.attributes ?? {},
           onTrigger: (trigger) => {
-            window.setTimeout(() => {
+            scheduleProactive(() => {
               messages = [
                 ...messages,
                 {
@@ -886,6 +923,7 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
           ...(active.attributes ? { attributes: active.attributes } : {})
         })
       })
+      if (disposed) return
       try {
         localStorage.setItem(anonKey, data.anonymousToken)
       } catch {}
@@ -912,9 +950,11 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
         }
       }
       await syncLocale(activeLocale())
+      if (disposed) return
       connectWs()
       startProactive()
     } catch (err) {
+      if (disposed) return
       errorText = err instanceof Error ? err.message : 'Unable to connect'
       renderFoot()
     }
@@ -948,6 +988,40 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
   window.addEventListener('pointerdown', primeAudio, { once: true, capture: true })
   window.addEventListener('keydown', primeAudio, { once: true, capture: true })
 
+  const destroy = () => {
+    if (disposed) return
+    disposed = true
+
+    window.visualViewport?.removeEventListener('resize', syncWrap)
+    window.removeEventListener('pointerdown', primeAudio, true)
+    window.removeEventListener('keydown', primeAudio, true)
+
+    // Null the websocket before close so its close handler cannot schedule a
+    // reconnect into a widget instance whose DOM is already being removed.
+    const socket = ws
+    ws = null
+    socket?.close()
+    if (reconnectTimer !== null) window.clearTimeout(reconnectTimer)
+    if (typingTimer !== null) window.clearTimeout(typingTimer)
+    for (const timer of proactiveTimers) window.clearTimeout(timer)
+    if (pingTimer !== null) window.clearInterval(pingTimer)
+    reconnectTimer = null
+    typingTimer = null
+    proactiveTimers.clear()
+    pingTimer = null
+    clearSupportTyping()
+    stopPoller?.()
+    cleanupCsat?.()
+    composer.destroy()
+    for (const entry of renderedMsgs.values()) entry.destroy()
+    renderedMsgs.clear()
+
+    unreadCount = 0
+    syncTitleBadge()
+  }
+
   renderPanel()
   void initSession(settings)
+
+  return { updateSettings, destroy }
 }

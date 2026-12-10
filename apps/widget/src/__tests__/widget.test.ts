@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { readFileSync } from 'node:fs'
 import { EXTRAS_CSS, prefixLines, wrapSelection } from '../extras'
 import { HELP_CSS } from '../help'
 import { EN_STRINGS, isRtlLocale } from '../i18n'
@@ -159,5 +160,43 @@ describe('@subiza/widget launcher, badges & lazy-chunk CSS boundaries', () => {
     for (const locale of Object.keys(LOCALES)) {
       expect((LOCALES[locale] as Record<string, unknown>).openChat).toBeTruthy()
     }
+  })
+})
+
+describe('@subiza/widget embed lifecycle contract', () => {
+  const loaderSource = readFileSync(new URL('../loader.ts', import.meta.url), 'utf8')
+  const chatSource = readFileSync(new URL('../chat.ts', import.meta.url), 'utf8')
+  const providerSource = readFileSync(
+    new URL('../../../../packages/sdk-react/src/SubizaProvider.tsx', import.meta.url),
+    'utf8'
+  )
+
+  test('loader exports explicit mount/destroy lifecycle instead of relying on module re-execution', () => {
+    expect(loaderSource).toContain('export function mountWidget')
+    expect(loaderSource).toContain('export function destroyWidget')
+    expect(loaderSource).toContain('activeWidget?.destroy()')
+    expect(loaderSource).toContain('host.remove()')
+    expect(loaderSource).not.toContain("createElement('script')")
+  })
+
+  test('chat returns a controller that closes realtime resources and restores document title', () => {
+    expect(chatSource).toContain('return { updateSettings, destroy }')
+    expect(chatSource).toContain('ws = null')
+    expect(chatSource).toContain('socket?.close()')
+    expect(chatSource).toContain("window.visualViewport?.removeEventListener('resize', syncWrap)")
+    expect(chatSource).toContain('window.clearTimeout(reconnectTimer)')
+    expect(chatSource).toContain('window.clearTimeout(typingTimer)')
+    expect(chatSource).toContain('proactiveTimers.clear()')
+    expect(chatSource).toContain('window.clearInterval(pingTimer)')
+    expect(chatSource).toContain('composer.destroy()')
+    expect(chatSource).toContain('syncTitleBadge()')
+  })
+
+  test('react provider is a client component and drives the exported lifecycle API', () => {
+    expect(providerSource.startsWith("'use client'")).toBe(true)
+    expect(providerSource).toContain('/widget/loader.js')
+    expect(providerSource).toContain('widgetModule.mountWidget')
+    expect(providerSource).toContain('widgetModule.destroyWidget()')
+    expect(providerSource).not.toContain("createElement('script')")
   })
 })

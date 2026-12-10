@@ -8,13 +8,11 @@ export const LOADER_CSS = `
 :host{all:initial;${BASE_VARS};font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:var(--sbz-text)}
 *,*::before,*::after{box-sizing:border-box}
 .sbz-wrap{position:fixed;inset-block-end:20px;inset-inline-end:20px;z-index:2147483000;display:flex;flex-direction:column;align-items:flex-end;gap:12px}
-.sbz-launcher{position:relative;min-width:54px;height:54px;padding-inline:15px;border-radius:var(--sbz-radius-pill);border:none;cursor:pointer;background:var(--sbz-brand);color:var(--sbz-brand-fg);display:inline-flex;align-items:center;justify-content:center;gap:0;box-shadow:var(--sbz-launcher-shadow);transition:transform var(--sbz-duration-base) var(--sbz-ease-out),box-shadow var(--sbz-duration-base) var(--sbz-ease-out),padding-inline var(--sbz-duration-base) var(--sbz-ease-out)}
+.sbz-launcher{position:relative;min-width:54px;height:54px;padding-inline:15px;border-radius:var(--sbz-radius-pill);border:none;cursor:pointer;background:var(--sbz-brand);color:var(--sbz-brand-fg);display:inline-flex;align-items:center;justify-content:center;gap:0;box-shadow:var(--sbz-launcher-shadow);transition:all var(--sbz-duration-base) var(--sbz-ease-out)}
 .sbz-launcher:hover{transform:translateY(-1px);box-shadow:var(--sbz-launcher-shadow-hover)}
 .sbz-launcher:focus-visible{outline:2px solid var(--sbz-brand);outline-offset:3px}
 .sbz-label{font-size:14px;font-weight:600;letter-spacing:.01em;white-space:nowrap;overflow:hidden;max-width:0;opacity:0;transition:max-width .28s var(--sbz-ease-out),opacity .2s var(--sbz-ease-out)}
 .sbz-labeled{gap:8px;padding-inline:16px}
 .sbz-labeled .sbz-label{max-width:170px;opacity:1}
-.sbz-open{gap:0;padding-inline:15px}
-.sbz-open .sbz-label{max-width:0;opacity:0;margin:0}
-@media (prefers-reduced-motion:reduce){.sbz-launcher,.sbz-label,.sbz-panel{transition:none!important;animation:none!important}}
+@media (prefers-reduced-motion:reduce){.sbz-launcher,.sbz-label{transition:none!important;animation:none!important}}
 `

@@ -1,3 +1,5 @@
+'use client'
+
 import {
   createContext,
   type ReactNode,
@@ -44,22 +46,26 @@ export interface SubizaContextValue {
   identify: (payload: SubizaIdentifyInput) => void
 }
 
-type SubizaQueueFn = ((
-  cmd: 'open' | 'close' | 'toggle' | 'identify',
-  payload?: unknown
-) => void) & {
+type SubizaCommand = 'open' | 'close' | 'toggle' | 'identify'
+type SubizaQueueFn = ((cmd: SubizaCommand, payload?: unknown) => void) & {
   q?: Array<[string, unknown]>
 }
 
+type WidgetSettings = Record<string, unknown>
+
+interface SubizaWidgetModule {
+  mountWidget?: (settings: WidgetSettings) => void
+  destroyWidget?: () => void
+}
+
 interface SubizaWindow extends Window {
-  SubizaSettings?: Record<string, unknown>
+  SubizaSettings?: WidgetSettings
   Subiza?: SubizaQueueFn
 }
 
-const SCRIPT_ID = 'subiza-widget-loader-script'
 const SubizaContext = createContext<SubizaContextValue | null>(null)
 
-function dispatchWidgetCommand(cmd: 'open' | 'close' | 'toggle' | 'identify', payload?: unknown) {
+function dispatchWidgetCommand(cmd: SubizaCommand, payload?: unknown) {
   if (typeof window === 'undefined') return
   const win = window as SubizaWindow
   if (typeof win.Subiza === 'function') {
@@ -119,6 +125,7 @@ export function SubizaProvider({
   children
 }: SubizaProviderProps) {
   const lastIdentifyKeyRef = useRef<string | null>(null)
+  const widgetModuleRef = useRef<SubizaWidgetModule | null>(null)
   const settingsPayload = useMemo(
     () =>
       buildSettingsRecord({
@@ -165,32 +172,59 @@ export function SubizaProvider({
   settingsPayloadRef.current = settingsPayload
 
   useEffect(() => {
-    if (typeof window !== 'undefined') {
-      ;(window as SubizaWindow).SubizaSettings = settingsPayload
-    }
+    if (typeof window === 'undefined') return
+    const win = window as SubizaWindow
+    win.SubizaSettings = settingsPayload
+    widgetModuleRef.current?.mountWidget?.(settingsPayload)
   }, [settingsPayload])
 
   useEffect(() => {
-    if (typeof document === 'undefined' || !workspaceId) return
+    if (typeof window === 'undefined' || !workspaceId) return
 
     const win = window as SubizaWindow
     win.SubizaSettings = settingsPayloadRef.current
+    let cancelled = false
+    const loaderUrl = `${apiUrl.replace(/\/+$/, '')}/widget/loader.js`
 
-    document.getElementById(SCRIPT_ID)?.remove()
-    document.getElementById('subiza-widget-root')?.remove()
-
-    const script = document.createElement('script')
-    script.id = SCRIPT_ID
-    script.type = 'module'
-    script.async = true
-    script.src = `${apiUrl.replace(/\/+$/, '')}/widget/loader.js`
-    document.body.appendChild(script)
+    // Importing the module gives us a stable exported lifecycle API even though
+    // browsers evaluate each module URL only once. Script-tag re-injection cannot
+    // remount a widget after unmount; calling these exports can.
+    void import(/* webpackIgnore: true */ /* @vite-ignore */ loaderUrl)
+      .then((mod) => {
+        const widgetModule = mod as SubizaWidgetModule
+        if (cancelled) {
+          // Module evaluation can auto-mount before this promise resolves. If
+          // React unmounted meanwhile, immediately undo that orphaned mount.
+          widgetModule.destroyWidget?.()
+          return
+        }
+        widgetModuleRef.current = widgetModule
+        if (typeof widgetModule.mountWidget === 'function') {
+          widgetModule.mountWidget(settingsPayloadRef.current)
+        } else if (!document.getElementById('subiza-widget-root')) {
+          // Older self-hosted loaders only auto-mounted during module evaluation.
+          // They can mount once, but cannot support SDK-driven remount/update;
+          // surfacing that version mismatch is better than failing silently.
+          console.error('[Subiza] Widget loader is outdated; upgrade the Subiza server')
+        }
+      })
+      .catch((error) => {
+        console.error('[Subiza] Failed to load widget loader', error)
+      })
 
     return () => {
-      script.remove()
-      document.getElementById('subiza-widget-root')?.remove()
+      cancelled = true
+      const widgetModule = widgetModuleRef.current
+      widgetModuleRef.current = null
+      if (typeof widgetModule?.destroyWidget === 'function') {
+        widgetModule.destroyWidget()
+      } else {
+        // Legacy-loader best effort only. Current loaders clean up their own
+        // websocket, timers, listeners and DOM through destroyWidget().
+        document.getElementById('subiza-widget-root')?.remove()
+        delete win.Subiza
+      }
       delete win.SubizaSettings
-      delete win.Subiza
       lastIdentifyKeyRef.current = null
     }
   }, [workspaceId, apiUrl])

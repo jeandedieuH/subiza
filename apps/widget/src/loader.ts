@@ -1,6 +1,7 @@
-import { getBrandForeground, resolveBrandColor } from '@subiza/shared/design-tokens/contrast'
+import { normalizeHexColor, resolveBrandColor } from '@subiza/shared/design-tokens/contrast'
 import { LOADER_CSS } from './styles/loader'
 import type {
+  SubizaChatController,
   SubizaCommand,
   SubizaIdentifyPayload,
   SubizaMountContext,
@@ -25,11 +26,26 @@ declare global {
 }
 
 const RTL_LANGS = new Set(['ar', 'he', 'fa', 'ur'])
+const DEFAULT_ARIA_LABEL = 'Chat'
 
 function isRtl(locale?: string): boolean {
   if (!locale) return false
-  const base = locale.trim().toLowerCase().split(/[-_]/)[0] ?? ''
+  const base = locale.toLowerCase().split(/[-_]/)[0] ?? ''
   return RTL_LANGS.has(base)
+}
+
+// The eager loader uses the compact perceived-brightness check rather than the
+// full shared WCAG contrast implementation; either way it only chooses between
+// the same dark and white foregrounds, and exact contrast remains a workspace
+// preview concern outside this size-critical bundle.
+function launcherForeground(color: string): string {
+  const hex = normalizeHexColor(color)
+  if (!hex) return '#181207'
+  const value = Number.parseInt(hex.slice(1), 16)
+  const r = (value >> 16) & 255
+  const g = (value >> 8) & 255
+  const b = value & 255
+  return (r * 299 + g * 587 + b * 114) / 1000 > 150 ? '#181207' : '#FFFFFF'
 }
 
 function readScriptConfig(): Partial<SubizaWidgetSettings> & { scriptSrc?: string } {
@@ -76,20 +92,46 @@ function applyStylesheet(shadowRoot: ShadowRoot, cssText: string): void {
   shadowRoot.appendChild(style)
 }
 
-function bootstrapWidget(): void {
-  if (typeof document === 'undefined' || document.getElementById('subiza-widget-root')) return
+interface WidgetInstance {
+  workspaceId: string
+  apiUrl: string
+  update: (settings: SubizaWidgetSettings) => void
+  destroy: () => void
+}
+
+type WidgetCommandHandler = (cmd: SubizaCommand, payload?: unknown) => void
+
+let activeWidget: WidgetInstance | null = null
+let activeCommandHandler: WidgetCommandHandler | null = null
+const queuedCommands = window.Subiza?.q ?? []
+
+// window.Subiza stays stable across destroy/remount cycles. Commands emitted
+// while no widget is mounted are queued here and flushed into the next instance.
+function dispatchWidgetCommand(cmd: SubizaCommand, payload?: unknown): void {
+  if (activeCommandHandler) activeCommandHandler(cmd, payload)
+  else queuedCommands.push([cmd, payload])
+}
+
+window.Subiza = dispatchWidgetCommand
+
+function flushWidgetCommands(): void {
+  for (const item of queuedCommands.splice(0)) dispatchWidgetCommand(...item)
+}
+
+function bootstrapWidget(): WidgetInstance | null {
+  if (typeof document === 'undefined' || document.getElementById('subiza-widget-root')) return null
 
   const scriptConfig = readScriptConfig()
   const winSettings = window.SubizaSettings
   const workspaceId = winSettings?.workspaceId ?? scriptConfig.workspaceId
-  if (!workspaceId) return
+  if (!workspaceId) return null
 
   const apiUrl =
     winSettings?.apiUrl ??
     scriptConfig.apiUrl ??
     (scriptConfig.scriptSrc ? new URL(scriptConfig.scriptSrc).origin : window.location.origin)
 
-  const settings: SubizaWidgetSettings = {
+  let settings: SubizaWidgetSettings = {
     ...scriptConfig,
     ...winSettings,
     workspaceId,
@@ -103,21 +145,18 @@ function bootstrapWidget(): void {
 
   const wrap = document.createElement('div')
   wrap.className = 'sbz-wrap'
-  if (isRtl(settings.locale)) wrap.setAttribute('dir', 'rtl')
 
   const applyBrand = (color: string) => {
     const brandColor = resolveBrandColor(color)
     wrap.style.setProperty('--sbz-brand', brandColor)
-    wrap.style.setProperty('--sbz-brand-fg', getBrandForeground(brandColor))
+    wrap.style.setProperty('--sbz-brand-fg', launcherForeground(brandColor))
   }
-
-  if (settings.brandColor) applyBrand(settings.brandColor)
 
   const panelMount = document.createElement('div')
   const launcher = document.createElement('button')
   launcher.type = 'button'
   launcher.className = 'sbz-launcher'
-  launcher.setAttribute('aria-label', 'Open support chat')
+  launcher.setAttribute('aria-label', DEFAULT_ARIA_LABEL)
   // Static trusted markup: chat glyph + the call-to-action label, which starts
   // collapsed and expands once its text resolves (embedder override →
   // workspace setting → localized default) — doubling as an entrance animation.
@@ -129,7 +168,7 @@ function bootstrapWidget(): void {
     const trimmed = text.trim()
     labelEl.textContent = trimmed
     launcher.classList.toggle('sbz-labeled', trimmed.length > 0)
-    if (trimmed) launcher.setAttribute('aria-label', trimmed)
+    launcher.setAttribute('aria-label', trimmed || DEFAULT_ARIA_LABEL)
   }
 
   wrap.appendChild(panelMount)
@@ -138,14 +177,30 @@ function bootstrapWidget(): void {
   document.body.appendChild(host)
 
   let open = false
+  let destroyed = false
   let chatLoaded = false
   let loadingPromise: Promise<void> | null = null
+  let chatController: SubizaChatController | null = null
   let identifyHandler: ((payload: SubizaIdentifyPayload) => void) | null = null
   let openChangeHandler: ((isOpen: boolean) => void) | null = null
+  let configBrand: string | undefined
+  let configLabel: string | null = null
+  let configRequest = 0
   const pendingIdentifies: SubizaIdentifyPayload[] = []
   const chatUrl = resolveChatModuleUrl(scriptConfig.scriptSrc, apiUrl)
 
+  const applyVisualSettings = () => {
+    if (isRtl(settings.locale)) wrap.setAttribute('dir', 'rtl')
+    else wrap.removeAttribute('dir')
+    // Embedder overrides always win over workspace-driven configuration; when
+    // an override is removed, reset explicitly rather than leaking the old color.
+    applyBrand(settings.brandColor ?? configBrand ?? '')
+    const label = settings.launcherText ?? configLabel
+    if (label !== null) applyLauncherLabel(label)
+  }
+
   const setOpen = (next: boolean) => {
+    if (destroyed) return
     open = next
     launcher.setAttribute('aria-expanded', String(open))
     openChangeHandler?.(open)
@@ -174,24 +229,25 @@ function bootstrapWidget(): void {
   }
 
   function ensureChatLoaded(): Promise<void> {
-    if (chatLoaded) return Promise.resolve()
+    if (destroyed || chatLoaded) return Promise.resolve()
     if (loadingPromise) return loadingPromise
 
     loadingPromise = import(chatUrl)
-      .then((mod: { mountSubizaChat?: (c: SubizaMountContext) => void }) => {
+      .then((mod: { mountSubizaChat?: (c: SubizaMountContext) => SubizaChatController }) => {
+        if (destroyed) return
         chatLoaded = true
-        mod.mountSubizaChat?.(ctx)
+        chatController = mod.mountSubizaChat?.(ctx) ?? null
       })
       .catch((err) => {
         loadingPromise = null
-        console.error('[Subiza] Failed to load chat bundle', err)
+        console.error('Subiza chat', err)
       })
     return loadingPromise
   }
 
-  launcher.addEventListener('click', () => setOpen(!open))
+  const onLauncherClick = () => setOpen(!open)
+  launcher.addEventListener('click', onLauncherClick)
 
-  const previousQueue = window.Subiza?.q ?? []
   const dispatch = (cmd: SubizaCommand, payload?: unknown) => {
     if (cmd === 'open') setOpen(true)
     else if (cmd === 'close') setOpen(false)
@@ -211,34 +267,45 @@ function bootstrapWidget(): void {
     }
   }
 
-  window.Subiza = dispatch
-  for (const [cmd, payload] of previousQueue) {
-    dispatch(cmd, payload)
-  }
-
-  // An explicit embedder launcher label applies instantly; everything else
-  // (workspace custom text, localized default) arrives with the config fetch.
-  if (settings.launcherText !== undefined) applyLauncherLabel(settings.launcherText)
+  activeCommandHandler = dispatch
+  flushWidgetCommands()
 
   // Public launcher configuration: paints the workspace brand color and the
   // localized call-to-action before the chat bundle or a session ever exists.
-  fetch(
-    `${apiUrl.replace(/\/+$/, '')}/api/v1/widget/config?workspaceId=${encodeURIComponent(workspaceId)}${settings.locale ? `&locale=${encodeURIComponent(settings.locale)}` : ''}`
-  )
-    .then((res) => (res.ok ? (res.json() as Promise<WidgetConfigPayload>) : null))
-    .then((config) => {
-      if (!config) return
-      // Embedder overrides always win over workspace-driven configuration.
-      if (!settings.brandColor) applyBrand(config.brandColor)
-      if (settings.launcherText === undefined) {
-        applyLauncherLabel(config.launcherText ?? config.launcherLabel)
-      }
-    })
-    .catch(() => {
-      // Offline or a stale self-hosted server without /config: degrade to the
-      // embedder override or the English default rather than hiding the label.
-      if (settings.launcherText === undefined) applyLauncherLabel('Chat with us')
-    })
+  const fetchConfig = () => {
+    const requestId = ++configRequest
+    fetch(
+      `${apiUrl.replace(/\/+$/, '')}/api/v1/widget/config?workspaceId=${encodeURIComponent(workspaceId)}${settings.locale ? `&locale=${encodeURIComponent(settings.locale)}` : ''}`
+    )
+      .then((res) => (res.ok ? (res.json() as Promise<WidgetConfigPayload>) : null))
+      .then((config) => {
+        if (!config) throw Error()
+        if (destroyed || requestId !== configRequest) return
+        configBrand = config.brandColor
+        configLabel = config.launcherText ?? config.launcherLabel
+        applyVisualSettings()
+      })
+      .catch(() => {
+        // Offline or a stale self-hosted server without /config: degrade to the
+        // embedder override or the English default rather than hiding the label.
+        if (destroyed || requestId !== configRequest) return
+        configLabel ??= 'Chat with us'
+        applyVisualSettings()
+      })
+  }
+
+  const update = (next: SubizaWidgetSettings) => {
+    if (destroyed) return
+    const previousLocale = settings.locale
+    settings = { ...next, workspaceId, apiUrl }
+    ctx.settings = settings
+    applyVisualSettings()
+    if (settings.locale !== previousLocale) fetchConfig()
+    chatController?.updateSettings(settings)
+  }
+
+  applyVisualSettings()
+  fetchConfig()
 
   // Returning visitors (or identified users) already have a conversation, so
   // warm the chat bundle in the background: the websocket connects before the
@@ -251,11 +318,58 @@ function bootstrapWidget(): void {
   } catch {
     // Storage blocked (private mode); treat as a first-time visitor.
   }
-  if (returning) window.setTimeout(() => void ensureChatLoaded(), 1000)
+  const warmTimer = returning ? window.setTimeout(() => void ensureChatLoaded(), 1000) : null
+
+  return {
+    workspaceId,
+    apiUrl,
+    update,
+    destroy: () => {
+      if (destroyed) return
+      destroyed = true
+      configRequest += 1
+      if (warmTimer !== null) window.clearTimeout(warmTimer)
+      launcher.removeEventListener('click', onLauncherClick)
+      chatController?.destroy()
+      if (activeCommandHandler === dispatch) activeCommandHandler = null
+      host.remove()
+    }
+  }
+}
+
+/** Mounts the widget or reconfigures the active instance. Exported because ES
+ * modules are evaluated once: SDKs can call this again after a remount instead
+ * of incorrectly relying on a second script evaluation. */
+export function mountWidget(settings?: SubizaWidgetSettings): void {
+  if (settings) window.SubizaSettings = { ...settings }
+  if (
+    activeWidget &&
+    settings &&
+    (settings.workspaceId !== activeWidget.workspaceId ||
+      (settings.apiUrl ?? activeWidget.apiUrl) !== activeWidget.apiUrl)
+  ) {
+    destroyWidget()
+  }
+  if (activeWidget) {
+    if (settings) activeWidget.update(settings)
+    return
+  }
+  activeWidget = bootstrapWidget()
+}
+
+/** Tears down DOM, websocket, timers and listeners while keeping the module's
+ * command dispatcher alive so a later mount can replay queued commands. */
+export function destroyWidget(): void {
+  activeWidget?.destroy()
+  activeWidget = null
+}
+
+function autoMountWidget(): void {
+  mountWidget()
 }
 
 if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', bootstrapWidget, { once: true })
+  document.addEventListener('DOMContentLoaded', autoMountWidget)
 } else {
-  bootstrapWidget()
+  autoMountWidget()
 }

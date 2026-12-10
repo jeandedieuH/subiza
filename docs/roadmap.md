@@ -13,7 +13,7 @@ Subiza `v0.1.0` is a public beta. The roadmap is intentionally short and evidenc
 ## Next — v0.2.x contributors and packaging
 
 - Decide whether the Subiza CLI should be packaged for npm/Bun installation instead of source-checkout-only use.
-- Decide whether the React and React Native SDKs are ready for supported public packaging.
+- Publish `@subiza/react` to npm (packaging, types, and docs are ready) and decide whether the React Native SDK should follow with supported public packaging.
 - Add good-first-issue documentation and examples for contributors.
 - Expand migration importer guides for Intercom and Chatwoot.
 - Improve public API examples and webhook integration documentation.

@@ -57,6 +57,13 @@ export interface SubizaMountContext {
   onOpenChange: (handler: (open: boolean) => void) => void
 }
 
+/** Runtime controller returned by chat.js so the eager loader can cleanly
+ * update or tear down the lazy chat session when an embedding SDK unmounts. */
+export interface SubizaChatController {
+  updateSettings: (settings: SubizaWidgetSettings) => void
+  destroy: () => void
+}
+
 export interface AttachmentItem {
   id: string
   filename: string

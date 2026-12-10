@@ -6,6 +6,8 @@ export const CHAT_CSS = `
 @keyframes sbz-badgepop{0%{transform:scale(.4)}55%{transform:scale(1.3)}100%{transform:scale(1)}}
 .sbz-badge-pop{animation:sbz-badgepop .32s var(--sbz-ease-out)}
 .sbz-ic-close{display:none;font-size:24px;line-height:1}
+.sbz-open{gap:0;padding-inline:15px}
+.sbz-open .sbz-label{max-width:0;opacity:0;margin:0}
 .sbz-open .sbz-ic-chat{display:none}
 .sbz-open .sbz-ic-close{display:inline}
 .sbz-badge{position:absolute;top:-3px;inset-inline-end:-3px;min-width:18px;height:18px;padding:0 4px;background:var(--sbz-danger);color:#fff;font-size:10.5px;font-weight:700;display:inline-flex;align-items:center;justify-content:center;border:2px solid var(--sbz-canvas)}
