@@ -132,7 +132,7 @@ function mapMacro(row: typeof macros.$inferSelect): MacroDto {
   }
 }
 
-type EntitlementEnv = Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'>
+type EntitlementEnv = Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'ADMIN_ALLOWLIST_EMAILS'>
 
 async function workflowFeatureDenied({
   dbClients,
@@ -787,7 +787,13 @@ export async function executeWorkflowsForEvent({
   jobQueue: JobQueue
   keyConfig: KeyRingConfig
   env?:
-    | Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'AI_GATEWAY_API_KEY' | 'SUBIZA_SSRF_ALLOWLIST'>
+    | Pick<
+        AppEnv,
+        | 'SUBIZA_DEPLOYMENT_MODE'
+        | 'AI_GATEWAY_API_KEY'
+        | 'SUBIZA_SSRF_ALLOWLIST'
+        | 'ADMIN_ALLOWLIST_EMAILS'
+      >
     | undefined
   allowlist?: string | undefined
   workspaceId: string
@@ -941,7 +947,8 @@ export async function executeWorkflowsForEvent({
       keyConfig,
       env: env ?? {
         SUBIZA_DEPLOYMENT_MODE: 'self-hosted',
-        AI_GATEWAY_API_KEY: ''
+        AI_GATEWAY_API_KEY: '',
+        ADMIN_ALLOWLIST_EMAILS: ''
       },
       workspaceId
     })

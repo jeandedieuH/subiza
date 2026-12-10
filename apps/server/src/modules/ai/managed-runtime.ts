@@ -34,6 +34,7 @@ import {
   workspaceAiConfigSchema,
   workspaceAiPolicySchema
 } from '@subiza/shared'
+import { isWorkspaceOwnedByPlatformAdmin } from '../../libs/entitlements'
 
 export const PLATFORM_AI_ENCRYPTION_SCOPE = 'platform:ai'
 
@@ -333,6 +334,7 @@ export interface EffectiveWorkspaceAiResolution {
   effectiveAutonomyMode: 'off' | 'copilot_only' | 'autonomous'
   blockedReason: string | null
   planTier: string
+  isPlatformAdminExempt: boolean
   slotOverrides?:
     | {
         router?: AiSlotExecutionConfig | undefined
@@ -352,7 +354,7 @@ export async function resolveEffectiveWorkspaceAi({
 }: {
   dbClients: DbClients
   keyConfig: KeyRingConfig
-  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'AI_GATEWAY_API_KEY'> & {
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'AI_GATEWAY_API_KEY' | 'ADMIN_ALLOWLIST_EMAILS'> & {
     NODE_ENV?: AppEnv['NODE_ENV'] | undefined
   }
   workspaceId: string
@@ -386,7 +388,19 @@ export async function resolveEffectiveWorkspaceAi({
     workspaceRow = null
   }
 
-  const planTier = workspaceRow?.planTier ?? (isCloud ? 'free' : 'oss')
+  let isPlatformAdminExempt = false
+  try {
+    isPlatformAdminExempt = isCloud
+      ? await isWorkspaceOwnedByPlatformAdmin({ dbClients, workspaceId, env })
+      : false
+  } catch (error) {
+    if (!isTestRuntime(env)) {
+      throw error
+    }
+  }
+
+  const storedPlanTier = workspaceRow?.planTier ?? (isCloud ? 'free' : 'oss')
+  const planTier = isPlatformAdminExempt ? 'enterprise' : storedPlanTier
   const aiPolicy = workspaceAiPolicySchema.parse(workspaceRow?.aiPolicyJson ?? {})
   const decryptedPayload = decryptWorkspaceAiPayload({
     aiConfigEncrypted: workspaceRow?.aiConfigEncrypted,
@@ -428,7 +442,8 @@ export async function resolveEffectiveWorkspaceAi({
       pricingOverrides: state.pricingOverrides,
       effectiveAutonomyMode: configuredAutonomyMode,
       blockedReason: null,
-      planTier
+      planTier,
+      isPlatformAdminExempt
     }
   }
 
@@ -451,23 +466,26 @@ export async function resolveEffectiveWorkspaceAi({
     monthlyUsage.totalTokens >= monthlyTokenLimit
 
   let subscriptionCreditDepleted = false
-  try {
-    const [sub] = await dbClients.adminDb
-      .select({
-        aiCreditBalance: workspaceSubscriptions.aiCreditBalance,
-        planTier: workspaceSubscriptions.planTier
-      })
-      .from(workspaceSubscriptions)
-      .where(eq(workspaceSubscriptions.workspaceId, workspaceId))
-      .limit(1)
-    if (sub && sub.planTier !== 'free' && sub.aiCreditBalance <= 0) {
-      subscriptionCreditDepleted = true
+  if (!isPlatformAdminExempt) {
+    try {
+      const [sub] = await dbClients.adminDb
+        .select({
+          aiCreditBalance: workspaceSubscriptions.aiCreditBalance,
+          planTier: workspaceSubscriptions.planTier
+        })
+        .from(workspaceSubscriptions)
+        .where(eq(workspaceSubscriptions.workspaceId, workspaceId))
+        .limit(1)
+      if (sub && sub.planTier !== 'free' && sub.aiCreditBalance <= 0) {
+        subscriptionCreditDepleted = true
+      }
+    } catch {
+      subscriptionCreditDepleted = false
     }
-  } catch {
-    subscriptionCreditDepleted = false
   }
 
-  const quotaExceeded = budgetExceeded || tokensExceeded || subscriptionCreditDepleted
+  const quotaExceeded =
+    !isPlatformAdminExempt && (budgetExceeded || tokensExceeded || subscriptionCreditDepleted)
 
   const planAllowsAi = planTier !== 'free'
   const usingByok = Boolean(
@@ -540,7 +558,8 @@ export async function resolveEffectiveWorkspaceAi({
       pricingOverrides: state.pricingOverrides,
       effectiveAutonomyMode,
       blockedReason,
-      planTier
+      planTier,
+      isPlatformAdminExempt
     }
   }
 
@@ -588,6 +607,7 @@ export async function resolveEffectiveWorkspaceAi({
     effectiveAutonomyMode,
     blockedReason,
     planTier,
+    isPlatformAdminExempt,
     slotOverrides: {
       router: {
         candidateModelRefs: routerCandidates,
@@ -619,7 +639,7 @@ export async function resolveEffectiveEmbeddingConfig({
 }: {
   dbClients: DbClients
   keyConfig: KeyRingConfig
-  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'AI_GATEWAY_API_KEY'> & {
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'AI_GATEWAY_API_KEY' | 'ADMIN_ALLOWLIST_EMAILS'> & {
     NODE_ENV?: AppEnv['NODE_ENV'] | undefined
   }
   workspaceId: string
@@ -649,6 +669,17 @@ export async function resolveEffectiveEmbeddingConfig({
     workspaceRow = null
   }
 
+  let isPlatformAdminExempt = false
+  try {
+    isPlatformAdminExempt = isCloud
+      ? await isWorkspaceOwnedByPlatformAdmin({ dbClients, workspaceId, env })
+      : false
+  } catch (error) {
+    if (!isTestRuntime(env)) {
+      throw error
+    }
+  }
+
   const decryptedPayload = decryptWorkspaceAiPayload({
     aiConfigEncrypted: workspaceRow?.aiConfigEncrypted,
     workspaceId,
@@ -662,10 +693,13 @@ export async function resolveEffectiveEmbeddingConfig({
   }
 
   const state = await loadPlatformAiState({ dbClients, keyConfig, env })
+  const effectivePlanTier = isPlatformAdminExempt
+    ? 'enterprise'
+    : (workspaceRow?.planTier ?? 'free')
   const profile = resolveRoutingProfileForWorkspace({
     state,
     workspaceId,
-    planTier: workspaceRow?.planTier ?? 'free'
+    planTier: effectivePlanTier
   })
   const embeddingRef = aiPolicy.embeddingModelOverride ?? profile.slots.embedding.primaryModelRef
   const [providerRaw, ...rest] = embeddingRef.split(':')

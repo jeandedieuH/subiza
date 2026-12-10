@@ -622,7 +622,7 @@ export async function acceptWorkspaceInvitation({
   userEmailVerified = true
 }: {
   dbClients: DbClients
-  env?: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'> | undefined
+  env?: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'ADMIN_ALLOWLIST_EMAILS'> | undefined
   token: string
   userId: string
   userEmail: string

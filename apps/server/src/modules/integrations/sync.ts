@@ -218,7 +218,7 @@ export async function ingestExternalMessage({
   authorName: string
   bodyMarkdown: string
   authorMeta?: Record<string, unknown>
-  env?: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'> | undefined
+  env?: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'ADMIN_ALLOWLIST_EMAILS'> | undefined
 }) {
   if (
     env &&
@@ -695,7 +695,7 @@ export async function pollDiscordConnection({
   realtimeHub: RealtimeHub | null
   keyConfig: KeyRingConfig
   connection: ConnectionRow
-  env?: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'> | undefined
+  env?: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'ADMIN_ALLOWLIST_EMAILS'> | undefined
 }) {
   if (
     env &&
@@ -818,7 +818,7 @@ export async function pollAllDiscordConnections({
   realtimeHub: RealtimeHub | null
   keyConfig: KeyRingConfig
   onError: (error: unknown) => void
-  env?: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'> | undefined
+  env?: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'ADMIN_ALLOWLIST_EMAILS'> | undefined
 }) {
   const rows = await dbClients.adminDb
     .select()

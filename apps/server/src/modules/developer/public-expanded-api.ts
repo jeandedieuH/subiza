@@ -203,7 +203,7 @@ export function createDeveloperExpandedPublicApiModule({
   keyConfig: KeyRingConfig
   jobQueue: JobQueue | null
   storageDriver?: StorageDriver | undefined
-  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'>
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'ADMIN_ALLOWLIST_EMAILS'>
 }) {
   async function requireScope(request: Request, workspaceId: string, scope: ApiKeyScope) {
     return authenticateWorkspaceApiKey({

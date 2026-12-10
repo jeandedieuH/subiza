@@ -88,7 +88,7 @@ export async function createAiAgent({
 }: {
   dbClients: DbClients
   keyConfig: KeyRingConfig
-  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'AI_GATEWAY_API_KEY'>
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'AI_GATEWAY_API_KEY' | 'ADMIN_ALLOWLIST_EMAILS'>
   workspaceId: string
   userId: string
   input: UpsertAiAgentInput
@@ -167,7 +167,7 @@ export async function updateAiAgentById({
 }: {
   dbClients: DbClients
   keyConfig: KeyRingConfig
-  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'AI_GATEWAY_API_KEY'>
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'AI_GATEWAY_API_KEY' | 'ADMIN_ALLOWLIST_EMAILS'>
   workspaceId: string
   agentId: string
   userId: string

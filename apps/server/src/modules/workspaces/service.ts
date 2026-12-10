@@ -35,7 +35,11 @@ import {
   type WorkspaceRole,
   workspaceSlugSchema
 } from '@subiza/shared'
-import { featureError, workspaceHasFeature } from '../../libs/entitlements'
+import {
+  featureError,
+  parsePlatformAdminAllowlist,
+  workspaceHasFeature
+} from '../../libs/entitlements'
 import type { StorageDriver } from '../../libs/storage'
 import type {
   AuditLogsDto,
@@ -73,13 +77,17 @@ export async function requireWorkspaceAccess({
   db,
   workspaceId,
   userId,
-  requiredRole
+  requiredRole,
+  env
 }: {
   db: DbClient
   workspaceId: string
   userId: string
   requiredRole: WorkspaceRole
+  env?: Partial<Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'ADMIN_ALLOWLIST_EMAILS'>> | undefined
 }): Promise<{ role: WorkspaceRole } | null> {
+  const deploymentMode = env?.SUBIZA_DEPLOYMENT_MODE ?? process.env.SUBIZA_DEPLOYMENT_MODE
+  const adminAllowlist = env?.ADMIN_ALLOWLIST_EMAILS ?? process.env.ADMIN_ALLOWLIST_EMAILS
   return withWorkspace({ db, workspaceId }, async (tx) => {
     const [membership] = await tx
       .select({
@@ -99,15 +107,34 @@ export async function requireWorkspaceAccess({
     // Cloud Free keeps the owner plus the two earliest members active after a downgrade.
     // Everyone else remains in workspace_members (no data loss) but cannot use the workspace
     // until the workspace is upgraded again.
-    if (process.env.SUBIZA_DEPLOYMENT_MODE === 'cloud' && membership.planTier === 'free') {
-      const earliest = await tx
-        .select({ userId: workspaceMembers.userId })
-        .from(workspaceMembers)
-        .where(eq(workspaceMembers.workspaceId, workspaceId))
-        .orderBy(workspaceMembers.createdAt)
-        .limit(2)
-      const isRetainedMember = earliest.some((row) => row.userId === userId)
-      if (!isRetainedMember && membership.role !== 'owner') return null
+    if (deploymentMode === 'cloud' && membership.planTier === 'free') {
+      // This request-scoped helper only receives the RLS transaction, so repeat the small
+      // owner/allowlist lookup here instead of using the admin-db entitlement helper.
+      const allowlist = parsePlatformAdminAllowlist(adminAllowlist)
+      const owners = allowlist.size
+        ? await tx
+            .select({ email: users.email, emailVerified: users.emailVerified })
+            .from(workspaceMembers)
+            .innerJoin(users, eq(workspaceMembers.userId, users.id))
+            .where(
+              and(eq(workspaceMembers.workspaceId, workspaceId), eq(workspaceMembers.role, 'owner'))
+            )
+            .limit(20)
+        : []
+      const isPlatformAdminExempt = owners.some(
+        (owner) => owner.emailVerified && allowlist.has(owner.email.trim().toLowerCase())
+      )
+
+      if (!isPlatformAdminExempt) {
+        const earliest = await tx
+          .select({ userId: workspaceMembers.userId })
+          .from(workspaceMembers)
+          .where(eq(workspaceMembers.workspaceId, workspaceId))
+          .orderBy(workspaceMembers.createdAt)
+          .limit(2)
+        const isRetainedMember = earliest.some((row) => row.userId === userId)
+        if (!isRetainedMember && membership.role !== 'owner') return null
+      }
     }
 
     const role = membership.role as WorkspaceRole
@@ -493,7 +520,7 @@ export async function updateWorkspaceSettings({
   dbClients: DbClients
   env?:
     | (Pick<AppEnv, 'APP_URL' | 'PLATFORM_URL' | 'ADMIN_URL'> &
-        Partial<Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'>>)
+        Partial<Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'ADMIN_ALLOWLIST_EMAILS'>>)
     | undefined
   workspaceId: string
   userId: string
@@ -511,7 +538,10 @@ export async function updateWorkspaceSettings({
     const allowed = await workspaceHasFeature({
       dbClients,
       workspaceId,
-      env: { SUBIZA_DEPLOYMENT_MODE: env.SUBIZA_DEPLOYMENT_MODE },
+      env: {
+        SUBIZA_DEPLOYMENT_MODE: env.SUBIZA_DEPLOYMENT_MODE,
+        ADMIN_ALLOWLIST_EMAILS: env.ADMIN_ALLOWLIST_EMAILS ?? ''
+      },
       feature: 'customHelpCenterDomain'
     })
     if (!allowed) {
@@ -522,7 +552,10 @@ export async function updateWorkspaceSettings({
     const allowed = await workspaceHasFeature({
       dbClients,
       workspaceId,
-      env: { SUBIZA_DEPLOYMENT_MODE: env.SUBIZA_DEPLOYMENT_MODE },
+      env: {
+        SUBIZA_DEPLOYMENT_MODE: env.SUBIZA_DEPLOYMENT_MODE,
+        ADMIN_ALLOWLIST_EMAILS: env.ADMIN_ALLOWLIST_EMAILS ?? ''
+      },
       feature: 'whiteLabel'
     })
     if (!allowed) {
@@ -658,7 +691,7 @@ export async function deleteWorkspace({
   userId
 }: {
   dbClients: DbClients
-  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'>
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'ADMIN_ALLOWLIST_EMAILS'>
   storageDriver?: StorageDriver | undefined
   workspaceId: string
   userId: string

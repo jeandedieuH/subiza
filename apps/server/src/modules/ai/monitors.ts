@@ -221,6 +221,7 @@ export async function evaluateMonitorsForConversation({
     | 'SUBIZA_ENCRYPTION_KEY'
     | 'SUBIZA_DEPLOYMENT_MODE'
     | 'AI_GATEWAY_API_KEY'
+    | 'ADMIN_ALLOWLIST_EMAILS'
     | 'SUBIZA_SSRF_ALLOWLIST'
   >
   workspaceId: string
@@ -269,7 +270,13 @@ export async function evaluateMonitorsForConversation({
         attribution: { workspaceId, planTier: runtime.resolved.planTier },
         slotOverrides: runtime.resolved.slotOverrides
       })
-      await recordUsage({ dbClients, workspaceId, conversationId, usage: res.usage })
+      await recordUsage({
+        dbClients,
+        workspaceId,
+        conversationId,
+        usage: res.usage,
+        isPlatformAdminExempt: runtime.resolved.isPlatformAdminExempt
+      })
       if (res.matched) {
         matchedCount += 1
         await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) =>
@@ -321,6 +328,7 @@ export async function backfillMonitorLast7Days({
     | 'SUBIZA_ENCRYPTION_KEY'
     | 'SUBIZA_DEPLOYMENT_MODE'
     | 'AI_GATEWAY_API_KEY'
+    | 'ADMIN_ALLOWLIST_EMAILS'
     | 'SUBIZA_SSRF_ALLOWLIST'
   >
   workspaceId: string

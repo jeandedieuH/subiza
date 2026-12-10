@@ -222,6 +222,7 @@ export async function sendCopilotMessage({
     | 'SUBIZA_ENCRYPTION_KEY'
     | 'SUBIZA_DEPLOYMENT_MODE'
     | 'AI_GATEWAY_API_KEY'
+    | 'ADMIN_ALLOWLIST_EMAILS'
     | 'SUBIZA_SSRF_ALLOWLIST'
   >
   workspaceId: string
@@ -364,7 +365,8 @@ export async function sendCopilotMessage({
     dbClients,
     workspaceId,
     conversationId: loaded.thread.conversationId,
-    usage: turn.usage
+    usage: turn.usage,
+    isPlatformAdminExempt: runtime.resolved.isPlatformAdminExempt
   })
 
   return {
@@ -391,6 +393,7 @@ export async function assistEditor({
     | 'SUBIZA_ENCRYPTION_KEY'
     | 'SUBIZA_DEPLOYMENT_MODE'
     | 'AI_GATEWAY_API_KEY'
+    | 'ADMIN_ALLOWLIST_EMAILS'
     | 'SUBIZA_SSRF_ALLOWLIST'
   >
   workspaceId: string
@@ -448,7 +451,8 @@ export async function assistEditor({
     dbClients,
     workspaceId,
     conversationId: conversationId ?? null,
-    usage: res.usage
+    usage: res.usage,
+    isPlatformAdminExempt: runtime.resolved.isPlatformAdminExempt
   })
 
   return { ok: true, data: { resultMarkdown: res.resultMarkdown } }
@@ -471,6 +475,7 @@ export async function translateMessageOrText({
     | 'SUBIZA_ENCRYPTION_KEY'
     | 'SUBIZA_DEPLOYMENT_MODE'
     | 'AI_GATEWAY_API_KEY'
+    | 'ADMIN_ALLOWLIST_EMAILS'
     | 'SUBIZA_SSRF_ALLOWLIST'
   >
   workspaceId: string
@@ -563,7 +568,8 @@ export async function translateMessageOrText({
     dbClients,
     workspaceId,
     conversationId: eventRow?.conversationId ?? null,
-    usage: result.usage
+    usage: result.usage,
+    isPlatformAdminExempt: runtime.resolved.isPlatformAdminExempt
   })
 
   return {
@@ -591,6 +597,7 @@ export async function suggestConversationTriage({
     | 'SUBIZA_ENCRYPTION_KEY'
     | 'SUBIZA_DEPLOYMENT_MODE'
     | 'AI_GATEWAY_API_KEY'
+    | 'ADMIN_ALLOWLIST_EMAILS'
     | 'SUBIZA_SSRF_ALLOWLIST'
   >
   workspaceId: string
@@ -648,7 +655,8 @@ export async function suggestConversationTriage({
     dbClients,
     workspaceId,
     conversationId,
-    usage: res.usage
+    usage: res.usage,
+    isPlatformAdminExempt: runtime.resolved.isPlatformAdminExempt
   })
 
   return {

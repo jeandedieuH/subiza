@@ -137,7 +137,7 @@ export interface CreatePublicInvitationsModuleInput {
   dbClients: DbClients
   auth: SubizaAuth
   authPlugin: ReturnType<typeof createAuthPlugin>
-  env?: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'> | undefined
+  env?: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'ADMIN_ALLOWLIST_EMAILS'> | undefined
   logger: AppLogger
 }
 

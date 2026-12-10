@@ -304,7 +304,7 @@ export async function createKbPortal({
   dbClients: DbClients
   workspaceId: string
   userId: string
-  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'>
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'ADMIN_ALLOWLIST_EMAILS'>
   input: CreateKbPortalInput
 }) {
   if (!(await requireKbAccess({ db: dbClients.appDb, workspaceId, userId, role: 'admin' })))
@@ -368,7 +368,7 @@ export async function updateKbPortal({
   workspaceId: string
   userId: string
   portalId: string
-  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'>
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'ADMIN_ALLOWLIST_EMAILS'>
   input: UpdateKbPortalInput
 }) {
   if (!(await requireKbAccess({ db: dbClients.appDb, workspaceId, userId, role: 'admin' })))
@@ -475,7 +475,7 @@ export async function createKbCollection({
   dbClients: DbClients
   workspaceId: string
   userId: string
-  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'>
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'ADMIN_ALLOWLIST_EMAILS'>
   input: CreateKbCollectionInput
 }) {
   if (!(await requireKbAccess({ db: dbClients.appDb, workspaceId, userId })))
@@ -520,7 +520,7 @@ export async function updateKbCollection({
   workspaceId: string
   userId: string
   collectionId: string
-  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'>
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'ADMIN_ALLOWLIST_EMAILS'>
   input: UpdateKbCollectionInput
 }) {
   if (!(await requireKbAccess({ db: dbClients.appDb, workspaceId, userId })))
@@ -935,7 +935,9 @@ export async function getKbEmbeddingConfig({
   userId
 }: {
   dbClients: DbClients
-  env?: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'AI_GATEWAY_API_KEY'> | undefined
+  env?:
+    | Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'AI_GATEWAY_API_KEY' | 'ADMIN_ALLOWLIST_EMAILS'>
+    | undefined
   workspaceId: string
   userId: string
 } & KbKeyParams) {
@@ -977,7 +979,9 @@ export async function saveKbEmbeddingConfig({
   input
 }: {
   dbClients: DbClients
-  env?: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'AI_GATEWAY_API_KEY'> | undefined
+  env?:
+    | Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'AI_GATEWAY_API_KEY' | 'ADMIN_ALLOWLIST_EMAILS'>
+    | undefined
   jobQueue: JobQueue | null
   workspaceId: string
   userId: string
@@ -1118,7 +1122,13 @@ export async function ingestKbArticle({
 }: {
   dbClients: DbClients
   env?:
-    | Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'AI_GATEWAY_API_KEY' | 'SUBIZA_SSRF_ALLOWLIST'>
+    | Pick<
+        AppEnv,
+        | 'SUBIZA_DEPLOYMENT_MODE'
+        | 'AI_GATEWAY_API_KEY'
+        | 'SUBIZA_SSRF_ALLOWLIST'
+        | 'ADMIN_ALLOWLIST_EMAILS'
+      >
     | undefined
   workspaceId: string
   articleId: string
@@ -1478,7 +1488,13 @@ export async function searchKnowledgeBase({
 }: {
   dbClients: DbClients
   env?:
-    | Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'AI_GATEWAY_API_KEY' | 'SUBIZA_SSRF_ALLOWLIST'>
+    | Pick<
+        AppEnv,
+        | 'SUBIZA_DEPLOYMENT_MODE'
+        | 'AI_GATEWAY_API_KEY'
+        | 'SUBIZA_SSRF_ALLOWLIST'
+        | 'ADMIN_ALLOWLIST_EMAILS'
+      >
     | undefined
   workspaceId: string
   input: KbSearchInput

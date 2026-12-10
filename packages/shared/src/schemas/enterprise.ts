@@ -121,7 +121,8 @@ export const workspaceSubscriptionDtoSchema = z.object({
   polarSubscriptionId: z.string().nullable(),
   currentPeriodEnd: z.string().nullable(),
   gracePeriodEndsAt: z.string().nullable(),
-  updatedAt: z.string()
+  updatedAt: z.string(),
+  isPlatformAdminExempt: z.boolean()
 })
 export type WorkspaceSubscriptionDto = z.infer<typeof workspaceSubscriptionDtoSchema>
 

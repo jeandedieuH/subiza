@@ -1,6 +1,21 @@
-import { describe, expect, test } from 'bun:test'
+import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { createHmac } from 'node:crypto'
-import type { AppEnv } from '@subiza/env/server'
+import { encryptSecret } from '@subiza/auth'
+import * as dbModule from '@subiza/db'
+import {
+  createDbClients,
+  type DbClients,
+  eq,
+  runMigrations,
+  users,
+  workspaceMembers,
+  workspaces
+} from '@subiza/db'
+import { type AppEnv, parseEnv } from '@subiza/env/server'
+import * as sharedModule from '@subiza/shared'
+import { generateUuidV7 } from '@subiza/shared'
+import { Elysia } from 'elysia'
+import { z } from 'zod'
 import {
   flutterwavePaymentExactlyMatches,
   isNetworkAllowed,
@@ -8,6 +23,8 @@ import {
   verifyFlutterwaveTransaction
 } from '../../../../ee/src/billing/flutterwave'
 import { verifyPolarWebhookSignature } from '../../../../ee/src/billing/polar'
+import { sendSystemEmail } from '../libs/system-email'
+import { createAuthPlugin } from '../plugins/auth'
 
 const env = {
   POLAR_API_BASE_URL: 'https://api.polar.example',
@@ -184,5 +201,157 @@ describe('Flutterwave mobile-money verification hardening', () => {
     } finally {
       globalThis.fetch = originalFetch
     }
+  })
+})
+
+const appUrl = process.env.DATABASE_URL
+const adminUrl = process.env.DATABASE_ADMIN_URL
+const hasDbEnv = Boolean(appUrl && adminUrl)
+
+describe.skipIf(!hasDbEnv)('platform-admin complimentary billing enforcement (PostgreSQL)', () => {
+  let clients: DbClients
+  let billingApp: { handle: (request: Request) => Promise<Response> }
+  const workspaceId = generateUuidV7()
+  const ownerId = generateUuidV7()
+  const ownerEmail = `billing-admin-${ownerId.replaceAll('-', '')}@example.com`
+
+  beforeAll(async () => {
+    clients = createDbClients({ appUrl: appUrl as string, adminUrl: adminUrl as string })
+    await runMigrations({ adminPool: clients.adminPool })
+    await clients.adminDb.insert(users).values({
+      id: ownerId,
+      name: 'Billing platform admin',
+      email: ownerEmail,
+      emailVerified: true
+    })
+    await clients.adminDb.insert(workspaces).values({
+      id: workspaceId,
+      slug: `billing-exempt-${workspaceId.slice(0, 8)}`,
+      name: 'Billing exemption test workspace',
+      planTier: 'free',
+      hmacSecretEncrypted: 'v1:test:test:test'
+    })
+    await clients.adminDb.insert(workspaceMembers).values({
+      id: generateUuidV7(),
+      workspaceId,
+      userId: ownerId,
+      role: 'owner'
+    })
+
+    const env = parseEnv({
+      NODE_ENV: 'test',
+      DATABASE_URL: appUrl as string,
+      SUBIZA_ENCRYPTION_KEY: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef',
+      BETTER_AUTH_SECRET: 'test-better-auth-secret-at-least-32-characters',
+      LOG_LEVEL: 'silent',
+      SUBIZA_DEPLOYMENT_MODE: 'cloud',
+      ADMIN_ALLOWLIST_EMAILS: ownerEmail,
+      APP_URL: 'http://localhost:3001',
+      PLATFORM_URL: 'http://localhost:3000'
+    })
+    const session = {
+      user: { id: ownerId, email: ownerEmail, name: 'Billing platform admin', emailVerified: true },
+      session: { id: 'billing-test-session' }
+    }
+    const auth = {
+      api: {
+        getSession: async () => session
+      }
+    } as never
+    const authPlugin = createAuthPlugin({ auth, dbClients: clients, env })
+    // Keep /ee out of the server tsconfig graph: it is runtime-loaded TypeScript and is
+    // type-checked separately through tsconfig.ee-check.json.
+    const billingModulePath = '../../../../ee/src/billing/index'
+    const { createEnterpriseBillingModule } = (await import(billingModulePath)) as {
+      createEnterpriseBillingModule: (input: unknown) => {
+        handle: (request: Request) => Promise<Response>
+      }
+    }
+    billingApp = createEnterpriseBillingModule({
+      app: new Elysia(),
+      dbClients: clients,
+      auth,
+      authPlugin,
+      keyConfig: {
+        currentKeyHex: '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'
+      },
+      env,
+      logger: {
+        info: () => undefined,
+        warn: () => undefined,
+        error: () => undefined,
+        debug: () => undefined
+      } as never,
+      deps: {
+        Elysia,
+        z,
+        encryptSecret,
+        db: dbModule,
+        shared: sharedModule,
+        sendSystemEmail
+      }
+    })
+  })
+
+  afterAll(async () => {
+    if (!clients) return
+    await clients.adminDb.delete(workspaces).where(eq(workspaces.id, workspaceId))
+    await clients.adminDb.delete(users).where(eq(users.id, ownerId))
+    await clients.close()
+  })
+
+  test('billing status exposes the complimentary exemption and unlimited conversations', async () => {
+    const response = await billingApp.handle(
+      new Request(`http://localhost/api/v1/workspaces/${workspaceId}/ee/billing`)
+    )
+    expect(response.status).toBe(200)
+    const body = (await response.json()) as {
+      subscription: { isPlatformAdminExempt: boolean }
+      usage: { conversationLimit: number | null }
+    }
+    expect(body.subscription.isPlatformAdminExempt).toBe(true)
+    expect(body.usage.conversationLimit).toBeNull()
+  })
+
+  test('checkout, top-up, and portal endpoints hard-reject complimentary workspaces', async () => {
+    const base = `/api/v1/workspaces/${workspaceId}/ee/billing`
+    const mobileMoney = {
+      countryCode: 'GH',
+      network: 'MTN',
+      phoneNumber: '+233241234567'
+    }
+    const cases = [
+      { path: '/checkout/polar', body: { planTier: 'growth', interval: 'monthly' } },
+      { path: '/credits/topup/polar', body: { credits: 500 } },
+      {
+        path: '/checkout/mobile-money',
+        body: { ...mobileMoney, planTier: 'growth', interval: 'monthly' }
+      },
+      { path: '/credits/topup/mobile-money', body: { ...mobileMoney, credits: 500 } }
+    ] as const
+
+    for (const item of cases) {
+      const response = await billingApp.handle(
+        new Request(`http://localhost${base}${item.path}`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify(item.body)
+        })
+      )
+      expect(response.status).toBe(403)
+      const body = (await response.json()) as { error?: string }
+      expect(body.error).toBe('This workspace is complimentary and does not use billing')
+    }
+
+    const portal = await billingApp.handle(
+      new Request(`http://localhost${base}/portal`, { method: 'POST' })
+    )
+    expect(portal.status).toBe(403)
+
+    const intents = await clients.adminDb
+      .select()
+      .from(dbModule.paymentIntents)
+      .where(eq(dbModule.paymentIntents.workspaceId, workspaceId))
+    expect(intents).toHaveLength(0)
   })
 })

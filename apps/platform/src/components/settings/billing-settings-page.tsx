@@ -196,6 +196,7 @@ export function BillingSettingsPage() {
 
   const eeEnabled = query.data?.eeEnabled ?? true
   const data = query.data?.data ?? null
+  const isPlatformAdminExempt = data?.subscription.isPlatformAdminExempt ?? false
   const selectedMarket = useMemo(
     () => data?.mobileMoneyMarkets.find((item) => item.countryCode === countryCode) ?? null,
     [data, countryCode]
@@ -226,7 +227,7 @@ export function BillingSettingsPage() {
           </Badge>
         }
         actions={
-          data?.subscription.billingProvider === 'polar' ? (
+          data?.subscription.billingProvider === 'polar' && !isPlatformAdminExempt ? (
             <Button
               type="button"
               variant="secondary"
@@ -254,14 +255,24 @@ export function BillingSettingsPage() {
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
               <StatCard
                 label={t`Current Plan`}
-                value={data.subscription.planTier.toUpperCase()}
-                detail={data.subscription.status}
+                value={
+                  isPlatformAdminExempt
+                    ? t`Complimentary`
+                    : data.subscription.planTier.toUpperCase()
+                }
+                detail={
+                  isPlatformAdminExempt
+                    ? t`Internal workspace · enterprise-equivalent access`
+                    : data.subscription.status
+                }
                 icon={<CreditCard className="h-4 w-4 text-primary-text" />}
                 accent
               />
               <StatCard
                 label={t`Workspace Seats`}
-                value={`${data.subscription.seatsUsed} / ${data.subscription.seatLimit ?? '∞'}`}
+                value={`${data.subscription.seatsUsed} / ${
+                  isPlatformAdminExempt ? '∞' : (data.subscription.seatLimit ?? '∞')
+                }`}
                 detail={t`Active workspace members`}
                 icon={<Users className="h-4 w-4" />}
               />
@@ -273,8 +284,14 @@ export function BillingSettingsPage() {
               />
               <StatCard
                 label={t`AI Credit Balance`}
-                value={data.subscription.aiCreditBalance.toLocaleString()}
-                detail={t`1 credit = $0.005 estimated provider cost`}
+                value={
+                  isPlatformAdminExempt ? '∞' : data.subscription.aiCreditBalance.toLocaleString()
+                }
+                detail={
+                  isPlatformAdminExempt
+                    ? t`Usage is metered, but credits are not consumed`
+                    : t`1 credit = $0.005 estimated provider cost`
+                }
                 icon={<Sparkles className="h-4 w-4 text-primary-text" />}
               />
             </div>
@@ -289,230 +306,263 @@ export function BillingSettingsPage() {
               </Card>
             ) : null}
 
-            <Card>
-              <CardHeader>
-                <CardTitle>
-                  <Trans>Choose a plan</Trans>
-                </CardTitle>
-                <CardDescription>
-                  <Trans>
-                    Annual billing includes a 20% discount. Paid upgrades by card apply immediately;
-                    downgrades apply at the next billing boundary.
-                  </Trans>
-                </CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="flex gap-2">
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={interval === 'monthly' ? 'primary' : 'secondary'}
-                    onClick={() => setInterval('monthly')}
-                  >
-                    <Trans>Monthly</Trans>
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant={interval === 'annual' ? 'primary' : 'secondary'}
-                    onClick={() => setInterval('annual')}
-                  >
-                    <Trans>Annual · 20% off</Trans>
-                  </Button>
-                </div>
-                <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
-                  {data.plans.map((plan) => {
-                    const isCurrent = data.subscription.planTier === plan.tier
-                    const price = interval === 'annual' ? plan.annualUsd : plan.monthlyUsd
-                    return (
-                      <Card key={plan.tier} className={isCurrent ? 'border-primary/60' : undefined}>
-                        <CardHeader>
-                          <div className="flex items-center justify-between">
-                            <CardTitle>{plan.name}</CardTitle>
-                            {isCurrent ? <Badge tone="success">{t`Current`}</Badge> : null}
-                          </div>
-                          <CardDescription>
-                            {plan.tier === 'enterprise'
-                              ? t`Custom pricing`
-                              : `$${price.toLocaleString()} / ${interval === 'annual' ? t`year` : t`month`}`}
-                          </CardDescription>
-                        </CardHeader>
-                        <CardContent className="space-y-3 text-xs text-muted-foreground">
-                          <div>
-                            {plan.seatLimit ?? '∞'} <Trans>members</Trans>
-                          </div>
-                          <div>
-                            {plan.monthlyConversationLimit?.toLocaleString() ?? '∞'}{' '}
-                            <Trans>conversations / month</Trans>
-                          </div>
-                          <div>
-                            {plan.monthlyAiCredits.toLocaleString()}{' '}
-                            <Trans>included AI credits / month</Trans>
-                          </div>
-                          {plan.tier === 'growth' || plan.tier === 'scale' ? (
-                            <Button
-                              type="button"
-                              variant={isCurrent ? 'secondary' : 'primary'}
-                              size="sm"
-                              className="w-full"
-                              disabled={
-                                isCurrent ||
-                                !data.providers.polarConfigured ||
-                                polarCheckoutMutation.isPending
-                              }
-                              onClick={() =>
-                                polarCheckoutMutation.mutate(plan.tier as 'growth' | 'scale')
-                              }
-                            >
-                              {isCurrent ? <Trans>Active Plan</Trans> : <Trans>Pay by card</Trans>}
-                            </Button>
-                          ) : plan.tier === 'enterprise' ? (
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              size="sm"
-                              className="w-full"
-                              onClick={() => {
-                                window.location.href = 'mailto:sales@subiza.com'
-                              }}
-                            >
-                              <Trans>Contact sales</Trans>
-                            </Button>
-                          ) : null}
-                        </CardContent>
-                      </Card>
-                    )
-                  })}
-                </div>
-              </CardContent>
-            </Card>
-
-            <div className="grid gap-4 lg:grid-cols-2">
-              <Card>
+            {isPlatformAdminExempt ? (
+              <Card className="border-primary/40 bg-primary/5">
                 <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <Smartphone className="h-4 w-4 text-primary-text" />
-                    <Trans>Pay with mobile money</Trans>
+                  <CardTitle>
+                    <Trans>Complimentary internal workspace</Trans>
                   </CardTitle>
                   <CardDescription>
                     <Trans>
-                      Direct Flutterwave mobile-money charge. No webhook is used: Subiza verifies
-                      the transaction server-side before fulfillment.
+                      This workspace is owned by a platform administrator and receives
+                      enterprise-equivalent access without billing, seat, conversation, or AI credit
+                      limits. AI usage is still metered for cost visibility, and safety controls
+                      remain active.
                     </Trans>
                   </CardDescription>
                 </CardHeader>
-                <CardContent className="space-y-3">
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <div className="space-y-1.5">
-                      <Label>
-                        <Trans>Country</Trans>
-                      </Label>
-                      <Select
-                        value={countryCode}
-                        onChange={(event) => {
-                          const next = event.target.value
-                          setCountryCode(next)
-                          const market = data.mobileMoneyMarkets.find(
-                            (item) => item.countryCode === next
-                          )
-                          if (market?.networks[0]) setNetwork(market.networks[0])
-                        }}
-                      >
-                        {data.mobileMoneyMarkets.map((market) => (
-                          <option key={market.countryCode} value={market.countryCode}>
-                            {market.country} · {market.currency}
-                          </option>
-                        ))}
-                      </Select>
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label>
-                        <Trans>Network</Trans>
-                      </Label>
-                      <Select value={network} onChange={(event) => setNetwork(event.target.value)}>
-                        {(selectedMarket?.networks ?? []).map((item) => (
-                          <option key={item} value={item}>
-                            {item}
-                          </option>
-                        ))}
-                      </Select>
-                    </div>
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label>
-                      <Trans>Phone number</Trans>
-                    </Label>
-                    <Input
-                      value={phoneNumber}
-                      onChange={(event) => setPhoneNumber(event.target.value)}
-                      placeholder="+233…"
-                    />
-                  </div>
-                  <div className="space-y-1.5">
-                    <Label>
-                      <Trans>Purchase</Trans>
-                    </Label>
-                    <Select
-                      value={mobilePurchase}
-                      onChange={(event) =>
-                        setMobilePurchase(event.target.value as typeof mobilePurchase)
-                      }
-                    >
-                      <option value="growth">Growth plan</option>
-                      <option value="scale">Scale plan</option>
-                      <option value="500">500 AI credits</option>
-                      <option value="1000">1,000 AI credits</option>
-                      <option value="2500">2,500 AI credits</option>
-                    </Select>
-                  </div>
-                  <Button
-                    type="button"
-                    className="w-full"
-                    disabled={
-                      !data.providers.flutterwaveConfigured ||
-                      !phoneNumber.trim() ||
-                      mobileMoneyMutation.isPending
-                    }
-                    onClick={() => mobileMoneyMutation.mutate()}
-                  >
-                    <Trans>Charge</Trans> {mobilePrice?.toLocaleString()} {selectedMarket?.currency}
-                  </Button>
-                </CardContent>
               </Card>
-
-              <Card>
-                <CardHeader>
-                  <CardTitle className="flex items-center gap-2">
-                    <Coins className="h-4 w-4 text-primary-text" />
-                    <Trans>AI credit top-ups</Trans>
-                  </CardTitle>
-                  <CardDescription>
-                    <Trans>
-                      Top-up credits expire after 12 months. Monthly included credits do not roll
-                      over.
-                    </Trans>
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="grid gap-3 sm:grid-cols-3">
-                  {data.topupPacks.map((pack) => (
-                    <div key={pack.credits} className="rounded-lg border p-3 text-center">
-                      <div className="font-semibold">{pack.credits.toLocaleString()}</div>
-                      <div className="text-xs text-muted-foreground">${pack.priceUsd}</div>
+            ) : (
+              <>
+                <Card>
+                  <CardHeader>
+                    <CardTitle>
+                      <Trans>Choose a plan</Trans>
+                    </CardTitle>
+                    <CardDescription>
+                      <Trans>
+                        Annual billing includes a 20% discount. Paid upgrades by card apply
+                        immediately; downgrades apply at the next billing boundary.
+                      </Trans>
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <div className="flex gap-2">
                       <Button
                         type="button"
                         size="sm"
-                        variant="secondary"
-                        className="mt-3 w-full"
-                        disabled={!data.providers.polarConfigured || polarTopupMutation.isPending}
-                        onClick={() => polarTopupMutation.mutate(pack.credits)}
+                        variant={interval === 'monthly' ? 'primary' : 'secondary'}
+                        onClick={() => setInterval('monthly')}
                       >
-                        <Trans>Buy by card</Trans>
+                        <Trans>Monthly</Trans>
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={interval === 'annual' ? 'primary' : 'secondary'}
+                        onClick={() => setInterval('annual')}
+                      >
+                        <Trans>Annual · 20% off</Trans>
                       </Button>
                     </div>
-                  ))}
-                </CardContent>
-              </Card>
-            </div>
+                    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                      {data.plans.map((plan) => {
+                        const isCurrent = data.subscription.planTier === plan.tier
+                        const price = interval === 'annual' ? plan.annualUsd : plan.monthlyUsd
+                        return (
+                          <Card
+                            key={plan.tier}
+                            className={isCurrent ? 'border-primary/60' : undefined}
+                          >
+                            <CardHeader>
+                              <div className="flex items-center justify-between">
+                                <CardTitle>{plan.name}</CardTitle>
+                                {isCurrent ? <Badge tone="success">{t`Current`}</Badge> : null}
+                              </div>
+                              <CardDescription>
+                                {plan.tier === 'enterprise'
+                                  ? t`Custom pricing`
+                                  : `$${price.toLocaleString()} / ${interval === 'annual' ? t`year` : t`month`}`}
+                              </CardDescription>
+                            </CardHeader>
+                            <CardContent className="space-y-3 text-xs text-muted-foreground">
+                              <div>
+                                {plan.seatLimit ?? '∞'} <Trans>members</Trans>
+                              </div>
+                              <div>
+                                {plan.monthlyConversationLimit?.toLocaleString() ?? '∞'}{' '}
+                                <Trans>conversations / month</Trans>
+                              </div>
+                              <div>
+                                {plan.monthlyAiCredits.toLocaleString()}{' '}
+                                <Trans>included AI credits / month</Trans>
+                              </div>
+                              {plan.tier === 'growth' || plan.tier === 'scale' ? (
+                                <Button
+                                  type="button"
+                                  variant={isCurrent ? 'secondary' : 'primary'}
+                                  size="sm"
+                                  className="w-full"
+                                  disabled={
+                                    isCurrent ||
+                                    !data.providers.polarConfigured ||
+                                    polarCheckoutMutation.isPending
+                                  }
+                                  onClick={() =>
+                                    polarCheckoutMutation.mutate(plan.tier as 'growth' | 'scale')
+                                  }
+                                >
+                                  {isCurrent ? (
+                                    <Trans>Active Plan</Trans>
+                                  ) : (
+                                    <Trans>Pay by card</Trans>
+                                  )}
+                                </Button>
+                              ) : plan.tier === 'enterprise' ? (
+                                <Button
+                                  type="button"
+                                  variant="secondary"
+                                  size="sm"
+                                  className="w-full"
+                                  onClick={() => {
+                                    window.location.href = 'mailto:sales@subiza.com'
+                                  }}
+                                >
+                                  <Trans>Contact sales</Trans>
+                                </Button>
+                              ) : null}
+                            </CardContent>
+                          </Card>
+                        )
+                      })}
+                    </div>
+                  </CardContent>
+                </Card>
+
+                <div className="grid gap-4 lg:grid-cols-2">
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <Smartphone className="h-4 w-4 text-primary-text" />
+                        <Trans>Pay with mobile money</Trans>
+                      </CardTitle>
+                      <CardDescription>
+                        <Trans>
+                          Direct Flutterwave mobile-money charge. No webhook is used: Subiza
+                          verifies the transaction server-side before fulfillment.
+                        </Trans>
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="space-y-3">
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        <div className="space-y-1.5">
+                          <Label>
+                            <Trans>Country</Trans>
+                          </Label>
+                          <Select
+                            value={countryCode}
+                            onChange={(event) => {
+                              const next = event.target.value
+                              setCountryCode(next)
+                              const market = data.mobileMoneyMarkets.find(
+                                (item) => item.countryCode === next
+                              )
+                              if (market?.networks[0]) setNetwork(market.networks[0])
+                            }}
+                          >
+                            {data.mobileMoneyMarkets.map((market) => (
+                              <option key={market.countryCode} value={market.countryCode}>
+                                {market.country} · {market.currency}
+                              </option>
+                            ))}
+                          </Select>
+                        </div>
+                        <div className="space-y-1.5">
+                          <Label>
+                            <Trans>Network</Trans>
+                          </Label>
+                          <Select
+                            value={network}
+                            onChange={(event) => setNetwork(event.target.value)}
+                          >
+                            {(selectedMarket?.networks ?? []).map((item) => (
+                              <option key={item} value={item}>
+                                {item}
+                              </option>
+                            ))}
+                          </Select>
+                        </div>
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label>
+                          <Trans>Phone number</Trans>
+                        </Label>
+                        <Input
+                          value={phoneNumber}
+                          onChange={(event) => setPhoneNumber(event.target.value)}
+                          placeholder="+233…"
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label>
+                          <Trans>Purchase</Trans>
+                        </Label>
+                        <Select
+                          value={mobilePurchase}
+                          onChange={(event) =>
+                            setMobilePurchase(event.target.value as typeof mobilePurchase)
+                          }
+                        >
+                          <option value="growth">Growth plan</option>
+                          <option value="scale">Scale plan</option>
+                          <option value="500">500 AI credits</option>
+                          <option value="1000">1,000 AI credits</option>
+                          <option value="2500">2,500 AI credits</option>
+                        </Select>
+                      </div>
+                      <Button
+                        type="button"
+                        className="w-full"
+                        disabled={
+                          !data.providers.flutterwaveConfigured ||
+                          !phoneNumber.trim() ||
+                          mobileMoneyMutation.isPending
+                        }
+                        onClick={() => mobileMoneyMutation.mutate()}
+                      >
+                        <Trans>Charge</Trans> {mobilePrice?.toLocaleString()}{' '}
+                        {selectedMarket?.currency}
+                      </Button>
+                    </CardContent>
+                  </Card>
+
+                  <Card>
+                    <CardHeader>
+                      <CardTitle className="flex items-center gap-2">
+                        <Coins className="h-4 w-4 text-primary-text" />
+                        <Trans>AI credit top-ups</Trans>
+                      </CardTitle>
+                      <CardDescription>
+                        <Trans>
+                          Top-up credits expire after 12 months. Monthly included credits do not
+                          roll over.
+                        </Trans>
+                      </CardDescription>
+                    </CardHeader>
+                    <CardContent className="grid gap-3 sm:grid-cols-3">
+                      {data.topupPacks.map((pack) => (
+                        <div key={pack.credits} className="rounded-lg border p-3 text-center">
+                          <div className="font-semibold">{pack.credits.toLocaleString()}</div>
+                          <div className="text-xs text-muted-foreground">${pack.priceUsd}</div>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="secondary"
+                            className="mt-3 w-full"
+                            disabled={
+                              !data.providers.polarConfigured || polarTopupMutation.isPending
+                            }
+                            onClick={() => polarTopupMutation.mutate(pack.credits)}
+                          >
+                            <Trans>Buy by card</Trans>
+                          </Button>
+                        </div>
+                      ))}
+                    </CardContent>
+                  </Card>
+                </div>
+              </>
+            )}
 
             <div className="grid gap-4 lg:grid-cols-2">
               <Card>

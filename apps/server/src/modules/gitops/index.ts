@@ -35,7 +35,7 @@ export function createGitopsModule({
   dbClients: DbClients
   keyConfig: KeyRingConfig
   jobQueue: JobQueue
-  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'>
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'ADMIN_ALLOWLIST_EMAILS'>
 }) {
   return new Elysia({ name: 'module:gitops', prefix: '/api/v1/public/workspaces' })
     .post(
