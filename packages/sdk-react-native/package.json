@@ -1,21 +1,63 @@
 {
   "name": "@subiza/react-native",
   "version": "0.1.0",
-  "private": true,
+  "description": "React Native / Expo SDK for the Subiza support chat platform",
+  "license": "Apache-2.0",
   "type": "module",
-  "main": "./src/index.ts",
-  "types": "./src/index.ts",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.mjs",
+  "types": "./dist/index.d.mts",
   "exports": {
-    ".": "./src/index.ts",
-    "./chat-sheet": "./src/chat-sheet.tsx"
+    ".": {
+      "import": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
+      },
+      "require": {
+        "types": "./dist/index.d.cts",
+        "default": "./dist/index.cjs"
+      }
+    },
+    "./chat-sheet": {
+      "import": {
+        "types": "./dist/chat-sheet.d.mts",
+        "default": "./dist/chat-sheet.mjs"
+      },
+      "require": {
+        "types": "./dist/chat-sheet.d.cts",
+        "default": "./dist/chat-sheet.cjs"
+      }
+    },
+    "./package.json": "./package.json"
   },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "sideEffects": false,
   "scripts": {
-    "typecheck": "tsc --noEmit",
-    "test": "bun test src"
+    "build": "vp pack",
+    "prepublishOnly": "vp pack",
+    "test": "bun test src",
+    "typecheck": "tsc --noEmit"
   },
-  "dependencies": {
-    "@subiza/shared": "workspace:*"
+  "publishConfig": {
+    "access": "public"
   },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jeandedieuh/subiza.git",
+    "directory": "packages/sdk-react-native"
+  },
+  "keywords": [
+    "subiza",
+    "chat",
+    "support",
+    "react-native",
+    "expo",
+    "customer-support",
+    "live-chat"
+  ],
   "peerDependencies": {
     "react": "*",
     "react-native": "*",
@@ -27,8 +69,9 @@
     }
   },
   "devDependencies": {
-    "typescript": "^5.9.3",
+    "@subiza/shared": "workspace:*",
+    "@types/react": "^19.3.3",
     "react": "^19.3.1",
-    "@types/react": "^19.3.3"
+    "typescript": "^5.9.3"
   }
 }

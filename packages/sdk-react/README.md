@@ -39,7 +39,7 @@ function HelpButton() {
 ### Optional appearance props
 
 ```tsx
-;<SubizaProvider
+<SubizaProvider
   workspaceId="ws_..."
   apiUrl="https://api.your-domain.com"
   brandColor="#1D4ED8"
@@ -68,7 +68,7 @@ const userHash = createHmac('sha256', WORKSPACE_HMAC_SECRET).update(userId).dige
 Pass the result to the provider (or call `identify` later):
 
 ```tsx
-;<SubizaProvider
+<SubizaProvider
   workspaceId="ws_..."
   apiUrl="..."
   userId={user.id}
