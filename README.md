@@ -7,11 +7,17 @@ See [main-development-plan.md](./main-development-plan.md) for the complete arch
 ## Quick Start (Docker Compose — 2 Containers)
 
 ```bash
-cp .env.example .env
-docker compose -f deploy/docker-compose.yml up -d --build
+cp .env.example .env   # then set SUBIZA_ENCRYPTION_KEY + BETTER_AUTH_SECRET (see guide)
+docker compose -f deploy/docker-compose.yml up -d
 ```
 
 Open `http://localhost:3000` to run the First-Run Setup Wizard.
+
+The compose stack pulls the prebuilt multi-arch image `ghcr.io/jeandedieuh/subiza`
+(published from release tags; no local build needed). For the full self-hosting
+guide — platform templates (Dokploy/Coolify/Railway/Fly), version pinning, upgrades,
+backups and restore, custom help-center domains, troubleshooting — see
+[`deploy/SELFHOSTING.md`](deploy/SELFHOSTING.md).
 
 ## Managed Cloud Domains
 

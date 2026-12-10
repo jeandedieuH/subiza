@@ -24,7 +24,7 @@ services:
       retries: 12
 
   subiza-app:
-    image: ${SUBIZA_IMAGE:-subiza/subiza:latest}
+    image: ${SUBIZA_IMAGE:-ghcr.io/jeandedieuh/subiza:latest}
     restart: unless-stopped
     depends_on:
       subiza-db:

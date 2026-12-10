@@ -1,7 +1,6 @@
 services:
   subiza-db:
     image: pgvector/pgvector:pg19
-    container_name: subiza-db
     restart: unless-stopped
     environment:
       POSTGRES_USER: ${POSTGRES_USER:-subiza}
@@ -32,9 +31,14 @@ services:
           memory: 220M
 
   subiza-app:
-    build:
-      context: ..
-      dockerfile: Dockerfile
+    # Prebuilt multi-arch image (amd64+arm64) published from git tags. Pin a version
+    # in production, e.g. SUBIZA_IMAGE=ghcr.io/jeandedieuh/subiza:0.1.0
+    image: ${SUBIZA_IMAGE:-ghcr.io/jeandedieuh/subiza:latest}
+    # To build from source instead (e.g. for local modifications), comment the image
+    # line above and uncomment:
+    # build:
+    #   context: ..
+    #   dockerfile: Dockerfile
     restart: unless-stopped
     depends_on:
       subiza-db:
@@ -87,7 +91,6 @@ services:
 
   caddy:
     image: caddy:2-alpine
-    container_name: subiza-caddy
     restart: unless-stopped
     profiles:
       - tls
@@ -103,6 +106,30 @@ services:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - subiza_caddy_data:/data
       - subiza_caddy_config:/config
+
+  # Opt-in nightly backup sidecar: docker compose --profile backup up -d
+  # Requires the BACKUP_S3_* variables — see deploy/SELFHOSTING.md#backups.
+  backup:
+    image: ${SUBIZA_BACKUP_IMAGE:-ghcr.io/jeandedieuh/subiza-backup:latest}
+    restart: unless-stopped
+    profiles:
+      - backup
+    depends_on:
+      subiza-db:
+        condition: service_healthy
+    environment:
+      DATABASE_ADMIN_URL: postgres://${POSTGRES_USER:-subiza}:${POSTGRES_PASSWORD:-subiza_admin_dev}@subiza-db:5432/${POSTGRES_DB:-subiza}
+      S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:-}
+      S3_BUCKET: ${BACKUP_S3_BUCKET:?set-backup-bucket-or-disable-profile}
+      AWS_ACCESS_KEY_ID: ${BACKUP_S3_ACCESS_KEY:?set-backup-key-or-disable-profile}
+      AWS_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET_KEY:?set-backup-secret-or-disable-profile}
+      AWS_DEFAULT_REGION: ${BACKUP_S3_REGION:-auto}
+      RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-30}
+      BACKUP_INTERVAL_SECONDS: ${BACKUP_INTERVAL_SECONDS:-86400}
+    deploy:
+      resources:
+        limits:
+          memory: 256M
 
 volumes:
   subiza_pgdata:

@@ -1,0 +1,106 @@
+# Publishes the self-host Docker images to GHCR.
+#
+# Triggers:
+#   - push of a semver tag (v0.1.0)  -> ghcr.io/<owner>/subiza:0.1.0, :0.1, :latest
+#   - push to main                   -> ghcr.io/<owner>/subiza:edge  (never touches :latest)
+#   - manual dispatch                -> same as a main push (edge)
+#
+# Two images are published: the all-in-one app (root Dockerfile) and the backup
+# sidecar (deploy/backup/Dockerfile), both multi-arch (amd64 + arm64) so ARM VPSes
+# (Hetzner CAX, Oracle Ampere, Graviton) work out of the box.
+name: docker-publish
+
+on:
+  push:
+    tags:
+      - "v*"
+    branches:
+      - main
+  workflow_dispatch:
+
+env:
+  REGISTRY: ghcr.io
+
+# Concurrency: one publish per ref at a time; a newer push supersedes a queued one.
+concurrency:
+  group: docker-publish-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up QEMU
+        uses: docker/setup-qemu-action@v3
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      # metadata-action derives the tag list from the git ref:
+      #   tag v0.1.0  -> 0.1.0, 0.1, latest
+      #   branch main -> edge
+      - name: App image metadata
+        id: meta-app
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ github.repository }}
+          flavor: latest=false
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest,enable=${{ github.ref_type == 'tag' }}
+            type=raw,value=edge,enable=${{ github.ref_type == 'branch' || github.event_name == 'workflow_dispatch' }}
+          labels: |
+            org.opencontainers.image.title=subiza
+            org.opencontainers.image.description=Subiza — all-in-one self-host image (API + platform SPA + widget)
+
+      - name: Backup sidecar metadata
+        id: meta-backup
+        uses: docker/metadata-action@v5
+        with:
+          images: ${{ env.REGISTRY }}/${{ github.repository }}-backup
+          flavor: latest=false
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=raw,value=latest,enable=${{ github.ref_type == 'tag' }}
+            type=raw,value=edge,enable=${{ github.ref_type == 'branch' || github.event_name == 'workflow_dispatch' }}
+          labels: |
+            org.opencontainers.image.title=subiza-backup
+            org.opencontainers.image.description=Subiza backup sidecar (pg_dump -> S3)
+
+      - name: Build and push app image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta-app.outputs.tags }}
+          labels: ${{ steps.meta-app.outputs.labels }}
+          cache-from: type=gha,scope=subiza-app
+          cache-to: type=gha,mode=max,scope=subiza-app
+
+      - name: Build and push backup sidecar image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ./deploy/backup/Dockerfile
+          platforms: linux/amd64,linux/arm64
+          push: true
+          tags: ${{ steps.meta-backup.outputs.tags }}
+          labels: ${{ steps.meta-backup.outputs.labels }}
+          cache-from: type=gha,scope=subiza-backup
+          cache-to: type=gha,mode=max,scope=subiza-backup

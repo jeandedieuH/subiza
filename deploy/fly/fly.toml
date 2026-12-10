@@ -9,7 +9,7 @@ app = "subiza"
 primary_region = "ams"
 
 [build]
-  image = "subiza/subiza:latest"
+  image = "ghcr.io/jeandedieuh/subiza:latest"
 
 [env]
   NODE_ENV = "production"
