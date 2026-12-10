@@ -21,10 +21,10 @@ Optionally: a backup sidecar image, and a reverse proxy for TLS.
 
 Published images (multi-arch: `linux/amd64` + `linux/arm64`):
 
-| Image | Tags | Contents |
-|---|---|---|
-| `ghcr.io/jeandedieuh/subiza` | `:latest` (stable), `:x.y.z`, `:x.y`, `:edge` (main) | all-in-one app |
-| `ghcr.io/jeandedieuh/subiza-backup` | same tag scheme | pg_dump → S3 backup loop |
+| Image                               | Tags                                                 | Contents                 |
+| ----------------------------------- | ---------------------------------------------------- | ------------------------ |
+| `ghcr.io/jeandedieuh/subiza`        | `:latest` (stable), `:x.y.z`, `:x.y`, `:edge` (main) | all-in-one app           |
+| `ghcr.io/jeandedieuh/subiza-backup` | same tag scheme                                      | pg_dump → S3 backup loop |
 
 Tags are published from git tags (`v0.1.0` → `:0.1.0`, `:0.1`, `:latest`).
 **Pin a full version in production** (`SUBIZA_IMAGE=ghcr.io/jeandedieuh/subiza:0.1.0`)
@@ -42,13 +42,17 @@ so upgrades are a deliberate act — see [§5 Upgrades](#5-upgrades).
 ```bash
 git clone https://github.com/jeandedieuh/subiza.git
 cd subiza/deploy
-
-# Required secrets — generate both:
-echo "SUBIZA_ENCRYPTION_KEY=$(openssl rand -hex 32)"   # exactly 64 hex chars
-echo "BETTER_AUTH_SECRET=$(openssl rand -hex 32)"      # any long random string
+cp .env.example .env
 ```
 
-Create `deploy/.env`:
+Edit `deploy/.env` and replace every empty secret. Generate suitable random values with:
+
+```bash
+openssl rand -hex 32   # use once for SUBIZA_ENCRYPTION_KEY, again for BETTER_AUTH_SECRET,
+                       # and again for each database password
+```
+
+The minimum production values are:
 
 ```env
 SUBIZA_ENCRYPTION_KEY=<64 hex chars>
@@ -70,18 +74,24 @@ docker compose up -d          # add --profile tls for the Caddy HTTPS proxy
 docker compose logs -f subiza-app
 ```
 
+When running from the repository root instead of `deploy/`, make the env file explicit:
+
+```bash
+docker compose --env-file deploy/.env -f deploy/docker-compose.yml up -d
+```
+
 Open `APP_URL` — the **first-run wizard** creates your admin account and workspace.
 No manual seeding or CLI bootstrapping is needed.
 
 Compose files per platform:
 
-| Platform | File | Notes |
-|---|---|---|
-| Generic Compose | `deploy/docker-compose.yml` | optional `tls` profile (Caddy), `backup` profile |
-| Dokploy | `deploy/dokploy/docker-compose.yml` | paste into a Dokploy Compose service; Dokploy terminates TLS — no proxy service included |
-| Coolify | `deploy/coolify/docker-compose.yml` | import as a Coolify compose service |
-| Railway | `deploy/railway/railway.json` | builds the root Dockerfile directly |
-| Fly.io | `deploy/fly/fly.toml` | needs external Postgres 19 + S3 (see file comments) |
+| Platform        | File                                | Notes                                                                                    |
+| --------------- | ----------------------------------- | ---------------------------------------------------------------------------------------- |
+| Generic Compose | `deploy/docker-compose.yml`         | optional `tls` profile (Caddy), `backup` profile                                         |
+| Dokploy         | `deploy/dokploy/docker-compose.yml` | paste into a Dokploy Compose service; Dokploy terminates TLS — no proxy service included |
+| Coolify         | `deploy/coolify/docker-compose.yml` | import as a Coolify compose service                                                      |
+| Railway         | `deploy/railway/railway.json`       | builds the root Dockerfile directly                                                      |
+| Fly.io          | `deploy/fly/fly.toml`               | needs external Postgres 19 + S3 (see file comments)                                      |
 
 ### Custom help-center domains (optional)
 
@@ -94,13 +104,13 @@ Point customer DNS at your host and register the domain in workspace settings.
 
 `apps/server/.env.example` is the full source of truth. The required minimum:
 
-| Variable | Why |
-|---|---|
-| `SUBIZA_ENCRYPTION_KEY` | 64 hex chars — encrypts channel credentials at rest. **Losing it makes stored credentials unrecoverable.** |
-| `BETTER_AUTH_SECRET` | session/token signing secret |
-| `POSTGRES_PASSWORD`, `SUBIZA_APP_DB_PASSWORD` | superuser (migrations/backups) and non-superuser RLS runtime role |
-| `APP_URL` / `PLATFORM_URL` | public origin — drives CORS, OAuth callbacks, cookie scope |
-| `MAIL_FROM` | **bare email only** (`support@example.com`) — display-name format (`Name <x@y>`) fails validation and the server refuses to boot |
+| Variable                                      | Why                                                                                                                              |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `SUBIZA_ENCRYPTION_KEY`                       | 64 hex chars — encrypts channel credentials at rest. **Losing it makes stored credentials unrecoverable.**                       |
+| `BETTER_AUTH_SECRET`                          | session/token signing secret                                                                                                     |
+| `POSTGRES_PASSWORD`, `SUBIZA_APP_DB_PASSWORD` | superuser (migrations/backups) and non-superuser RLS runtime role                                                                |
+| `APP_URL` / `PLATFORM_URL`                    | public origin — drives CORS, OAuth callbacks, cookie scope                                                                       |
+| `MAIL_FROM`                                   | **bare email only** (`support@example.com`) — display-name format (`Name <x@y>`) fails validation and the server refuses to boot |
 
 Common traps verified in smoke testing:
 
@@ -179,19 +189,19 @@ Test restores periodically — an untested backup is a rumor.
 ## 7. Verification & troubleshooting
 
 ```bash
-bunx subiza doctor        # config/env diagnosis (inside a checkout, or npx/bunx)
+bun apps/cli/src/index.ts doctor   # config/env diagnosis from a source checkout
 curl localhost:3000/health/live    # process up
 curl localhost:3000/health/ready   # db + pubsub wired
 ```
 
-| Symptom | Likely cause |
-|---|---|
-| container exits immediately | schema-invalid env — read `docker compose logs subiza-app`; MAIL_FROM display-name format is the classic |
-| `/health/ready` never goes green | database unreachable or pgvector missing |
-| deep links (refresh on `/inbox/...`) 404 | you are fronting the app with a proxy that strips paths — the SPA fallback is built into the image since v0.1.0 |
-| magic links never arrive | SMTP not configured or wrong credentials; check logs for the mail driver warning |
+| Symptom                                                       | Likely cause                                                                                                                                                                                                               |
+| ------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| container exits immediately                                   | schema-invalid env — read `docker compose logs subiza-app`; MAIL_FROM display-name format is the classic                                                                                                                   |
+| `/health/ready` never goes green                              | database unreachable or pgvector missing                                                                                                                                                                                   |
+| deep links (refresh on `/inbox/...`) 404                      | you are fronting the app with a proxy that strips paths — the SPA fallback is built into the image since v0.1.0                                                                                                            |
+| magic links never arrive                                      | SMTP not configured or wrong credentials; check logs for the mail driver warning                                                                                                                                           |
 | browsing by IP/unknown hostname shows `Help center not found` | expected: any Host outside `APP_URL`/`PLATFORM_URL`/`ADMIN_URL` is treated as a customer help-center custom domain. Access the app through the exact configured origin, or set `APP_URL` to the origin you actually browse |
-| uploads fail after restart | `subiza_uploads` volume not mounted / `STORAGE_DRIVER` mismatch |
+| uploads fail after restart                                    | `subiza_uploads` volume not mounted / `STORAGE_DRIVER` mismatch                                                                                                                                                            |
 
 ## 8. Scaling notes
 

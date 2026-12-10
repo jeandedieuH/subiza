@@ -17,6 +17,10 @@ set -eu
 
 : "${DATABASE_ADMIN_URL:?required}"
 : "${S3_BUCKET:?required}"
+# Compose cannot validate profile-scoped variables before startup, so fail here
+# with explicit messages when the opt-in backup profile is actually used.
+: "${AWS_ACCESS_KEY_ID:?required}"
+: "${AWS_SECRET_ACCESS_KEY:?required}"
 
 STAMP="$(date -u +%Y%m%dT%H%M%SZ)"
 TMPDIR="$(mktemp -d)"

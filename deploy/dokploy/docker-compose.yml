@@ -59,9 +59,11 @@ services:
     environment:
       DATABASE_ADMIN_URL: postgres://subiza:${POSTGRES_PASSWORD:?set-in-dokploy}@subiza-db:5432/subiza
       S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:-}
-      S3_BUCKET: ${BACKUP_S3_BUCKET:?set-in-dokploy}
-      AWS_ACCESS_KEY_ID: ${BACKUP_S3_ACCESS_KEY:?set-in-dokploy}
-      AWS_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET_KEY:?set-in-dokploy}
+      # Compose evaluates inactive profiles too; pg-dump-s3.sh validates these
+      # when the backup profile is actually enabled.
+      S3_BUCKET: ${BACKUP_S3_BUCKET:-}
+      AWS_ACCESS_KEY_ID: ${BACKUP_S3_ACCESS_KEY:-}
+      AWS_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET_KEY:-}
       AWS_DEFAULT_REGION: ${BACKUP_S3_REGION:-auto}
       RETENTION_DAYS: ${BACKUP_RETENTION_DAYS:-30}
       BACKUP_INTERVAL_SECONDS: ${BACKUP_INTERVAL_SECONDS:-86400}

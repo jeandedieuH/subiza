@@ -8,13 +8,13 @@ marketing + platform/API + admin on one Dokploy host. For the self-hoster templa
 
 One Dokploy Compose project (`docker-compose.cloud.yml`), five services:
 
-| Service | Image / build | Public domain | Purpose |
-|---|---|---|---|
-| `subiza-db` | `pgvector/pgvector:pg19` | — internal only | Postgres 19 + pgvector, RLS roles |
-| `subiza-app` | root `Dockerfile` | `app.subiza.xyz` | API + auth + platform SPA + widget + workers (single-node `SUBIZA_ROLE=all`) |
-| `marketing` | `Dockerfile.marketing` | `subiza.xyz`, `www.subiza.xyz` | prerendered static site behind nginx |
-| `admin` | `Dockerfile.admin` | `admin.subiza.xyz` | operator dashboard SPA behind nginx |
-| `backup` | `deploy/backup/Dockerfile` | — | pg_dump → gzip → R2 on start, then every 24h, 30-day retention |
+| Service      | Image / build              | Public domain                  | Purpose                                                                      |
+| ------------ | -------------------------- | ------------------------------ | ---------------------------------------------------------------------------- |
+| `subiza-db`  | `pgvector/pgvector:pg19`   | — internal only                | Postgres 19 + pgvector, RLS roles                                            |
+| `subiza-app` | root `Dockerfile`          | `app.subiza.xyz`               | API + auth + platform SPA + widget + workers (single-node `SUBIZA_ROLE=all`) |
+| `marketing`  | `Dockerfile.marketing`     | `subiza.xyz`, `www.subiza.xyz` | prerendered static site behind nginx                                         |
+| `admin`      | `Dockerfile.admin`         | `admin.subiza.xyz`             | operator dashboard SPA behind nginx                                          |
+| `backup`     | `deploy/backup/Dockerfile` | —                              | pg_dump → gzip → R2 on start, then every 24h, 30-day retention               |
 
 Key facts that shaped this design:
 
@@ -68,12 +68,12 @@ One project covers both:
 2. **Environment tab**: paste everything from `deploy/dokploy/.env.cloud.local`
    (generated locally, gitignored — fill in the cockpit values first).
 3. **Domains tab** — create four entries (certificate: Let's Encrypt):
-   | Host | Service | Container port |
-   |---|---|---|
-   | `subiza.xyz` | marketing | 80 |
-   | `www.subiza.xyz` | marketing | 80 |
-   | `app.subiza.xyz` | subiza-app | 3000 |
-   | `admin.subiza.xyz` | admin | 80 |
+   | Host               | Service    | Container port |
+   | ------------------ | ---------- | -------------- |
+   | `subiza.xyz`       | marketing  | 80             |
+   | `www.subiza.xyz`   | marketing  | 80             |
+   | `app.subiza.xyz`   | subiza-app | 3000           |
+   | `admin.subiza.xyz` | admin      | 80             |
 4. Deploy. First build takes several minutes (full monorepo install + three independent builds).
 5. **Auto-deploy**: enable the webhook for pushes to `main` in the service settings.
 
@@ -95,23 +95,23 @@ them with `openssl rand -hex 32` — but note rotating `SUBIZA_ENCRYPTION_KEY` r
 key-ring migration (`SUBIZA_ENCRYPTION_KEYS_PREVIOUS`), and rotating database passwords
 requires coordinating both users in Postgres.
 
-| Variable | Required | Notes |
-|---|---|---|
-| `POSTGRES_PASSWORD` | yes | superuser password, used by migrations + backup |
-| `SUBIZA_APP_DB_PASSWORD` | yes | RLS-enforced runtime role password |
-| `SUBIZA_ENCRYPTION_KEY` | yes | 64 hex chars — encrypts channel secrets at rest |
-| `BETTER_AUTH_SECRET` | yes | session signing |
-| `SUBIZA_LICENSE_KEY` | yes | any long random string activates `/ee` |
-| `ADMIN_ALLOWLIST_EMAILS` | yes | comma-separated; these accounts become super-admins |
-| `S3_ENDPOINT` / `S3_ACCESS_KEY` / `S3_SECRET_KEY` | yes | R2 credentials shared by uploads + backups |
-| `EMAILIT_API_KEY` | yes | without it no signup/verification mail can send |
-| `MAIL_FROM` | yes | default `hello@prestigetech.dev` (bare email — the env schema validates with `z.email()`, display-name format is rejected) |
-| `GOOGLE_CLIENT_ID/SECRET` | optional | sign-in with Google — both or neither |
-| `GMAIL_CLIENT_ID/SECRET` | optional | Gmail mailbox OAuth — both or neither |
-| `POLAR_*` | optional | fill when activating card billing — see below |
-| `FLUTTERWAVE_*` | optional | mobile-money billing |
-| `VAPID_*` | optional | web push notifications to agents |
-| `AI_GATEWAY_API_KEY` | optional | bootstrap fallback; prefer configuring AI in the admin UI |
+| Variable                                          | Required | Notes                                                                                                                      |
+| ------------------------------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------- |
+| `POSTGRES_PASSWORD`                               | yes      | superuser password, used by migrations + backup                                                                            |
+| `SUBIZA_APP_DB_PASSWORD`                          | yes      | RLS-enforced runtime role password                                                                                         |
+| `SUBIZA_ENCRYPTION_KEY`                           | yes      | 64 hex chars — encrypts channel secrets at rest                                                                            |
+| `BETTER_AUTH_SECRET`                              | yes      | session signing                                                                                                            |
+| `SUBIZA_LICENSE_KEY`                              | yes      | any long random string activates `/ee`                                                                                     |
+| `ADMIN_ALLOWLIST_EMAILS`                          | yes      | comma-separated; these accounts become super-admins                                                                        |
+| `S3_ENDPOINT` / `S3_ACCESS_KEY` / `S3_SECRET_KEY` | yes      | R2 credentials shared by uploads + backups                                                                                 |
+| `EMAILIT_API_KEY`                                 | yes      | without it no signup/verification mail can send                                                                            |
+| `MAIL_FROM`                                       | yes      | default `hello@prestigetech.dev` (bare email — the env schema validates with `z.email()`, display-name format is rejected) |
+| `GOOGLE_CLIENT_ID/SECRET`                         | optional | sign-in with Google — both or neither                                                                                      |
+| `GMAIL_CLIENT_ID/SECRET`                          | optional | Gmail mailbox OAuth — both or neither                                                                                      |
+| `POLAR_*`                                         | optional | fill when activating card billing — see below                                                                              |
+| `FLUTTERWAVE_*`                                   | optional | mobile-money billing                                                                                                       |
+| `VAPID_*`                                         | optional | web push notifications to agents                                                                                           |
+| `AI_GATEWAY_API_KEY`                              | optional | bootstrap fallback; prefer configuring AI in the admin UI                                                                  |
 
 ## Activating payments later
 
@@ -129,8 +129,9 @@ Free tier is the launch state; workspaces without a subscription row get
 
 - Nightly snapshots at container start + every 24h, gzip-compressed custom-format dumps in
   `s3://subiza-backups/subiza/`, pruned after `BACKUP_RETENTION_DAYS` (30).
-- Restore: download + gunzip the dump, then `pg_restore` (or `bunx subiza db restore`)
-  against a fresh database. Test this once before you need it.
+- Restore: download + gunzip the dump, then `pg_restore` against a fresh database
+  (or use the source-checkout CLI: `bun apps/cli/src/index.ts db restore --file <dump> --yes`).
+  Test this once before you need it.
 
 ## Deferred by design (revisit post-launch)
 
