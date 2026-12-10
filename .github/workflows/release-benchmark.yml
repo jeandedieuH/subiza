@@ -41,6 +41,7 @@ jobs:
       DATABASE_URL: postgres://subiza_app:subiza_app_dev@localhost:5432/subiza
       APP_URL: http://localhost:3000
       PLATFORM_URL: http://localhost:3000
+      PORT: "3000"
       AUTO_MIGRATE: "true"
       NODE_ENV: production
     steps:
