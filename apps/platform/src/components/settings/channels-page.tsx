@@ -64,12 +64,12 @@ export function ChannelsPage({ workspaceId }: { workspaceId: string | null }) {
                       <Code2 className="h-4 w-4 text-primary-text" /> Embeddable Web Widget
                     </CardTitle>
                     <CardDescription>
-                      Zero-dependency Preact Shadow DOM launcher (&lt; 15 KB gzipped) with
-                      Constructable Stylesheets and real-time WebSocket chat.
+                      Zero-dependency Shadow DOM launcher (&lt; 16 KB gzipped) with Constructable
+                      Stylesheets and real-time WebSocket chat.
                     </CardDescription>
                   </div>
                   <Badge pill tone="accent">
-                    &lt; 15 KB gzipped
+                    &lt; 16 KB gzipped
                   </Badge>
                 </div>
               </CardHeader>
@@ -91,6 +91,12 @@ export function ChannelsPage({ workspaceId }: { workspaceId: string | null }) {
                     {copiedWidget ? 'Copied Snippet' : 'Copy Embed Script'}
                   </Button>
                 </div>
+                <p className="text-xs text-muted-foreground">
+                  The launcher inherits your workspace brand color and launcher text automatically.
+                  Optional overrides: <code className="font-mono">data-brand-color="#2563EB"</code>,{' '}
+                  <code className="font-mono">data-launcher-text="Talk to us"</code>,{' '}
+                  <code className="font-mono">data-locale="fr"</code>.
+                </p>
               </CardContent>
             </Card>
           </TabsContent>

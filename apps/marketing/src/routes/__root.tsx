@@ -6,7 +6,7 @@ import { SiteHeader } from '@/components/layout/site-header'
 import { EnterpriseContactModal } from '@/components/modals/enterprise-contact-modal'
 import { SubizaWidgetLoader } from '@/components/widget/subiza-widget-loader'
 import { THEME_STORAGE_KEY, useThemeStore } from '@/stores/theme-store'
-import globalsCss from '@/styles/globals.css?url'
+import '@/styles/globals.css'
 
 /**
  * Applied synchronously in <head> before paint so dark-first obsidian renders
@@ -21,10 +21,7 @@ export const Route = createRootRoute({
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
       { name: 'theme-color', content: '#0B0C0E' }
     ],
-    links: [
-      { rel: 'stylesheet', href: globalsCss },
-      { rel: 'icon', type: 'image/png', href: '/images/icon-trimmed.png' }
-    ]
+    links: [{ rel: 'icon', type: 'image/png', href: '/images/icon-trimmed.png' }]
   }),
   component: RootComponent
 })

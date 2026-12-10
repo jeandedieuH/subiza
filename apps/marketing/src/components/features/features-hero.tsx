@@ -23,7 +23,7 @@ export function FeaturesHero() {
         </h1>
         <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
           Explore the complete Subiza architecture—from keyboard-first inbox triage and a{' '}
-          <span className="font-mono text-foreground">&lt; 15 KB</span> Shadow DOM widget to
+          <span className="font-mono text-foreground">&lt; 16 KB</span> Shadow DOM widget to
           zero-markup BYOK AI, Hybrid RAG, and YAML GitOps workflows.
         </p>
 

@@ -25,8 +25,8 @@ export function WidgetFeatureSection() {
       id="widget"
       withTopBorder
       eyebrow="02 · CUSTOMER EMBEDS & SDKS"
-      title="A sub-15 KB web widget that never slows down your product."
-      description="Two-stage lazy Preact architecture: loader.js (< 3 KB gzip) mounts instantly while chat.js (< 12 KB gzip) loads on demand."
+      title="A sub-16 KB web widget that never slows down your product."
+      description="Two-stage lazy zero-dependency architecture: loader.js (< 3.5 KB gzip) mounts instantly while chat.js (< 12.5 KB gzip) loads on demand."
     >
       <WidgetPlayground />
 

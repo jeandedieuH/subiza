@@ -118,13 +118,41 @@ export function applyMarkdownShortcut(
   return true
 }
 
-export function playChime(): void {
+// One shared AudioContext: creating it inside a user-gesture listener (see
+// unlockAudio) satisfies autoplay policies, so later realtime chimes are
+// audible even when they fire outside any gesture.
+let sharedAudioCtx: AudioContext | null = null
+let lastChimeAt = 0
+
+function ensureAudioContext(): AudioContext | null {
   try {
     const Ctor =
       window.AudioContext ??
       (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext
-    if (!Ctor) return
-    const ctx = new Ctor()
+    if (!Ctor) return null
+    if (!sharedAudioCtx || sharedAudioCtx.state === 'closed') sharedAudioCtx = new Ctor()
+    return sharedAudioCtx
+  } catch {
+    return null
+  }
+}
+
+/** Warms/resumes the shared AudioContext; call from a user-gesture listener. */
+export function unlockAudio(): void {
+  const ctx = ensureAudioContext()
+  if (ctx && ctx.state === 'suspended') void ctx.resume().catch(() => undefined)
+}
+
+export function playChime(): void {
+  try {
+    // Throttle back-to-back realtime events into a single audible cue.
+    const nowMs = Date.now()
+    if (nowMs - lastChimeAt < 1500) return
+    lastChimeAt = nowMs
+
+    const ctx = ensureAudioContext()
+    if (!ctx) return
+    if (ctx.state === 'suspended') void ctx.resume().catch(() => undefined)
     const now = ctx.currentTime
     ;[587.33, 880].forEach((freq, idx) => {
       const osc = ctx.createOscillator()
@@ -138,7 +166,6 @@ export function playChime(): void {
       osc.start(now + idx * 0.08)
       osc.stop(now + idx * 0.08 + 0.24)
     })
-    window.setTimeout(() => void ctx.close().catch(() => undefined), 500)
   } catch {
     // Ignore AudioContext restrictions
   }

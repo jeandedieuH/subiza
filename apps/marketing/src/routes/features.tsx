@@ -16,7 +16,7 @@ export const Route = createFileRoute('/features')({
     buildPageHead({
       title: 'Features — Subiza Customer Support Platform',
       description:
-        'Keyboard-first 3-pane inbox, < 15 KB Shadow DOM widget, zero-markup BYOK AI + Hybrid RAG, MCP tool approvals, dual-mode Email, Slack Connect, Linear, SSR Help Center, and YAML GitOps.',
+        'Keyboard-first 3-pane inbox, < 16 KB Shadow DOM widget, zero-markup BYOK AI + Hybrid RAG, MCP tool approvals, dual-mode Email, Slack Connect, Linear, SSR Help Center, and YAML GitOps.',
       path: '/features'
     }),
   component: FeaturesPage

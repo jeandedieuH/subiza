@@ -18,6 +18,21 @@ export interface SubizaWidgetSettings {
   quickPrompts?: string[] | undefined
   voiceNotes?: boolean | undefined
   sound?: boolean | undefined
+  /**
+   * Launcher call-to-action text. Undefined uses the workspace setting or the
+   * localized default; an empty string forces the icon-only launcher.
+   */
+  launcherText?: string | undefined
+}
+
+/** Public launcher configuration returned by GET /api/v1/widget/config. */
+export interface WidgetConfigPayload {
+  workspaceName: string
+  brandColor: string
+  defaultLocale: string
+  logoUrl?: string | null | undefined
+  launcherText: string | null
+  launcherLabel: string
 }
 
 export type SubizaCommand = 'open' | 'close' | 'toggle' | 'identify'
@@ -124,6 +139,7 @@ export interface WidgetStrings {
   today: string
   yesterday: string
   quickPrompts: string[]
+  openChat?: string
   dropFiles?: string
   connecting?: string
   recording?: string

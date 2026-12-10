@@ -165,7 +165,7 @@ export const LLMS_TXT_PREVIEW = `# Acme Cloud Help Center
 
 ## Getting Started
 - [Custom Domains & Caddy TLS](https://help.acme.dev/articles/custom-domains.md)
-- [Quickstart Web Widget (< 15 KB)](https://help.acme.dev/articles/widget-install.md)
+- [Quickstart Web Widget (< 16 KB)](https://help.acme.dev/articles/widget-install.md)
 
 ## Security & API
 - [HMAC Identity Verification](https://help.acme.dev/articles/hmac-auth.md)

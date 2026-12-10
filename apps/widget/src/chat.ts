@@ -87,11 +87,37 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
     )
   }
 
+  // While unread messages wait on a closed widget, the host tab title carries
+  // the count — the only channel that reaches a visitor on another tab.
+  let titleBase: string | null = null
+  const syncTitleBadge = () => {
+    if (unreadCount > 0 && !isOpen) {
+      if (titleBase === null) titleBase = document.title
+      document.title = `(${unreadCount}) ${titleBase}`
+    } else if (titleBase !== null) {
+      document.title = titleBase
+      titleBase = null
+    }
+  }
+
   const setUnread = (count: number) => {
+    const prev = unreadCount
     unreadCount = count
     badgeEl.hidden = count <= 0
     badgeEl.textContent = count > 9 ? '9+' : count > 0 ? String(count) : ''
+    if (count > prev && count > 0) {
+      // Restart the pop keyframes so repeat arrivals stay noticeable.
+      badgeEl.classList.remove('sbz-badge-pop')
+      void badgeEl.offsetWidth
+      badgeEl.classList.add('sbz-badge-pop')
+    }
+    syncTitleBadge()
   }
+
+  // Mirror the server's contact-read set exactly: public agent/ai_agent events
+  // the visitor has not read yet.
+  const countUnreadSupport = (list: WidgetMessage[]) =>
+    list.filter((m) => (m.actorType === 'agent' || m.actorType === 'ai_agent') && !m.readAt).length
 
   const wrapEl = ctx.shadowRoot.querySelector('.sbz-wrap') as HTMLElement | null
   const syncWrap = () => {
@@ -483,6 +509,7 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
           workspace: string
           locale: string
           articleBaseUrl: string
+          shadowRoot: ShadowRoot
         }) => HTMLElement
       }>(ctx.moduleBaseUrl, 'help.js').then((mod) => {
         helpHost.replaceChildren(
@@ -490,7 +517,8 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
             apiUrl,
             workspace: settings.workspaceId,
             locale: activeLocale(),
-            articleBaseUrl: apiUrl
+            articleBaseUrl: apiUrl,
+            shadowRoot: ctx.shadowRoot
           })
         )
       })
@@ -596,6 +624,15 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
     panel.setAttribute('dir', isRtlLocale(activeLocale()) ? 'rtl' : 'ltr')
     panel.setAttribute('aria-label', branding.workspaceName)
     launcher?.classList.toggle('sbz-open', isOpen)
+    if (launcher instanceof HTMLElement) {
+      // The visible label names the closed launcher; once it collapses to the
+      // close glyph, an explicit localized label keeps it accessible.
+      const labelText = (ctx.shadowRoot.querySelector('.sbz-label')?.textContent ?? '').trim()
+      launcher.setAttribute(
+        'aria-label',
+        isOpen ? strings.close : labelText || strings.openChat || 'Open support chat'
+      )
+    }
     if (isOpen) setUnread(0)
     renderHeader()
     renderBody()
@@ -861,6 +898,11 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
       messages = data.messages
       lastSeq = data.lastSeq
 
+      // Seed the launcher badge from persisted read state so a returning
+      // visitor sees replies that arrived since their last visit — before any
+      // realtime event fires.
+      if (!isOpen) setUnread(countUnreadSupport(data.messages))
+
       ctx.applyBrand(active.brandColor ?? data.branding.brandColor)
       if (wrapEl) {
         if (isRtlLocale(active.locale ?? data.branding.defaultLocale)) {
@@ -894,6 +936,17 @@ export function mountSubizaChat(ctx: SubizaMountContext): void {
     }
     void initSession(settings)
   })
+
+  // Browsers suspend AudioContext until the first user gesture. Warm the
+  // shared context on the first interaction anywhere on the host page so the
+  // new-message chime is audible even when the panel was never opened.
+  const primeAudio = () => {
+    void loadWidgetChunk<{ unlockAudio?: () => void }>(ctx.moduleBaseUrl, 'extras.js').then((m) =>
+      m.unlockAudio?.()
+    )
+  }
+  window.addEventListener('pointerdown', primeAudio, { once: true, capture: true })
+  window.addEventListener('keydown', primeAudio, { once: true, capture: true })
 
   renderPanel()
   void initSession(settings)

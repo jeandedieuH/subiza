@@ -45,7 +45,7 @@ export const CLOUD_TIERS: ReadonlyArray<PricingTier> = [
     features: [
       'Up to 2 team members including owner',
       '300 conversations / month',
-      '< 15 KB Shadow DOM widget',
+      '< 16 KB Shadow DOM widget',
       'Manual live-chat widget only',
       'No AI, email channel, Help Center, integrations, or workflows',
       '30-day timeline & audit retention'
@@ -109,7 +109,7 @@ export const SELF_HOSTED_TIER = {
   badge: 'APACHE-2.0 OPEN CORE',
   title: 'Self-Host Subiza Free Forever',
   description:
-    'Run the complete core platform on your own infrastructure—unlimited seats, unlimited conversations, < 15 KB widget, Dual-Mode Email, Slack, Discord, WhatsApp, SSR Help Center, BYOK AI, Hybrid RAG, MCP, Workflows, and GDPR tools in a lightweight two-container deployment.',
+    'Run the complete core platform on your own infrastructure—unlimited seats, unlimited conversations, < 16 KB widget, Dual-Mode Email, Slack, Discord, WhatsApp, SSR Help Center, BYOK AI, Hybrid RAG, MCP, Workflows, and GDPR tools in a lightweight two-container deployment.',
   command: 'docker compose --env-file deploy/.env -f deploy/docker-compose.yml up -d',
   eeNote: 'Need Self-Hosted Enterprise (/ee SAML, SCIM, custom RBAC, SIEM, white-label)?'
 } as const
@@ -227,7 +227,7 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
         enterprise: true
       },
       {
-        feature: '< 15 KB Shadow DOM Widget',
+        feature: '< 16 KB Shadow DOM Widget',
         selfHosted: true,
         free: true,
         growth: true,

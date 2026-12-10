@@ -34,6 +34,8 @@ export interface WorkspaceSettings {
   brandColor?: string
   defaultLocale?: string
   timezone?: string
+  /** Custom launcher call-to-action text for the web widget; unset uses the localized default. */
+  launcherText?: string | undefined
 }
 
 export const workspaces = pgTable('workspaces', {

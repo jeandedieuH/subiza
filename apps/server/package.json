@@ -15,7 +15,6 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@elysia/cors": "2.0.0-rc.1",
     "@elysia/openapi": "^2.0.0-rc.1",
     "@elysia/static": "2.0.0-rc.0",
     "@emailit/node": "^2.0.4",

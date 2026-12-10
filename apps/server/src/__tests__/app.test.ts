@@ -49,6 +49,97 @@ describe('@subiza/server modules & services', () => {
     // waiting here exercises the same route table that `.listen()` serves.
     await app.modules
 
+    // Widget sessions are embedded from arbitrary customer domains, so their CORS
+    // contract intentionally differs from the cookie-based platform/admin API.
+    const widgetPreflightRes = await app.handle(
+      new Request('http://localhost/api/v1/widget/init', {
+        method: 'OPTIONS',
+        headers: {
+          Origin: 'https://customer.example',
+          'Access-Control-Request-Method': 'POST',
+          'Access-Control-Request-Headers': 'content-type,authorization'
+        }
+      })
+    )
+    expect(widgetPreflightRes.status).toBe(204)
+    expect(widgetPreflightRes.headers.get('access-control-allow-origin')).toBe('*')
+    expect(widgetPreflightRes.headers.get('access-control-allow-credentials')).toBeNull()
+    expect(widgetPreflightRes.headers.get('access-control-allow-methods')).toBe(
+      'GET, POST, OPTIONS'
+    )
+    expect(widgetPreflightRes.headers.get('access-control-allow-headers')).toBe(
+      'Content-Type, Authorization, Range'
+    )
+
+    // Error responses need the same public widget CORS headers: browsers block the
+    // response before application code can handle validation or authentication failures.
+    const widgetErrorCorsRes = await app.handle(
+      new Request('http://localhost/api/v1/widget/init', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Origin: 'https://customer.example'
+        },
+        body: JSON.stringify({})
+      })
+    )
+    expect(widgetErrorCorsRes.status).toBe(422)
+    expect(widgetErrorCorsRes.headers.get('access-control-allow-origin')).toBe('*')
+    expect(widgetErrorCorsRes.headers.get('access-control-allow-credentials')).toBeNull()
+
+    // The public launcher configuration endpoint shares the same embeddable CORS
+    // contract: any customer origin may read it, without credentials.
+    const widgetConfigPreflightRes = await app.handle(
+      new Request('http://localhost/api/v1/widget/config?workspaceId=ws_1', {
+        method: 'OPTIONS',
+        headers: {
+          Origin: 'https://customer.example',
+          'Access-Control-Request-Method': 'GET'
+        }
+      })
+    )
+    expect(widgetConfigPreflightRes.status).toBe(204)
+    expect(widgetConfigPreflightRes.headers.get('access-control-allow-origin')).toBe('*')
+    expect(widgetConfigPreflightRes.headers.get('access-control-allow-credentials')).toBeNull()
+
+    const widgetConfigErrorCorsRes = await app.handle(
+      new Request('http://localhost/api/v1/widget/config', {
+        headers: { Origin: 'https://customer.example' }
+      })
+    )
+    expect(widgetConfigErrorCorsRes.status).toBe(422)
+    expect(widgetConfigErrorCorsRes.headers.get('access-control-allow-origin')).toBe('*')
+
+    // The cookie-based product API remains restricted to the configured product origins.
+    const platformPreflightRes = await app.handle(
+      new Request('http://localhost/api/v1/workspaces', {
+        method: 'OPTIONS',
+        headers: {
+          Origin: 'http://localhost:3000',
+          'Access-Control-Request-Method': 'POST',
+          'Access-Control-Request-Headers': 'content-type,authorization'
+        }
+      })
+    )
+    expect(platformPreflightRes.status).toBe(204)
+    expect(platformPreflightRes.headers.get('access-control-allow-origin')).toBe(
+      'http://localhost:3000'
+    )
+    expect(platformPreflightRes.headers.get('access-control-allow-credentials')).toBe('true')
+
+    const disallowedPreflightRes = await app.handle(
+      new Request('http://localhost/api/v1/workspaces', {
+        method: 'OPTIONS',
+        headers: {
+          Origin: 'https://attacker.example',
+          'Access-Control-Request-Method': 'POST',
+          'Access-Control-Request-Headers': 'content-type,authorization'
+        }
+      })
+    )
+    expect(disallowedPreflightRes.status).toBe(204)
+    expect(disallowedPreflightRes.headers.get('access-control-allow-origin')).toBeNull()
+
     const liveRes = await app.handle(new Request('http://localhost/health/live'))
     expect(liveRes.status).toBe(200)
     const liveJson = (await liveRes.json()) as { status: string; service: string }

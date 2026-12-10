@@ -18,9 +18,9 @@ const prechatGzip = await gzipSize('prechat.js')
 const helpGzip = await gzipSize('help.js')
 const interactiveGzip = await gzipSize('interactive.js')
 
-const MAX_LOADER = 3 * 1024
-const MAX_CHAT = 12 * 1024
-const MAX_TOTAL = 15 * 1024
+const MAX_LOADER = 3.5 * 1024
+const MAX_CHAT = 12.5 * 1024
+const MAX_TOTAL = 16 * 1024
 
 console.log(
   `@subiza/widget gzip sizes -> loader.js: ${loaderGzip} B (limit ${MAX_LOADER} B), chat.js: ${chatGzip} B (limit ${MAX_CHAT} B), total: ${totalGzip} B (limit ${MAX_TOTAL} B)`

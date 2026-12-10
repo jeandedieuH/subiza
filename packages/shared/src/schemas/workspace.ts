@@ -45,7 +45,8 @@ export const workspaceSettingsSchema = z.object({
     .max(16)
     .regex(localePattern, 'Enter a valid BCP-47 locale tag (e.g. en, en-US, fr)')
     .optional(),
-  timezone: z.string().trim().min(2).max(64).optional()
+  timezone: z.string().trim().min(2).max(64).optional(),
+  launcherText: z.string().trim().max(48, 'Launcher text must be at most 48 characters').optional()
 })
 
 export type WorkspaceSettingsInput = z.infer<typeof workspaceSettingsSchema>
@@ -80,7 +81,8 @@ export const workspaceDetailSchema = z.object({
   settings: z.object({
     brandColor: z.string(),
     defaultLocale: z.string(),
-    timezone: z.string()
+    timezone: z.string(),
+    launcherText: z.string().nullable()
   }),
   businessHours: businessHoursSchema.nullable().optional(),
   oooEnabled: z.boolean().optional(),

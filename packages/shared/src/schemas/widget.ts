@@ -45,6 +45,24 @@ export const widgetBrandingSchema = z.object({
 
 export type WidgetBrandingDto = z.infer<typeof widgetBrandingSchema>
 
+/**
+ * Public, unauthenticated launcher configuration consumed by loader.js before
+ * the chat bundle ever mounts, so the launcher can paint workspace branding
+ * and a localized call-to-action on first load.
+ */
+export const widgetConfigResponseSchema = z.object({
+  workspaceName: z.string(),
+  brandColor: z.string(),
+  defaultLocale: z.string(),
+  logoUrl: z.string().nullable().optional(),
+  /** Workspace-defined launcher text; null means "use the localized default". */
+  launcherText: z.string().nullable(),
+  /** Localized default launcher label resolved from the requested locale. */
+  launcherLabel: z.string()
+})
+
+export type WidgetConfigResponse = z.infer<typeof widgetConfigResponseSchema>
+
 export const widgetInteractivePayloadSchema = z
   .object({
     kind: z.enum(['options', 'cards', 'articles', 'form']).optional(),

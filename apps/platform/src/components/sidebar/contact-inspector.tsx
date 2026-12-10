@@ -371,7 +371,7 @@ export function ContactInspector({
             onClick={() => setIsEmbedOpen((prev) => !prev)}
             className="flex w-full cursor-pointer items-center justify-between py-1 text-left type-micro font-semibold uppercase tracking-wider text-subtle-foreground hover:text-foreground"
           >
-            <span>Embed Web Widget (&lt;15 KB)</span>
+            <span>Embed Web Widget (&lt;16 KB)</span>
             {isEmbedOpen ? (
               <ChevronDown className="h-3.5 w-3.5" />
             ) : (

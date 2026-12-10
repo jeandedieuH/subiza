@@ -35,7 +35,7 @@ export const FOOTER_COLUMNS: ReadonlyArray<FooterColumn> = [
     links: [
       { label: 'Features Overview', to: '/features' },
       { label: 'Agent Inbox', to: '/features', hash: 'inbox' },
-      { label: '< 15 KB Web Widget', to: '/features', hash: 'widget' },
+      { label: '< 16 KB Web Widget', to: '/features', hash: 'widget' },
       { label: 'BYOK AI & MCP', to: '/features', hash: 'ai-mcp' },
       { label: 'SSR Help Center', to: '/features', hash: 'help-center' }
     ]

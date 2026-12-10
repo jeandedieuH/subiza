@@ -1,9 +1,13 @@
 import { describe, expect, test } from 'bun:test'
 import { EXTRAS_CSS, prefixLines, wrapSelection } from '../extras'
+import { HELP_CSS } from '../help'
 import { EN_STRINGS, isRtlLocale } from '../i18n'
+import { INTERACTIVE_CSS } from '../interactive'
 import { formatFileSize, hasMarkdownSyntax, resolveWidgetAttachmentUrl } from '../lib/helpers'
+import { LOCALES } from '../locales'
 import { isSafeUrl, parseMarkdown } from '../markdown'
 import { CHAT_CSS } from '../styles/chat'
+import { LOADER_CSS } from '../styles/loader'
 
 describe('@subiza/widget markdown parser & XSS safety', () => {
   test('parses headings, lists, blockquotes, and fenced code blocks', () => {
@@ -112,5 +116,48 @@ describe('@subiza/widget composer & media helpers', () => {
 
     expect(EXTRAS_CSS).toContain('width:min(296px,100%)')
     expect(EXTRAS_CSS).toContain('grid-template-columns:repeat(8,minmax(0,1fr))')
+  })
+
+  test('ships accessible help-search styling with a visible focus state', () => {
+    expect(HELP_CSS).toContain('.sbz-visually-hidden')
+    expect(HELP_CSS).toContain('.sbz-help-input')
+    expect(HELP_CSS).toContain('.sbz-help-input:focus-visible')
+    expect(HELP_CSS).toContain('.sbz-help-clear[hidden]')
+    expect(HELP_CSS).toContain('.sbz-help-clear:focus-visible')
+  })
+})
+
+describe('@subiza/widget launcher, badges & lazy-chunk CSS boundaries', () => {
+  test('launcher pill ships label expansion styles in the eager loader css', () => {
+    expect(LOADER_CSS).toContain('.sbz-launcher')
+    expect(LOADER_CSS).toContain('.sbz-label')
+    expect(LOADER_CSS).toContain('.sbz-labeled')
+    expect(LOADER_CSS).toContain('border-radius:var(--sbz-radius-pill)')
+  })
+
+  test('unread badge and pop animation live in the core chat css', () => {
+    expect(CHAT_CSS).toContain('.sbz-badge{')
+    expect(CHAT_CSS).toContain('@keyframes sbz-badgepop')
+    expect(CHAT_CSS).toContain('.sbz-badge-pop')
+  })
+
+  test('interactive payload styles ship in the lazy chunk, not the core bundle', () => {
+    expect(CHAT_CSS).not.toContain('.sbz-interactive{')
+    expect(INTERACTIVE_CSS).toContain('.sbz-interactive{')
+    expect(INTERACTIVE_CSS).toContain('.sbz-option')
+    expect(INTERACTIVE_CSS).toContain('.sbz-interactive-form')
+  })
+
+  test('help result cards are styled in both lazy chunks that render them', () => {
+    // interactive.js article cards and help.js search results share the card look.
+    expect(INTERACTIVE_CSS).toContain('.sbz-help-result')
+    expect(HELP_CSS).toContain('.sbz-help-result')
+  })
+
+  test('openChat aria string is present in English and every shipped locale', () => {
+    expect(EN_STRINGS.openChat).toBeTruthy()
+    for (const locale of Object.keys(LOCALES)) {
+      expect((LOCALES[locale] as Record<string, unknown>).openChat).toBeTruthy()
+    }
   })
 })

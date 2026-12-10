@@ -4,7 +4,8 @@ import type {
   SubizaCommand,
   SubizaIdentifyPayload,
   SubizaMountContext,
-  SubizaWidgetSettings
+  SubizaWidgetSettings,
+  WidgetConfigPayload
 } from './types'
 
 export type {
@@ -47,6 +48,7 @@ function readScriptConfig(): Partial<SubizaWidgetSettings> & { scriptSrc?: strin
     ...(d.userHash ? { userHash: d.userHash } : {}),
     ...(d.name ? { name: d.name } : {}),
     ...(d.email ? { email: d.email } : {}),
+    ...(d.launcherText !== undefined ? { launcherText: d.launcherText } : {}),
     ...(script.src ? { scriptSrc: script.src } : {})
   }
 }
@@ -116,24 +118,19 @@ function bootstrapWidget(): void {
   launcher.type = 'button'
   launcher.className = 'sbz-launcher'
   launcher.setAttribute('aria-label', 'Open support chat')
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg')
-  for (const [k, v] of [
-    ['class', 'sbz-ic-chat'],
-    ['width', '24'],
-    ['height', '24'],
-    ['viewBox', '0 0 24 24'],
-    ['fill', 'none'],
-    ['stroke', 'currentColor'],
-    ['stroke-width', '2'],
-    ['stroke-linecap', 'round'],
-    ['stroke-linejoin', 'round']
-  ] as const) {
-    svg.setAttribute(k, v)
+  // Static trusted markup: chat glyph + the call-to-action label, which starts
+  // collapsed and expands once its text resolves (embedder override →
+  // workspace setting → localized default) — doubling as an entrance animation.
+  launcher.innerHTML =
+    '<svg class="sbz-ic-chat" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg><span class="sbz-label"></span>'
+  const labelEl = launcher.querySelector('.sbz-label') as HTMLSpanElement
+
+  const applyLauncherLabel = (text: string) => {
+    const trimmed = text.trim()
+    labelEl.textContent = trimmed
+    launcher.classList.toggle('sbz-labeled', trimmed.length > 0)
+    if (trimmed) launcher.setAttribute('aria-label', trimmed)
   }
-  const path = document.createElementNS(svg.namespaceURI, 'path')
-  path.setAttribute('d', 'M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z')
-  svg.appendChild(path)
-  launcher.appendChild(svg)
 
   wrap.appendChild(panelMount)
   wrap.appendChild(launcher)
@@ -218,6 +215,43 @@ function bootstrapWidget(): void {
   for (const [cmd, payload] of previousQueue) {
     dispatch(cmd, payload)
   }
+
+  // An explicit embedder launcher label applies instantly; everything else
+  // (workspace custom text, localized default) arrives with the config fetch.
+  if (settings.launcherText !== undefined) applyLauncherLabel(settings.launcherText)
+
+  // Public launcher configuration: paints the workspace brand color and the
+  // localized call-to-action before the chat bundle or a session ever exists.
+  fetch(
+    `${apiUrl.replace(/\/+$/, '')}/api/v1/widget/config?workspaceId=${encodeURIComponent(workspaceId)}${settings.locale ? `&locale=${encodeURIComponent(settings.locale)}` : ''}`
+  )
+    .then((res) => (res.ok ? (res.json() as Promise<WidgetConfigPayload>) : null))
+    .then((config) => {
+      if (!config) return
+      // Embedder overrides always win over workspace-driven configuration.
+      if (!settings.brandColor) applyBrand(config.brandColor)
+      if (settings.launcherText === undefined) {
+        applyLauncherLabel(config.launcherText ?? config.launcherLabel)
+      }
+    })
+    .catch(() => {
+      // Offline or a stale self-hosted server without /config: degrade to the
+      // embedder override or the English default rather than hiding the label.
+      if (settings.launcherText === undefined) applyLauncherLabel('Chat with us')
+    })
+
+  // Returning visitors (or identified users) already have a conversation, so
+  // warm the chat bundle in the background: the websocket connects before the
+  // first open, which is what makes unread badges, sounds, and proactive
+  // triggers work without waiting for a click. First-time anonymous visitors
+  // stay lazy so passive page views never create contact rows.
+  let returning = Boolean(settings.userId)
+  try {
+    returning = returning || Boolean(localStorage.getItem(`subiza_anon_${workspaceId}`))
+  } catch {
+    // Storage blocked (private mode); treat as a first-time visitor.
+  }
+  if (returning) window.setTimeout(() => void ensureChatLoaded(), 1000)
 }
 
 if (document.readyState === 'loading') {

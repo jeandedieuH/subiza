@@ -20,7 +20,8 @@ export const EN_STRINGS: WidgetStrings = {
   newMessages: 'New messages',
   today: 'Today',
   yesterday: 'Yesterday',
-  quickPrompts: ['Order status', 'Billing', 'Report a bug']
+  quickPrompts: ['Order status', 'Billing', 'Report a bug'],
+  openChat: 'Open chat'
 }
 
 const RTL_LANGS = new Set(['ar', 'he', 'fa', 'ur'])

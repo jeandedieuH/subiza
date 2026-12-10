@@ -1,6 +1,7 @@
 import {
   flexibleIdSchema,
   widgetAttachmentResponseSchema,
+  widgetConfigResponseSchema,
   widgetInitInputSchema,
   widgetInitResponseSchema,
   widgetMessageSchema,
@@ -12,6 +13,11 @@ import { z } from 'zod'
 export const WidgetModel = {
   initBody: widgetInitInputSchema,
   initResponse: widgetInitResponseSchema,
+  configQuery: z.object({
+    workspaceId: z.string().trim().min(1).max(120),
+    locale: z.string().trim().min(2).max(16).optional()
+  }),
+  configResponse: widgetConfigResponseSchema,
   sendMessageBody: widgetSendMessageInputSchema,
   sendMessageResponse: widgetSendMessageResponseSchema,
   conversationParams: z.object({

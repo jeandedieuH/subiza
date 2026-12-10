@@ -420,7 +420,8 @@ async function loadWorkspaceDetailInTx(
     settings: {
       brandColor: row.settingsJson.brandColor ?? DEFAULT_BRAND_COLOR,
       defaultLocale: row.settingsJson.defaultLocale ?? 'en',
-      timezone: row.settingsJson.timezone ?? 'UTC'
+      timezone: row.settingsJson.timezone ?? 'UTC',
+      launcherText: row.settingsJson.launcherText ?? null
     },
     businessHours: row.businessHoursJson ?? null,
     oooEnabled: row.oooEnabled,
@@ -604,7 +605,13 @@ export async function updateWorkspaceSettings({
             ...(input.settings.defaultLocale !== undefined
               ? { defaultLocale: input.settings.defaultLocale }
               : {}),
-            ...(input.settings.timezone !== undefined ? { timezone: input.settings.timezone } : {})
+            ...(input.settings.timezone !== undefined ? { timezone: input.settings.timezone } : {}),
+            // Empty/whitespace launcher text clears the override so the widget
+            // falls back to the localized default; JSONB serialization drops
+            // undefined keys, effectively removing the setting.
+            ...(input.settings.launcherText !== undefined
+              ? { launcherText: input.settings.launcherText.trim() || undefined }
+              : {})
           }
         : undefined
 

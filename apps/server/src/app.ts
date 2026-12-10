@@ -1,6 +1,5 @@
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { cors } from '@elysia/cors'
 import { openapi } from '@elysia/openapi'
 import { staticPlugin } from '@elysia/static'
 import type { SubizaAuth } from '@subiza/auth'
@@ -101,6 +100,7 @@ import { createInstanceModule, createSetupModule } from './modules/setup'
 import { createWidgetModule } from './modules/widget'
 import { createWorkspacesModule } from './modules/workspaces'
 import { createAuthPlugin, resolveActiveImpersonationSession } from './plugins/auth'
+import { createCorsPlugin } from './plugins/cors'
 
 export interface CreateAppInput {
   env: AppEnv
@@ -354,54 +354,12 @@ export async function createApp({
   }
 
   const coreApp = baseApp
-    .use(
-      cors({
-        origin: ({ headers }) => {
-          const origin = headers.get('origin')
-          if (!origin) return true
-          return origin === env.APP_URL || origin === env.PLATFORM_URL || origin === env.ADMIN_URL
-        },
-        credentials: true,
-        allowedHeaders: ['Content-Type', 'Authorization', 'x-workspace-id']
-      })
-    )
-    // Customer websites embed the widget cross-origin using Bearer tokens rather than cookies
+    .use(createCorsPlugin({ env }))
     .onAfterHandle(({ request, set }) => {
       const ctx = observability.startRequest(request)
       set.headers['x-request-id'] = ctx.requestId
       const resolvedStatus = typeof set.status === 'number' ? set.status : 200
       observability.finishRequest(request, resolvedStatus)
-      const pathname = new URL(request.url).pathname
-      if (
-        pathname.startsWith('/api/v1/widget/') ||
-        pathname.startsWith('/widget/') ||
-        pathname === '/api/v1/csat'
-      ) {
-        delete set.headers['access-control-allow-credentials']
-        delete set.headers['Access-Control-Allow-Credentials']
-        set.headers['Access-Control-Allow-Origin'] = '*'
-        set.headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS'
-        set.headers['Access-Control-Allow-Headers'] = 'Content-Type, Authorization, Range'
-        set.headers['Access-Control-Expose-Headers'] =
-          'Accept-Ranges, Content-Range, Content-Length'
-      }
-    })
-    .options('/api/v1/widget/*', ({ set }) => {
-      delete set.headers['access-control-allow-credentials']
-      delete set.headers['Access-Control-Allow-Credentials']
-      set.headers['Access-Control-Allow-Origin'] = '*'
-      set.headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS'
-      set.headers['Access-Control-Allow-Headers'] = 'Content-Type, Authorization, Range'
-      set.headers['Access-Control-Expose-Headers'] = 'Accept-Ranges, Content-Range, Content-Length'
-      return ''
-    })
-    .options('/api/v1/csat', ({ set }) => {
-      delete set.headers['access-control-allow-credentials']
-      delete set.headers['Access-Control-Allow-Credentials']
-      set.headers['Access-Control-Allow-Origin'] = '*'
-      set.headers['Access-Control-Allow-Methods'] = 'GET, POST, OPTIONS'
-      set.headers['Access-Control-Allow-Headers'] = 'Content-Type, Authorization'
-      return ''
     })
     .onBeforeHandle(async ({ request, status }) => {
       if (['GET', 'HEAD', 'OPTIONS'].includes(request.method)) return

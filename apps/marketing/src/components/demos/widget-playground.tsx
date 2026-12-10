@@ -142,7 +142,7 @@ export function WidgetPlayground() {
             </span>
             <span className="inline-flex items-center gap-1 font-mono type-micro text-success">
               <ShieldCheck className="h-3 w-3" />
-              CI Gate &lt; 15 KB
+              CI Gate &lt; 16 KB
             </span>
           </div>
           <div className="space-y-2.5">

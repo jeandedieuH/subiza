@@ -73,13 +73,15 @@ export function createMessageItem(opts: {
         payload: Record<string, unknown>
         onAction: (value: string) => void
         onFormSubmit?: (formId: string, values: Record<string, string>) => void
+        shadowRoot?: ShadowRoot | undefined
       }) => HTMLElement | null
     }>(moduleBaseUrl, 'interactive.js').then((mod) => {
       if (!disposed) {
         const rendered = mod.renderInteractivePayload({
           payload: msg.interactivePayload ?? {},
           onAction: opts.onInteractiveAction ?? (() => undefined),
-          onFormSubmit: opts.onInteractiveFormSubmit ?? (() => undefined)
+          onFormSubmit: opts.onInteractiveFormSubmit ?? (() => undefined),
+          shadowRoot
         })
         if (rendered) host.replaceChildren(rendered)
       }

@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vp dev --port 3002",
-    "build": "vp build",
+    "build": "vp build && bun scripts/check-prerendered-assets.ts",
     "preview": "vp preview --port 4174",
     "typecheck": "tsc --noEmit"
   },

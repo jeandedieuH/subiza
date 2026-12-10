@@ -1,4 +1,10 @@
 import { el } from './lib/dom'
+import { appendSheet } from './lib/sheet'
+
+/** Interactive payload styles live in the lazy chunk so the core chat bundle stays lean. */
+export const INTERACTIVE_CSS = `
+.sbz-interactive{display:grid;gap:7px;margin-top:7px}.sbz-option,.sbz-interactive-submit{border:1px solid var(--sbz-border);background:var(--sbz-canvas);color:var(--sbz-brand-text);border-radius:var(--sbz-radius-md);padding:7px 10px;font-size:12.5px;font-weight:600;text-align:left;text-decoration:none;cursor:pointer}.sbz-option:hover,.sbz-interactive-submit:hover{border-color:var(--sbz-brand);background:var(--sbz-brand-subtle)}.sbz-card,.sbz-help-result,.sbz-interactive-form{display:grid;gap:5px;border:1px solid var(--sbz-border);background:var(--sbz-canvas);border-radius:var(--sbz-radius-md);padding:9px;text-decoration:none;color:var(--sbz-text)}.sbz-card img{max-width:100%;border-radius:var(--sbz-radius-sm)}.sbz-card p,.sbz-help-result span{margin:0;font-size:12px;color:var(--sbz-text-muted)}.sbz-interactive-field{display:grid;gap:3px;font-size:11.5px;color:var(--sbz-text-muted)}.sbz-interactive-field input,.sbz-interactive-field textarea,.sbz-interactive-field select{border:1px solid var(--sbz-input-border);border-radius:var(--sbz-radius-sm);background:var(--sbz-panel);color:var(--sbz-text);padding:6px 7px;font:inherit;font-size:12.5px}.sbz-interactive-submit{text-align:center;margin-top:2px}
+`
 
 interface InteractiveAction {
   id?: string
@@ -11,12 +17,15 @@ interface InteractiveAction {
 export function renderInteractivePayload({
   payload,
   onAction,
-  onFormSubmit
+  onFormSubmit,
+  shadowRoot
 }: {
   payload: Record<string, unknown>
   onAction: (value: string) => void
   onFormSubmit?: ((formId: string, values: Record<string, string>) => void) | undefined
+  shadowRoot?: ShadowRoot | undefined
 }): HTMLElement | null {
+  if (shadowRoot) appendSheet(shadowRoot, INTERACTIVE_CSS, 'interactive')
   const root = el('div', { class: 'sbz-interactive' })
   const renderAction = (action: InteractiveAction) => {
     if (!action.label) return null

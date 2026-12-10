@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { ColorPicker } from '@/components/ui/color-picker'
+import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
 import { updateWorkspace } from '@/lib/api'
@@ -79,13 +80,20 @@ export function WorkspaceBrandingCard({ workspace, isAdmin }: WorkspaceBrandingC
   const [brandColor, setBrandColor] = useState(workspace.settings.brandColor)
   const [defaultLocale, setDefaultLocale] = useState(workspace.settings.defaultLocale)
   const [timezone, setTimezone] = useState(workspace.settings.timezone)
+  const [launcherText, setLauncherText] = useState(workspace.settings.launcherText ?? '')
 
   // Reset local form fields when workspace settings update.
   useEffect(() => {
     setBrandColor(workspace.settings.brandColor)
     setDefaultLocale(workspace.settings.defaultLocale)
     setTimezone(workspace.settings.timezone)
-  }, [workspace.settings.brandColor, workspace.settings.defaultLocale, workspace.settings.timezone])
+    setLauncherText(workspace.settings.launcherText ?? '')
+  }, [
+    workspace.settings.brandColor,
+    workspace.settings.defaultLocale,
+    workspace.settings.timezone,
+    workspace.settings.launcherText
+  ])
 
   const timezoneOptions = useMemo(() => getSupportedTimezones(timezone), [timezone])
   const localeOptions = useMemo(() => {
@@ -110,7 +118,8 @@ export function WorkspaceBrandingCard({ workspace, isAdmin }: WorkspaceBrandingC
           settings: {
             brandColor: validHex,
             defaultLocale,
-            timezone
+            timezone,
+            launcherText
           }
         }
       })
@@ -178,7 +187,7 @@ export function WorkspaceBrandingCard({ workspace, isAdmin }: WorkspaceBrandingC
                 className="flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold shadow-sm"
               >
                 <MessageSquare className="h-3.5 w-3.5" />
-                Chat
+                {launcherText.trim() || 'Chat with us'}
               </div>
               <div className="text-right">
                 <p className="type-micro text-subtle-foreground">WCAG Contrast</p>
@@ -187,6 +196,23 @@ export function WorkspaceBrandingCard({ workspace, isAdmin }: WorkspaceBrandingC
                 </Badge>
               </div>
             </div>
+          </div>
+
+          {/* Launcher label shown inside the widget bubble next to the chat icon */}
+          <div className="space-y-2">
+            <Label htmlFor="ws-launcher-text">Launcher Text</Label>
+            <Input
+              id="ws-launcher-text"
+              disabled={!isAdmin || saveMutation.isPending}
+              maxLength={48}
+              placeholder="Chat with us"
+              value={launcherText}
+              onChange={(e) => setLauncherText(e.target.value)}
+              className="max-w-xs"
+            />
+            <p className="text-xs text-subtle-foreground">
+              Shown inside the chat bubble on your site. Leave empty to use a localized default.
+            </p>
           </div>
 
           {/* Locale and Timezone */}

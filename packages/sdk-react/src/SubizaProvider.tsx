@@ -25,6 +25,7 @@ export interface SubizaProviderProps {
   quickPrompts?: string[] | undefined
   voiceNotes?: boolean | undefined
   sound?: boolean | undefined
+  launcherText?: string | undefined
   children?: ReactNode
 }
 
@@ -92,7 +93,8 @@ function buildSettingsRecord(
     ...(props.subtitle ? { subtitle: props.subtitle } : {}),
     ...(props.quickPrompts ? { quickPrompts: props.quickPrompts } : {}),
     ...(props.voiceNotes !== undefined ? { voiceNotes: props.voiceNotes } : {}),
-    ...(props.sound !== undefined ? { sound: props.sound } : {})
+    ...(props.sound !== undefined ? { sound: props.sound } : {}),
+    ...(props.launcherText !== undefined ? { launcherText: props.launcherText } : {})
   }
 }
 
@@ -113,6 +115,7 @@ export function SubizaProvider({
   quickPrompts,
   voiceNotes,
   sound,
+  launcherText,
   children
 }: SubizaProviderProps) {
   const lastIdentifyKeyRef = useRef<string | null>(null)
@@ -134,7 +137,8 @@ export function SubizaProvider({
         subtitle,
         quickPrompts,
         voiceNotes,
-        sound
+        sound,
+        launcherText
       }),
     [
       workspaceId,
@@ -152,7 +156,8 @@ export function SubizaProvider({
       subtitle,
       quickPrompts,
       voiceNotes,
-      sound
+      sound,
+      launcherText
     ]
   )
 

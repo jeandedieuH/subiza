@@ -23,7 +23,7 @@ export const HERO_CONTENT = {
   eyebrow: 'APACHE-2.0 OPEN CORE · MANAGED CLOUD & SELF-HOSTED',
   headline: 'Customer support engineered for speed, AI transparency, and zero lock-in.',
   subheadline:
-    'Linear-grade inbox speed, a < 15 KB Shadow DOM widget, zero-markup BYOK + MCP agentic AI, and a two-container Postgres stack. Launch on Subiza Cloud or self-host with Docker Compose.',
+    'Linear-grade inbox speed, a < 16 KB Shadow DOM widget, zero-markup BYOK + MCP agentic AI, and a two-container Postgres stack. Launch on Subiza Cloud or self-host with Docker Compose.',
   primaryCta: 'Start Free on Cloud',
   secondaryCta: 'Self-Host with Docker',
   dockerCommand: 'docker compose --env-file deploy/.env -f deploy/docker-compose.yml up -d',
@@ -37,7 +37,7 @@ export const HERO_CONTENT = {
 
 export const METRICS_STRIP_ITEMS: ReadonlyArray<MetricItem> = [
   {
-    value: '< 15 KB',
+    value: '< 16 KB',
     label: 'Gzipped web widget',
     detail: 'CI-enforced bundle budget'
   },
@@ -92,7 +92,7 @@ export const PILLARS_BENTO_ITEMS: ReadonlyArray<BentoPillar> = [
     eyebrow: 'HOST-ISOLATED EMBED',
     title: 'Featherweight Widget & Mobile SDKs',
     description:
-      'Two-stage Preact Shadow DOM widget using Constructable Stylesheets—zero CSP unsafe-inline conflicts, full RTL, HMAC identity merge, plus React & Expo SDKs.',
+      'Two-stage zero-dependency Shadow DOM widget using Constructable Stylesheets—zero CSP unsafe-inline conflicts, full RTL, HMAC identity merge, plus React & Expo SDKs.',
     highlights: ['14.0 KB Gzip', 'adoptedStyleSheets', 'HMAC Merge', 'Expo SDK']
   },
   {

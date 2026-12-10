@@ -29,6 +29,7 @@ import type {
   ConversationStatus,
   TimelineActorType,
   TimelineEventType,
+  WidgetConfigResponse,
   WidgetInitResponse,
   WidgetMessageDto,
   WidgetSendMessageResponse
@@ -37,6 +38,7 @@ import {
   DEFAULT_BRAND_COLOR,
   generateUuidV7,
   isValidUuid,
+  resolveLauncherLabel,
   safeParsePublicId,
   toPublicId
 } from '@subiza/shared'
@@ -838,4 +840,69 @@ export async function listWidgetConversationMessages({
       messages: rows.map(toWidgetMessage)
     }
   })
+}
+
+export type WidgetConfigResult =
+  | { ok: true; data: WidgetConfigResponse }
+  | { ok: false; statusCode: 403 | 404; error: string }
+
+/**
+ * Lightweight, unauthenticated launcher configuration. The embeddable loader
+ * calls this on page load — before any session exists — so the launcher paints
+ * the workspace brand color and a localized call-to-action without waiting for
+ * the chat bundle or `/widget/init`.
+ */
+export async function getWidgetConfig({
+  dbClients,
+  workspaceId,
+  locale
+}: {
+  dbClients: DbClients
+  workspaceId: string
+  locale?: string | undefined
+}): Promise<WidgetConfigResult> {
+  const workspaceUuid = await resolveWorkspaceUuid({ dbClients, identifier: workspaceId })
+  if (!workspaceUuid) {
+    return { ok: false, statusCode: 404, error: 'Workspace not found' }
+  }
+
+  const workspace = await withWorkspace(
+    { db: dbClients.appDb, workspaceId: workspaceUuid },
+    async (tx) => {
+      const [row] = await tx
+        .select({
+          name: workspaces.name,
+          status: workspaces.status,
+          settingsJson: workspaces.settingsJson,
+          logoUrl: workspaces.logoUrl
+        })
+        .from(workspaces)
+        .where(eq(workspaces.id, workspaceUuid))
+        .limit(1)
+      return row ?? null
+    }
+  )
+
+  if (!workspace) {
+    return { ok: false, statusCode: 404, error: 'Workspace not found' }
+  }
+  if (workspace.status !== 'active') {
+    return { ok: false, statusCode: 403, error: 'Workspace is suspended' }
+  }
+
+  const defaultLocale = workspace.settingsJson.defaultLocale ?? 'en'
+  const launcherText = workspace.settingsJson.launcherText?.trim() || null
+  return {
+    ok: true,
+    data: {
+      workspaceName: workspace.name,
+      brandColor: workspace.settingsJson.brandColor ?? DEFAULT_BRAND_COLOR,
+      defaultLocale,
+      logoUrl: workspace.logoUrl,
+      launcherText,
+      // Visitor locale wins over the workspace default so multilingual sites
+      // see a matching label even before the chat bundle resolves full i18n.
+      launcherLabel: resolveLauncherLabel(locale ?? defaultLocale)
+    }
+  }
 }

@@ -5,7 +5,12 @@ import { Elysia } from 'elysia'
 import type { JobQueue } from '../../libs/job-queue'
 import type { RealtimeHub } from '../../libs/realtime-hub'
 import { WidgetModel } from './model'
-import { initWidgetSession, listWidgetConversationMessages, sendWidgetMessage } from './service'
+import {
+  getWidgetConfig,
+  initWidgetSession,
+  listWidgetConversationMessages,
+  sendWidgetMessage
+} from './service'
 
 export interface CreateWidgetModuleInput {
   dbClients: DbClients
@@ -30,6 +35,29 @@ export function createWidgetModule({
   jobQueue
 }: CreateWidgetModuleInput) {
   return new Elysia({ name: 'module:widget', prefix: '/api/v1/widget' })
+    .get(
+      '/config',
+      {
+        query: WidgetModel.configQuery,
+        response: {
+          200: WidgetModel.configResponse,
+          403: WidgetModel.errorResponse,
+          404: WidgetModel.errorResponse
+        }
+      },
+      async ({ query, status, set }) => {
+        const result = await getWidgetConfig({
+          dbClients,
+          workspaceId: query.workspaceId,
+          locale: query.locale
+        })
+        if (!result.ok) return status(result.statusCode, { error: result.error })
+        // Branding changes infrequently; a short shared cache keeps every page
+        // load cheap without making workspace settings edits feel stuck.
+        set.headers['cache-control'] = 'public, max-age=60'
+        return result.data
+      }
+    )
     .post(
       '/init',
       {

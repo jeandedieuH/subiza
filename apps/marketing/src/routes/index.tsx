@@ -14,7 +14,7 @@ export const Route = createFileRoute('/')({
     buildPageHead({
       title: 'Subiza — AI-Native, Self-Hostable Customer Support Platform',
       description:
-        'Linear-grade inbox speed, a < 15 KB Shadow DOM widget, zero-markup BYOK + MCP agentic AI, and a two-container Postgres stack. Start free on Subiza Cloud or self-host with Docker Compose.',
+        'Linear-grade inbox speed, a < 16 KB Shadow DOM widget, zero-markup BYOK + MCP agentic AI, and a two-container Postgres stack. Start free on Subiza Cloud or self-host with Docker Compose.',
       path: '/',
       jsonLd: [
         {
