@@ -2,7 +2,10 @@ import { METRICS_STRIP_ITEMS } from '@/content/landing'
 
 export function MetricsStrip() {
   return (
-    <section aria-label="Engineering benchmarks" className="border-y border-border bg-card/45">
+    <section
+      aria-label="Engineering budgets and targets"
+      className="border-y border-border bg-card/45"
+    >
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 divide-y divide-border sm:grid-cols-2 sm:divide-y-0 sm:divide-x lg:grid-cols-4">
           {METRICS_STRIP_ITEMS.map((item) => (

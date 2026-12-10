@@ -1,0 +1,55 @@
+Subiza Enterprise Edition License
+Copyright (c) 2026 Subiza Contributors
+
+This license applies to the files in the top-level `ee/` directory and its
+subdirectories (the "Enterprise Software") unless an individual file states
+otherwise. Files outside the top-level `ee/` directory are licensed separately
+under the Apache License, Version 2.0.
+
+1. Development, testing, and evaluation. You may inspect, copy, and modify the
+   Enterprise Software solely for development, testing, evaluation, and the
+   preparation of patches or contributions for Subiza.
+
+2. Production use requires a commercial license. You may use the Enterprise
+   Software in production, use it to provide a service to third parties, or
+   distribute modified or unmodified copies only if you have a valid Subiza
+   enterprise license or another written commercial agreement with the
+   copyright holder permitting that use.
+
+3. Patches and contributions. You may publish patches or submit contributions
+   to the Enterprise Software. Those patches and contributions may be used,
+   copied, modified, displayed, distributed, or otherwise exploited only under
+   a valid Subiza enterprise license or commercial agreement, except for the
+   limited development, testing, evaluation, and contribution preparation
+   rights granted above. Unless a separate written agreement states otherwise,
+   contributions to the Enterprise Software are licensed to the copyright
+   holder under these same terms.
+
+4. Restrictions. Except as expressly permitted by this license or a separate
+   written agreement, you may not copy, merge, publish, distribute,
+   sublicense, sell, rent, lease, or create a competing commercial service or
+   product from the Enterprise Software. You may not remove or obscure copyright
+   or license notices, and you may not circumvent license-enforcement or
+   activation mechanisms.
+
+5. Reservation of rights. The copyright holder and its licensors retain all
+   right, title, and interest in and to the Enterprise Software, including all
+   modifications. No rights are granted by implication, estoppel, or otherwise
+   except the limited rights expressly stated in this license.
+
+6. Scope. This license applies only to the Enterprise Software. It does not
+   change the Apache License, Version 2.0 terms that apply to the Subiza core
+   outside the top-level `ee/` directory. This license shall be included in
+   all copies or substantial portions of the Enterprise Software.
+
+THE ENTERPRISE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
+MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, AND NONINFRINGEMENT. IN NO
+EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES,
+OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
+ARISING FROM, OUT OF, OR IN CONNECTION WITH THE ENTERPRISE SOFTWARE OR THE USE
+OR OTHER DEALINGS IN THE ENTERPRISE SOFTWARE.
+
+For third-party components incorporated into the Enterprise Software, those
+components remain licensed under the original licenses provided by their
+respective owners.

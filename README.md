@@ -1,136 +1,142 @@
 # Subiza
 
-High-performance, ultra-lightweight, AI-native, and self-hostable customer support platform.
+**Self-hostable, AI-native customer support for teams that want speed, transparency, and zero lock-in.**
 
-See [main-development-plan.md](./main-development-plan.md) for the complete architectural blueprint and `M0`–`M7` milestone roadmap.
+[![CI](https://github.com/jeandedieuH/subiza/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/jeandedieuH/subiza/actions/workflows/ci.yml)
+[![Release](https://img.shields.io/github/v/release/jeandedieuH/subiza?include_prereleases)](https://github.com/jeandedieuH/subiza/releases)
+[![Core license](https://img.shields.io/badge/core%20license-Apache--2.0-blue)](./LICENSE)
+[![Docker image](https://img.shields.io/badge/ghcr.io-subiza-blue?logo=docker)](https://github.com/jeandedieuH/subiza/pkgs/container/subiza)
 
-## Quick Start (Docker Compose — 2 Containers)
+> **Status: v0.1.0 public beta.** Subiza is usable for evaluation and early adopters, but it is not yet a stability or backward-compatibility guarantee. Pin production deployments to exact image tags and back up before upgrading.
+
+![Subiza agent inbox preview](.github/assets/inbox-preview.png)
+
+## What is Subiza?
+
+Subiza is an open-core customer support platform built around a fast agent inbox, a lightweight embeddable widget, transparent AI automation, and a simple PostgreSQL-centered deployment model.
+
+It is designed for product and engineering teams that want Intercom-like capabilities without giving up infrastructure control, data ownership, or AI cost visibility.
+
+## Why teams use it
+
+- **Own the deployment:** run the core platform on your own infrastructure with Docker Compose and PostgreSQL.
+- **Avoid per-seat pressure:** the self-hosted core does not charge per agent seat.
+- **Use AI transparently:** bring your own model providers, inspect traces, and apply server-side guardrails to sensitive tool execution.
+- **Keep the footprint simple:** the default single-node topology uses one application container and PostgreSQL 19 + pgvector — no required Redis, Elasticsearch, or ClickHouse.
+- **Migrate deliberately:** backup, restore, upgrade, importer, docs, and workflow tooling are part of the operational design rather than afterthoughts.
+
+## Feature overview
+
+| Area            | What is included                                                                                                                     |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------ |
+| Agent inbox     | realtime timelines, public replies, internal notes, assignment, labels, presence, keyboard-oriented triage, rich composer            |
+| Customer widget | Preact + Shadow DOM, host-style isolation, lazy loading, RTL support, identity verification, CI-enforced size budget                 |
+| AI and MCP      | BYOK provider configuration, retrieval workflows, AI traces, MCP tool execution, human approval policies, server-side Zod guardrails |
+| Channels        | widget, email, Slack, Discord, WhatsApp, API/webhooks, and engineering-issue synchronization foundations                             |
+| Help center     | knowledge base and public help-center foundations, Markdown workflows, custom-domain support, agent-readable endpoints               |
+| Workflows       | structured automation rules, SLA-oriented routing, analytics rollups, CSAT, live customer context cards, GitOps synchronization      |
+| Operations      | Docker Compose templates, backup sidecar, first-run setup, doctor CLI, Intercom/Chatwoot importer foundations                        |
+| Security        | PostgreSQL row-level security, non-superuser runtime role, AES-256-GCM secret encryption, SSRF allowlisting                          |
+
+<div align="center">
+  <img src=".github/assets/widget-preview.png" alt="Subiza customer widget preview" width="49%" />
+  <img src=".github/assets/ai-mcp-preview.png" alt="Subiza AI and MCP guardrails preview" width="49%" />
+</div>
+
+## Quickstart: self-host with Docker Compose
+
+Requirements: Docker, Docker Compose v2, and a Linux host or local Docker environment.
 
 ```bash
-cp .env.example .env   # then set SUBIZA_ENCRYPTION_KEY + BETTER_AUTH_SECRET (see guide)
-docker compose -f deploy/docker-compose.yml up -d
+git clone https://github.com/jeandedieuh/subiza.git
+cd subiza
+cp deploy/.env.example deploy/.env
 ```
 
-Open `http://localhost:3000` to run the First-Run Setup Wizard.
+Edit `deploy/.env` and set at least:
 
-The compose stack pulls the prebuilt multi-arch image `ghcr.io/jeandedieuh/subiza`
-(published from release tags; no local build needed). For the full self-hosting
-guide — platform templates (Dokploy/Coolify/Railway/Fly), version pinning, upgrades,
-backups and restore, custom help-center domains, troubleshooting — see
-[`deploy/SELFHOSTING.md`](deploy/SELFHOSTING.md).
+- `SUBIZA_ENCRYPTION_KEY` — exactly 64 hex characters
+- `BETTER_AUTH_SECRET` — at least 32 random characters
+- `POSTGRES_PASSWORD`
+- `SUBIZA_APP_DB_PASSWORD`
 
-## Managed Cloud Domains
-
-- Landing/marketing site: `https://subiza.xyz`
-- Platform app and public API/auth origin: `https://app.subiza.xyz`
-- Managed-cloud admin dashboard: `https://admin.subiza.xyz`
-- Documentation: `https://docs.subiza.xyz`
-
-Self-hosted deployments can override these hosts with `APP_URL`, `PLATFORM_URL`, and `ADMIN_URL`; marketing links use the `VITE_*` variables documented in `apps/marketing/.env.example`.
-
-## Local Development (Bun + Turborepo)
+Generate suitable random values on Linux/macOS with `openssl rand -hex 32`. Then start the stack:
 
 ```bash
-bun install
-cp .env.example .env
-
-# Start Postgres 17 (pgvector) if running DB in Docker:
-docker compose -f deploy/docker-compose.yml up -d subiza-db
-
-# Run migrations, then launch the API + platform dev servers together
-bun run db:migrate
-bun run dev
-
-# Or launch individual apps:
-bun run dev:server
-bun run dev:platform
-bun run dev:marketing
+docker compose --env-file deploy/.env -f deploy/docker-compose.yml up -d
 ```
 
-Turborepo orchestrates workspace tasks and caches build, lint, typecheck, and codegen results in `.turbo`. Tests always execute because some suites depend on external database state. Use the scoped scripts (`build:widget`, `build:marketing`, and `check:widget-size`) when working on a single surface. Turborepo runs in strict environment-variable mode, so new environment variables that affect a task must be declared in `turbo.json` or the relevant package-level `turbo.json`.
+Open <http://localhost:3000> and complete the first-run setup wizard.
 
-## Verification Commands
+For production, use a pinned image version, HTTPS, SMTP, and the backup profile. The authoritative guide is [`deploy/SELFHOSTING.md`](deploy/SELFHOSTING.md); it covers Dokploy, Coolify, Railway, Fly.io, upgrades, backups, restores, custom help-center domains, troubleshooting, and scale-out.
 
-```bash
-bun run lint
-bun run typecheck
-bun run test
-bun run test:rls
-bun run build
+## Managed cloud
+
+A managed Subiza Cloud deployment is being prepared at `subiza.xyz`. For the `v0.1.0` public beta, the most reliable and fully documented path is self-hosting. Cloud links should be treated as available only after the production deployment is verified live.
+
+## Architecture at a glance
+
+```text
+Web widget / agents / channels / API clients
+                    │
+                    ▼
+        subiza-app (Bun + Elysia)
+        React platform + widget statics
+        realtime + background workers
+                    │
+                    ▼
+        PostgreSQL 19 + pgvector
+        RLS · Drizzle · pg-boss · LISTEN/NOTIFY
 ```
 
-## Live E2E Smoke Tests
+Optional scale-out pieces include Valkey pub/sub, S3-compatible object storage, reverse proxies, and backup sidecars. Read [`docs/architecture.md`](docs/architecture.md) for the current trust boundaries and module layout.
 
-With Postgres running and `.env` present, `bun run test:e2e` starts an isolated API server on port `3100` and runs Playwright against it. The runner explicitly allows loopback MCP endpoints only in that disposable server because the spec's mock MCP server listens on `127.0.0.1`.
+## Documentation
 
-To target an already-running server instead, set `E2E_BASE_URL` before running the command. That server must include `127.0.0.1` in `SUBIZA_SSRF_ALLOWLIST` for the MCP approval test.
+| Document                                         | Purpose                                                                         |
+| ------------------------------------------------ | ------------------------------------------------------------------------------- |
+| [`deploy/SELFHOSTING.md`](deploy/SELFHOSTING.md) | authoritative self-hosting, upgrade, backup, restore, and troubleshooting guide |
+| [`docs/architecture.md`](docs/architecture.md)   | repository layout, runtime topology, data plane, and trust boundaries           |
+| [`docs/roadmap.md`](docs/roadmap.md)             | public beta roadmap and contribution priorities                                 |
+| [`CONTRIBUTING.md`](CONTRIBUTING.md)             | development setup, verification commands, PR expectations, and licensing rules  |
+| [`SECURITY.md`](SECURITY.md)                     | private vulnerability reporting and supported-version policy                    |
+| [`RELEASING.md`](RELEASING.md)                   | maintainer release checklist                                                    |
+| [`CHANGELOG.md`](CHANGELOG.md)                   | user-facing release history                                                     |
 
-## CLI (`@subiza/cli`)
+## CLI and SDK status
 
-The `subiza` CLI lives in `apps/cli` and is the operational entrypoint for self-hosters:
+The operations CLI is source-available in `apps/cli` but is **not yet published as a supported npm artifact**. Run it from a checkout:
 
 ```bash
-bun apps/cli/src/index.ts doctor                  # validate env, database, pg tooling, storage
-bun apps/cli/src/index.ts dev                     # start the local dev environment
-bun apps/cli/src/index.ts db backup               # pg_dump custom-format backup
-bun apps/cli/src/index.ts db restore --file <dump> --yes
-bun apps/cli/src/index.ts docs push ./docs        # sync markdown docs-as-code into the Help Center
+bun apps/cli/src/index.ts doctor
+bun apps/cli/src/index.ts db backup
+bun apps/cli/src/index.ts docs push ./docs
 bun apps/cli/src/index.ts workflows sync ./workflows --prune
-bun apps/cli/src/index.ts import intercom --file export.json --wait
-bun apps/cli/src/index.ts import chatwoot --api-token <tok> --account-id <id>
 ```
 
-API commands authenticate with workspace API keys (`szk_…`): pass `--url`, `--workspace`,
-`--key` or set `SUBIZA_API_URL`, `SUBIZA_WORKSPACE_ID`, `SUBIZA_API_KEY`. The key needs the
-`knowledge:write`, `workflows:manage` or `imports:manage` scope respectively.
+The React, React Native, and mobile-agent code in this repository is experimental source, not a supported package release in `v0.1.0`.
 
-`docs push` reads an optional `subiza.docs.yml` in the docs folder (collection slug, title,
-visibility) and YAML frontmatter in each markdown file (`title`, `slug`, `status`, `locale`).
-Syncs are idempotent: articles key off their file path, workflows off their name, and
-`--prune` disables workflows that no longer exist locally instead of deleting history.
+The supported `v0.1.0` artifacts are:
 
-## Migration importers (Intercom / Chatwoot)
+- source release
+- `ghcr.io/jeandedieuh/subiza`
+- `ghcr.io/jeandedieuh/subiza-backup`
 
-`POST /api/v1/public/workspaces/:workspaceId/imports` accepts either a JSON export
-(`sourceType: "json"`) or live provider API credentials (`sourceType: "api"`). Imports run as
-resumable `pg-boss` jobs: contacts upsert by provider identity or email, conversations map
-through `external_thread_links`, messages dedupe by external message ID, and KB articles key
-off collection slug + article slug — so re-running an import never duplicates data.
+## Roadmap
 
-## Scale-out topology
+The immediate focus is hardening the public beta: reliable CI, honest documentation, reproducible deployment, backup/restore confidence, and promotion of the k6 benchmark from experimental smoke gate to dependable release evidence. See [`docs/roadmap.md`](docs/roadmap.md).
 
-Single-node default uses Postgres `LISTEN/NOTIFY`. For multi-node deployments, split roles
-and switch the fan-out driver:
+## Contributing
 
-```bash
-docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.scale.yml up -d
-```
+Contributions are welcome. Start with [`CONTRIBUTING.md`](CONTRIBUTING.md), use GitHub Discussions for questions and ideas, and use Issues for actionable bugs or feature proposals.
 
-- `SUBIZA_ROLE=web` serves HTTP/WebSocket (horizontally scalable behind Caddy)
-- `SUBIZA_ROLE=worker` runs pg-boss jobs, IMAP polling and migration imports
-- `PUBSUB_DRIVER=valkey` + `VALKEY_URL` fan realtime events out across nodes
-- `STORAGE_DRIVER=s3` is required once more than one node handles uploads
+Please do not open public issues for vulnerabilities; use the private process in [`SECURITY.md`](SECURITY.md).
 
-One-click templates: `deploy/coolify/`, `deploy/dokploy/`, `deploy/railway/`, `deploy/fly/`.
-Nightly backup recipe: `deploy/backup/pg-dump-s3.sh` (pg_dump → gzip → S3 with retention pruning).
+## License
 
-## Managed cloud deployment (Subiza Cloud)
+Subiza uses an open-core licensing model:
 
-The managed cloud (marketing site + platform/API + admin dashboard) deploys as one Dokploy
-compose project: `deploy/dokploy/docker-compose.cloud.yml`, with frontend images built from
-`Dockerfile.marketing` / `Dockerfile.admin`. Full cockpit checklist, environment reference,
-and payment-activation guide: [deploy/dokploy/CLOUD.md](deploy/dokploy/CLOUD.md).
+- The core outside the top-level `ee/` directory is licensed under [Apache-2.0](LICENSE).
+- Files inside `ee/` are source-available enterprise software under the [Subiza Enterprise Edition License](ee/LICENSE).
 
-## Load benchmarks
-
-`tests/load/widget-soak.js` is the k6 target benchmark: 10,000 concurrent idle realtime
-connections plus 200 widget messages/second on a 2 vCPU / 2 GB VPS. See
-[tests/load/README.md](tests/load/README.md). A reduced-scale smoke gate runs on release tags
-via `.github/workflows/release-benchmark.yml`.
-
-## Enterprise (`/ee`) isolation
-
-The core is fully Apache-2.0-licensed and never statically depends on the optional commercial
-`/ee` module. Enterprise plugins load dynamically only when `SUBIZA_LICENSE_KEY` is set and an
-`ee/` module is present; `apps/server/src/__tests__/ee-isolation.test.ts` enforces that
-boundary in CI.
+See [`NOTICE`](NOTICE) for the boundary summary.

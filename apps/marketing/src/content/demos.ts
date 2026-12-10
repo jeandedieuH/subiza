@@ -224,10 +224,10 @@ export const DEVELOPER_CODE_TABS: ReadonlyArray<DeveloperCodeTab> = [
     label: 'docker-compose.yml',
     filename: 'deploy/docker-compose.yml',
     language: 'yaml',
-    code: `# Full self-hosted stack in 2 containers (< 350 MB idle RAM)
+    code: `# Full self-hosted stack in 2 containers
 services:
   subiza-app:
-    image: ghcr.io/subiza/subiza:latest
+    image: ghcr.io/jeandedieuh/subiza:latest
     ports: ["3000:3000"]
     environment:
       DATABASE_URL: postgres://subiza_app:\${DB_PASS}@subiza-db:5432/subiza
@@ -237,7 +237,7 @@ services:
       - subiza_uploads:/data/uploads
 
   subiza-db:
-    image: pgvector/pgvector:pg17
+    image: pgvector/pgvector:pg19
     environment:
       POSTGRES_DB: subiza
       POSTGRES_USER: postgres
@@ -402,7 +402,7 @@ export const AI_MCP_SCENARIOS: ReadonlyArray<AiPlaygroundScenario> = [
     redactedPrompt:
       'Account [EMAIL_1] with key [SECRET_1] keeps getting HTTP 401 when fetching /articles/sso-setup.md.',
     outputSummary:
-      'Private Help Center collections require a signed workspace portal JWT in `Authorization: Bearer <token>`. Public articles serve unauthenticated under 15 ms.',
+      'Private Help Center collections require a signed workspace portal JWT in `Authorization: Bearer <token>`. Public articles are designed for sub-15 ms cached responses.',
     citation: 'Help Center Access Control · kb_help_center#private-portals'
   },
   {

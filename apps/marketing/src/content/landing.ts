@@ -23,15 +23,15 @@ export const HERO_CONTENT = {
   eyebrow: 'APACHE-2.0 OPEN CORE · MANAGED CLOUD & SELF-HOSTED',
   headline: 'Customer support engineered for speed, AI transparency, and zero lock-in.',
   subheadline:
-    'Linear-grade inbox speed, a < 15 KB Shadow DOM widget, zero-markup BYOK + MCP agentic AI, and a two-container Postgres stack. Launch on Subiza Cloud in seconds or self-host in under 3 minutes.',
+    'Linear-grade inbox speed, a < 15 KB Shadow DOM widget, zero-markup BYOK + MCP agentic AI, and a two-container Postgres stack. Launch on Subiza Cloud or self-host with Docker Compose.',
   primaryCta: 'Start Free on Cloud',
-  secondaryCta: 'Self-Host in 3 min',
-  dockerCommand: 'docker compose -f deploy/docker-compose.yml up -d',
+  secondaryCta: 'Self-Host with Docker',
+  dockerCommand: 'docker compose --env-file deploy/.env -f deploy/docker-compose.yml up -d',
   trustItems: [
     'No per-seat tax',
     '$0 AI token markup',
-    '< 350 MB idle RAM',
-    'Postgres 17 + pgvector'
+    'Two-container footprint',
+    'PostgreSQL 19 + pgvector'
   ]
 } as const
 
@@ -39,22 +39,22 @@ export const METRICS_STRIP_ITEMS: ReadonlyArray<MetricItem> = [
   {
     value: '< 15 KB',
     label: 'Gzipped web widget',
-    detail: 'loader.js < 3 KB + lazy chat.js'
+    detail: 'CI-enforced bundle budget'
   },
   {
     value: '< 50 ms',
-    label: 'p95 API & WS ingestion',
-    detail: '0 ms perceived optimistic inbox triage'
+    label: 'Target p95 API & WS ingestion',
+    detail: 'Engineering target · optimistic inbox triage'
   },
   {
     value: '< 20 ms',
-    label: 'Hybrid RAG retrieval',
-    detail: 'pgvector halfvec HNSW + tsvector RRF'
+    label: 'Target hybrid RAG retrieval',
+    detail: 'Engineering target · pgvector + tsvector RRF'
   },
   {
     value: '< 350 MB',
-    label: 'Self-hosted idle RAM',
-    detail: 'Across just 2 Docker containers'
+    label: 'Target self-hosted idle RAM',
+    detail: 'Engineering target across 2 containers'
   }
 ]
 
@@ -110,8 +110,8 @@ export const PILLARS_BENTO_ITEMS: ReadonlyArray<BentoPillar> = [
     eyebrow: 'AI-NATIVE DOCS',
     title: 'Bun-Native SSR Help Center + /llms.txt',
     description:
-      'Compiled Markdown with Shiki highlighting served under 15 ms TTFB on custom domains, alongside /llms.txt and raw .md endpoints for coding agents.',
-    highlights: ['< 15 ms TTFB', 'Custom Domains', '/llms.txt', 'GitHub Sync']
+      'Compiled Markdown with Shiki highlighting designed for sub-15 ms cached TTFB on custom domains, alongside /llms.txt and raw .md endpoints for coding agents.',
+    highlights: ['Target < 15 ms TTFB', 'Custom Domains', '/llms.txt', 'GitHub Sync']
   }
 ]
 
@@ -131,9 +131,9 @@ export const DEVELOPER_SPOTLIGHT_CONTENT = {
   eyebrow: 'DEVELOPER-FIRST ARCHITECTURE',
   title: 'GitOps workflows, OpenAPI 3.1, and 2-container self-hosting.',
   description:
-    'PostgreSQL 17 handles relational state, pgvector halfvec HNSW + tsvector RRF search, pg-boss background jobs, and LISTEN/NOTIFY pub/sub—so single-node deployments need zero Redis or Elasticsearch.',
+    'PostgreSQL 19 handles relational state, pgvector halfvec HNSW + tsvector RRF search, pg-boss background jobs, and LISTEN/NOTIFY pub/sub—so single-node deployments need zero Redis or Elasticsearch.',
   bullets: [
-    'Version-control deterministic workflows as YAML via @subiza/cli (`subiza sync`)',
+    'Version-control deterministic workflows as YAML with the source-available Subiza CLI (`workflows sync`)',
     'Emit Standard Webhooks signed with HMAC-SHA256, exponential retries, and DLQ replay',
     'Scale horizontally without rewrites using `PUBSUB_DRIVER=valkey` and `STORAGE_DRIVER=s3`'
   ]
@@ -142,7 +142,7 @@ export const DEVELOPER_SPOTLIGHT_CONTENT = {
 export const SECURITY_ITEMS: ReadonlyArray<SecurityItem> = [
   {
     eyebrow: 'DATA ISOLATION',
-    title: 'PostgreSQL 17 Row-Level Security',
+    title: 'PostgreSQL 19 Row-Level Security',
     description:
       'Non-superuser subiza_app role with FORCE ROW LEVEL SECURITY and transaction-scoped SET LOCAL app.workspace_id on every query.'
   },

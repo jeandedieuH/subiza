@@ -77,8 +77,8 @@ services:
       SUBIZA_ENCRYPTION_KEY: ${SUBIZA_ENCRYPTION_KEY:?set-a-64-hex-key-in-dokploy}
       SUBIZA_ENCRYPTION_KEYS_PREVIOUS: ${SUBIZA_ENCRYPTION_KEYS_PREVIOUS:-}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set-a-long-random-secret-in-dokploy}
-      # The license mechanism is presence-based — any long random string activates /ee.
-      SUBIZA_LICENSE_KEY: ${SUBIZA_LICENSE_KEY:?set-a-long-random-string-in-dokploy}
+      # Required to activate the enterprise billing/SSO/RBAC modules for managed cloud.
+      SUBIZA_LICENSE_KEY: ${SUBIZA_LICENSE_KEY:?set-the-managed-cloud-enterprise-license-key}
       SUBIZA_ROLE: all
       PUBSUB_DRIVER: postgres
       STORAGE_DRIVER: s3

@@ -86,7 +86,7 @@ export function AiMcpPlayground() {
           <div className="rounded-xl border border-border bg-muted/35 p-4">
             <div className="flex flex-wrap items-center justify-between gap-2 font-mono type-caption">
               <span className="text-foreground font-medium">Hybrid RRF Retrieval Pipeline</span>
-              <span className="text-primary-text font-semibold">{scenario.rrfMs} ms p95</span>
+              <span className="text-primary-text font-semibold">{scenario.rrfMs} ms target</span>
             </div>
             <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3 font-mono type-micro">
               <div className="rounded-lg border border-border bg-background px-2.5 py-2 text-muted-foreground">

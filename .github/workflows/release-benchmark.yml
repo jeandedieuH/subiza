@@ -54,6 +54,10 @@ jobs:
           echo "BETTER_AUTH_SECRET=$(openssl rand -hex 24)" >> "$GITHUB_ENV"
       - run: bun install --frozen-lockfile
       - run: bun run build
+      # Apply migrations before booting the production server. Migration 0001 creates
+      # the non-superuser subiza_app role used by DATABASE_URL; AUTO_MIGRATE alone is
+      # too late because the server establishes its runtime pool during startup.
+      - run: bun run db:migrate
       - name: Start server
         run: |
           bun run ./apps/server/dist/index.js &

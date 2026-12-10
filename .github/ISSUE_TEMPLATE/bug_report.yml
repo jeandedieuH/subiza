@@ -1,0 +1,74 @@
+name: Bug report
+description: Report a reproducible defect in Subiza
+title: "[Bug]: "
+labels: ["type: bug", "needs triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. Please do not include secrets, tokens, customer data, or private conversation content.
+  - type: input
+    id: version
+    attributes:
+      label: Version or image tag
+      description: Example v0.1.0, edge, git commit SHA, or ghcr image digest
+      placeholder: v0.1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: deployment
+    attributes:
+      label: Deployment mode
+      options:
+        - Self-hosted Docker Compose
+        - Managed cloud
+        - Local development
+        - Other / unsure
+    validations:
+      required: true
+  - type: dropdown
+    id: area
+    attributes:
+      label: Affected area
+      options:
+        - Agent inbox
+        - Widget
+        - AI / MCP
+        - Channels
+        - Help center
+        - API / webhooks
+        - Deployment / self-hosting
+        - Security / authentication
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected behavior
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: Actual behavior
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction steps
+      description: Numbered steps are ideal. Include exact routes, commands, inputs, and configuration that matters.
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs or error output
+      description: Redact secrets and customer data before pasting.
+      render: shell
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment details
+      description: OS, browser, Docker version, database/image versions, reverse proxy, or anything else relevant.

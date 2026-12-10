@@ -541,8 +541,17 @@ export async function createApp({
   // segment's type instantiation instead of nesting them ever deeper — a single
   // fluent chain here trips TS2589 (excessively deep instantiation) as route count grows.
   const mountHttpApp = () => {
+    // Register Better Auth as explicit routes instead of a root-mounted wildcard fetch
+    // handler. The production SPA fallback also owns a GET wildcard, and Elysia cannot
+    // use route specificity to prefer an opaque mounted handler over that fallback.
+    const forwardAuthRequest = ({ request }: { request: Request }) => auth.handler(request)
     const identityAndCrmModules = coreApp
-      .mount(auth.handler)
+      .get('/api/auth/*', forwardAuthRequest)
+      .post('/api/auth/*', forwardAuthRequest)
+      .put('/api/auth/*', forwardAuthRequest)
+      .patch('/api/auth/*', forwardAuthRequest)
+      .delete('/api/auth/*', forwardAuthRequest)
+      .options('/api/auth/*', forwardAuthRequest)
       .use(createInstanceModule({ dbClients, env }))
       .use(createSetupModule({ dbClients, auth, keyConfig, env, logger }))
       .use(createWorkspacesModule({ dbClients, authPlugin, env, keyConfig, storageDriver }))
@@ -692,7 +701,7 @@ export async function createApp({
       // Exact and dynamic routes take precedence over this wildcard in Elysia's router,
       // so API/auth/widget/help-center endpoints are unaffected. Asset-looking paths
       // must keep 404ing — serving HTML for a missing JS/CSS file breaks mime types.
-      app.get('/*', ({ request, status }) => {
+      app.get('/*', async ({ request, status }) => {
         const pathname = new URL(request.url).pathname
         if (
           pathname.startsWith('/api/') ||
@@ -704,6 +713,17 @@ export async function createApp({
           pathname.startsWith('/assets/') ||
           pathname.startsWith('/docs')
         ) {
+          // Several collection routers canonically register `prefix + '/'`. Once this
+          // SPA wildcard exists, Elysia no longer applies its implicit slash tolerance,
+          // so retry API GETs once with a trailing slash before declaring them missing.
+          if (pathname.startsWith('/api/') && !pathname.endsWith('/')) {
+            const retryUrl = new URL(request.url)
+            retryUrl.pathname = `${pathname}/`
+            const retryResponse = await app.handle(
+              new Request(retryUrl.toString(), { method: request.method, headers: request.headers })
+            )
+            if (retryResponse.status !== 404) return retryResponse
+          }
           return status(404, { error: 'Not found' })
         }
         return Bun.file(indexHtmlPath)

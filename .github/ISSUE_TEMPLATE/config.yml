@@ -1,0 +1,11 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Ask a question
+    url: https://github.com/jeandedieuh/subiza/discussions
+    about: Use GitHub Discussions for setup help, questions, ideas, and open-ended design discussion.
+  - name: Security advisory
+    url: https://github.com/jeandedieuh/subiza/security/advisories/new
+    about: Report vulnerabilities privately. Never open a public issue for a security report.
+  - name: Self-hosting guide
+    url: https://github.com/jeandedieuh/subiza/blob/main/deploy/SELFHOSTING.md
+    about: Read the authoritative Docker, backup, upgrade, and troubleshooting guide.

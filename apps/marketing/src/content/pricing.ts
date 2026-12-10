@@ -109,8 +109,8 @@ export const SELF_HOSTED_TIER = {
   badge: 'APACHE-2.0 OPEN CORE',
   title: 'Self-Host Subiza Free Forever',
   description:
-    'Run the complete core platform on your own infrastructure—unlimited seats, unlimited conversations, < 15 KB widget, Dual-Mode Email, Slack, Discord, WhatsApp, SSR Help Center, BYOK AI, Hybrid RAG, MCP, Workflows, and GDPR tools inside two containers (< 350 MB RAM).',
-  command: 'docker compose -f deploy/docker-compose.yml up -d',
+    'Run the complete core platform on your own infrastructure—unlimited seats, unlimited conversations, < 15 KB widget, Dual-Mode Email, Slack, Discord, WhatsApp, SSR Help Center, BYOK AI, Hybrid RAG, MCP, Workflows, and GDPR tools in a lightweight two-container deployment.',
+  command: 'docker compose --env-file deploy/.env -f deploy/docker-compose.yml up -d',
   eeNote: 'Need Self-Hosted Enterprise (/ee SAML, SCIM, custom RBAC, SIEM, white-label)?'
 } as const
 
@@ -317,7 +317,7 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
     title: 'Help Center & Knowledge',
     rows: [
       {
-        feature: 'Bun-Native SSR Help Center (< 15 ms)',
+        feature: 'Bun-Native SSR Help Center (target < 15 ms)',
         selfHosted: true,
         free: false,
         growth: true,
@@ -386,7 +386,7 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
         enterprise: true
       },
       {
-        feature: 'Analytics Rollups, CSAT & @subiza/cli',
+        feature: 'Analytics Rollups, CSAT & Subiza CLI',
         selfHosted: true,
         free: false,
         growth: true,
@@ -439,7 +439,7 @@ export const CLOUD_VS_SELFHOST_CARDS = [
     eyebrow: 'MANAGED SAAS · APP.SUBIZA.XYZ',
     title: 'Choose Subiza Cloud when you want instant velocity',
     points: [
-      'Zero Docker maintenance, managed Postgres 17 + pgvector backups, and rolling zero-downtime upgrades',
+      'Zero Docker maintenance, managed PostgreSQL 19 + pgvector backups, and rolling zero-downtime upgrades',
       'Global Help Center edge caching & automated Cloudflare for SaaS custom-domain TLS',
       'Optional near-cost Managed AI Credits if you do not want to manage provider API keys',
       'Start free in 60 seconds and upgrade flat tiers with zero per-seat penalties'
@@ -450,7 +450,7 @@ export const CLOUD_VS_SELFHOST_CARDS = [
     title: 'Choose Self-Hosted when you want full sovereignty',
     points: [
       'Strict VPC data residency—customer chats, attachments, and embeddings never leave your servers',
-      'Zero monthly SaaS fees on a $5–$10/mo VPS (< 350 MB idle RAM across 2 containers)',
+      'Zero monthly SaaS fees on a small VPS with a lightweight two-container deployment target',
       'Connect local Ollama/vLLM inference and internal MCP servers via SUBIZA_SSRF_ALLOWLIST',
       'Add an optional /ee license key anytime for SAML SSO, SCIM, custom RBAC, and SIEM'
     ]
@@ -480,7 +480,7 @@ export const PRICING_FAQS: ReadonlyArray<FaqItem> = [
     id: 'cloud-selfhost-migration',
     question: 'Can we migrate between Self-Hosted and Subiza Cloud later?',
     answer:
-      'Yes. Both deployments share the exact same PostgreSQL 17 schema, typed public IDs, YAML workflows, and @subiza/cli tooling (`subiza db backup/restore`, `docs push`, `workflows sync`). You can move from self-hosted to Cloud or back without rewriting integrations.'
+      'Yes. Both deployments share the exact same PostgreSQL 19 schema, typed public IDs, YAML workflows, and source-available Subiza CLI tooling for backup/restore, docs push, and workflow sync. You can move from self-hosted to Cloud or back without rewriting integrations.'
   },
   {
     id: 'apache-vs-ee',
