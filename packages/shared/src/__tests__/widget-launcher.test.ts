@@ -25,7 +25,7 @@ describe('resolveLauncherLabel', () => {
 
   test('ships a label for every widget locale', () => {
     // locales.ts in the widget bundles fr/es/de/rw/ar/he — keep the maps aligned.
-    for (const locale of ['fr', 'es', 'de', 'rw', 'ar', 'he']) {
+    for (const locale of ['fr', 'es', 'de', 'rw', 'ar', 'he'] as const) {
       expect(LAUNCHER_LABELS[locale]).toBeTruthy()
     }
   })
