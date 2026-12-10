@@ -686,6 +686,28 @@ export async function createApp({
           alwaysStatic: true
         })
       )
+      // SPA history fallback: serve the app shell for GETs that no route matched so
+      // deep links (e.g. refresh on /inbox/...) boot the client router. The onError
+      // handler never sees these because the static plugin answers 404s itself.
+      // Exact and dynamic routes take precedence over this wildcard in Elysia's router,
+      // so API/auth/widget/help-center endpoints are unaffected. Asset-looking paths
+      // must keep 404ing — serving HTML for a missing JS/CSS file breaks mime types.
+      app.get('/*', ({ request, status }) => {
+        const pathname = new URL(request.url).pathname
+        if (
+          pathname.startsWith('/api/') ||
+          pathname.startsWith('/health/') ||
+          pathname === '/metrics' ||
+          pathname.startsWith('/widget/') ||
+          pathname.startsWith('/ws/') ||
+          pathname.startsWith('/help/') ||
+          pathname.startsWith('/assets/') ||
+          pathname.startsWith('/docs')
+        ) {
+          return status(404, { error: 'Not found' })
+        }
+        return Bun.file(indexHtmlPath)
+      })
     }
   }
   const shouldRunImapWorker = enableWorkers && (roles.includes('all') || roles.includes('worker'))

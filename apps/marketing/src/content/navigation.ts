@@ -7,10 +7,11 @@ export interface HeaderNavItem {
   external?: boolean
 }
 
+// NOTE: Docs links are hidden at launch because no docs site exists yet —
+// re-add them once the Help Center content is written and VITE_DOCS_URL points at it.
 export const HEADER_NAV_ITEMS: ReadonlyArray<HeaderNavItem> = [
   { label: 'Features', to: '/features' },
   { label: 'Pricing', to: '/pricing' },
-  { label: 'Docs', href: siteConfig.docsUrl, external: true },
   { label: 'GitHub', href: siteConfig.githubUrl, external: true }
 ]
 
@@ -42,7 +43,6 @@ export const FOOTER_COLUMNS: ReadonlyArray<FooterColumn> = [
   {
     heading: 'Developers',
     links: [
-      { label: 'Documentation', href: siteConfig.docsUrl, external: true },
       { label: 'Self-Host Guide', to: '/features', hash: 'self-host' },
       { label: 'GitHub Repository', href: siteConfig.githubUrl, external: true },
       { label: 'Workflows & OpenAPI', to: '/features', hash: 'workflows-api' },

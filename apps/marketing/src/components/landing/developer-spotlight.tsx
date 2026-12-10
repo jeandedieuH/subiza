@@ -4,7 +4,6 @@ import { DeveloperCodeTabs } from '@/components/demos/developer-code-tabs'
 import { SectionShell } from '@/components/layout/section-shell'
 import { buttonVariants } from '@/components/ui/button'
 import { DEVELOPER_SPOTLIGHT_CONTENT } from '@/content/landing'
-import { siteConfig } from '@/lib/site-config'
 import { cn } from '@/lib/utils'
 
 export function DeveloperSpotlight() {
@@ -40,14 +39,6 @@ export function DeveloperSpotlight() {
               Explore Workflows &amp; API
               <ArrowRight className="h-4 w-4" />
             </Link>
-            <a
-              href={siteConfig.docsUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className={cn(buttonVariants({ variant: 'ghost', size: 'md' }))}
-            >
-              Read Docs →
-            </a>
           </div>
         </div>
 

@@ -40,6 +40,11 @@ COPY --from=build /app/apps/server/dist/index.js ./apps/server/dist/index.js
 COPY --from=build /app/apps/platform/dist ./apps/platform/dist
 COPY --from=build /app/apps/widget/dist ./apps/widget/dist
 COPY --from=build /app/packages/db/drizzle ./packages/db/drizzle
+# Enterprise modules ship as TypeScript source: the server imports them at runtime
+# (Bun transpiles on the fly) when SUBIZA_LICENSE_KEY is set — see libs/ee-loader.ts.
+# They intentionally take no part in the compile step so the OSS build stays ee-free.
+COPY ee ./ee
+RUN chown -R subiza:subiza /app/ee
 
 USER subiza
 EXPOSE 3000

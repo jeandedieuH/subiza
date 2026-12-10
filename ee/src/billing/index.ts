@@ -18,10 +18,13 @@ import {
   verifyPolarWebhookSignature
 } from './polar'
 
+// pg-boss queue names may only contain alphanumerics, underscores, hyphens, periods,
+// or forward slashes — colons are rejected at runtime. Core uses dot-separated names
+// (ai.turn.process, kb.article.ingest); keep enterprise jobs on the same convention.
 const billingJobNames = {
-  flutterwaveVerify: 'ee:billing:flutterwave-verify',
-  flutterwaveSweep: 'ee:billing:flutterwave-sweep',
-  renewalSweep: 'ee:billing:renewal-sweep'
+  flutterwaveVerify: 'ee.billing.flutterwave.verify',
+  flutterwaveSweep: 'ee.billing.flutterwave.sweep',
+  renewalSweep: 'ee.billing.renewal.sweep'
 } as const
 
 function addDays(date: Date, days: number): Date {

@@ -54,8 +54,18 @@ export async function loadEnterprisePlugins({
 }: LoadEnterprisePluginsInput): Promise<void> {
   if (!licenseKey) return
 
-  const eeEntry = eeEntryPath ?? resolve(import.meta.dir, '../../../../ee/src/index.ts')
-  if (!existsSync(eeEntry)) {
+  // The ee/ entry lives at the repo root in development (apps/server/src/libs is four
+  // levels deep) but one level higher relative to the production bundle, because
+  // `bun build` collapses src/libs into a single dist/index.js file. Probe both so the
+  // module resolves identically in dev, test, and the shipped container image.
+  const candidates = eeEntryPath
+    ? [eeEntryPath]
+    : [
+        resolve(import.meta.dir, '../../../../ee/src/index.ts'),
+        resolve(import.meta.dir, '../../../ee/src/index.ts')
+      ]
+  const eeEntry = candidates.find((candidate) => existsSync(candidate))
+  if (!eeEntry) {
     logger.warn('SUBIZA_LICENSE_KEY is set, but /ee module is not present in this build')
     return
   }

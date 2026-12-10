@@ -36,3 +36,10 @@ release. Add a tool name to select part of the graph. For example, run
 - **Tests do not run on Vitest.** Unit tests use `bun:test` (`turbo run test`), e2e uses Playwright (`bun run test:e2e`). `vp test` only picks up files named `*.vitest.test.ts` — an opt-in convention until Vitest is deliberately adopted.
 - **Turbo remains the task orchestrator** (`turbo run dev/build/test/typecheck`). `vp run` does not read `turbo.json`; use the root `bun run` scripts.
 - Type-aware linting (`vp check`) covers root scripts and e2e tests through the root `tsconfig.json`; package tests are covered by their package tsconfigs — keep test files inside tsconfig `include` patterns or type-aware lint errors appear.
+
+## Deployment architecture notes
+
+- **Two deployment shapes exist**: the self-hoster template (`deploy/dokploy/docker-compose.yml`, single app+db) and the managed cloud (`deploy/dokploy/docker-compose.cloud.yml` + `CLOUD.md` runbook: marketing + platform/API + admin + backup sidecar). Keep them separate.
+- **`/ee` is runtime-loaded TypeScript**, not compiled: the bundled server imports `ee/src/index.ts` at runtime when `SUBIZA_LICENSE_KEY` is present. `ee/` must never gain runtime value-imports from workspace packages or npm — only type imports, node builtins, and relative modules (the runtime image has no `node_modules`).
+- **Marketing deploys as static files** (nginx, `Dockerfile.marketing`) because every page is prerendered and there are no server functions. If `createServerFn` or API routes are ever added to `apps/marketing`, the image must switch to running `dist/server/server.js` under Bun.
+- **VITE_* vars are compile-time** in all frontend apps — changing them means a rebuild; they are threaded through turbo strict env mode, so new ones must be declared in the app's `turbo.json`.

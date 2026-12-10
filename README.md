@@ -108,6 +108,13 @@ docker compose -f deploy/docker-compose.yml -f deploy/docker-compose.scale.yml u
 One-click templates: `deploy/coolify/`, `deploy/dokploy/`, `deploy/railway/`, `deploy/fly/`.
 Nightly backup recipe: `deploy/backup/pg-dump-s3.sh` (pg_dump → gzip → S3 with retention pruning).
 
+## Managed cloud deployment (Subiza Cloud)
+
+The managed cloud (marketing site + platform/API + admin dashboard) deploys as one Dokploy
+compose project: `deploy/dokploy/docker-compose.cloud.yml`, with frontend images built from
+`Dockerfile.marketing` / `Dockerfile.admin`. Full cockpit checklist, environment reference,
+and payment-activation guide: [deploy/dokploy/CLOUD.md](deploy/dokploy/CLOUD.md).
+
 ## Load benchmarks
 
 `tests/load/widget-soak.js` is the k6 target benchmark: 10,000 concurrent idle realtime
