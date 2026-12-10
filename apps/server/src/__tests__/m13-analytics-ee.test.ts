@@ -267,15 +267,17 @@ describe('M13 dimensional analytics, RBAC visibility & /ee unit tests', () => {
     expect(dimCsv).toContain('agent,agent-1,"Ada, Lovelace",business,3,3,0')
   })
 
-  test('Enterprise Stripe webhook HMAC and SSO state signing verify valid payloads and reject tampering', async () => {
-    const stripeModPath = '../../../../ee/src/billing/stripe.ts'
+  test('Enterprise Polar webhook HMAC and SSO state signing verify valid payloads and reject tampering', async () => {
+    const polarModPath = '../../../../ee/src/billing/polar.ts'
     const ssoModPath = '../../../../ee/src/sso/state.ts'
-    const { verifyStripeWebhookSignature } = (await import(stripeModPath)) as {
-      verifyStripeWebhookSignature: (input: {
+    const { verifyPolarWebhookSignature } = (await import(polarModPath)) as {
+      verifyPolarWebhookSignature: (input: {
         payload: string
+        webhookId: string | null
+        timestamp: string | null
         signatureHeader: string | null
-        webhookSecret: string
-        nowSec?: number
+        secret: string
+        toleranceSeconds?: number
       }) => boolean
     }
     const { signSsoState, verifySsoState } = (await import(ssoModPath)) as {
@@ -283,33 +285,40 @@ describe('M13 dimensional analytics, RBAC visibility & /ee unit tests', () => {
       verifySsoState: <T extends Record<string, unknown>>(state: string, secret: string) => T | null
     }
 
-    const secret = 'whsec_test_secret_123456'
-    const payload = JSON.stringify({ id: 'evt_1', type: 'invoice.paid' })
-    const ts = 1_700_000_000
-    const sig = createHmac('sha256', secret).update(`${ts}.${payload}`).digest('hex')
+    const rawSecret = Buffer.from('polar-webhook-test-secret')
+    const secret = `whsec_${rawSecret.toString('base64')}`
+    const payload = JSON.stringify({ id: 'evt_1', type: 'subscription.updated' })
+    const webhookId = 'msg_test_123'
+    const nowSec = Math.floor(Date.now() / 1000)
+    const timestamp = String(nowSec)
+    const signedPayload = `${webhookId}.${timestamp}.${payload}`
+    const signature = createHmac('sha256', rawSecret).update(signedPayload).digest('base64')
 
     expect(
-      verifyStripeWebhookSignature({
+      verifyPolarWebhookSignature({
         payload,
-        signatureHeader: `t=${ts},v1=${sig}`,
-        webhookSecret: secret,
-        nowSec: ts + 60
+        webhookId,
+        timestamp,
+        signatureHeader: `v1,${signature}`,
+        secret
       })
     ).toBe(true)
     expect(
-      verifyStripeWebhookSignature({
+      verifyPolarWebhookSignature({
         payload,
-        signatureHeader: `t=${ts},v1=deadbeef`,
-        webhookSecret: secret,
-        nowSec: ts + 60
+        webhookId,
+        timestamp,
+        signatureHeader: 'v1,AAAA',
+        secret
       })
     ).toBe(false)
     expect(
-      verifyStripeWebhookSignature({
+      verifyPolarWebhookSignature({
         payload,
-        signatureHeader: `t=${ts},v1=${sig}`,
-        webhookSecret: secret,
-        nowSec: ts + 600
+        webhookId,
+        timestamp: String(nowSec - 3600),
+        signatureHeader: `v1,${signature}`,
+        secret
       })
     ).toBe(false)
 
