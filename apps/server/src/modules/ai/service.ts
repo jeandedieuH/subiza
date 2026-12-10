@@ -249,7 +249,7 @@ export async function getAiConfiguration({
 }: {
   dbClients: DbClients
   keyConfig: KeyRingConfig
-  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'AI_GATEWAY_API_KEY'>
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'AI_GATEWAY_API_KEY' | 'ADMIN_ALLOWLIST_EMAILS'>
   workspaceId: string
   userId: string
 }): Promise<
@@ -305,7 +305,7 @@ export async function upsertWorkspaceAiConfiguration({
 }: {
   dbClients: DbClients
   keyConfig: KeyRingConfig
-  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'AI_GATEWAY_API_KEY'>
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'AI_GATEWAY_API_KEY' | 'ADMIN_ALLOWLIST_EMAILS'>
   workspaceId: string
   userId: string
   input: UpsertWorkspaceAiConfigInput
@@ -410,7 +410,7 @@ export async function upsertAiAgent({
 }: {
   dbClients: DbClients
   keyConfig: KeyRingConfig
-  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'AI_GATEWAY_API_KEY'>
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'AI_GATEWAY_API_KEY' | 'ADMIN_ALLOWLIST_EMAILS'>
   workspaceId: string
   userId: string
   input: UpsertAiAgentInput
@@ -571,7 +571,7 @@ export async function loadRuntime({
 }: {
   dbClients: DbClients
   keyConfig: KeyRingConfig
-  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'AI_GATEWAY_API_KEY'>
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'AI_GATEWAY_API_KEY' | 'ADMIN_ALLOWLIST_EMAILS'>
   workspaceId: string
   aiAgentId?: string | undefined
 }) {
@@ -702,13 +702,15 @@ export async function recordUsage({
   workspaceId,
   conversationId,
   timelineEventId,
-  usage
+  usage,
+  isPlatformAdminExempt = false
 }: {
   dbClients: DbClients
   workspaceId: string
   conversationId: string | null
   timelineEventId?: string | null | undefined
   usage: AiUsageDto[]
+  isPlatformAdminExempt?: boolean | undefined
 }): Promise<void> {
   if (usage.length === 0) return
   await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) =>
@@ -740,7 +742,7 @@ export async function recordUsage({
     0
   )
   const managedCostUsd = managedUsage.reduce((acc, item) => acc + (item.estimatedCostUsd ?? 0), 0)
-  if (managedTokens > 0) {
+  if (managedTokens > 0 && !isPlatformAdminExempt) {
     // Credits represent estimated upstream provider cost, not token volume. A conservative
     // one-credit floor prevents free managed usage when a provider/model price is missing.
     const credits = Math.max(1, creditsForEstimatedCostUsd(managedCostUsd))
@@ -1218,6 +1220,7 @@ export async function processAiTurn({
     | 'SUBIZA_ENCRYPTION_KEY'
     | 'SUBIZA_DEPLOYMENT_MODE'
     | 'AI_GATEWAY_API_KEY'
+    | 'ADMIN_ALLOWLIST_EMAILS'
   >
   storageDriver?: StorageDriver | undefined
   workspaceId: string
@@ -1357,7 +1360,8 @@ export async function processAiTurn({
     workspaceId,
     conversationId,
     timelineEventId: traceEvent.id,
-    usage: result.usage
+    usage: result.usage,
+    isPlatformAdminExempt: runtime.resolved.isPlatformAdminExempt
   })
 
   if (result.toolTraces.some((trace) => trace.status === 'approval_required'))
@@ -1439,6 +1443,7 @@ export async function createCopilotDraft({
     | 'SUBIZA_ENCRYPTION_KEY'
     | 'SUBIZA_DEPLOYMENT_MODE'
     | 'AI_GATEWAY_API_KEY'
+    | 'ADMIN_ALLOWLIST_EMAILS'
     | 'SUBIZA_SSRF_ALLOWLIST'
   >
   workspaceId: string
@@ -1511,7 +1516,8 @@ export async function createCopilotDraft({
     workspaceId,
     conversationId,
     timelineEventId: traceEvent.id,
-    usage: result.usage
+    usage: result.usage,
+    isPlatformAdminExempt: runtime.resolved.isPlatformAdminExempt
   })
 
   return { ok: true, data: { draft: result.output } }

@@ -311,7 +311,7 @@ export async function renderHelpCenter({
   request: Request
   workspaceKey: string
   byDomain?: boolean
-  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'>
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'ADMIN_ALLOWLIST_EMAILS'>
 }): Promise<HelpRenderResult> {
   const context = await resolvePortalContext(dbClients, workspaceKey, byDomain)
   if (!context) return { status: 404, body: '<h1>Help center not found</h1>' }
@@ -560,7 +560,7 @@ export async function submitPublicArticleFeedback({
   visitorHash
 }: {
   dbClients: DbClients
-  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'>
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'ADMIN_ALLOWLIST_EMAILS'>
   workspaceSlug: string
   articleSlug: string
   helpful: boolean
@@ -621,7 +621,7 @@ export async function searchPublicHelpCenter({
   locale
 }: {
   dbClients: DbClients
-  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'>
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'ADMIN_ALLOWLIST_EMAILS'>
   workspaceKey: string
   query: string
   locale?: string | undefined
@@ -699,7 +699,7 @@ export async function hasHelpCenterCustomDomain({
   domain
 }: {
   dbClients: DbClients
-  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'>
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'ADMIN_ALLOWLIST_EMAILS'>
   domain: string
 }): Promise<boolean> {
   if (

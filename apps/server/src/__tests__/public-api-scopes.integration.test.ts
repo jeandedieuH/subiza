@@ -54,7 +54,7 @@ describe.skipIf(!hasDbEnv)('M10 public API scope enforcement (PostgreSQL)', () =
       dbClients: clients,
       keyConfig,
       jobQueue: createMemoryJobQueue(),
-      env: { SUBIZA_DEPLOYMENT_MODE: 'self-hosted' }
+      env: { SUBIZA_DEPLOYMENT_MODE: 'self-hosted', ADMIN_ALLOWLIST_EMAILS: '' }
     })
   })
 

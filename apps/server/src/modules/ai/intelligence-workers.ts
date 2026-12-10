@@ -38,6 +38,7 @@ export async function sweepInactivePendingAiConversations({
     | 'SUBIZA_ENCRYPTION_KEY'
     | 'SUBIZA_DEPLOYMENT_MODE'
     | 'AI_GATEWAY_API_KEY'
+    | 'ADMIN_ALLOWLIST_EMAILS'
     | 'SUBIZA_SSRF_ALLOWLIST'
   >
 }): Promise<{ processed: number }> {
@@ -116,7 +117,8 @@ export async function sweepInactivePendingAiConversations({
           dbClients,
           workspaceId: ws.id,
           conversationId: conv.id,
-          usage: decision.usage
+          usage: decision.usage,
+          isPlatformAdminExempt: runtime.resolved.isPlatformAdminExempt
         })
 
         if (decision.action === 'resolve') {
@@ -180,6 +182,7 @@ export async function transcribeTimelineAttachment({
     | 'SUBIZA_ENCRYPTION_KEY'
     | 'SUBIZA_DEPLOYMENT_MODE'
     | 'AI_GATEWAY_API_KEY'
+    | 'ADMIN_ALLOWLIST_EMAILS'
     | 'SUBIZA_SSRF_ALLOWLIST'
   >
   storageDriver?: StorageDriver | undefined
@@ -269,6 +272,7 @@ export async function extractContactMemoriesForConversation({
     | 'SUBIZA_ENCRYPTION_KEY'
     | 'SUBIZA_DEPLOYMENT_MODE'
     | 'AI_GATEWAY_API_KEY'
+    | 'ADMIN_ALLOWLIST_EMAILS'
     | 'SUBIZA_SSRF_ALLOWLIST'
   >
   workspaceId: string
@@ -328,7 +332,13 @@ export async function extractContactMemoriesForConversation({
     slotOverrides: runtime.resolved.slotOverrides
   })
 
-  await recordUsage({ dbClients, workspaceId, conversationId, usage: res.usage })
+  await recordUsage({
+    dbClients,
+    workspaceId,
+    conversationId,
+    usage: res.usage,
+    isPlatformAdminExempt: runtime.resolved.isPlatformAdminExempt
+  })
 
   const existingSet = new Set(context.existing.map((e) => e.trim().toLowerCase()))
   const novel = res.memories.filter((m) => !existingSet.has(m.trim().toLowerCase()))

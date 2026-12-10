@@ -258,7 +258,7 @@ export async function findOmnichannelConnection({
 
 export interface IngestOmnichannelMessageInput {
   dbClients: DbClients
-  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'>
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'ADMIN_ALLOWLIST_EMAILS'>
   realtimeHub: RealtimeHub | null
   workspaceId: string
   provider: OmnichannelProvider

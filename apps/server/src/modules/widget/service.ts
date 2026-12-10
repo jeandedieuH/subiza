@@ -536,7 +536,7 @@ export async function sendWidgetMessage({
 }: {
   dbClients: DbClients
   realtimeHub: RealtimeHub
-  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'>
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'ADMIN_ALLOWLIST_EMAILS'>
   jobQueue?: JobQueue | null | undefined
   workspaceId: string
   contactId: string

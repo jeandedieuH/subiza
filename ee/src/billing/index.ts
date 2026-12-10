@@ -388,6 +388,7 @@ export function createEnterpriseBillingModule(ctx: EnterprisePluginContext) {
   const { Elysia, z } = deps
   const {
     aiCreditLedger,
+    and,
     desc,
     eq,
     sql,
@@ -423,6 +424,29 @@ export function createEnterpriseBillingModule(ctx: EnterprisePluginContext) {
   function resolveWorkspaceId(value: string): string | null {
     return (
       safeParsePublicId('workspace', value) ?? (isValidUuid(value) ? value.toLowerCase() : null)
+    )
+  }
+
+  async function isWorkspacePlatformAdminExempt(workspaceId: string): Promise<boolean> {
+    // ee/ is runtime-loaded and cannot import the server entitlement helper, so the small
+    // owner/allowlist check is intentionally duplicated against the injected db module.
+    const allowlist = new Set(
+      (env.ADMIN_ALLOWLIST_EMAILS ?? '')
+        .split(',')
+        .map((email) => email.trim().toLowerCase())
+        .filter(Boolean)
+    )
+    if (allowlist.size === 0) return false
+
+    const owners = await dbClients.adminDb
+      .select({ email: users.email, emailVerified: users.emailVerified })
+      .from(workspaceMembers)
+      .innerJoin(users, eq(workspaceMembers.userId, users.id))
+      .where(and(eq(workspaceMembers.workspaceId, workspaceId), eq(workspaceMembers.role, 'owner')))
+      .limit(20)
+
+    return owners.some(
+      (owner) => owner.emailVerified && allowlist.has(owner.email.trim().toLowerCase())
     )
   }
 
@@ -525,7 +549,7 @@ export function createEnterpriseBillingModule(ctx: EnterprisePluginContext) {
     prefix: '/api/v1/workspaces/:workspaceId/ee/billing'
   })
     .use(authPlugin)
-    .get('/', { params: wsParams }, async (context) => {
+    .get('/', { requireAuth: true, params: wsParams }, async (context) => {
       const { params, user, status } = context as typeof context & { user?: { id: string } }
       if (!user) return status(401, { error: 'Unauthorized' })
       const workspaceId = resolveWorkspaceId(params.workspaceId)
@@ -538,8 +562,11 @@ export function createEnterpriseBillingModule(ctx: EnterprisePluginContext) {
       })
       if (!access) return status(403, { error: 'Admin role required' })
 
-      await deps.db.expireDueAiCreditLots({ dbClients, workspaceId })
-      await deps.db.ensureMonthlyAiCreditGrant({ dbClients, workspaceId })
+      const isPlatformAdminExempt = await isWorkspacePlatformAdminExempt(workspaceId)
+      if (!isPlatformAdminExempt) {
+        await deps.db.expireDueAiCreditLots({ dbClients, workspaceId })
+        await deps.db.ensureMonthlyAiCreditGrant({ dbClients, workspaceId })
+      }
       let sub = await ensureCloudSubscription(ctx, workspaceId)
       if (
         sub.billingProvider === 'flutterwave' &&
@@ -604,13 +631,15 @@ export function createEnterpriseBillingModule(ctx: EnterprisePluginContext) {
           polarSubscriptionId: sub.polarSubscriptionId ?? null,
           currentPeriodEnd: sub.currentPeriodEnd?.toISOString() ?? null,
           gracePeriodEndsAt: sub.gracePeriodEndsAt?.toISOString() ?? null,
-          updatedAt: sub.updatedAt.toISOString()
+          updatedAt: sub.updatedAt.toISOString(),
+          isPlatformAdminExempt
         },
         usage: {
           conversationsStarted: usageRow?.conversationsStarted ?? 0,
           overQuotaConversations: usageRow?.overQuotaConversations ?? 0,
-          conversationLimit:
-            sub.planTier === 'free' || sub.planTier === 'growth' || sub.planTier === 'scale'
+          conversationLimit: isPlatformAdminExempt
+            ? null
+            : sub.planTier === 'free' || sub.planTier === 'growth' || sub.planTier === 'scale'
               ? CLOUD_PLAN_CATALOG[sub.planTier].monthlyConversationLimit
               : null
         },
@@ -646,7 +675,7 @@ export function createEnterpriseBillingModule(ctx: EnterprisePluginContext) {
     })
     .post(
       '/checkout/polar',
-      { params: wsParams, body: billingCheckoutInputSchema },
+      { requireAuth: true, params: wsParams, body: billingCheckoutInputSchema },
       async (context) => {
         const { params, body, user, status } = context as typeof context & {
           user?: { id: string; email?: string }
@@ -656,6 +685,9 @@ export function createEnterpriseBillingModule(ctx: EnterprisePluginContext) {
         if (!workspaceId) return status(404, { error: 'Workspace not found' })
         if (!(await requireOwner({ ctx, workspaceId, userId: user.id }))) {
           return status(403, { error: 'Owner role required' })
+        }
+        if (await isWorkspacePlatformAdminExempt(workspaceId)) {
+          return status(403, { error: 'This workspace is complimentary and does not use billing' })
         }
         if (!assertCheckoutRate(workspaceId, user.id))
           return status(429, { error: 'Too many checkout attempts' })
@@ -734,7 +766,7 @@ export function createEnterpriseBillingModule(ctx: EnterprisePluginContext) {
     )
     .post(
       '/credits/topup/polar',
-      { params: wsParams, body: billingTopupInputSchema },
+      { requireAuth: true, params: wsParams, body: billingTopupInputSchema },
       async (context) => {
         const { params, body, user, status } = context as typeof context & {
           user?: { id: string; email?: string }
@@ -744,6 +776,9 @@ export function createEnterpriseBillingModule(ctx: EnterprisePluginContext) {
         if (!workspaceId) return status(404, { error: 'Workspace not found' })
         if (!(await requireOwner({ ctx, workspaceId, userId: user.id }))) {
           return status(403, { error: 'Owner role required' })
+        }
+        if (await isWorkspacePlatformAdminExempt(workspaceId)) {
+          return status(403, { error: 'This workspace is complimentary and does not use billing' })
         }
         if (!assertCheckoutRate(workspaceId, user.id))
           return status(429, { error: 'Too many checkout attempts' })
@@ -786,7 +821,7 @@ export function createEnterpriseBillingModule(ctx: EnterprisePluginContext) {
     )
     .post(
       '/checkout/mobile-money',
-      { params: wsParams, body: mobileMoneyPlanCheckoutInputSchema },
+      { requireAuth: true, params: wsParams, body: mobileMoneyPlanCheckoutInputSchema },
       async (context) => {
         const { params, body, user, status } = context as typeof context & {
           user?: { id: string; email?: string; name?: string }
@@ -796,6 +831,9 @@ export function createEnterpriseBillingModule(ctx: EnterprisePluginContext) {
         if (!workspaceId) return status(404, { error: 'Workspace not found' })
         if (!(await requireOwner({ ctx, workspaceId, userId: user.id }))) {
           return status(403, { error: 'Owner role required' })
+        }
+        if (await isWorkspacePlatformAdminExempt(workspaceId)) {
+          return status(403, { error: 'This workspace is complimentary and does not use billing' })
         }
         if (!assertCheckoutRate(workspaceId, user.id))
           return status(429, { error: 'Too many checkout attempts' })
@@ -822,7 +860,7 @@ export function createEnterpriseBillingModule(ctx: EnterprisePluginContext) {
     )
     .post(
       '/credits/topup/mobile-money',
-      { params: wsParams, body: mobileMoneyTopupInputSchema },
+      { requireAuth: true, params: wsParams, body: mobileMoneyTopupInputSchema },
       async (context) => {
         const { params, body, user, status } = context as typeof context & {
           user?: { id: string; email?: string; name?: string }
@@ -832,6 +870,9 @@ export function createEnterpriseBillingModule(ctx: EnterprisePluginContext) {
         if (!workspaceId) return status(404, { error: 'Workspace not found' })
         if (!(await requireOwner({ ctx, workspaceId, userId: user.id }))) {
           return status(403, { error: 'Owner role required' })
+        }
+        if (await isWorkspacePlatformAdminExempt(workspaceId)) {
+          return status(403, { error: 'This workspace is complimentary and does not use billing' })
         }
         if (!assertCheckoutRate(workspaceId, user.id))
           return status(429, { error: 'Too many checkout attempts' })
@@ -852,41 +893,48 @@ export function createEnterpriseBillingModule(ctx: EnterprisePluginContext) {
         }
       }
     )
-    .post('/payment-intents/:intentId/verify', { params: intentParams }, async (context) => {
-      const { params, user, status } = context as typeof context & { user?: { id: string } }
-      if (!user) return status(401, { error: 'Unauthorized' })
-      const workspaceId = resolveWorkspaceId(params.workspaceId)
-      const intentUuid =
-        safeParsePublicId('paymentIntent', params.intentId) ??
-        (isValidUuid(params.intentId) ? params.intentId : null)
-      if (!workspaceId || !intentUuid) return status(404, { error: 'Payment intent not found' })
-      const access = await requireEnterpriseWorkspaceRole({
-        ctx,
-        workspaceId,
-        userId: user.id,
-        requiredRole: 'admin'
-      })
-      if (!access) return status(403, { error: 'Admin role required' })
-      const [intent] = await dbClients.adminDb
-        .select()
-        .from(paymentIntents)
-        .where(eq(paymentIntents.id, intentUuid))
-        .limit(1)
-      if (!intent || intent.workspaceId !== workspaceId)
-        return status(404, { error: 'Payment intent not found' })
-      if (intent.provider === 'flutterwave') {
-        const updated = await reconcileFlutterwaveIntent({ ctx, intent })
-        return serializeIntent(updated, toPublicId)
+    .post(
+      '/payment-intents/:intentId/verify',
+      { requireAuth: true, params: intentParams },
+      async (context) => {
+        const { params, user, status } = context as typeof context & { user?: { id: string } }
+        if (!user) return status(401, { error: 'Unauthorized' })
+        const workspaceId = resolveWorkspaceId(params.workspaceId)
+        const intentUuid =
+          safeParsePublicId('paymentIntent', params.intentId) ??
+          (isValidUuid(params.intentId) ? params.intentId : null)
+        if (!workspaceId || !intentUuid) return status(404, { error: 'Payment intent not found' })
+        const access = await requireEnterpriseWorkspaceRole({
+          ctx,
+          workspaceId,
+          userId: user.id,
+          requiredRole: 'admin'
+        })
+        if (!access) return status(403, { error: 'Admin role required' })
+        const [intent] = await dbClients.adminDb
+          .select()
+          .from(paymentIntents)
+          .where(eq(paymentIntents.id, intentUuid))
+          .limit(1)
+        if (!intent || intent.workspaceId !== workspaceId)
+          return status(404, { error: 'Payment intent not found' })
+        if (intent.provider === 'flutterwave') {
+          const updated = await reconcileFlutterwaveIntent({ ctx, intent })
+          return serializeIntent(updated, toPublicId)
+        }
+        return serializeIntent(intent, toPublicId)
       }
-      return serializeIntent(intent, toPublicId)
-    })
-    .post('/portal', { params: wsParams }, async (context) => {
+    )
+    .post('/portal', { requireAuth: true, params: wsParams }, async (context) => {
       const { params, user, status } = context as typeof context & { user?: { id: string } }
       if (!user) return status(401, { error: 'Unauthorized' })
       const workspaceId = resolveWorkspaceId(params.workspaceId)
       if (!workspaceId) return status(404, { error: 'Workspace not found' })
       if (!(await requireOwner({ ctx, workspaceId, userId: user.id }))) {
         return status(403, { error: 'Owner role required' })
+      }
+      if (await isWorkspacePlatformAdminExempt(workspaceId)) {
+        return status(403, { error: 'This workspace is complimentary and does not use billing' })
       }
       if (!env.POLAR_ACCESS_TOKEN) return status(503, { error: 'Polar is not configured' })
       const session = await createPolarCustomerSession({ env, workspaceId })

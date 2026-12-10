@@ -65,7 +65,7 @@ export function createHelpCenterModule({
 }: {
   dbClients: DbClients
   auth: SubizaAuth
-  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'>
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'ADMIN_ALLOWLIST_EMAILS'>
 }) {
   return new Elysia({ name: 'module:help-center' })
     .get(

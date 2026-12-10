@@ -6,6 +6,7 @@ import {
   type DbTransaction,
   eq,
   sql,
+  users,
   workspaceMembers,
   workspaceSubscriptions,
   workspaces,
@@ -20,6 +21,11 @@ import {
   resolveCloudPlanTier
 } from '@subiza/shared'
 
+export type WorkspaceEntitlementEnv = Pick<
+  AppEnv,
+  'SUBIZA_DEPLOYMENT_MODE' | 'ADMIN_ALLOWLIST_EMAILS'
+>
+
 export interface WorkspaceEntitlement {
   deploymentMode: 'cloud' | 'self-hosted'
   planTier: CloudBillingPlanTier | 'oss'
@@ -31,6 +37,42 @@ export interface WorkspaceEntitlement {
   billingInterval: string | null
   currentPeriodEnd: Date | null
   gracePeriodEndsAt: Date | null
+  isPlatformAdminExempt: boolean
+}
+
+export function parsePlatformAdminAllowlist(raw: string | undefined): Set<string> {
+  if (!raw) return new Set()
+  return new Set(
+    raw
+      .split(',')
+      .map((item) => item.trim().toLowerCase())
+      .filter(Boolean)
+  )
+}
+
+/**
+ * Owner-only is deliberate: platform admins may join customer workspaces for support,
+ * and membership alone must not turn that customer's workspace into a complimentary one.
+ */
+export async function isWorkspaceOwnedByPlatformAdmin({
+  dbClients,
+  workspaceId,
+  env
+}: {
+  dbClients: DbClients
+  workspaceId: string
+  env: Pick<AppEnv, 'ADMIN_ALLOWLIST_EMAILS'>
+}): Promise<boolean> {
+  const allowlist = parsePlatformAdminAllowlist(env.ADMIN_ALLOWLIST_EMAILS)
+  if (allowlist.size === 0) return false
+
+  const ownerRows = await dbClients.adminDb
+    .select({ email: users.email, emailVerified: users.emailVerified })
+    .from(workspaceMembers)
+    .innerJoin(users, eq(workspaceMembers.userId, users.id))
+    .where(and(eq(workspaceMembers.workspaceId, workspaceId), eq(workspaceMembers.role, 'owner')))
+
+  return ownerRows.some((row) => row.emailVerified && allowlist.has(row.email.trim().toLowerCase()))
 }
 
 export function currentUtcMonth(date = new Date()): string {
@@ -48,7 +90,8 @@ function selfHostedEntitlement(): WorkspaceEntitlement {
     billingProvider: 'none',
     billingInterval: null,
     currentPeriodEnd: null,
-    gracePeriodEndsAt: null
+    gracePeriodEndsAt: null,
+    isPlatformAdminExempt: false
   }
 }
 
@@ -59,15 +102,36 @@ export async function resolveWorkspaceEntitlement({
 }: {
   dbClients: DbClients
   workspaceId: string
-  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'>
+  env: WorkspaceEntitlementEnv
 }): Promise<WorkspaceEntitlement> {
   if (env.SUBIZA_DEPLOYMENT_MODE !== 'cloud') return selfHostedEntitlement()
 
-  const [row] = await dbClients.adminDb
-    .select()
-    .from(workspaceSubscriptions)
-    .where(eq(workspaceSubscriptions.workspaceId, workspaceId))
-    .limit(1)
+  const [subscriptionRow, isPlatformAdminExempt] = await Promise.all([
+    dbClients.adminDb
+      .select()
+      .from(workspaceSubscriptions)
+      .where(eq(workspaceSubscriptions.workspaceId, workspaceId))
+      .limit(1),
+    isWorkspaceOwnedByPlatformAdmin({ dbClients, workspaceId, env })
+  ])
+  const row = subscriptionRow[0]
+
+  if (isPlatformAdminExempt) {
+    const enterprise = CLOUD_PLAN_CATALOG.enterprise
+    return {
+      deploymentMode: 'cloud',
+      planTier: 'enterprise',
+      seatLimit: enterprise.seatLimit,
+      monthlyConversationLimit: enterprise.monthlyConversationLimit,
+      monthlyAiCredits: enterprise.monthlyAiCredits,
+      status: 'active',
+      billingProvider: 'none',
+      billingInterval: null,
+      currentPeriodEnd: null,
+      gracePeriodEndsAt: null,
+      isPlatformAdminExempt: true
+    }
+  }
 
   if (!row) {
     const free = CLOUD_PLAN_CATALOG.free
@@ -81,7 +145,8 @@ export async function resolveWorkspaceEntitlement({
       billingProvider: 'none',
       billingInterval: null,
       currentPeriodEnd: null,
-      gracePeriodEndsAt: null
+      gracePeriodEndsAt: null,
+      isPlatformAdminExempt: false
     }
   }
 
@@ -97,7 +162,8 @@ export async function resolveWorkspaceEntitlement({
     billingProvider: row.billingProvider,
     billingInterval: row.billingInterval,
     currentPeriodEnd: row.currentPeriodEnd,
-    gracePeriodEndsAt: row.gracePeriodEndsAt
+    gracePeriodEndsAt: row.gracePeriodEndsAt,
+    isPlatformAdminExempt: false
   }
 }
 
@@ -117,7 +183,7 @@ export async function workspaceHasFeature({
 }: {
   dbClients: DbClients
   workspaceId: string
-  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'>
+  env: WorkspaceEntitlementEnv
   feature: PlanFeatureKey
 }): Promise<boolean> {
   const entitlement = await resolveWorkspaceEntitlement({ dbClients, workspaceId, env })
@@ -210,7 +276,7 @@ export async function releaseOverQuotaConversations({
 }: {
   dbClients: DbClients
   workspaceId: string
-  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'>
+  env: WorkspaceEntitlementEnv
   now?: Date
   limit?: number
 }): Promise<number> {
@@ -263,7 +329,7 @@ export async function canAddWorkspaceMember({
 }: {
   dbClients: DbClients
   workspaceId: string
-  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'>
+  env: WorkspaceEntitlementEnv
 }): Promise<{ allowed: boolean; error?: string; seatsUsed: number; seatLimit: number | null }> {
   const entitlement = await resolveWorkspaceEntitlement({ dbClients, workspaceId, env })
   if (entitlement.seatLimit === null) {
@@ -291,7 +357,7 @@ export async function userCanAccessWorkspaceOnCurrentPlan({
   dbClients: DbClients
   workspaceId: string
   userId: string
-  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE'>
+  env: WorkspaceEntitlementEnv
 }): Promise<boolean> {
   const entitlement = await resolveWorkspaceEntitlement({ dbClients, workspaceId, env })
   if (entitlement.planTier !== 'free') return true

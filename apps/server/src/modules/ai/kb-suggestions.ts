@@ -95,6 +95,7 @@ export async function mineFaqGapForConversation({
     | 'SUBIZA_ENCRYPTION_KEY'
     | 'SUBIZA_DEPLOYMENT_MODE'
     | 'AI_GATEWAY_API_KEY'
+    | 'ADMIN_ALLOWLIST_EMAILS'
     | 'SUBIZA_SSRF_ALLOWLIST'
   >
   workspaceId: string
@@ -162,7 +163,13 @@ export async function mineFaqGapForConversation({
     slotOverrides: runtime.resolved.slotOverrides
   })
 
-  await recordUsage({ dbClients, workspaceId, conversationId, usage: extracted.usage })
+  await recordUsage({
+    dbClients,
+    workspaceId,
+    conversationId,
+    usage: extracted.usage,
+    isPlatformAdminExempt: runtime.resolved.isPlatformAdminExempt
+  })
 
   if (!extracted.hasGap || !extracted.question.trim() || !extracted.proposedAnswerMarkdown.trim()) {
     return { created: false }
@@ -200,6 +207,7 @@ export async function mineFaqGapsForWorkspace({
     | 'SUBIZA_ENCRYPTION_KEY'
     | 'SUBIZA_DEPLOYMENT_MODE'
     | 'AI_GATEWAY_API_KEY'
+    | 'ADMIN_ALLOWLIST_EMAILS'
     | 'SUBIZA_SSRF_ALLOWLIST'
   >
   workspaceId: string

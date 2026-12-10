@@ -193,7 +193,7 @@ describe.skipIf(!hasDbEnv)('M9 CRM integration (PostgreSQL)', () => {
 
     const result = await sendWidgetMessage({
       dbClients: clients,
-      env: { SUBIZA_DEPLOYMENT_MODE: 'self-hosted' },
+      env: { SUBIZA_DEPLOYMENT_MODE: 'self-hosted', ADMIN_ALLOWLIST_EMAILS: '' },
       realtimeHub: {
         publishTimelineEvent: async () => {},
         publishConversationUpdated: async () => {}
@@ -222,7 +222,7 @@ describe.skipIf(!hasDbEnv)('M9 CRM integration (PostgreSQL)', () => {
     })
     const openResult = await sendWidgetMessage({
       dbClients: clients,
-      env: { SUBIZA_DEPLOYMENT_MODE: 'self-hosted' },
+      env: { SUBIZA_DEPLOYMENT_MODE: 'self-hosted', ADMIN_ALLOWLIST_EMAILS: '' },
       realtimeHub: {
         publishTimelineEvent: async () => {},
         publishConversationUpdated: async () => {}
