@@ -1,0 +1,9 @@
+Subiza
+Copyright 2026 Subiza Contributors
+
+The Subiza core, consisting of the files in this repository outside the
+top-level `ee/` directory, is licensed under the Apache License, Version 2.0.
+
+Files inside the top-level `ee/` directory are source-available enterprise
+software licensed under the Subiza Enterprise Edition License in `ee/LICENSE`;
+they are not licensed under the Apache License, Version 2.0.
