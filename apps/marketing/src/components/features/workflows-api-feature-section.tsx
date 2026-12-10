@@ -7,7 +7,7 @@ export function WorkflowsApiFeatureSection() {
       id="workflows-api"
       withTopBorder
       eyebrow="06 · AUTOMATION, ANALYTICS & DEVELOPER PLATFORM"
-      title="Deterministic workflows, Live Cards, and < 30 ms Postgres rollups."
+      title="Deterministic workflows, Live Cards, and fast Postgres rollups."
       description="No visual spaghetti graphs—version-control structured YAML pipelines in Git, ship Standard Webhooks with DLQ replay, and track SLA & CSAT natively."
     >
       <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">

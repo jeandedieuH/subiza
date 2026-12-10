@@ -75,7 +75,7 @@ export const KEYBOARD_SHORTCUTS: ReadonlyArray<ShortcutItem> = [
     keys: '⌘ Enter',
     action: 'Send Reply (+ Shift & Resolve)',
     detail: 'Publish formatted reply across widget, email, Slack, Discord, or WhatsApp.',
-    latency: '< 50 ms p95 ingest'
+    latency: 'Target < 50 ms p95 ingest'
   },
   {
     keys: '⌘ .',
@@ -202,31 +202,30 @@ export const WORKFLOWS_API_CARDS: ReadonlyArray<WorkflowApiCardItem> = [
   },
   {
     eyebrow: 'POSTGRES ROLLUPS',
-    title: '< 30 ms Analytics & Built-In CSAT',
+    title: 'Fast Analytics & Built-In CSAT',
     description:
       'pg-boss hourly/daily rollups track FRT, Resolution, SLA %, AI Deflection %, BYOK spend, and 1–5 CSAT cards without ClickHouse.',
     codeHint: 'analytics_hourly_metrics'
   },
   {
     eyebrow: 'DEVELOPER TOOLING',
-    title: '@subiza/cli & Batch Importers',
+    title: 'Subiza CLI & Batch Importers',
     description:
-      'Run subiza doctor, db backup/restore, docs push, plus idempotent pg-boss importers for Intercom and Chatwoot migrations.',
-    codeHint: 'subiza docs push ./docs'
+      'Run the source-available CLI for doctor checks, db backup/restore, docs push, plus idempotent pg-boss importers for Intercom and Chatwoot migrations.',
+    codeHint: 'doctor · db backup · docs push'
   }
 ]
 
 export const DEPLOYMENT_TOPOLOGIES = {
   singleNode: {
-    badge: 'DEFAULT SELF-HOSTED · < 350 MB RAM',
+    badge: 'DEFAULT SELF-HOSTED · TARGET < 350 MB RAM',
     title: 'Two-Container Single Node',
-    subtitle:
-      'Runs comfortably on a $5–$10/mo VPS with 1-click Coolify, Dokploy, Railway & Fly templates.',
+    subtitle: 'Designed for a $5–$10/mo VPS with Coolify, Dokploy, Railway & Fly templates.',
     nodes: [
       'subiza-app (Bun + ElysiaJS + React SPA + SSR Help Center + pg-boss)',
-      'subiza-db (pgvector/pgvector:pg17 + RLS + halfvec HNSW + LISTEN/NOTIFY)'
+      'subiza-db (pgvector/pgvector:pg19 + RLS + halfvec HNSW + LISTEN/NOTIFY)'
     ],
-    benchmark: 'Verified up to 10,000 idle WebSockets + 200 msg/s on 2 vCPU / 2 GB RAM'
+    benchmark: 'Target benchmark: 10,000 idle WebSockets + 200 msg/s on 2 vCPU / 2 GB RAM'
   },
   scaleOut: {
     badge: 'ENV-VAR ACTIVATED · ZERO CODE CHANGES',
