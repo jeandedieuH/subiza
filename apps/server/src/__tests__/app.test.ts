@@ -116,6 +116,22 @@ describe('@subiza/server modules & services', () => {
     const sessionRes = await app.handle(new Request('http://localhost/api/auth/get-session'))
     expect(sessionRes.status).toBe(200)
 
+    // Regression: auth POST bodies must reach Better Auth untouched. Elysia decides per-route
+    // whether to parse the body via static hook analysis — global hooks it cannot prove
+    // body-free (notably typed `onError(Class, …)` wrappers) make it pre-consume the stream,
+    // and Better Auth then fails every sign-in/sign-up with ERR_BODY_ALREADY_USED. A 400
+    // INVALID_EMAIL proves Better Auth itself read and validated the JSON payload.
+    const signInRes = await app.handle(
+      new Request('http://localhost/api/auth/sign-in/email', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: 'not-an-email', password: 'password123' })
+      })
+    )
+    expect(signInRes.status).toBe(400)
+    const signInJson = (await signInRes.json()) as { code?: string }
+    expect(signInJson.code).toBe('INVALID_EMAIL')
+
     // Verify SPA root responds cleanly when built assets exist
     const rootRes = await app.handle(new Request('http://localhost/'))
     expect([200, 404]).toContain(rootRes.status)
