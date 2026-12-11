@@ -58,6 +58,9 @@
     "customer-support",
     "live-chat"
   ],
+  "dependencies": {
+    "@subiza/core": "workspace:*"
+  },
   "peerDependencies": {
     "react": "*",
     "react-native": "*",
@@ -69,7 +72,6 @@
     }
   },
   "devDependencies": {
-    "@subiza/shared": "workspace:*",
     "@types/react": "^19.3.3",
     "react": "^19.3.1",
     "typescript": "^5.9.3"

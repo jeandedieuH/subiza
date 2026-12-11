@@ -38,6 +38,7 @@
   },
   "devDependencies": {
     "@react-email/ui": "6.11.18",
+    "@subiza/core": "workspace:*",
     "@types/bun": "^1.4.5",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",

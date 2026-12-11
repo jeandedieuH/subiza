@@ -15,6 +15,7 @@ COPY packages/channels/package.json ./packages/channels/
 COPY packages/db/package.json ./packages/db/
 COPY packages/env/package.json ./packages/env/
 COPY packages/kb/package.json ./packages/kb/
+COPY packages/sdk-core/package.json ./packages/sdk-core/
 COPY packages/sdk-react/package.json ./packages/sdk-react/
 COPY packages/sdk-react-native/package.json ./packages/sdk-react-native/
 COPY packages/shared/package.json ./packages/shared/

@@ -1,5 +1,10 @@
-import { getBrandForeground, resolveBrandColor } from '@subiza/shared/design-tokens/contrast'
-import { useCallback, useEffect, useState } from 'react'
+import type {
+  SubizaControllerMessage,
+  SubizaConversationController,
+  SubizaConversationState,
+  SubizaSession
+} from '@subiza/core/client'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import {
   FlatList,
   KeyboardAvoidingView,
@@ -12,150 +17,123 @@ import {
   TextInput,
   View
 } from 'react-native'
-import type { NativeWidgetMessage, SubizaMobileClient } from './index'
+import { getBrandForeground, resolveBrandColor } from './brand-contrast'
 
 export interface SubizaChatSheetProps {
-  client: SubizaMobileClient
-  widgetToken: string
-  conversationId?: string | null
+  session: SubizaSession
   visible: boolean
   onClose(): void
   brandColor?: string
-  /** Host-supplied picker/upload integration returning uploaded Subiza attachment ids. Keeping
-   * picker dependencies host-owned lets the same SDK run in Expo and bare React Native apps. */
-  onPickAttachments?: (() => Promise<string[]>) | undefined
+  /**
+   * Omit to follow the session's current conversation (the common single-inbox
+   * case); pass a string to pin a specific conversation or `null` to force a
+   * fresh one.
+   */
+  conversationId?: string | null | undefined
+  /**
+   * Host-supplied picker integration returning files to upload. The sheet
+   * uploads them through the session's attachment endpoint, so hosts only
+   * adapt their picker of choice (Expo image picker, document picker, …).
+   */
+  onPickAttachments?:
+    | (() => Promise<Array<Blob | { uri: string; name: string; type: string }>>)
+    | undefined
 }
 
-function buildWidgetWsUrl(apiUrl: string, widgetToken: string): string {
-  const base = apiUrl.replace(/^http(s?):\/\//i, 'ws$1://').replace(/\/+$/, '')
-  return `${base}/ws/widget?token=${encodeURIComponent(widgetToken)}`
+function deliveryIndicator(message: SubizaControllerMessage): {
+  text: string
+  read: boolean
+} | null {
+  if (message.localState === 'pending') return { text: '…', read: false }
+  if (message.localState === 'failed') return { text: '!', read: false }
+  if (message.actorType !== 'contact') return null
+  if (message.deliveryStatus === 'read' || message.readAt) return { text: '✓✓', read: true }
+  if (message.deliveryStatus === 'delivered') return { text: '✓✓', read: false }
+  return { text: '✓', read: false }
 }
 
-/** React Native chat sheet with live WebSocket updates and polling fallback. */
+function typingLabel(state: SubizaConversationState): string | null {
+  if (state.typingActors.length === 0) return null
+  const names = state.typingActors.map((actor) => actor.name).filter(Boolean)
+  if (names.length === 0) return 'Support is typing…'
+  if (names.length === 1) return `${names[0]} is typing…`
+  return 'Support is typing…'
+}
+
+/**
+ * React Native chat sheet bound to the core conversation controller: realtime
+ * updates with polling fallback, optimistic sends, typing indicators in both
+ * directions, and read receipts. All protocol logic lives in `@subiza/core`;
+ * this component is only composition and rendering.
+ */
 export function SubizaChatSheet({
-  client,
-  widgetToken,
-  conversationId: initialConversationId,
+  session,
   visible,
   onClose,
   brandColor = '#D6A829',
+  conversationId,
   onPickAttachments
 }: SubizaChatSheetProps) {
-  const [messages, setMessages] = useState<NativeWidgetMessage[]>([])
-  const [conversationId, setConversationId] = useState(initialConversationId ?? null)
+  const controller: SubizaConversationController = useMemo(
+    () =>
+      conversationId === undefined
+        ? session.conversation()
+        : session.conversation({ conversationId }),
+    [session, conversationId]
+  )
+  const [state, setState] = useState<SubizaConversationState>(() => controller.getState())
   const [draft, setDraft] = useState('')
-  const [pendingAttachmentIds, setPendingAttachmentIds] = useState<string[]>([])
+  const [pendingUploads, setPendingUploads] = useState<Array<{ id: string; name: string }>>([])
   const [attaching, setAttaching] = useState(false)
-  const [sending, setSending] = useState(false)
-  const [wsConnected, setWsConnected] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
   const resolvedBrand = resolveBrandColor(brandColor)
   const brandForeground = getBrandForeground(resolvedBrand)
 
   useEffect(() => {
-    if (initialConversationId !== undefined) {
-      setConversationId(initialConversationId)
-    }
-  }, [initialConversationId])
-
-  const loadMessages = useCallback(async () => {
-    if (!conversationId) return
-    const result = await client.listWidgetMessages({ widgetToken, conversationId })
-    setMessages(result.messages)
-  }, [client, widgetToken, conversationId])
-
-  useEffect(() => {
-    if (!visible || !conversationId) return
-    let cancelled = false
-    loadMessages().catch((err) => {
-      if (!cancelled) setError(err instanceof Error ? err.message : String(err))
-    })
+    setState(controller.getState())
+    const unsubscribe = controller.subscribe(setState)
     return () => {
-      cancelled = true
+      unsubscribe()
+      controller.destroy()
     }
-  }, [loadMessages, conversationId, visible])
+  }, [controller])
 
+  // Read receipts fire only while the sheet is actually visible — reading is a
+  // user action, not a network event. New support messages arriving while open
+  // re-trigger through the messages dependency.
+  const newestSupportSeq = state.messages.reduce(
+    (max, message) =>
+      !message.localState && message.actorType !== 'contact' ? Math.max(max, message.seqNum) : max,
+    0
+  )
   useEffect(() => {
-    if (!visible || !widgetToken || typeof WebSocket === 'undefined') {
-      setWsConnected(false)
-      return
-    }
-    let disposed = false
-    const socket = new WebSocket(buildWidgetWsUrl(client.apiUrl, widgetToken))
+    if (visible && newestSupportSeq > 0) controller.markRead()
+  }, [visible, controller, newestSupportSeq])
 
-    socket.onopen = () => {
-      if (disposed) {
-        socket.close()
-        return
-      }
-      setWsConnected(true)
-      socket.send(JSON.stringify({ type: 'sync', lastSeq: 0 }))
-    }
-
-    socket.onmessage = (event) => {
-      if (disposed) return
-      try {
-        const data = JSON.parse(String(event.data)) as {
-          type?: string
-          message?: NativeWidgetMessage
-          events?: NativeWidgetMessage[]
-        }
-        if (data.type === 'timeline.event.created' && data.message) {
-          const incoming = data.message
-          if (conversationId && incoming.conversationId !== conversationId) return
-          if (!conversationId) setConversationId(incoming.conversationId)
-          setMessages((prev) =>
-            prev.some((m) => m.id === incoming.id) ? prev : [...prev, incoming]
-          )
-        } else if (data.type === 'sync.batch' && Array.isArray(data.events)) {
-          const scoped = conversationId
-            ? data.events.filter((item) => item.conversationId === conversationId)
-            : data.events
-          if (scoped.length === 0) return
-          setMessages((prev) => {
-            const seen = new Set(prev.map((m) => m.id))
-            const next = [...prev]
-            for (const item of scoped) {
-              if (!seen.has(item.id)) next.push(item)
-            }
-            return next.sort((a, b) => a.seqNum - b.seqNum)
-          })
-        } else if (data.type === 'sync.required') {
-          void loadMessages().catch(() => undefined)
-        }
-      } catch {
-        // Ignore malformed WS frames
-      }
-    }
-
-    socket.onclose = () => {
-      if (!disposed) setWsConnected(false)
-    }
-
-    return () => {
-      disposed = true
-      setWsConnected(false)
-      socket.close()
-    }
-  }, [client.apiUrl, conversationId, loadMessages, visible, widgetToken])
-
+  // Closing the sheet ends any in-flight typing notification.
   useEffect(() => {
-    if (!visible || !conversationId || wsConnected) return
-    const timer = setInterval(() => {
-      void loadMessages().catch(() => undefined)
-    }, 5000)
-    return () => clearInterval(timer)
-  }, [conversationId, loadMessages, visible, wsConnected])
+    if (!visible) controller.setTyping(false)
+  }, [visible, controller])
+
+  const updateDraft = useCallback(
+    (value: string) => {
+      setDraft(value)
+      controller.setTyping(value.trim().length > 0)
+    },
+    [controller]
+  )
 
   async function pickAttachments() {
     if (!onPickAttachments || attaching) return
     setAttaching(true)
     setError(null)
     try {
-      const ids = await onPickAttachments()
-      if (ids.length > 0) {
-        setPendingAttachmentIds((prev) => [...prev, ...ids])
+      const files = await onPickAttachments()
+      for (const file of files) {
+        const name = file instanceof Blob ? 'attachment' : file.name
+        const result = await session.attachments.upload({ file })
+        setPendingUploads((prev) => [...prev, { id: result.attachment.id, name }])
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err))
@@ -166,28 +144,23 @@ export function SubizaChatSheet({
 
   async function send() {
     const bodyMarkdown = draft.trim()
-    if ((!bodyMarkdown && pendingAttachmentIds.length === 0) || sending) return
-    setSending(true)
+    const attachmentIds = pendingUploads.map((upload) => upload.id)
+    if ((!bodyMarkdown && attachmentIds.length === 0) || state.sending) return
     setError(null)
-    try {
-      const result = await client.sendWidgetMessage({
-        widgetToken,
-        ...(conversationId ? { conversationId } : {}),
-        bodyMarkdown: bodyMarkdown || '(attachment)',
-        ...(pendingAttachmentIds.length > 0 ? { attachmentIds: pendingAttachmentIds } : {})
-      })
-      setConversationId(result.conversationId)
-      setMessages((current) =>
-        current.some((m) => m.id === result.message.id) ? current : [...current, result.message]
-      )
+    await controller.send({
+      bodyMarkdown: bodyMarkdown || '(attachment)',
+      ...(attachmentIds.length > 0 ? { attachmentIds } : {})
+    })
+    const postSend = controller.getState()
+    if (!postSend.error) {
       setDraft('')
-      setPendingAttachmentIds([])
-    } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
-    } finally {
-      setSending(false)
+      setPendingUploads([])
+    } else {
+      setError(postSend.error)
     }
   }
+
+  const typingText = typingLabel(state)
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
@@ -197,57 +170,85 @@ export function SubizaChatSheet({
       >
         <SafeAreaView style={styles.sheet}>
           <View style={styles.header}>
-            <Text style={styles.title}>Support</Text>
+            <View>
+              <Text style={styles.title}>Support</Text>
+              {state.supportOnline ? <Text style={styles.presence}>Online</Text> : null}
+            </View>
             <Pressable onPress={onClose} accessibilityLabel="Close chat">
               <Text style={styles.close}>×</Text>
             </Pressable>
           </View>
           <FlatList
-            data={messages}
-            keyExtractor={(item) => item.id}
+            data={state.messages}
+            keyExtractor={(item) => item.localId ?? item.id}
             style={styles.messages}
-            renderItem={({ item }) => (
-              <View
-                style={[
-                  styles.bubble,
-                  item.actorType === 'contact'
-                    ? [styles.customerBubble, { backgroundColor: resolvedBrand }]
-                    : styles.agentBubble
-                ]}
-              >
-                {item.actorName ? (
-                  <Text
-                    style={[
-                      styles.actor,
-                      item.actorType === 'contact' ? { color: brandForeground } : null
-                    ]}
-                  >
-                    {item.actorName}
-                  </Text>
-                ) : null}
-                <Text
-                  style={
-                    item.actorType === 'contact'
-                      ? [styles.customerText, { color: brandForeground }]
-                      : styles.agentText
-                  }
+            renderItem={({ item }) => {
+              const isContact = item.actorType === 'contact'
+              const indicator = deliveryIndicator(item)
+              const failed = item.localState === 'failed'
+              const bubble = (
+                <View
+                  style={[
+                    styles.bubble,
+                    isContact
+                      ? [styles.customerBubble, { backgroundColor: resolvedBrand }]
+                      : styles.agentBubble,
+                    item.localState === 'pending' ? styles.pendingBubble : null,
+                    failed ? styles.failedBubble : null
+                  ]}
                 >
-                  {item.bodyMarkdown}
-                </Text>
-                {item.attachments?.map((attachment) => (
+                  {item.actorName ? (
+                    <Text style={[styles.actor, isContact ? { color: brandForeground } : null]}>
+                      {item.actorName}
+                    </Text>
+                  ) : null}
                   <Text
-                    key={attachment.id}
-                    style={[
-                      styles.attachment,
-                      item.actorType === 'contact' ? { color: brandForeground } : null
-                    ]}
+                    style={
+                      isContact
+                        ? [styles.customerText, { color: brandForeground }]
+                        : styles.agentText
+                    }
                   >
-                    Attachment: {attachment.filename}
+                    {item.bodyMarkdown}
                   </Text>
-                ))}
-              </View>
-            )}
+                  {item.attachments?.map((attachment) => (
+                    <Text
+                      key={attachment.id}
+                      style={[styles.attachment, isContact ? { color: brandForeground } : null]}
+                    >
+                      Attachment: {attachment.filename}
+                    </Text>
+                  ))}
+                  <View style={styles.metaRow}>
+                    {failed ? <Text style={styles.failedLabel}>Failed — tap to retry</Text> : null}
+                    {indicator && !failed ? (
+                      <Text
+                        style={[
+                          styles.indicator,
+                          isContact ? { color: brandForeground } : null,
+                          indicator.read ? styles.indicatorRead : null
+                        ]}
+                      >
+                        {indicator.text}
+                      </Text>
+                    ) : null}
+                  </View>
+                </View>
+              )
+              if (!failed) return bubble
+              return (
+                <Pressable
+                  onPress={() => {
+                    if (item.localId) void controller.retryLocal(item.localId)
+                  }}
+                  accessibilityLabel="Retry sending message"
+                >
+                  {bubble}
+                </Pressable>
+              )
+            }}
           />
+          {typingText ? <Text style={styles.typing}>{typingText}</Text> : null}
           {error ? <Text style={styles.error}>{error}</Text> : null}
           <View style={styles.composer}>
             {onPickAttachments ? (
@@ -258,24 +259,24 @@ export function SubizaChatSheet({
                 style={styles.attach}
               >
                 <Text style={styles.attachText}>
-                  {pendingAttachmentIds.length > 0 ? `+${pendingAttachmentIds.length}` : '+'}
+                  {pendingUploads.length > 0 ? `+${pendingUploads.length}` : '+'}
                 </Text>
               </Pressable>
             ) : null}
             <TextInput
               value={draft}
-              onChangeText={setDraft}
+              onChangeText={updateDraft}
               placeholder="Write a message…"
               multiline
               style={styles.input}
             />
             <Pressable
               onPress={send}
-              disabled={sending}
+              disabled={state.sending}
               style={[styles.send, { backgroundColor: resolvedBrand }]}
             >
               <Text style={[styles.sendText, { color: brandForeground }]}>
-                {sending ? '…' : 'Send'}
+                {state.sending ? '…' : 'Send'}
               </Text>
             </Pressable>
           </View>
@@ -304,15 +305,29 @@ const styles = StyleSheet.create({
     borderBottomColor: '#e5e7eb'
   },
   title: { fontSize: 18, fontWeight: '700' },
+  presence: { fontSize: 12, color: '#059669', marginTop: 2 },
   close: { fontSize: 30, lineHeight: 30, color: '#6b7280' },
   messages: { flex: 1, padding: 12 },
   bubble: { maxWidth: '84%', borderRadius: 16, padding: 10, marginVertical: 4 },
   customerBubble: { alignSelf: 'flex-end' },
   agentBubble: { alignSelf: 'flex-start', backgroundColor: '#f3f4f6' },
+  pendingBubble: { opacity: 0.6 },
+  failedBubble: { opacity: 0.85, borderWidth: 1, borderColor: '#fca5a5' },
   actor: { fontSize: 11, color: '#6b7280', marginBottom: 2 },
   customerText: { color: '#09090B' },
   agentText: { color: '#111827' },
   attachment: { marginTop: 5, fontSize: 12, textDecorationLine: 'underline' },
+  metaRow: { flexDirection: 'row', justifyContent: 'flex-end', marginTop: 3, gap: 6 },
+  indicator: { fontSize: 10, opacity: 0.7 },
+  indicatorRead: { opacity: 1, fontWeight: '700' },
+  failedLabel: { fontSize: 10, color: '#dc2626' },
+  typing: {
+    fontSize: 12,
+    color: '#6b7280',
+    fontStyle: 'italic',
+    paddingHorizontal: 14,
+    paddingBottom: 4
+  },
   error: { color: '#dc2626', paddingHorizontal: 14, paddingBottom: 6 },
   composer: {
     flexDirection: 'row',
