@@ -36,6 +36,7 @@ release. Add a tool name to select part of the graph. For example, run
 - **Tests do not run on Vitest.** Unit tests use `bun:test` (`turbo run test`), e2e uses Playwright (`bun run test:e2e`). `vp test` only picks up files named `*.vitest.test.ts` — an opt-in convention until Vitest is deliberately adopted.
 - **Turbo remains the task orchestrator** (`turbo run dev/build/test/typecheck`). `vp run` does not read `turbo.json`; use the root `bun run` scripts.
 - Type-aware linting (`vp check`) covers root scripts and e2e tests through the root `tsconfig.json`; package tests are covered by their package tsconfigs — keep test files inside tsconfig `include` patterns or type-aware lint errors appear.
+- **Svelte SDK toolchain exception**: `packages/sdk-svelte` intentionally uses package-local TypeScript 6.x because `@sveltejs/package`/`svelte-check` do not support the repo-wide TypeScript 7.0 toolchain yet. Its Bun tests need `--conditions=browser` so the `svelte` package resolves the client runtime rather than the server runtime.
 
 ## Deployment architecture notes
 

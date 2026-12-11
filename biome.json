@@ -20,7 +20,8 @@
       "!apps/mobile-agent/src/uniwind-types.d.ts",
       "!apps/marketing/src/routeTree.gen.ts",
       "!**/.tanstack",
-      "!**/.output"
+      "!**/.output",
+      "!**/.svelte-kit"
     ]
   },
   "assist": { "actions": { "source": { "organizeImports": "on" } } },

@@ -170,6 +170,10 @@ describe('@subiza/widget embed lifecycle contract', () => {
     new URL('../../../../packages/sdk-react/src/SubizaProvider.tsx', import.meta.url),
     'utf8'
   )
+  const embedRuntimeSource = readFileSync(
+    new URL('../../../../packages/sdk-core/src/embed-runtime.ts', import.meta.url),
+    'utf8'
+  )
 
   test('loader exports explicit mount/destroy lifecycle instead of relying on module re-execution', () => {
     expect(loaderSource).toContain('export function mountWidget')
@@ -192,11 +196,15 @@ describe('@subiza/widget embed lifecycle contract', () => {
     expect(chatSource).toContain('syncTitleBadge()')
   })
 
-  test('react provider is a client component and drives the exported lifecycle API', () => {
+  test('react provider delegates to the shared runtime that drives the exported lifecycle API', () => {
     expect(providerSource.startsWith("'use client'")).toBe(true)
-    expect(providerSource).toContain('/widget/loader.js')
-    expect(providerSource).toContain('widgetModule.mountWidget')
-    expect(providerSource).toContain('widgetModule.destroyWidget()')
+    expect(providerSource).toContain('@subiza/core/embed')
+    expect(providerSource).toContain('mountSubizaWidget')
+    expect(providerSource).toContain('controller.destroy()')
+    expect(embedRuntimeSource).toContain('/widget/loader.js')
+    expect(embedRuntimeSource).toContain('widgetModule.mountWidget')
+    expect(embedRuntimeSource).toContain('widgetModule.destroyWidget()')
     expect(providerSource).not.toContain("createElement('script')")
+    expect(embedRuntimeSource).not.toContain("createElement('script')")
   })
 })
