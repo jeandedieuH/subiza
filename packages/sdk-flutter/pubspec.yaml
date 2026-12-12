@@ -1,0 +1,28 @@
+name: subiza
+description: >-
+  Flutter SDK for the Subiza support chat platform — headless session client,
+  realtime conversations, and a native chat sheet UI. Zero third-party runtime
+  dependencies.
+version: 0.1.0
+license: Apache-2.0
+homepage: https://subiza.xyz
+repository: https://github.com/jeandedieuh/subiza/tree/main/packages/sdk-flutter
+issue_tracker: https://github.com/jeandedieuh/subiza/issues
+topics:
+  - chat
+  - support
+  - customer-support
+  - live-chat
+  - subiza
+
+environment:
+  sdk: ^3.5.0
+  flutter: ">=3.27.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
