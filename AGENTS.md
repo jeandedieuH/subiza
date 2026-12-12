@@ -42,6 +42,19 @@ release. Add a tool name to select part of the graph. For example, run
 - **Biome forbids non-null assertions (`!`)** repo-wide; in tests use the `must()`/`jsonOf()` helpers in `packages/sdk-core/src/__tests__/client-test-utils.ts` instead of `?.` chains that biome's `noUnsafeOptionalChaining` also rejects.
 - **Widget-token id-format trap**: `/api/v1/widget/init` returns public ids (`conv_…`/`cnt_…` prefixes) but the embedded token claims carry raw UUIDs, and `/client-tokens` strips prefixes itself. Contract-test token minting must pass the raw-UUID contact id, exactly like `packages/auth` does.
 
+## Native & web-framework SDK notes
+
+The monorepo carries five SDKs that do not participate in the Bun/Turbo toolchain the same way, plus two thin web-framework wrappers that do:
+
+- **Verification commands per SDK**:
+  - `packages/sdk-solid`, `packages/sdk-angular`: standard `turbo run test/typecheck/build` (part of the workspace). Solid tests need `--conditions=browser` (same trap as Svelte — otherwise `solid-js/web` resolves its server build). Angular pins package-local TypeScript 6.x because Angular 22 requires it while the repo runs TS 7 — same exception pattern as sdk-svelte.
+  - `packages/sdk-flutter`: `flutter analyze` + `flutter test` in the package dir (Flutter SDK installed locally, `subosito/flutter-action` in CI).
+  - `packages/sdk-kotlin`: `bash gradlew :sdk:testDebugUnitTest` in the package dir. Needs an Android SDK — `local.properties` with `sdk.dir` using FORWARD slashes (backslashes get eaten by properties parsing) or the `ANDROID_HOME` env var. CI uses the ubuntu image's preinstalled Android SDK.
+  - `packages/sdk-swift`: **cannot compile on Windows at all** — verification is `swift build` + `swift test` on the macos-latest CI job only. Treat the shared fixtures as the contract and mirror passing Kotlin/Flutter behavior exactly when editing.
+- **The protocol contract is shared**: `packages/sdk-core/PROTOCOL.md` is the normative spec and `packages/sdk-core/contract/fixtures/*.json` are the language-neutral wire fixtures. Every native test suite (Flutter/Kotlin/Swift) serves them through a real localhost HTTP+WebSocket harness. When the server protocol changes, update the fixtures and all four implementations together. Fixture paths from test harnesses: `packages/sdk-flutter` resolves `../sdk-core/contract/fixtures` (one level up, not two).
+- **Native SDK dependency policy**: Flutter is zero-dependency (`dart:io` only, widgets-only chat sheet — deliberately NO `package:flutter/material.dart`, which Flutter 3.47+ deprecates); Kotlin deliberately takes OkHttp + Compose only (Android has no framework WebSocket client); Swift is zero-dependency (URLSession + Network.framework harness). Do not add runtime dependencies without a documented reason.
+- **Xcode/SPM distribution trap**: SPM remote dependencies require `Package.swift` at a repo root, so `packages/sdk-swift` is consumed by path during monorepo development; publishing means extracting it to a mirror repo.
+
 ## Deployment architecture notes
 
 - **Two deployment shapes exist**: the self-hoster template (`deploy/dokploy/docker-compose.yml`, single app+db) and the managed cloud (`deploy/dokploy/docker-compose.cloud.yml` + `CLOUD.md` runbook: marketing + platform/API + admin + backup sidecar). Keep them separate.

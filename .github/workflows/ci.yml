@@ -68,3 +68,48 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build --target build -t subiza:ci-check .
+
+  flutter-sdk:
+    name: Flutter SDK (analyze + fixture tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.3"
+          channel: stable
+          cache: true
+      - run: flutter pub get
+        working-directory: packages/sdk-flutter
+      - run: flutter analyze
+        working-directory: packages/sdk-flutter
+      - run: flutter test
+        working-directory: packages/sdk-flutter
+
+  kotlin-sdk:
+    name: Kotlin SDK (Gradle unit tests)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+      # ubuntu-latest images ship the Android SDK at $ANDROID_HOME with
+      # platform-35 preinstalled; AGP picks it up without local.properties.
+      - run: bash gradlew :sdk:testDebugUnitTest --no-daemon
+        working-directory: packages/sdk-kotlin
+
+  swift-sdk:
+    name: Swift SDK (SPM build + XCTest)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      # SPM builds for the host platform — the package declares macOS 13+ for
+      # exactly this reason. This job is the only compile verification the
+      # Swift SDK gets (no Swift toolchain exists on Windows/Linux dev boxes).
+      - run: swift build
+        working-directory: packages/sdk-swift
+      - run: swift test
+        working-directory: packages/sdk-swift

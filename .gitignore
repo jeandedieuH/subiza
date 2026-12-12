@@ -32,3 +32,14 @@ uploads/
 .DS_Store
 Thumbs.db
 nul
+
+# Native SDK toolchains (Flutter/Android/Gradle)
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+.gradle/
+local.properties
+*.iml
+.idea/
+# Dart package libraries must not commit their lockfile
+packages/sdk-flutter/pubspec.lock
