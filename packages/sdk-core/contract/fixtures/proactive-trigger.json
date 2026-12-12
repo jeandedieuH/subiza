@@ -1,0 +1,8 @@
+{
+  "trigger": {
+    "id": "trg_0191e9b57c007aa0800000000000077",
+    "messageMarkdown": "Need a hand checking out? We're here.",
+    "delaySeconds": 5,
+    "oncePerContact": true
+  }
+}

@@ -1,0 +1,90 @@
+{
+  "description": "One canonical example per server→client frame type (PROTOCOL.md §5.3). Keys are the wire 'type' values; 'pong' is omitted because it carries no consumer value.",
+  "frames": {
+    "timeline.event.created": {
+      "type": "timeline.event.created",
+      "message": {
+        "id": "evt_0191e9b57c007aa0800000000000401",
+        "conversationId": "conv_0191e9b57c007aa0800000000000100",
+        "seqNum": 14,
+        "actorType": "agent",
+        "actorName": "Aline",
+        "eventType": "message",
+        "bodyMarkdown": "Your refund is on its way.",
+        "attachments": [],
+        "replyToEventId": null,
+        "deliveryStatus": null,
+        "deliveredAt": null,
+        "readAt": null,
+        "createdAt": "2026-01-05T10:07:00.000Z"
+      }
+    },
+    "sync.batch": {
+      "type": "sync.batch",
+      "events": [
+        {
+          "id": "evt_0191e9b57c007aa0800000000000401",
+          "conversationId": "conv_0191e9b57c007aa0800000000000100",
+          "seqNum": 14,
+          "actorType": "agent",
+          "actorName": "Aline",
+          "eventType": "message",
+          "bodyMarkdown": "Your refund is on its way.",
+          "attachments": [],
+          "replyToEventId": null,
+          "deliveryStatus": null,
+          "deliveredAt": null,
+          "readAt": null,
+          "createdAt": "2026-01-05T10:07:00.000Z"
+        }
+      ],
+      "lastSeq": 14
+    },
+    "sync.required": {
+      "type": "sync.required",
+      "reason": "seq_gap_too_large"
+    },
+    "presence.typing": {
+      "type": "presence.typing",
+      "conversationId": "conv_0191e9b57c007aa0800000000000100",
+      "typers": [
+        {
+          "userId": "usr_0191e9b57c007aa0800000000000501",
+          "name": "Aline",
+          "actorType": "agent"
+        }
+      ]
+    },
+    "message.read": {
+      "type": "message.read",
+      "conversationId": "conv_0191e9b57c007aa0800000000000100",
+      "seqNum": 13,
+      "readerType": "agent",
+      "readAt": "2026-01-05T10:08:00.000Z"
+    },
+    "presence.support": {
+      "type": "presence.support",
+      "online": true,
+      "onlineAgents": 2
+    },
+    "error": {
+      "type": "error",
+      "message": "Realtime error"
+    }
+  },
+  "clientFrames": {
+    "description": "Client→server frames (PROTOCOL.md §5.2) for outbound-assertion tests.",
+    "sync": { "type": "sync", "lastSeq": 12 },
+    "ping": { "type": "ping" },
+    "presence.typing": {
+      "type": "presence.typing",
+      "conversationId": "conv_0191e9b57c007aa0800000000000100",
+      "isTyping": true
+    },
+    "message.read": {
+      "type": "message.read",
+      "conversationId": "conv_0191e9b57c007aa0800000000000100",
+      "seqNum": 14
+    }
+  }
+}

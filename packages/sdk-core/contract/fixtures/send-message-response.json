@@ -1,0 +1,18 @@
+{
+  "conversationId": "conv_0191e9b57c007aa0800000000000100",
+  "message": {
+    "id": "evt_0191e9b57c007aa0800000000000301",
+    "conversationId": "conv_0191e9b57c007aa0800000000000100",
+    "seqNum": 13,
+    "actorType": "contact",
+    "actorName": null,
+    "eventType": "message",
+    "bodyMarkdown": "Thanks for your help!",
+    "attachments": [],
+    "replyToEventId": null,
+    "deliveryStatus": "sent",
+    "deliveredAt": null,
+    "readAt": null,
+    "createdAt": "2026-01-05T10:05:00.000Z"
+  }
+}

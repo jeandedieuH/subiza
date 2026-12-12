@@ -1,0 +1,57 @@
+{
+  "messages": [
+    {
+      "id": "evt_0191e9b57c007aa0800000000000201",
+      "conversationId": "conv_0191e9b57c007aa0800000000000100",
+      "seqNum": 10,
+      "actorType": "contact",
+      "actorName": null,
+      "eventType": "message",
+      "bodyMarkdown": "Hi, I need help with my order",
+      "attachments": [],
+      "replyToEventId": null,
+      "deliveryStatus": "read",
+      "deliveredAt": "2026-01-05T10:00:05.000Z",
+      "readAt": "2026-01-05T10:01:12.000Z",
+      "createdAt": "2026-01-05T10:00:00.000Z"
+    },
+    {
+      "id": "evt_0191e9b57c007aa0800000000000202",
+      "conversationId": "conv_0191e9b57c007aa0800000000000100",
+      "seqNum": 11,
+      "actorType": "agent",
+      "actorName": "Aline",
+      "eventType": "message",
+      "bodyMarkdown": "Hello! Happy to help. What's the order number?",
+      "attachments": [],
+      "replyToEventId": null,
+      "deliveryStatus": null,
+      "deliveredAt": null,
+      "readAt": null,
+      "createdAt": "2026-01-05T10:01:00.000Z"
+    },
+    {
+      "id": "evt_0191e9b57c007aa0800000000000203",
+      "conversationId": "conv_0191e9b57c007aa0800000000000100",
+      "seqNum": 12,
+      "actorType": "contact",
+      "actorName": null,
+      "eventType": "message",
+      "bodyMarkdown": "It's #4417 with a photo",
+      "attachments": [
+        {
+          "id": "att_0191e9b57c007aa0800000000000055",
+          "filename": "order-confirmation.png",
+          "mimeType": "image/png",
+          "sizeBytes": 184320,
+          "url": "https://cdn.example.com/attachments/order-confirmation.png"
+        }
+      ],
+      "replyToEventId": null,
+      "deliveryStatus": "delivered",
+      "deliveredAt": "2026-01-05T10:02:03.000Z",
+      "readAt": null,
+      "createdAt": "2026-01-05T10:02:00.000Z"
+    }
+  ]
+}

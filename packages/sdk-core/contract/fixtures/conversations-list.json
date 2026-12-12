@@ -1,0 +1,26 @@
+{
+  "conversations": [
+    {
+      "id": "conv_0191e9b57c007aa0800000000000100",
+      "channel": "widget",
+      "status": "open",
+      "priority": "normal",
+      "subject": null,
+      "lastEventAt": "2026-01-05T10:05:00.000Z",
+      "lastEventPreview": "Thanks for your help!",
+      "createdAt": "2026-01-05T10:00:00.000Z",
+      "updatedAt": "2026-01-05T10:05:00.000Z"
+    },
+    {
+      "id": "conv_0191e9b57c007aa0800000000000099",
+      "channel": "widget",
+      "status": "open",
+      "priority": "normal",
+      "subject": "Shipping question",
+      "lastEventAt": "2025-12-20T08:30:00.000Z",
+      "lastEventPreview": "Your order ships tomorrow.",
+      "createdAt": "2025-12-19T15:00:00.000Z",
+      "updatedAt": "2025-12-20T08:30:00.000Z"
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "sessionToken": "sw1.eyJ3b3Jrc3BhY2VJZCI6IndzX2V4YW1wbGUiLCJjb250YWN0SWQiOiIwMTkxZTliNS03YzAwLTdhYTAtODAwMC0wMDAwMDAwMDAwMDEiLCJleHAiOjE3OTk5OTk5OTl9.examplehmac",
+  "anonymousToken": "anon_8f42ac19d3e24f10a1b2c3d4e5f60718",
+  "contactId": "cnt_0191e9b57c007aa0800000000000001",
+  "merged": true,
+  "conversationId": "conv_0191e9b57c007aa0800000000000100",
+  "csatUrl": null,
+  "supportOnline": true,
+  "lastSeq": 12,
+  "branding": {
+    "workspaceName": "Fixture Co",
+    "brandColor": "#1D4ED8",
+    "defaultLocale": "en",
+    "logoUrl": "https://cdn.example.com/logo.png",
+    "hidePoweredBy": false,
+    "prechat": {
+      "enabled": false
+    }
+  },
+  "messages": [
+    {
+      "id": "evt_0191e9b57c007aa0800000000000201",
+      "conversationId": "conv_0191e9b57c007aa0800000000000100",
+      "seqNum": 10,
+      "actorType": "contact",
+      "actorName": null,
+      "eventType": "message",
+      "bodyMarkdown": "Hi, I need help with my order",
+      "attachments": [],
+      "replyToEventId": null,
+      "deliveryStatus": "read",
+      "deliveredAt": "2026-01-05T10:00:05.000Z",
+      "readAt": "2026-01-05T10:01:12.000Z",
+      "createdAt": "2026-01-05T10:00:00.000Z"
+    },
+    {
+      "id": "evt_0191e9b57c007aa0800000000000202",
+      "conversationId": "conv_0191e9b57c007aa0800000000000100",
+      "seqNum": 11,
+      "actorType": "agent",
+      "actorName": "Aline",
+      "eventType": "message",
+      "bodyMarkdown": "Hello! Happy to help. What's the order number?",
+      "attachments": [],
+      "replyToEventId": null,
+      "deliveryStatus": null,
+      "deliveredAt": null,
+      "readAt": null,
+      "createdAt": "2026-01-05T10:01:00.000Z"
+    },
+    {
+      "id": "evt_0191e9b57c007aa0800000000000203",
+      "conversationId": "conv_0191e9b57c007aa0800000000000100",
+      "seqNum": 12,
+      "actorType": "contact",
+      "actorName": null,
+      "eventType": "message",
+      "bodyMarkdown": "It's #4417",
+      "attachments": [],
+      "replyToEventId": null,
+      "deliveryStatus": "delivered",
+      "deliveredAt": "2026-01-05T10:02:03.000Z",
+      "readAt": null,
+      "createdAt": "2026-01-05T10:02:00.000Z"
+    }
+  ]
+}

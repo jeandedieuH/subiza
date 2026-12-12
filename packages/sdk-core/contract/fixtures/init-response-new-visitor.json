@@ -1,0 +1,18 @@
+{
+  "sessionToken": "sw1.eyJ3b3Jrc3BhY2VJZCI6IndzX2V4YW1wbGUiLCJjb250YWN0SWQiOiIwMTkxZTliNS03YzAwLTdhYTAtODAwMC0wMDAwMDAwMDAwMDEiLCJleHAiOjE3OTk5OTk5OTl9.examplehmac",
+  "anonymousToken": "anon_8f42ac19d3e24f10a1b2c3d4e5f60718",
+  "contactId": "cnt_0191e9b57c007aa0800000000000001",
+  "merged": false,
+  "conversationId": null,
+  "csatUrl": null,
+  "supportOnline": true,
+  "lastSeq": 0,
+  "branding": {
+    "workspaceName": "Fixture Co",
+    "brandColor": "#1D4ED8",
+    "defaultLocale": "en",
+    "logoUrl": null,
+    "hidePoweredBy": false
+  },
+  "messages": []
+}
