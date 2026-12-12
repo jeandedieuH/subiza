@@ -1,0 +1,46 @@
+{
+  "name": "@subiza/angular",
+  "version": "0.1.0",
+  "description": "Angular SDK for embedding the Subiza support chat widget",
+  "license": "Apache-2.0",
+  "type": "module",
+  "sideEffects": false,
+  "scripts": {
+    "build": "ng-packagr -p ng-package.json",
+    "prepublishOnly": "ng-packagr -p ng-package.json",
+    "test": "bun test",
+    "typecheck": "tsc --noEmit"
+  },
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/jeandedieuh/subiza.git",
+    "directory": "packages/sdk-angular"
+  },
+  "keywords": [
+    "subiza",
+    "chat",
+    "support",
+    "widget",
+    "angular",
+    "customer-support",
+    "live-chat"
+  ],
+  "dependencies": {
+    "@subiza/core": "workspace:*",
+    "tslib": "^2.8.1"
+  },
+  "peerDependencies": {
+    "@angular/core": ">=17.1.0"
+  },
+  "devDependencies": {
+    "@angular/compiler-cli": "22.3.3",
+    "@angular/core": "22.3.3",
+    "@types/bun": "^1.4.5",
+    "ng-packagr": "22.3.0",
+    "tslib": "^2.8.1",
+    "typescript": "~6.0.0"
+  }
+}
