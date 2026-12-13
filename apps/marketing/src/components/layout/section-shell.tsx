@@ -7,7 +7,6 @@ export interface SectionShellProps {
   title?: string | undefined
   description?: string | undefined
   align?: 'center' | 'left' | undefined
-  withGrid?: boolean | undefined
   withTopBorder?: boolean | undefined
   className?: string | undefined
   containerClassName?: string | undefined
@@ -20,7 +19,6 @@ export function SectionShell({
   title,
   description,
   align = 'left',
-  withGrid = false,
   withTopBorder = false,
   className,
   containerClassName,
@@ -32,19 +30,12 @@ export function SectionShell({
     <section
       id={id}
       className={cn(
-        'relative py-16 sm:py-24 scroll-mt-28',
-        withTopBorder && 'border-t border-border/80',
+        'scroll-mt-10 py-16 sm:py-24',
+        withTopBorder && 'border-t fine-rule',
         className
       )}
     >
-      {withGrid ? (
-        <div
-          aria-hidden="true"
-          className="surface-grid pointer-events-none absolute inset-0 opacity-45 [mask-image:radial-gradient(ellipse_75%_65%_at_50%_40%,#000_40%,transparent_100%)]"
-        />
-      ) : null}
-
-      <div className={cn('relative mx-auto max-w-7xl px-4 sm:px-6 lg:px-8', containerClassName)}>
+      <div className={cn('wrap', containerClassName)}>
         {eyebrow || title || description ? (
           <div
             className={cn(
@@ -53,23 +44,12 @@ export function SectionShell({
             )}
           >
             {eyebrow ? (
-              <p className="mb-3 font-mono text-xs font-medium tracking-[0.12em] uppercase text-primary-text">
-                {eyebrow}
-              </p>
+              <p className="mb-3 text-sm font-semibold text-primary-text">{eyebrow}</p>
             ) : null}
-            {title ? (
-              <h2 className="text-2xl font-semibold tracking-[-0.03em] text-foreground sm:text-4xl sm:leading-[1.14]">
-                {title}
-              </h2>
-            ) : null}
-            {description ? (
-              <p className="mt-3.5 text-base leading-relaxed text-muted-foreground sm:text-lg">
-                {description}
-              </p>
-            ) : null}
+            {title ? <h2 className="section-title text-foreground">{title}</h2> : null}
+            {description ? <p className="lede mt-4">{description}</p> : null}
           </div>
         ) : null}
-
         {children}
       </div>
     </section>

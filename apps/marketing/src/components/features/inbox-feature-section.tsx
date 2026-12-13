@@ -1,82 +1,88 @@
-import { Keyboard } from 'lucide-react'
-import { useState } from 'react'
+import { Lock, UserRoundCheck } from 'lucide-react'
 import { SectionShell } from '@/components/layout/section-shell'
-import { INBOX_CAPABILITIES, KEYBOARD_SHORTCUTS } from '@/content/features'
-import { cn } from '@/lib/utils'
 
 export function InboxFeatureSection() {
-  const [selectedIndex, setSelectedIndex] = useState(0)
-  const selected = KEYBOARD_SHORTCUTS[selectedIndex] ?? KEYBOARD_SHORTCUTS[0]
-
   return (
     <SectionShell
       id="inbox"
-      eyebrow="01 · AGENT WORKSPACE"
-      title="Linear-grade inbox speed with 0 ms perceived triage."
-      description="Powered by TanStack Query optimistic mutations, Zustand draft state, and typed ElysiaJS uWebSockets delta streams."
+      title="A shared inbox that carries the whole story."
+      description="Assignment, private notes, presence, and customer context sit beside the conversation instead of in another tool."
     >
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-        {/* 4 Capability Cards */}
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:col-span-6">
-          {INBOX_CAPABILITIES.map((cap) => (
-            <div key={cap.title} className="rounded-xl border border-border bg-card p-5">
-              <h3 className="text-base font-semibold tracking-tight text-foreground">
-                {cap.title}
-              </h3>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                {cap.description}
-              </p>
-            </div>
-          ))}
+      <div className="grid items-center gap-8 lg:grid-cols-[0.85fr_1.15fr]">
+        <div className="space-y-5">
+          <div className="border-t fine-rule pt-5">
+            <h3 className="text-xl font-semibold">Assign without forwarding</h3>
+            <p className="mt-2 leading-relaxed text-muted-foreground">
+              Give the conversation an owner while everyone can still see prior messages and the
+              customer’s history.
+            </p>
+          </div>
+          <div className="border-t fine-rule pt-5">
+            <h3 className="text-xl font-semibold">Write notes customers never see</h3>
+            <p className="mt-2 leading-relaxed text-muted-foreground">
+              Mention a teammate privately, then send a public reply when the answer is ready.
+            </p>
+          </div>
+          <div className="border-t fine-rule pt-5">
+            <h3 className="text-xl font-semibold">Know who is already helping</h3>
+            <p className="mt-2 leading-relaxed text-muted-foreground">
+              Viewing and typing presence prevents two well-meaning teammates from sending different
+              answers.
+            </p>
+          </div>
         </div>
 
-        {/* Interactive Keyboard Shortcut Explorer */}
-        <div className="rounded-2xl border border-border bg-card p-5 shadow-md sm:p-6 lg:col-span-6">
-          <div className="flex items-center justify-between border-b border-border pb-3">
-            <span className="inline-flex items-center gap-2 text-sm font-semibold text-foreground">
-              <Keyboard className="h-4 w-4 text-primary-text" />
-              Interactive Keyboard Map
-            </span>
-            <span className="font-mono type-micro text-subtle-foreground">Press ? in Inbox</span>
-          </div>
-
-          <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {KEYBOARD_SHORTCUTS.map((item, idx) => {
-              const active = idx === selectedIndex
-              return (
-                <button
-                  key={item.keys}
-                  type="button"
-                  onClick={() => setSelectedIndex(idx)}
-                  className={cn(
-                    'flex flex-col items-start rounded-lg border p-2.5 text-left transition-colors cursor-pointer',
-                    active
-                      ? 'border-primary/50 bg-primary-subtle/50 text-foreground'
-                      : 'border-border bg-background/60 text-muted-foreground hover:text-foreground'
-                  )}
-                >
-                  <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono text-[11px] font-medium text-foreground">
-                    {item.keys}
-                  </kbd>
-                  <span className="mt-1.5 line-clamp-1 text-[11px] font-medium">{item.action}</span>
-                </button>
-              )
-            })}
-          </div>
-
-          {selected ? (
-            <div className="mt-4 rounded-xl border border-border bg-muted/40 p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-sm font-semibold text-foreground">{selected.action}</p>
-                <span className="rounded-full bg-primary-subtle px-2.5 py-0.5 font-mono type-micro text-primary-text">
-                  {selected.latency}
-                </span>
+        <div className="rounded-[30px] border fine-rule bg-card p-4 shadow-[0_30px_70px_-42px_rgb(21_47_41/0.55)] sm:p-6">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b fine-rule pb-4">
+            <div className="flex items-center gap-3">
+              <img src="/images/david.webp" alt="" className="size-11 rounded-full" />
+              <div>
+                <p className="font-semibold">David Park</p>
+                <p className="text-sm text-muted-foreground">Can I change my delivery address?</p>
               </div>
-              <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">
-                {selected.detail}
-              </p>
             </div>
-          ) : null}
+            <span className="rounded-full bg-leaf px-3 py-1.5 text-xs font-semibold text-foreground dark:bg-leaf/35">
+              Priya is viewing
+            </span>
+          </div>
+
+          <div className="mt-5 grid gap-4 lg:grid-cols-[1fr_220px]">
+            <div className="space-y-3">
+              <div className="max-w-[90%] rounded-2xl rounded-tl-sm bg-muted p-4 text-sm leading-relaxed">
+                Can I change my delivery address? Order #A-1042 has not shipped yet.
+              </div>
+              <div className="ml-auto max-w-[90%] rounded-2xl rounded-tr-sm border border-primary/45 bg-primary-subtle p-4 text-sm leading-relaxed">
+                <span className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-primary-text">
+                  <Lock aria-hidden="true" className="size-3.5" /> Private note
+                </span>
+                Confirm the office address first. The order is still pending, so operations can
+                update it.
+              </div>
+              <div className="rounded-2xl border fine-rule p-3">
+                <p className="text-sm text-muted-foreground">Reply as Priya…</p>
+              </div>
+            </div>
+            <aside className="rounded-2xl bg-accent/70 p-4 dark:bg-accent/35">
+              <p className="flex items-center gap-2 text-sm font-semibold">
+                <UserRoundCheck aria-hidden="true" className="size-4 text-primary-text" /> Customer
+                context
+              </p>
+              <dl className="mt-4 space-y-3 text-sm">
+                <div>
+                  <dt className="text-muted-foreground">Order</dt>
+                  <dd className="font-medium">#A-1042 · pending</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Assigned</dt>
+                  <dd className="font-medium">Priya · operations</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Previous conversations</dt>
+                  <dd className="font-medium">2 in the last month</dd>
+                </div>
+              </dl>
+            </aside>
+          </div>
         </div>
       </div>
     </SectionShell>

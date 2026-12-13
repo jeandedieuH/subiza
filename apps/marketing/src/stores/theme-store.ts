@@ -17,22 +17,20 @@ function applyThemeToDocument(theme: MarketingTheme): void {
   try {
     window.localStorage.setItem(THEME_STORAGE_KEY, theme)
   } catch {
-    // Ignore storage errors in restricted browsing contexts
+    // Storage can be unavailable in hardened browsing contexts.
   }
 }
 
 export const useThemeStore = create<ThemeState>((set) => ({
-  theme: 'dark',
+  theme: 'light',
   hydrateTheme: () => {
     if (typeof window === 'undefined') return
-    let resolved: MarketingTheme = 'dark'
+    let resolved: MarketingTheme = 'light'
     try {
       const saved = window.localStorage.getItem(THEME_STORAGE_KEY)
-      if (saved === 'light' || saved === 'dark') {
-        resolved = saved
-      }
+      if (saved === 'light' || saved === 'dark') resolved = saved
     } catch {
-      resolved = 'dark'
+      resolved = 'light'
     }
     document.documentElement.classList.toggle('dark', resolved === 'dark')
     set({ theme: resolved })

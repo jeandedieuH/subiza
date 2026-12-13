@@ -34,7 +34,7 @@ export function FeaturesSubnav() {
   return (
     <nav
       aria-label="Feature sections"
-      className="glass-nav sticky top-16 z-30 border-b border-border/80"
+      className="sticky top-16 z-30 border-b border-border/80 bg-background sm:top-20"
     >
       <div className="mx-auto flex max-w-7xl items-center gap-1.5 overflow-x-auto px-4 py-2.5 sm:px-6 lg:px-8">
         {FEATURE_SECTIONS_NAV.map((item) => {
@@ -43,9 +43,10 @@ export function FeaturesSubnav() {
             <a
               key={item.id}
               href={`#${item.id}`}
+              aria-current={isActive ? 'true' : undefined}
               onClick={() => setActiveId(item.id)}
               className={cn(
-                'shrink-0 rounded-full border px-3 py-1 font-mono type-caption transition-colors whitespace-nowrap',
+                'shrink-0 rounded-full border px-3.5 py-2 text-sm transition-colors whitespace-nowrap',
                 isActive
                   ? 'border-primary/40 bg-primary-subtle text-primary-text font-medium'
                   : 'border-transparent text-muted-foreground hover:bg-accent hover:text-foreground'

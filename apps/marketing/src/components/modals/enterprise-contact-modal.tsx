@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { CheckCircle2, Mail, Send } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { Badge } from '@/components/ui/badge'
@@ -64,6 +64,7 @@ export function EnterpriseContactModal() {
 
   const [submittedValues, setSubmittedValues] = useState<ContactFormValues | null>(null)
   const [submitError, setSubmitError] = useState<string | null>(null)
+  const restoreFocusRef = useRef<HTMLElement | null>(null)
 
   const form = useForm<ContactFormValues>({
     resolver: zodResolver(contactSchema),
@@ -86,19 +87,16 @@ export function EnterpriseContactModal() {
   function handleOpenChange(open: boolean) {
     if (!open) {
       closeContactModal()
-      // Reset confirmation state after close so reopening starts fresh.
-      setTimeout(() => {
-        setSubmittedValues(null)
-        setSubmitError(null)
-        form.reset({
-          fullName: '',
-          workEmail: '',
-          company: '',
-          teamSize: '11–50',
-          interest: defaultInterest,
-          notes: ''
-        })
-      }, 150)
+      setSubmittedValues(null)
+      setSubmitError(null)
+      form.reset({
+        fullName: '',
+        workEmail: '',
+        company: '',
+        teamSize: '11–50',
+        interest: defaultInterest,
+        notes: ''
+      })
     }
   }
 
@@ -129,7 +127,18 @@ export function EnterpriseContactModal() {
 
   return (
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
-      <DialogContent className="max-w-lg">
+      <DialogContent
+        className="max-w-lg"
+        onOpenAutoFocus={() => {
+          restoreFocusRef.current =
+            document.activeElement instanceof HTMLElement ? document.activeElement : null
+        }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault()
+          restoreFocusRef.current?.focus()
+          restoreFocusRef.current = null
+        }}
+      >
         {submittedValues ? (
           <div className="py-2">
             <Badge tone="success" className="mb-3">
@@ -139,12 +148,16 @@ export function EnterpriseContactModal() {
             <DialogHeader>
               <DialogTitle>Thanks, {submittedValues.fullName}</DialogTitle>
               <DialogDescription>
-                We prepared your {submittedValues.interest} inquiry for{' '}
+                We prepared your{' '}
+                {submittedValues.interest === 'Self-Hosted /ee License'
+                  ? 'self-hosted Enterprise'
+                  : submittedValues.interest}{' '}
+                inquiry for{' '}
                 <span className="font-medium text-foreground">{submittedValues.company}</span> (
                 {submittedValues.teamSize} seats).
                 {siteConfig.contactWebhookUrl && !submitError
-                  ? ' Our team has received your request and will reply within one business day.'
-                  : ' Open your email client below to send the pre-filled brief directly.'}
+                  ? ' Your request was delivered to our team. We will review the details you sent.'
+                  : ' Nothing has been sent yet. Open your email client below to send the pre-filled brief.'}
               </DialogDescription>
             </DialogHeader>
 
@@ -155,13 +168,15 @@ export function EnterpriseContactModal() {
             ) : null}
 
             <div className="mt-6 flex flex-wrap items-center gap-3">
-              <a
-                href={buildMailtoHref(submittedValues)}
-                className={cn(buttonVariants({ variant: 'primary', size: 'md' }))}
-              >
-                <Mail className="h-4 w-4" />
-                Send via Email Client
-              </a>
+              {siteConfig.contactWebhookUrl && !submitError ? null : (
+                <a
+                  href={buildMailtoHref(submittedValues)}
+                  className={cn(buttonVariants({ variant: 'primary', size: 'md' }))}
+                >
+                  <Mail className="h-4 w-4" />
+                  Send via Email Client
+                </a>
+              )}
               <Button variant="secondary" size="md" onClick={() => handleOpenChange(false)}>
                 Done
               </Button>
@@ -170,13 +185,13 @@ export function EnterpriseContactModal() {
         ) : (
           <>
             <DialogHeader>
-              <Badge tone="accent" className="mb-2 w-fit">
-                ENTERPRISE &amp; /EE LICENSING
-              </Badge>
-              <DialogTitle>Talk to the Subiza engineering team</DialogTitle>
+              <DialogTitle>Talk to our team</DialogTitle>
               <DialogDescription>
-                SAML 2.0 / OIDC SSO, SCIM provisioning, custom RBAC, SIEM audit exports, or
-                white-glove Intercom &amp; Chatwoot migration.
+                Discuss Cloud Enterprise, self-hosted Enterprise, access control, or migration
+                planning.{' '}
+                {siteConfig.contactWebhookUrl
+                  ? 'We’ll send the details to our team.'
+                  : 'We’ll prepare a message for you to send from your email app.'}
               </DialogDescription>
             </DialogHeader>
 
@@ -256,7 +271,7 @@ export function EnterpriseContactModal() {
                 <Select id="contact-interest" {...form.register('interest')}>
                   {INTEREST_OPTIONS.map((option) => (
                     <option key={option} value={option}>
-                      {option}
+                      {option === 'Self-Hosted /ee License' ? 'Self-hosted Enterprise' : option}
                     </option>
                   ))}
                 </Select>
@@ -275,12 +290,16 @@ export function EnterpriseContactModal() {
               </div>
 
               <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2">
-                <Button variant="ghost" onClick={() => handleOpenChange(false)}>
+                <Button type="button" variant="ghost" onClick={() => handleOpenChange(false)}>
                   Cancel
                 </Button>
                 <Button type="submit" variant="primary" disabled={form.formState.isSubmitting}>
                   <Send className="h-3.5 w-3.5" />
-                  {form.formState.isSubmitting ? 'Submitting...' : 'Request Demo & Pricing'}
+                  {form.formState.isSubmitting
+                    ? 'Submitting...'
+                    : siteConfig.contactWebhookUrl
+                      ? 'Send inquiry'
+                      : 'Prepare email'}
                 </Button>
               </div>
             </form>

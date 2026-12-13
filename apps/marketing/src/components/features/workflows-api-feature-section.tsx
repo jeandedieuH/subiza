@@ -1,37 +1,82 @@
+import { ArrowRight, ChartNoAxesColumn, Clock3, Tags } from 'lucide-react'
 import { SectionShell } from '@/components/layout/section-shell'
-import { WORKFLOWS_API_CARDS } from '@/content/features'
+import { WORKFLOW_EXAMPLES } from '@/content/features'
 
 export function WorkflowsApiFeatureSection() {
   return (
     <SectionShell
       id="workflows-api"
       withTopBorder
-      eyebrow="06 · AUTOMATION, ANALYTICS & DEVELOPER PLATFORM"
-      title="Deterministic workflows, Live Cards, and fast Postgres rollups."
-      description="No visual spaghetti graphs—version-control structured YAML pipelines in Git, ship Standard Webhooks with DLQ replay, and track SLA & CSAT natively."
+      title="Routine work moves to the right person."
+      description="Use labels, assignment rules, response targets, and satisfaction reporting to keep support predictable as volume grows."
     >
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
-        {WORKFLOWS_API_CARDS.map((card) => (
-          <article
-            key={card.title}
-            className="flex flex-col justify-between rounded-2xl border border-border bg-card p-6"
-          >
+      <div className="grid gap-8 lg:grid-cols-[1fr_0.85fr] lg:items-center">
+        <div className="space-y-4">
+          {WORKFLOW_EXAMPLES.map((flow) => (
+            <article
+              key={flow.title}
+              className="rounded-[24px] border fine-rule bg-card p-5 interactive-lift"
+            >
+              <div className="flex items-start gap-4">
+                <span className="mt-1 flex size-10 shrink-0 items-center justify-center rounded-full bg-primary-subtle text-primary-text">
+                  <Tags aria-hidden="true" className="size-4" />
+                </span>
+                <div>
+                  <h3 className="text-xl font-semibold">{flow.title}</h3>
+                  <div className="mt-3 grid gap-2 text-sm text-muted-foreground sm:grid-cols-[1fr_auto_1fr] sm:items-center">
+                    <span>{flow.trigger}</span>
+                    <ArrowRight
+                      aria-hidden="true"
+                      className="hidden size-4 text-primary-text sm:block"
+                    />
+                    <span className="font-medium text-foreground">{flow.action}</span>
+                  </div>
+                </div>
+              </div>
+            </article>
+          ))}
+        </div>
+
+        <div className="rounded-[30px] bg-ink p-6 text-[#fffdf8] shadow-[0_30px_70px_-40px_rgb(21_47_41/0.75)]">
+          <div className="flex items-center gap-2">
+            <ChartNoAxesColumn aria-hidden="true" className="size-5 text-primary" />
+            <h3 className="text-xl font-semibold">Sample team report</h3>
+          </div>
+          <div className="mt-6 space-y-5">
             <div>
-              <p className="font-mono type-micro font-medium tracking-[0.1em] uppercase text-primary-text">
-                {card.eyebrow}
+              <div className="flex justify-between text-sm">
+                <span>Replies inside target</span>
+                <span>86%</span>
+              </div>
+              <div className="mt-2 h-2 rounded-full bg-white/12">
+                <div className="h-full w-[86%] rounded-full bg-primary" />
+              </div>
+            </div>
+            <div>
+              <div className="flex justify-between text-sm">
+                <span>Conversations resolved</span>
+                <span>72%</span>
+              </div>
+              <div className="mt-2 h-2 rounded-full bg-white/12">
+                <div className="h-full w-[72%] rounded-full bg-[#dcebe0]" />
+              </div>
+            </div>
+            <div className="rounded-2xl bg-white/8 p-4">
+              <p className="flex items-center gap-2 text-sm font-semibold">
+                <Clock3 aria-hidden="true" className="size-4 text-primary" /> Response target
+                example
               </p>
-              <h3 className="mt-2.5 text-lg font-semibold tracking-tight text-foreground">
-                {card.title}
-              </h3>
-              <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-                {card.description}
+              <p className="mt-2 text-sm leading-relaxed text-[#d7e4dc]">
+                Billing conversations are due for a first reply within four business hours. Teams
+                can see what needs attention before the target passes.
               </p>
             </div>
-            <div className="mt-5 rounded-lg border border-border bg-muted/40 px-3 py-2 font-mono type-caption text-foreground">
-              {card.codeHint}
-            </div>
-          </article>
-        ))}
+            <p className="text-sm text-[#d7e4dc]">
+              Satisfaction responses and workload trends help leaders understand quality, not just
+              volume.
+            </p>
+          </div>
+        </div>
       </div>
     </SectionShell>
   )

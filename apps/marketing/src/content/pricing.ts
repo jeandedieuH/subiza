@@ -4,12 +4,10 @@ export interface PricingTier {
   id: 'free' | 'growth' | 'scale' | 'enterprise'
   name: string
   tagline: string
-  monthlyPrice: number | null
-  annualMonthlyPrice: number | null
-  highlighted?: boolean | undefined
   ctaLabel: string
   ctaPlanQuery?: string | undefined
   contactInterest?: EnterpriseInterest | undefined
+  highlighted?: boolean | undefined
   features: ReadonlyArray<string>
 }
 
@@ -37,81 +35,65 @@ export const CLOUD_TIERS: ReadonlyArray<PricingTier> = [
   {
     id: 'free',
     name: 'Free',
-    tagline: 'For indie founders & early product launches.',
-    monthlyPrice: 0,
-    annualMonthlyPrice: 0,
-    ctaLabel: 'Start Free',
+    tagline: 'For a founder or very small team starting live chat.',
+    ctaLabel: 'Start free',
     ctaPlanQuery: 'free',
     features: [
-      'Up to 2 team members including owner',
-      '300 conversations / month',
-      '< 16 KB Shadow DOM widget',
-      'Manual live-chat widget only',
-      'No AI, email channel, Help Center, integrations, or workflows',
-      '30-day timeline & audit retention'
+      '2 team members',
+      '300 conversations each month',
+      'Manual live chat only',
+      'No AI, email, help center, integrations, or workflows'
     ]
   },
   {
     id: 'growth',
     name: 'Growth',
-    tagline: 'For shipping B2B SaaS & product engineering teams.',
-    monthlyPrice: 39,
-    annualMonthlyPrice: 31,
+    tagline: 'For a growing team moving beyond chat-only support.',
     highlighted: true,
     ctaLabel: 'Start with Growth',
     ctaPlanQuery: 'growth',
     features: [
-      'Unlimited team agents ($0/seat)',
-      '5,000 conversations / month',
-      'Custom Help Center domain + Cloud CDN',
-      'Slack Connect, Discord, GitHub & Linear',
-      'YAML GitOps workflows, SLAs & Live Cards',
-      'BYOK AI ($0 markup) or Managed AI Credits'
+      'Unlimited team members',
+      '5,000 conversations each month',
+      'Email, workflows, AI, help center, and integrations',
+      '1,000 managed AI credits each month'
     ]
   },
   {
     id: 'scale',
     name: 'Scale',
-    tagline: 'For high-volume multi-channel customer operations.',
-    monthlyPrice: 129,
-    annualMonthlyPrice: 103,
+    tagline: 'For high-volume support across more customer channels.',
     ctaLabel: 'Start with Scale',
     ctaPlanQuery: 'scale',
     features: [
-      'Unlimited team agents ($0/seat)',
-      '25,000 conversations / month',
-      'WhatsApp Cloud API & Expo Mobile SDK',
-      'White-label widget & Help Center',
-      'JWT-gated Private B2B Help Portals',
-      'Priority support + 2-year retention'
+      'Unlimited team members',
+      '25,000 conversations each month',
+      'WhatsApp, private portals, and white-label branding',
+      '4,000 managed AI credits each month'
     ]
   },
   {
     id: 'enterprise',
     name: 'Enterprise',
-    tagline: 'Dedicated security governance & custom volume.',
-    monthlyPrice: null,
-    annualMonthlyPrice: null,
-    ctaLabel: 'Talk to Sales',
+    tagline: 'For teams evaluating access control and rollout needs.',
+    ctaLabel: 'Talk to sales',
     contactInterest: 'Subiza Cloud Enterprise',
     features: [
-      'Custom conversation volume & SLA',
-      'SAML 2.0 / OIDC SSO & SCIM provisioning',
-      'Custom granular RBAC permission roles',
-      'Immutable SIEM audit log streaming',
-      'Dedicated region or private VPC deployment',
-      'White-glove Intercom / Chatwoot migration'
+      'Cloud or self-hosted deployment',
+      'Single sign-on with SAML or OIDC',
+      'Custom roles and private help centers',
+      'Migration and rollout planning'
     ]
   }
 ]
 
 export const SELF_HOSTED_TIER = {
-  badge: 'APACHE-2.0 OPEN CORE',
-  title: 'Self-Host Subiza Free Forever',
+  badge: 'Apache-2.0 core',
+  title: 'Self-host the core without seat or conversation limits',
   description:
-    'Run the complete core platform on your own infrastructure—unlimited seats, unlimited conversations, < 16 KB widget, Dual-Mode Email, Slack, Discord, WhatsApp, SSR Help Center, BYOK AI, Hybrid RAG, MCP, Workflows, and GDPR tools in a lightweight two-container deployment.',
+    'Run Subiza on infrastructure you control. Your team is responsible for hosting, backups, updates, monitoring, email delivery, and any AI provider costs.',
   command: 'docker compose --env-file deploy/.env -f deploy/docker-compose.yml up -d',
-  eeNote: 'Need Self-Hosted Enterprise (/ee SAML, SCIM, custom RBAC, SIEM, white-label)?'
+  eeNote: 'Need enterprise access controls while self-hosting?'
 } as const
 
 export const CALCULATOR_DEFAULTS = {
@@ -179,145 +161,47 @@ export function calculateSavings({ seats, resolutions, modelTier }: SavingsInput
 
 export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
   {
-    title: 'Workspace & Scale',
+    title: 'Team and volume',
     rows: [
       {
-        feature: 'Team Agents / Seats',
+        feature: 'Team members',
         selfHosted: 'Unlimited',
-        free: 'Up to 2',
+        free: '2',
         growth: 'Unlimited',
         scale: 'Unlimited',
-        enterprise: 'Unlimited'
+        enterprise: 'Discuss'
       },
       {
-        feature: 'Conversations / Month',
+        feature: 'Monthly conversations',
         selfHosted: 'Unlimited',
         free: '300',
         growth: '5,000',
         scale: '25,000',
-        enterprise: 'Custom'
+        enterprise: 'Discuss'
       },
       {
-        feature: 'History Retention',
-        selfHosted: 'Configurable',
-        free: '30 days',
-        growth: '1 year',
-        scale: '2 years',
-        enterprise: 'Custom / Unlimited'
-      },
-      {
-        feature: 'White-Label (Remove Branding)',
-        selfHosted: 'With /ee license',
-        free: false,
-        growth: false,
-        scale: true,
-        enterprise: true
-      }
-    ]
-  },
-  {
-    title: 'Inbox & Channels',
-    rows: [
-      {
-        feature: '3-Pane Keyboard Inbox + ⌘K',
-        selfHosted: true,
-        free: true,
-        growth: true,
-        scale: true,
-        enterprise: true
-      },
-      {
-        feature: '< 16 KB Shadow DOM Widget',
-        selfHosted: true,
-        free: true,
-        growth: true,
-        scale: true,
-        enterprise: true
-      },
-      {
-        feature: 'Bi-Directional Email (Webhook + SMTP/IMAP)',
-        selfHosted: true,
-        free: false,
-        growth: true,
-        scale: true,
-        enterprise: true
-      },
-      {
-        feature: 'Slack Connect & Discord Bridge',
-        selfHosted: true,
-        free: false,
-        growth: true,
-        scale: true,
-        enterprise: true
-      },
-      {
-        feature: 'GitHub Issues & Linear 2-Way Sync',
-        selfHosted: true,
-        free: false,
-        growth: true,
-        scale: true,
-        enterprise: true
-      },
-      {
-        feature: 'WhatsApp Cloud API & Expo SDK',
-        selfHosted: true,
-        free: false,
-        growth: false,
-        scale: true,
-        enterprise: true
-      }
-    ]
-  },
-  {
-    title: 'AI, Hybrid RAG & MCP',
-    rows: [
-      {
-        feature: 'BYOK Multi-Provider AI ($0 Markup)',
-        selfHosted: true,
-        free: false,
-        growth: true,
-        scale: true,
-        enterprise: true
-      },
-      {
-        feature: 'Optional Managed AI Credits',
+        feature: 'Managed AI credits',
         selfHosted: false,
         free: false,
-        growth: true,
-        scale: true,
-        enterprise: true
-      },
-      {
-        feature: 'Hybrid RAG (halfvec HNSW + tsvector RRF)',
-        selfHosted: true,
-        free: false,
-        growth: true,
-        scale: true,
-        enterprise: true
-      },
-      {
-        feature: 'MCP Tool Runner + Inline Approvals',
-        selfHosted: true,
-        free: false,
-        growth: true,
-        scale: true,
-        enterprise: true
-      },
-      {
-        feature: 'Pre-LLM PII Redaction & Zod Guardrails',
-        selfHosted: true,
-        free: false,
-        growth: true,
-        scale: true,
-        enterprise: true
+        growth: '1,000',
+        scale: '4,000',
+        enterprise: 'Discuss'
       }
     ]
   },
   {
-    title: 'Help Center & Knowledge',
+    title: 'Customer channels',
     rows: [
       {
-        feature: 'Bun-Native SSR Help Center (target < 15 ms)',
+        feature: 'Live chat widget',
+        selfHosted: true,
+        free: true,
+        growth: true,
+        scale: true,
+        enterprise: true
+      },
+      {
+        feature: 'Email support',
         selfHosted: true,
         free: false,
         growth: true,
@@ -325,7 +209,7 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
         enterprise: true
       },
       {
-        feature: 'Custom Help Center Domain + Auto TLS',
+        feature: 'Slack, Discord, and integrations',
         selfHosted: true,
         free: false,
         growth: true,
@@ -333,98 +217,82 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
         enterprise: true
       },
       {
-        feature: 'GitHub Docs Sync & URL Crawler',
-        selfHosted: true,
-        free: false,
-        growth: true,
-        scale: true,
-        enterprise: true
-      },
-      {
-        feature: 'Private JWT B2B Help Portals',
+        feature: 'WhatsApp',
         selfHosted: true,
         free: false,
         growth: false,
         scale: true,
         enterprise: true
-      },
+      }
+    ]
+  },
+  {
+    title: 'Knowledge and workflow',
+    rows: [
       {
-        feature: '/llms.txt & Raw .md Routes',
+        feature: 'Help center',
         selfHosted: true,
         free: false,
         growth: true,
+        scale: true,
+        enterprise: true
+      },
+      {
+        feature: 'Automation workflows',
+        selfHosted: true,
+        free: false,
+        growth: true,
+        scale: true,
+        enterprise: true
+      },
+      {
+        feature: 'AI drafting and reviewed actions',
+        selfHosted: true,
+        free: false,
+        growth: true,
+        scale: true,
+        enterprise: true
+      },
+      {
+        feature: 'Private help portals',
+        selfHosted: true,
+        free: false,
+        growth: false,
         scale: true,
         enterprise: true
       }
     ]
   },
   {
-    title: 'Automation & Developer Platform',
+    title: 'Access and operation',
     rows: [
       {
-        feature: 'Structured Workflows & YAML GitOps',
-        selfHosted: true,
-        free: false,
-        growth: true,
-        scale: true,
-        enterprise: true
-      },
-      {
-        feature: 'Business-Hours SLA Policies',
-        selfHosted: true,
-        free: false,
-        growth: true,
-        scale: true,
-        enterprise: true
-      },
-      {
-        feature: 'Live Customer Cards & Standard Webhooks',
-        selfHosted: true,
-        free: false,
-        growth: true,
-        scale: true,
-        enterprise: true
-      },
-      {
-        feature: 'Analytics Rollups, CSAT & Subiza CLI',
-        selfHosted: true,
-        free: false,
-        growth: true,
-        scale: true,
-        enterprise: true
-      }
-    ]
-  },
-  {
-    title: 'Security & Enterprise Governance',
-    rows: [
-      {
-        feature: 'Postgres RLS + AES-256-GCM + SSRF Guard',
-        selfHosted: true,
+        feature: 'Managed hosting',
+        selfHosted: false,
         free: true,
         growth: true,
         scale: true,
         enterprise: true
       },
       {
-        feature: 'MFA, Magic Links & GDPR Export/Erasure',
+        feature: 'Your infrastructure responsibility',
         selfHosted: true,
-        free: true,
-        growth: true,
-        scale: true,
-        enterprise: true
+        free: false,
+        growth: false,
+        scale: false,
+        enterprise: 'Optional'
       },
       {
-        feature: 'SAML 2.0 / OIDC SSO & SCIM Provisioning',
-        selfHosted: 'With /ee license',
+        feature: 'SAML or OIDC single sign-on',
+        selfHosted: 'Enterprise',
         free: false,
         growth: false,
         scale: false,
         enterprise: true
       },
       {
-        feature: 'Custom Granular RBAC & SIEM Audit Export',
-        selfHosted: 'With /ee license',
+        feature: 'Custom roles',
+        selfHosted: 'Enterprise',
         free: false,
         growth: false,
         scale: false,
@@ -436,68 +304,62 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
 
 export const CLOUD_VS_SELFHOST_CARDS = [
   {
-    eyebrow: 'MANAGED SAAS · APP.SUBIZA.XYZ',
-    title: 'Choose Subiza Cloud when you want instant velocity',
+    eyebrow: 'Managed Cloud',
+    title: 'Choose Cloud when you want us to run the service',
     points: [
-      'Zero Docker maintenance, managed PostgreSQL 19 + pgvector backups, and rolling zero-downtime upgrades',
-      'Global Help Center edge caching & automated Cloudflare for SaaS custom-domain TLS',
-      'Optional near-cost Managed AI Credits if you do not want to manage provider API keys',
-      'Start free in 60 seconds and upgrade flat tiers with zero per-seat penalties'
+      'Create a workspace without provisioning servers',
+      'Flat monthly workspace pricing on paid plans',
+      'Managed AI credits are available on Growth and Scale',
+      'A managed path for teams that do not want maintenance work'
     ]
   },
   {
-    eyebrow: 'APACHE-2.0 OPEN CORE · YOUR INFRASTRUCTURE',
-    title: 'Choose Self-Hosted when you want full sovereignty',
+    eyebrow: 'Apache-2.0 self-hosted',
+    title: 'Choose self-hosted when infrastructure control matters',
     points: [
-      'Strict VPC data residency—customer chats, attachments, and embeddings never leave your servers',
-      'Zero monthly SaaS fees on a small VPS with a lightweight two-container deployment target',
-      'Connect local Ollama/vLLM inference and internal MCP servers via SUBIZA_SSRF_ALLOWLIST',
-      'Add an optional /ee license key anytime for SAML SSO, SCIM, custom RBAC, and SIEM'
+      'No agent or conversation limits in the open core',
+      'Keep application data in infrastructure your team operates',
+      'You own backups, updates, monitoring, email, and AI provider costs',
+      'Discuss Enterprise access controls as a separate paid add-on'
     ]
   }
 ] as const
 
 export const PRICING_FAQS: ReadonlyArray<FaqItem> = [
   {
-    id: 'byok-markup',
-    question: 'How does zero-markup BYOK AI work?',
+    id: 'flat-pricing',
+    question: 'Do paid Cloud plans charge per teammate?',
     answer:
-      'Enter your API keys for OpenAI, Anthropic, Google Gemini, OpenRouter, or a self-hosted Ollama/vLLM endpoint. Keys are encrypted at rest with tenant-bound AES-256-GCM, and Subiza sends inference calls straight to your chosen provider—never adding a per-token surcharge or $0.99 resolution fee.'
+      'No. Growth and Scale are flat monthly workspace prices with unlimited team members. Your cost is tied to the plan and usage allowance rather than a per-seat license.'
   },
   {
-    id: 'managed-credits',
-    question: 'What if we prefer not to manage LLM API keys on Subiza Cloud?',
+    id: 'free-limits',
+    question: 'What does Cloud Free include?',
     answer:
-      'Growth, Scale, and Enterprise Cloud workspaces can enable optional Managed AI Credits billed at near-cost pass-through rates, giving you multi-model Router/Agent/Copilot routing out of the box with full token cost visibility in every ai_trace drawer.'
+      'Cloud Free covers manual live chat for two people and up to 300 conversations per month. Email, automation, AI, help center, integrations, and WhatsApp depend on the paid plan.'
   },
   {
-    id: 'unlimited-seats',
-    question: 'Are seats really unlimited on Growth, Scale, and Self-Hosted?',
+    id: 'ai-credits',
+    question: 'What are managed AI credits?',
     answer:
-      'Yes. Customer support improves when product engineers, founders, and success managers can jump into threads freely. Growth, Scale, and Self-Hosted never charge per-seat licensing fees.'
+      'Managed credits let a Cloud workspace use AI without configuring its own provider account. Growth includes 1,000 credits per month and Scale includes 4,000. Teams can also use their own AI provider keys where supported.'
   },
   {
-    id: 'cloud-selfhost-migration',
-    question: 'Can we migrate between Self-Hosted and Subiza Cloud later?',
+    id: 'self-host-cost',
+    question: 'Is self-hosting really free?',
     answer:
-      'Yes. Both deployments share the exact same PostgreSQL 19 schema, typed public IDs, YAML workflows, and source-available Subiza CLI tooling for backup/restore, docs push, and workflow sync. You can move from self-hosted to Cloud or back without rewriting integrations.'
+      'The Apache-2.0 core has no Subiza license fee, agent limit, or conversation limit. It is not operationally free: you pay for servers, databases, backups, email delivery, monitoring, and any AI provider usage.'
   },
   {
-    id: 'apache-vs-ee',
-    question: 'What separates the Apache-2.0 core from the commercial /ee module?',
+    id: 'enterprise',
+    question: 'What is Enterprise?',
     answer:
-      'Everything teams need to run AI-native customer support—inbox, widget, email, Slack, Discord, WhatsApp, mobile SDK, SSR Help Center, BYOK AI, Hybrid RAG, MCP approvals, workflows, SLAs, and GDPR tooling—is Apache-2.0. Only enterprise governance (SAML 2.0/OIDC SSO, SCIM, custom granular RBAC, SIEM exports, white-label toggle) lives in /ee.'
+      'Enterprise adds single sign-on and custom roles. Talk to us about rolling it out on Cloud or your own servers.'
   },
   {
-    id: 'importers',
-    question: 'How do we migrate existing threads and KB articles from Intercom or Chatwoot?',
+    id: 'annual',
+    question: 'How does annual billing work?',
     answer:
-      'Subiza includes idempotent pg-boss batch importers for Intercom and Chatwoot APIs/exports covering contacts, conversation timelines, tags, and Help Center articles—preserving timestamps cleanly.'
-  },
-  {
-    id: 'overage',
-    question: 'What happens if we exceed our monthly conversation allowance on Cloud?',
-    answer:
-      'Subiza never drops incoming customer chats or emails. You get a generous burst buffer and clear dashboard alerts so you can upgrade flat tiers when ready without losing a single message.'
+      'Annual billing shows a monthly-equivalent price, but the full annual amount is billed up front. Growth is $374.40 per year and Scale is $1,238.40 per year.'
   }
 ]

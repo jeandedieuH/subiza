@@ -14,9 +14,9 @@ import { buildPageHead } from '@/lib/seo'
 export const Route = createFileRoute('/features')({
   head: () =>
     buildPageHead({
-      title: 'Features — Subiza Customer Support Platform',
+      title: 'Support features — Subiza',
       description:
-        'Keyboard-first 3-pane inbox, < 16 KB Shadow DOM widget, zero-markup BYOK AI + Hybrid RAG, MCP tool approvals, dual-mode Email, Slack Connect, Linear, SSR Help Center, and YAML GitOps.',
+        'See how a shared inbox, custom chat widget, reviewed AI actions, customer channels, help center publishing, and workflows carry a support conversation from first question to final reply.',
       path: '/features'
     }),
   component: FeaturesPage

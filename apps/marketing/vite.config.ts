@@ -34,6 +34,8 @@ export default defineConfig({
         { path: '/' },
         { path: '/features' },
         { path: '/pricing' },
+        { path: '/self-hosted' },
+        { path: '/enterprise' },
         { path: '/privacy' },
         { path: '/terms' }
       ]

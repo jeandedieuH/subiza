@@ -1,36 +1,53 @@
 import { Link } from '@tanstack/react-router'
-import { ArrowLeft, Compass } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
+import { ArrowRight } from 'lucide-react'
 import { buttonVariants } from '@/components/ui/button'
 import { cn } from '@/lib/utils'
 
 export function NotFoundPage() {
   return (
-    <div className="relative flex min-h-[70vh] items-center justify-center px-4 py-20">
-      <div
-        aria-hidden="true"
-        className="surface-grid pointer-events-none absolute inset-0 opacity-40 [mask-image:radial-gradient(ellipse_60%_60%_at_50%_50%,#000_30%,transparent_100%)]"
-      />
-      <div className="relative w-full max-w-lg rounded-2xl border border-border bg-card p-8 text-center shadow-lg sm:p-10">
-        <Badge tone="accent" className="mb-4">
-          404 {'//'} ROUTE_NOT_FOUND
-        </Badge>
-        <h1 className="text-2xl font-semibold tracking-[-0.03em] text-foreground sm:text-3xl">
-          This route does not exist
-        </h1>
-        <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
-          The page you requested may have moved or never existed. Jump back to Subiza overview or
-          explore the platform capabilities.
-        </p>
-        <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-          <Link to="/" className={cn(buttonVariants({ variant: 'primary', size: 'md' }))}>
-            <ArrowLeft className="h-4 w-4" />
-            Back to Home
-          </Link>
-          <Link to="/features" className={cn(buttonVariants({ variant: 'secondary', size: 'md' }))}>
-            <Compass className="h-4 w-4" />
-            Explore Features
-          </Link>
+    <div className="py-20 sm:py-28">
+      <div className="wrap max-w-3xl">
+        <div className="relative overflow-hidden rounded-[36px] border fine-rule bg-accent/55 p-8 dark:bg-accent/25 sm:p-12">
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 240 20"
+            className="absolute -top-1 right-8 h-12 w-56 rotate-2 fill-primary/75"
+          >
+            <path d="M1 14Q89 -5 238 7Q244 10 232 12Q111 7 6 20Z" />
+          </svg>
+          <p className="text-sm font-semibold text-primary-text">404</p>
+          <h1 className="section-title mt-4">We couldn’t find that page.</h1>
+          <p className="lede mt-4 max-w-xl">
+            The link may have moved, or the address may have a small mistake. These pages are good
+            places to continue.
+          </p>
+          <div className="mt-8 grid gap-3 sm:grid-cols-2">
+            <Link to="/" className={cn(buttonVariants(), 'justify-between')}>
+              Home
+              <ArrowRight aria-hidden="true" className="size-4" />
+            </Link>
+            <Link
+              to="/features"
+              className={cn(buttonVariants({ variant: 'secondary' }), 'justify-between')}
+            >
+              Explore features
+              <ArrowRight aria-hidden="true" className="size-4" />
+            </Link>
+            <Link
+              to="/pricing"
+              className={cn(buttonVariants({ variant: 'secondary' }), 'justify-between')}
+            >
+              Compare pricing
+              <ArrowRight aria-hidden="true" className="size-4" />
+            </Link>
+            <Link
+              to="/self-hosted"
+              className={cn(buttonVariants({ variant: 'secondary' }), 'justify-between')}
+            >
+              Self-hosting
+              <ArrowRight aria-hidden="true" className="size-4" />
+            </Link>
+          </div>
         </div>
       </div>
     </div>

@@ -3,41 +3,55 @@ import { SectionShell } from '@/components/layout/section-shell'
 import { Badge } from '@/components/ui/badge'
 import { CHANNEL_CARDS } from '@/content/features'
 
+const channelImages: Record<string, string | undefined> = {
+  Gmail: '/images/integrations/gmail.svg',
+  WhatsApp: '/images/integrations/whatsapp.svg',
+  Slack: '/images/integrations/slack.svg',
+  Discord: '/images/integrations/discord.svg'
+}
+
 export function ChannelsFeatureSection() {
   return (
     <SectionShell
       id="channels"
       withTopBorder
-      eyebrow="04 · OMNICHANNEL & ENGINEERING CONNECTORS"
-      title="Every customer channel unified into one append-only timeline."
-      description="Switch seamlessly between widget, email, Slack Connect, Discord, WhatsApp, and two-way GitHub or Linear issues without fragmenting customer history."
+      title="One customer history, whichever door they use."
+      description="Chat, email, community channels, and WhatsApp can all become conversations owned by the same team."
     >
-      <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
+      <div className="border-t fine-rule">
         {CHANNEL_CARDS.map((channel) => (
           <article
             key={channel.name}
-            className="flex flex-col justify-between rounded-2xl border border-border bg-card p-6"
+            className="grid gap-4 border-b fine-rule py-6 lg:grid-cols-[260px_1fr_280px] lg:items-center"
           >
-            <div>
-              <div className="flex items-center justify-between gap-2">
-                <h3 className="text-lg font-semibold tracking-tight text-foreground">
-                  {channel.name}
-                </h3>
-                <Badge tone="accent">{channel.badge}</Badge>
+            <div className="flex items-center gap-3">
+              {channel.name === 'Live chat' ? (
+                <span className="flex size-9 items-center justify-center rounded-full bg-primary text-primary-foreground">
+                  S
+                </span>
+              ) : channel.name === 'Email' ? (
+                <img src={channelImages.Gmail} alt="" className="size-8" loading="lazy" />
+              ) : channel.name === 'WhatsApp' ? (
+                <img src={channelImages.WhatsApp} alt="" className="size-8" loading="lazy" />
+              ) : channel.name === 'Slack and Discord' ? (
+                <span className="flex gap-1.5">
+                  <img src={channelImages.Slack} alt="" className="size-8" loading="lazy" />
+                  <img src={channelImages.Discord} alt="" className="size-8" loading="lazy" />
+                </span>
+              ) : null}
+              <div>
+                <h3 className="text-xl font-semibold">{channel.name}</h3>
+                <Badge tone="accent" className="mt-1">
+                  {channel.badge}
+                </Badge>
               </div>
-              <p className="mt-3 text-sm leading-relaxed text-muted-foreground">
-                {channel.description}
-              </p>
             </div>
-
-            <ul className="mt-5 space-y-1.5 border-t border-border/70 pt-4">
+            <p className="leading-relaxed text-muted-foreground">{channel.description}</p>
+            <ul className="space-y-1.5 text-sm text-muted-foreground">
               {channel.specs.map((spec) => (
-                <li
-                  key={spec}
-                  className="flex items-center gap-2 font-mono type-caption text-muted-foreground"
-                >
-                  <Check className="h-3.5 w-3.5 text-primary-text" />
-                  <span>{spec}</span>
+                <li key={spec} className="flex items-center gap-2">
+                  <Check aria-hidden="true" className="size-4 text-primary-text" />
+                  {spec}
                 </li>
               ))}
             </ul>

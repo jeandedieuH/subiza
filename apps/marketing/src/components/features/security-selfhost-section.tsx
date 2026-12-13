@@ -1,72 +1,44 @@
 import { Link } from '@tanstack/react-router'
-import { ArrowRight, CheckCircle2, Server } from 'lucide-react'
+import { ArrowRight } from 'lucide-react'
 import { SectionShell } from '@/components/layout/section-shell'
-import { Badge } from '@/components/ui/badge'
 import { buttonVariants } from '@/components/ui/button'
-import { DEPLOYMENT_TOPOLOGIES } from '@/content/features'
-import { siteConfig } from '@/lib/site-config'
 import { cn } from '@/lib/utils'
 
 export function SecuritySelfHostSection() {
-  const topologies = [DEPLOYMENT_TOPOLOGIES.singleNode, DEPLOYMENT_TOPOLOGIES.scaleOut]
-
   return (
     <SectionShell
       id="self-host"
       withTopBorder
-      withGrid
-      eyebrow="07 · DEPLOYMENT & SCALE-OUT"
-      title="Start on a $5 VPS. Scale to multi-region Cloud with env vars."
-      description="Identical codebase from 2 containers under 350 MB RAM up to horizontally scaled API, WebSocket, and worker pools."
+      className="bg-accent/55 dark:bg-accent/25"
+      title="Prefer to run it yourself?"
+      description="The Apache-2.0 core can live on your own servers with unlimited agents and conversations. You keep responsibility for hosting, backups, updates, and AI provider costs."
     >
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-        {topologies.map((topo, idx) => (
-          <div
-            key={topo.title}
-            className={cn(
-              'rounded-2xl border bg-card p-6 shadow-md sm:p-8',
-              idx === 0 ? 'border-primary/35' : 'border-border'
-            )}
-          >
-            <Badge tone={idx === 0 ? 'accent' : 'neutral'}>{topo.badge}</Badge>
-            <h3 className="mt-4 text-xl font-semibold tracking-tight text-foreground">
-              {topo.title}
-            </h3>
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{topo.subtitle}</p>
-
-            <div className="mt-5 space-y-2.5">
-              {topo.nodes.map((node) => (
-                <div
-                  key={node}
-                  className="flex items-start gap-2.5 rounded-xl border border-border bg-muted/40 p-3 font-mono text-xs text-foreground"
-                >
-                  <Server className="mt-0.5 h-3.5 w-3.5 shrink-0 text-primary-text" />
-                  <span>{node}</span>
-                </div>
-              ))}
-            </div>
-
-            <div className="mt-5 flex items-center gap-2 font-mono type-caption text-success">
-              <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
-              <span>{topo.benchmark}</span>
-            </div>
+      <div className="grid gap-6 lg:grid-cols-[1fr_auto] lg:items-center">
+        <div className="rounded-[28px] border fine-rule bg-card p-6">
+          <div className="flex flex-wrap items-center gap-3">
+            <span className="rounded-2xl bg-ink px-4 py-3 font-semibold text-white">
+              Subiza application
+            </span>
+            <span aria-hidden="true" className="h-px w-10 bg-border" />
+            <span className="rounded-2xl border fine-rule px-4 py-3 font-semibold">PostgreSQL</span>
           </div>
-        ))}
-      </div>
-
-      <div className="mt-10 flex flex-wrap items-center justify-center gap-3">
-        <Link to="/pricing" className={cn(buttonVariants({ variant: 'primary', size: 'lg' }))}>
-          Compare Cloud &amp; Self-Hosted Plans
-          <ArrowRight className="h-4 w-4" />
-        </Link>
-        <a
-          href={siteConfig.githubUrl}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={cn(buttonVariants({ variant: 'secondary', size: 'lg' }))}
-        >
-          Inspect Source on GitHub
-        </a>
+          <p className="mt-4 max-w-2xl leading-relaxed text-muted-foreground">
+            A deliberately small deployment shape makes the system understandable. Enterprise access
+            features can be discussed separately for Cloud or self-hosted teams.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-3 lg:flex-col">
+          <Link to="/self-hosted" className={cn(buttonVariants({ size: 'lg' }))}>
+            Explore self-hosting
+            <ArrowRight aria-hidden="true" className="size-4" />
+          </Link>
+          <Link
+            to="/enterprise"
+            className={cn(buttonVariants({ variant: 'secondary', size: 'lg' }))}
+          >
+            Enterprise access
+          </Link>
+        </div>
       </div>
     </SectionShell>
   )

@@ -1,20 +1,19 @@
 import { createFileRoute } from '@tanstack/react-router'
-import { AiEconomicsSpotlight } from '@/components/landing/ai-economics-spotlight'
-import { DeveloperSpotlight } from '@/components/landing/developer-spotlight'
+import { ChannelStrip } from '@/components/landing/channel-strip'
 import { FinalCtaBand } from '@/components/landing/final-cta-band'
 import { HeroSection } from '@/components/landing/hero-section'
-import { MetricsStrip } from '@/components/landing/metrics-strip'
-import { PillarsBento } from '@/components/landing/pillars-bento'
-import { SecurityArchitectureBand } from '@/components/landing/security-architecture-band'
+import { HostingChoices } from '@/components/landing/hosting-choices'
+import { InboxTour } from '@/components/landing/inbox-tour'
+import { SupportHighlights } from '@/components/landing/support-highlights'
 import { buildPageHead } from '@/lib/seo'
 import { getSiteUrl, siteConfig } from '@/lib/site-config'
 
 export const Route = createFileRoute('/')({
   head: () =>
     buildPageHead({
-      title: 'Subiza — AI-Native, Self-Hostable Customer Support Platform',
+      title: 'Subiza — Customer support that feels human',
       description:
-        'Linear-grade inbox speed, a < 16 KB Shadow DOM widget, zero-markup BYOK + MCP agentic AI, and a two-container Postgres stack. Start free on Subiza Cloud or self-host with Docker Compose.',
+        'Bring chat, email, and WhatsApp into one shared inbox. Let AI draft replies while your support team stays in charge. Try Subiza Cloud free or self-host the Apache-2.0 core.',
       path: '/',
       jsonLd: [
         {
@@ -30,14 +29,10 @@ export const Route = createFileRoute('/')({
           '@type': 'SoftwareApplication',
           name: 'Subiza',
           applicationCategory: 'BusinessApplication',
-          operatingSystem: 'Linux, Docker, Web',
+          operatingSystem: 'Web, Linux, Docker',
           license: 'https://www.apache.org/licenses/LICENSE-2.0',
           url: getSiteUrl('/'),
-          offers: {
-            '@type': 'Offer',
-            price: '0',
-            priceCurrency: 'USD'
-          }
+          offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' }
         }
       ]
     }),
@@ -48,11 +43,10 @@ function LandingPage() {
   return (
     <>
       <HeroSection />
-      <MetricsStrip />
-      <PillarsBento />
-      <AiEconomicsSpotlight />
-      <DeveloperSpotlight />
-      <SecurityArchitectureBand />
+      <ChannelStrip />
+      <InboxTour />
+      <SupportHighlights />
+      <HostingChoices />
       <FinalCtaBand />
     </>
   )

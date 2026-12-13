@@ -24,6 +24,7 @@ export interface HeroDemoThread {
   statusLabel: string
   contactName: string
   contactEmail: string
+  avatar: string
   subject: string
   snippet: string
   relativeTime: string
@@ -51,10 +52,10 @@ export interface HeroDemoThread {
 }
 
 export const HERO_INBOX_VIEWS = [
-  { id: 'all', label: 'All Open', count: 3 },
-  { id: 'pending_ai', label: 'Pending AI', count: 1 },
-  { id: 'my_inbox', label: 'My Inbox', count: 1 },
-  { id: 'resolved', label: 'AI Resolved', count: 1 }
+  { id: 'all', label: 'All conversations', count: 3 },
+  { id: 'pending_ai', label: 'Needs review', count: 1 },
+  { id: 'my_inbox', label: 'Mine', count: 1 },
+  { id: 'resolved', label: 'Resolved', count: 1 }
 ] as const
 
 export const HERO_DEMO_THREADS: ReadonlyArray<HeroDemoThread> = [
@@ -63,17 +64,18 @@ export const HERO_DEMO_THREADS: ReadonlyArray<HeroDemoThread> = [
     view: 'pending_ai',
     channel: 'widget',
     priority: 'urgent',
-    statusLabel: 'Awaiting MCP Approval',
+    statusLabel: 'Refund needs review',
     contactName: 'Elena Vance',
-    contactEmail: 'elena@northstar.io',
-    subject: 'Duplicate charge on #INV-4092',
-    snippet: 'Stripe charged our card twice ($48) after upgrading seats...',
+    contactEmail: 'elena@example.com',
+    avatar: '/images/elena.webp',
+    subject: 'Duplicate charge for invoice #INV-4092',
+    snippet: 'I was charged twice for the same $48 invoice after switching plans.',
     relativeTime: '1m',
     customerCard: {
       plan: 'Growth',
       mrr: '$39/mo',
-      region: 'us-east-1',
-      lastDeploy: '18m ago'
+      region: 'United States',
+      lastDeploy: 'Customer for 8 months'
     },
     messages: [
       {
@@ -81,137 +83,127 @@ export const HERO_DEMO_THREADS: ReadonlyArray<HeroDemoThread> = [
         sender: 'contact',
         author: 'Elena Vance',
         timestamp: '10:04',
-        body: 'Hi team — Stripe charged our card twice for invoice #INV-4092 ($48.00) when we switched billing cycles. Can you refund the duplicate?'
+        body: 'Hi — I think invoice #INV-4092 was charged twice. Each charge is $48.00. Can you refund the duplicate?'
       },
       {
         id: 'm2',
         sender: 'ai',
-        author: 'Subiza AI · Support Agent',
+        author: 'Subiza AI',
         timestamp: '10:04',
-        body: 'I verified two identical charges for #INV-4092 via billing lookup (`auto_allow`). Issuing a refund is a mutating MCP action requiring agent approval.',
-        citations: [{ id: '1', title: 'Billing & Duplicate Charge Policy' }]
+        body: 'I found two matching charges. Please review the $48 refund before I send it.',
+        citations: [{ id: '1', title: 'Duplicate charge policy' }]
       }
     ],
     mcpApproval: {
-      serverName: 'stripe-billing-mcp',
-      toolName: 'stripe.create_refund',
+      serverName: 'Billing workspace',
+      toolName: 'Refund duplicate charge',
       invoiceId: 'INV-4092',
       amountUsd: 48,
       maxAllowedUsd: 100,
-      reason: 'duplicate_charge',
+      reason: 'duplicate charge',
       postApproveReply:
-        'Done! I have refunded $48.00 back to your Visa ending in 4242 for #INV-4092. Stripe settles refunds within 3–5 business days.'
+        'Done — I refunded $48.00 for invoice #INV-4092. Your card provider usually shows the refund within a few business days.'
     },
     aiTrace: {
       retrievalMs: 11,
-      model: 'claude-sonnet-4 (BYOK)',
+      model: 'support assistant',
       tokens: 1180,
-      costUsd: '$0.0034 ($0 markup)',
+      costUsd: 'workspace AI credit',
       confidence: '0.95',
-      chunks: ['kb_billing_refunds#sec-2', 'stripe_mcp_policy#zod-cap']
+      chunks: ['duplicate charge policy', 'refund approval rule']
     }
   },
   {
-    id: 'conv_rag_caddy',
-    view: 'resolved',
-    channel: 'email',
+    id: 'conv_delivery_address',
+    view: 'my_inbox',
+    channel: 'widget',
     priority: 'normal',
-    statusLabel: 'AI Resolved',
+    statusLabel: 'Open · Mine',
     contactName: 'David Park',
-    contactEmail: 'dpark@lattice.build',
-    subject: 'Custom domain TLS + ERR_RLS_401',
-    snippet: 'Solved: Caddy ask endpoint + SET LOCAL app.workspace_id',
-    relativeTime: '9m',
+    contactEmail: 'david@example.com',
+    avatar: '/images/david.webp',
+    subject: 'Can I change my delivery address?',
+    snippet: 'The order has not shipped yet and I need it sent to the office.',
+    relativeTime: '6m',
+    presence: 'Priya is viewing',
     customerCard: {
-      plan: 'Scale',
-      mrr: '$129/mo',
-      region: 'eu-central-1',
-      lastDeploy: '42m ago'
+      plan: 'Free',
+      mrr: '$0/mo',
+      region: 'Canada',
+      lastDeploy: 'First conversation'
     },
     messages: [
       {
         id: 'm3',
         sender: 'contact',
         author: 'David Park',
-        timestamp: '09:55',
-        body: 'We mapped help.lattice.build to Caddy and see ERR_RLS_401 on custom domain ask checks. How do we verify our workspace hostname?'
+        timestamp: '10:18',
+        body: 'Can I change my delivery address? Order #A-1042 has not shipped yet, and I need it sent to our office instead.'
       },
       {
         id: 'm4',
-        sender: 'ai',
-        author: 'Subiza AI · Autonomous',
-        timestamp: '09:55',
-        body: 'Save `help.lattice.build` under Workspace → Help Center → Custom Domain so Caddy’s `on_demand_tls` ask probe receives HTTP 200. `ERR_RLS_401` triggers when the DB role connects without `withWorkspace()` setting `app.workspace_id`.',
-        citations: [
-          { id: '1', title: 'Custom Domains & Caddy TLS' },
-          { id: '2', title: 'ERR_RLS_401 Troubleshooting' }
-        ]
+        sender: 'note',
+        author: 'Priya · private note',
+        timestamp: '10:19',
+        body: 'Order is still pending. Confirm the new address before updating the shipment.'
       }
     ],
     aiTrace: {
-      retrievalMs: 14,
-      model: 'gemini-2.5-flash (BYOK)',
-      tokens: 1420,
-      costUsd: '$0.0008 ($0 markup)',
-      confidence: '0.96',
-      chunks: ['kb_caddy_tls#ask-endpoint', 'kb_rls_errors#err-rls-401']
+      retrievalMs: 9,
+      model: 'support assistant',
+      tokens: 520,
+      costUsd: 'manual reply',
+      confidence: '0.9',
+      chunks: ['delivery address policy']
     }
   },
   {
-    id: 'conv_slack_linear',
-    view: 'my_inbox',
-    channel: 'slack',
-    priority: 'urgent',
-    statusLabel: 'Open · Escalated',
-    contactName: 'Marcus Reid',
-    contactEmail: 'marcus@kestrel.ai',
-    subject: 'Webhook retry jitter on DLQ replay',
-    snippet: '@alex verified exponential backoff header signatures...',
-    relativeTime: '14m',
-    presence: 'Maya is viewing',
-    issueBadge: { key: 'ENG-418', status: 'In Progress' },
+    id: 'conv_team_invite',
+    view: 'resolved',
+    channel: 'email',
+    priority: 'normal',
+    statusLabel: 'Resolved',
+    contactName: 'Nia Okafor',
+    contactEmail: 'nia@example.com',
+    avatar: '/images/nia.webp',
+    subject: 'Inviting two teammates to the inbox',
+    snippet: 'Nia needed the right invitation steps for a small support team.',
+    relativeTime: '24m',
     customerCard: {
-      plan: 'Enterprise /ee',
-      mrr: 'Custom',
-      region: 'us-west-2',
-      lastDeploy: '6m ago'
+      plan: 'Growth trial',
+      mrr: 'Trial',
+      region: 'United Kingdom',
+      lastDeploy: 'Joined this week'
     },
     messages: [
       {
         id: 'm5',
         sender: 'contact',
-        author: 'Marcus Reid (#ext-kestrel)',
-        timestamp: '09:49',
-        body: 'We replayed 12 DLQ webhooks after our staging downtime—can you confirm `webhook-timestamp` updates on manual replay?'
+        author: 'Nia Okafor',
+        timestamp: '09:58',
+        body: 'How do I invite two teammates? We are moving support out of a shared email account this week.'
       },
       {
         id: 'm6',
-        sender: 'note',
-        author: 'Maya Lin · Internal Note',
-        timestamp: '09:51',
-        body: '@alex linked ENG-418 to track Standard Webhooks replay timestamp re-signing. Keep Marcus updated before standup.'
-      },
-      {
-        id: 'm7',
         sender: 'agent',
-        author: 'Alex Rivera',
-        timestamp: '09:52',
-        body: 'Confirmed—manual DLQ replays regenerate both `webhook-timestamp` and `webhook-signature` so strict 5-minute replay windows pass cleanly.'
+        author: 'Maya Lin',
+        timestamp: '10:02',
+        body: 'Open Settings → Team, choose Invite, and send one invitation per person. Each teammate can use their own email address; you do not need a shared login.'
       }
     ],
     aiTrace: {
-      retrievalMs: 16,
-      model: 'gpt-4o-mini (Router)',
-      tokens: 640,
-      costUsd: '$0.0004 ($0 markup)',
-      confidence: '0.89',
-      chunks: ['kb_standard_webhooks#dlq-replay']
+      retrievalMs: 13,
+      model: 'support assistant',
+      tokens: 610,
+      costUsd: 'workspace AI credit',
+      confidence: '0.92',
+      chunks: ['team invitation guide']
     }
   }
 ]
 
 export interface DeveloperCodeTab {
-  id: 'docker' | 'workflow' | 'react' | 'live-card'
+  id: string
   label: string
   filename: string
   language: string
@@ -220,101 +212,69 @@ export interface DeveloperCodeTab {
 
 export const DEVELOPER_CODE_TABS: ReadonlyArray<DeveloperCodeTab> = [
   {
-    id: 'docker',
-    label: 'docker-compose.yml',
+    id: 'compose',
+    label: 'compose',
     filename: 'deploy/docker-compose.yml',
-    language: 'yaml',
-    code: `# Full self-hosted stack in 2 containers
-services:
-  subiza-app:
-    image: ghcr.io/jeandedieuh/subiza:latest
-    ports: ["3000:3000"]
-    environment:
-      DATABASE_URL: postgres://subiza_app:\${DB_PASS}@subiza-db:5432/subiza
-      AUTO_MIGRATE: "true"
-      SUBIZA_ENCRYPTION_KEY: \${SUBIZA_ENCRYPTION_KEY}
-    volumes:
-      - subiza_uploads:/data/uploads
+    language: 'bash',
+    code: `# From the repository guide
+git clone https://github.com/jeandedieuh/subiza.git
+cd subiza/deploy
+cp .env.example .env
 
-  subiza-db:
-    image: pgvector/pgvector:pg19
-    environment:
-      POSTGRES_DB: subiza
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: \${DB_ADMIN_PASS}`
-  },
-  {
-    id: 'workflow',
-    label: 'workflow.yaml',
-    filename: 'workflows/enterprise-escalation.yaml',
-    language: 'yaml',
-    code: `# Version-controlled via: subiza workflows sync
-version: 1
-name: "Enterprise Urgent Escalation"
-enabled: true
-trigger: "conversation.created"
-conditions:
-  all:
-    - field: "contact.attributes.plan"
-      op: "equals"
-      value: "enterprise"
-    - any:
-        - field: "ai.sentiment"
-          op: "equals"
-          value: "negative"
-        - field: "conversation.priority"
-          op: "in"
-          value: ["urgent", "high"]
-actions:
-  - type: "assign_team"
-    team_slug: "tier-2-engineering"
-    strategy: "load_balanced"
-  - type: "send_slack_alert"
-    channel: "#support-escalations"`
-  },
-  {
-    id: 'react',
-    label: 'embed.tsx',
-    filename: 'src/app/layout.tsx',
-    language: 'tsx',
-    code: `import { SubizaProvider, useSubiza } from '@subiza/react'
+# Edit .env and replace every empty secret.
+# Generate suitable random values with:
+openssl rand -hex 32
 
-export function SupportShell({ user, hmacSignature, children }) {
-  return (
-    <SubizaProvider
-      workspaceId="ws_01J9X7K2..."
-      apiUrl="https://app.subiza.xyz"
-      brandColor="#D6A829"
-      userId={user.id}
-      userHash={hmacSignature} // HMAC-SHA256 verified server-side
-      email={user.email}
-    >
-      {children}
-    </SubizaProvider>
-  )
-}`
+# Then start the application and PostgreSQL/pgvector:
+docker compose up -d
+# add --profile tls for the bundled Caddy HTTPS proxy
+docker compose logs -f subiza-app`
   },
   {
-    id: 'live-card',
-    label: 'live-card.json',
-    filename: 'POST /internal/subiza-customer-card',
-    language: 'json',
-    code: `{
-  "blocks": [
-    { "type": "header", "title": "Acme Cloud Billing" },
-    { "type": "badge", "label": "Scale Plan", "tone": "success" },
-    {
-      "type": "key_value",
-      "items": [
-        { "label": "Workspace MRR", "value": "$129.00" },
-        { "label": "Region", "value": "eu-central-1" },
-        { "label": "Last Deploy", "value": "v2.14.0 (12m ago)" }
-      ]
-    },
-    { "type": "divider" },
-    { "type": "link_button", "label": "Open in Stripe", "url": "https://dashboard.stripe.com/..." }
-  ]
-}`
+    id: 'env',
+    label: 'environment',
+    filename: 'deploy/.env — required values only',
+    language: 'env',
+    code: `# Use fresh random values; never reuse documentation examples.
+SUBIZA_ENCRYPTION_KEY=<64 hex chars>
+BETTER_AUTH_SECRET=<long random string>
+POSTGRES_PASSWORD=<random>
+SUBIZA_APP_DB_PASSWORD=<random-different>
+APP_URL=https://support.example.com
+PLATFORM_URL=https://support.example.com
+MAIL_FROM=support@example.com
+SMTP_HOST=smtp.example.com
+SMTP_USER=<smtp user>
+SMTP_PASSWORD=<smtp password>`
+  },
+  {
+    id: 'backups',
+    label: 'backups',
+    filename: 'nightly pg_dump to S3-compatible storage',
+    language: 'bash',
+    code: `# Enable the backup sidecar after configuring S3 values in deploy/.env
+docker compose --profile backup up -d
+docker compose logs backup
+
+# The sidecar writes compressed pg_dump archives on boot and then nightly.
+# Test restores periodically; migrations are forward-only.`
+  },
+  {
+    id: 'upgrade',
+    label: 'upgrade',
+    filename: 'deliberate image upgrade',
+    language: 'bash',
+    code: `cd deploy
+# 1. Take a fresh database snapshot first.
+docker compose --profile backup exec backup sh /usr/local/bin/pg-dump-s3.sh
+
+# 2. Pull the pinned image version and recreate services.
+docker compose pull
+docker compose up -d
+
+# 3. Verify database and runtime wiring.
+curl -fsS http://localhost:3000/health/ready
+docker compose logs --tail 50 subiza-app`
   }
 ]
 
@@ -331,14 +291,19 @@ export const WIDGET_PLAYGROUND_SWATCHES: ReadonlyArray<WidgetSwatch> = [
   { name: 'Obsidian', hex: '#27272A' }
 ]
 
+export interface WidgetQuickReply {
+  question: string
+  answer: string
+}
+
 export interface WidgetLocalePreset {
   id: 'en' | 'fr' | 'ar'
   label: string
   dir: 'ltr' | 'rtl'
   teamTitle: string
   greeting: string
-  placeholder: string
-  quickReplies: ReadonlyArray<string>
+  resetLabel: string
+  quickReplies: ReadonlyArray<WidgetQuickReply>
 }
 
 export const WIDGET_PLAYGROUND_LOCALES: ReadonlyArray<WidgetLocalePreset> = [
@@ -347,43 +312,61 @@ export const WIDGET_PLAYGROUND_LOCALES: ReadonlyArray<WidgetLocalePreset> = [
     label: 'English (LTR)',
     dir: 'ltr',
     teamTitle: 'Subiza Support',
-    greeting: 'Ask about docs, billing, or API setup—our AI and engineers reply in seconds.',
-    placeholder: 'Type a message...',
-    quickReplies: ['Custom domain TLS', 'Check invoice status']
+    greeting: 'Hi! How can we help with your order?',
+    resetLabel: 'Start over',
+    quickReplies: [
+      {
+        question: 'Change my address',
+        answer: 'Send the new address before your order ships.'
+      },
+      {
+        question: 'Find my receipt',
+        answer: 'Open Order history, choose your order, then select Receipt.'
+      }
+    ]
   },
   {
     id: 'fr',
     label: 'Français (LTR)',
     dir: 'ltr',
     teamTitle: 'Support Subiza',
-    greeting: 'Posez vos questions sur la documentation ou votre compte—réponse instantanée.',
-    placeholder: 'Écrivez votre message...',
-    quickReplies: ['Domaine personnalisé', 'Statut de facturation']
+    greeting: 'Bonjour ! Comment pouvons-nous vous aider avec votre commande ?',
+    resetLabel: 'Recommencer',
+    quickReplies: [
+      {
+        question: 'Changer mon adresse',
+        answer: 'Envoyez la nouvelle adresse avant l’expédition de votre commande.'
+      },
+      {
+        question: 'Retrouver mon reçu',
+        answer:
+          'Ouvrez Historique des commandes, choisissez votre commande, puis sélectionnez Reçu.'
+      }
+    ]
   },
   {
     id: 'ar',
     label: 'العربية (RTL)',
     dir: 'rtl',
     teamTitle: 'دعم سوبيزا',
-    greeting:
-      'اسأل عن التوثيق أو الفوترة أو إعداد API — يجيب الذكاء الاصطناعي والمهندسون خلال ثوانٍ.',
-    placeholder: 'اكتب رسالتك هنا...',
-    quickReplies: ['إعداد النطاق المخصص', 'حالة الفاتورة']
+    greeting: 'مرحبًا! كيف يمكننا المساعدة في طلبك؟',
+    resetLabel: 'البدء من جديد',
+    quickReplies: [
+      {
+        question: 'تغيير عنواني',
+        answer: 'أرسل العنوان الجديد قبل شحن طلبك.'
+      },
+      {
+        question: 'العثور على إيصالي',
+        answer: 'افتح سجل الطلبات، اختر طلبك، ثم حدد الإيصال.'
+      }
+    ]
   }
 ]
-
-export const WIDGET_PAYLOAD_COMPARISON = [
-  { name: 'Subiza Shadow DOM Widget', sizeKb: 14.0, note: '2.6 KB loader + 11.4 KB lazy chat' },
-  { name: 'Legacy Support Widget A', sizeKb: 385, note: 'Monolithic iframe + vendor bundle' },
-  { name: 'Legacy Support Widget B', sizeKb: 510, note: 'Heavy React + telemetry runtime' }
-] as const
 
 export interface AiPlaygroundScenario {
   id: 'autonomous' | 'copilot' | 'mcp'
   label: string
-  modelTier: string
-  rrfMs: number
-  confidence: number
   rawPrompt: string
   redactedPrompt: string
   outputSummary: string
@@ -393,43 +376,29 @@ export interface AiPlaygroundScenario {
 export const AI_MCP_SCENARIOS: ReadonlyArray<AiPlaygroundScenario> = [
   {
     id: 'autonomous',
-    label: 'Autonomous RAG',
-    modelTier: 'Support Agent Tier · claude-sonnet-4 (BYOK)',
-    rrfMs: 14,
-    confidence: 0.96,
-    rawPrompt:
-      'Account jane@acme.dev with key sk_live_99384a keeps getting HTTP 401 when fetching /articles/sso-setup.md.',
-    redactedPrompt:
-      'Account [EMAIL_1] with key [SECRET_1] keeps getting HTTP 401 when fetching /articles/sso-setup.md.',
+    label: 'Answer a question',
+    rawPrompt: 'Can you send my receipt to elena@example.com? I need it for our expenses.',
+    redactedPrompt: 'Can you send my receipt to [email address]? I need it for our expenses.',
     outputSummary:
-      'Private Help Center collections require a signed workspace portal JWT in `Authorization: Bearer <token>`. Public articles are designed for sub-15 ms cached responses.',
-    citation: 'Help Center Access Control · kb_help_center#private-portals'
+      'Open Order history, choose your order, then select Receipt. You can send it to the email address already attached to the order.',
+    citation: 'Finding receipts'
   },
   {
     id: 'copilot',
-    label: 'Copilot Draft',
-    modelTier: 'Copilot Tier · gpt-4.1 (BYOK)',
-    rrfMs: 16,
-    confidence: 0.91,
-    rawPrompt:
-      'Draft an update for card ending 4242 (4242-4242-4242-4242) regarding our EU data residency export.',
-    redactedPrompt:
-      'Draft an update for card ending 4242 ([CARD_1]) regarding our EU data residency export.',
+    label: 'Draft a reply',
+    rawPrompt: 'Please change the delivery address for order #A-1042 to 18 Cedar Street, Montreal.',
+    redactedPrompt: 'Please change the delivery address for order #A-1042 to [street address].',
     outputSummary:
-      'Prepared internal draft summarizing Postgres RLS tenant isolation (`eu-central-1`) + attached signed JSON GDPR export archive for agent review before sending.',
-    citation: 'GDPR Export & EU Isolation · kb_security#gdpr-export'
+      'I can help with that. Please confirm the order number before we update the delivery address.',
+    citation: 'Delivery changes'
   },
   {
     id: 'mcp',
-    label: 'MCP Tool Approval',
-    modelTier: 'Agent + MCP Policy · stripe.create_refund',
-    rrfMs: 11,
-    confidence: 0.95,
-    rawPrompt:
-      'Refund duplicate invoice #INV-4092 for customer elena@northstar.io using Stripe MCP.',
-    redactedPrompt: 'Refund duplicate invoice #INV-4092 for customer [EMAIL_1] using Stripe MCP.',
+    label: 'Review a refund',
+    rawPrompt: 'I was charged twice for invoice #INV-4092. My email is elena@example.com.',
+    redactedPrompt: 'I was charged twice for invoice #INV-4092. My email is [email address].',
     outputSummary:
-      'Mutating MCP tool paused on `require_approval`. Test the server-side Zod guardrail (`amountUsd <= 100`) below before executing.',
-    citation: 'MCP Guardrail Policy · stripe-billing-mcp#create_refund'
+      'I found two charges for invoice #INV-4092. Please review the refund before I send it.',
+    citation: 'Duplicate charge policy'
   }
 ]

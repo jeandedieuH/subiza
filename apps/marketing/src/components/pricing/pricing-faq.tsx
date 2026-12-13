@@ -11,12 +11,7 @@ export function PricingFaq() {
   const defaultFaqId = PRICING_FAQS[0]?.id
 
   return (
-    <SectionShell
-      withTopBorder
-      align="center"
-      eyebrow="FREQUENT QUESTIONS"
-      title="Pricing, BYOK, and licensing clarity."
-    >
+    <SectionShell withTopBorder align="center" title="Clear answers before you choose.">
       <div className="mx-auto max-w-3xl rounded-2xl border border-border bg-card px-6 py-2 shadow-sm sm:px-8">
         <Accordion
           type="single"

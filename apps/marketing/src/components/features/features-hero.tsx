@@ -1,43 +1,40 @@
-import { Link } from '@tanstack/react-router'
-import { ArrowRight } from 'lucide-react'
-import { Badge } from '@/components/ui/badge'
-import { buttonVariants } from '@/components/ui/button'
-import { getPlatformUrl } from '@/lib/site-config'
-import { cn } from '@/lib/utils'
+import { CloudLink } from '@/components/layout/cloud-link'
 
 export function FeaturesHero() {
   return (
-    <section className="relative overflow-hidden border-b border-border pt-14 pb-16 sm:pt-20 sm:pb-20">
-      <div
-        aria-hidden="true"
-        className="surface-grid pointer-events-none absolute inset-0 opacity-45 [mask-image:radial-gradient(ellipse_75%_65%_at_50%_20%,#000_35%,transparent_100%)]"
-      />
-      <div aria-hidden="true" className="gold-aura pointer-events-none absolute inset-0" />
+    <section className="border-b fine-rule py-14 sm:py-20">
+      <div className="wrap grid items-center gap-10 lg:grid-cols-[1.05fr_0.75fr] lg:gap-16">
+        <div>
+          <h1 className="display">
+            From the first question to the <em>final reply.</em>
+          </h1>
+          <p className="lede mt-6 max-w-xl">
+            Follow a customer question through assignment, private notes, AI review, publishing, and
+            measurement—without losing the person inside the process.
+          </p>
+          <div className="mt-8">
+            <CloudLink />
+          </div>
+        </div>
 
-      <div className="relative mx-auto max-w-7xl px-4 text-center sm:px-6 lg:px-8">
-        <Badge tone="accent" className="mb-4">
-          PLATFORM CAPABILITIES
-        </Badge>
-        <h1 className="mx-auto max-w-3xl text-3xl font-semibold tracking-[-0.035em] text-foreground sm:text-5xl sm:leading-[1.1]">
-          Every layer engineered for speed, autonomy, and control.
-        </h1>
-        <p className="mx-auto mt-4 max-w-2xl text-base leading-relaxed text-muted-foreground sm:text-lg">
-          Explore the complete Subiza architecture—from keyboard-first inbox triage and a{' '}
-          <span className="font-mono text-foreground">&lt; 16 KB</span> Shadow DOM widget to
-          zero-markup BYOK AI, Hybrid RAG, and YAML GitOps workflows.
-        </p>
-
-        <div className="mt-7 flex flex-wrap items-center justify-center gap-3">
-          <a
-            href={getPlatformUrl('/signup')}
-            className={cn(buttonVariants({ variant: 'primary', size: 'lg' }))}
-          >
-            Try Subiza Cloud Free
-            <ArrowRight className="h-4 w-4" />
-          </a>
-          <Link to="/pricing" className={cn(buttonVariants({ variant: 'secondary', size: 'lg' }))}>
-            View Pricing
-          </Link>
+        <div className="relative">
+          <div className="overflow-hidden rounded-[36px] shadow-[0_30px_70px_-40px_rgb(21_47_41/0.55)]">
+            <img
+              src="/images/workspace.webp"
+              srcSet="/images/workspace-640w.webp 640w, /images/workspace.webp 880w"
+              sizes="(max-width: 1024px) 90vw, 430px"
+              alt="A smiling person working beside a bright window"
+              className="aspect-[5/6] w-full object-cover object-[center_40%]"
+              loading="eager"
+            />
+          </div>
+          <div className="absolute right-4 bottom-4 left-4 rounded-3xl border border-white/55 bg-white/88 p-4 shadow-lg backdrop-blur dark:border-border dark:bg-card/90">
+            <p className="text-sm font-semibold">Delivery address updated</p>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+              Priya checked the order, confirmed the new address with David, and replied before it
+              shipped.
+            </p>
+          </div>
         </div>
       </div>
     </section>

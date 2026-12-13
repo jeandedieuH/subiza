@@ -8,20 +8,35 @@ import { SubizaWidgetLoader } from '@/components/widget/subiza-widget-loader'
 import { THEME_STORAGE_KEY, useThemeStore } from '@/stores/theme-store'
 import '@/styles/globals.css'
 
-/**
- * Applied synchronously in <head> before paint so dark-first obsidian renders
- * immediately and saved light preference never flashes on load.
- */
-const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('${THEME_STORAGE_KEY}');if(t==='light'){document.documentElement.classList.remove('dark')}else{document.documentElement.classList.add('dark')}}catch(e){document.documentElement.classList.add('dark')}})();`
+// Light is the product default; only an explicitly saved dark choice opts into dark before paint.
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('${THEME_STORAGE_KEY}');document.documentElement.classList.toggle('dark',t==='dark')}catch(e){document.documentElement.classList.remove('dark')}})();`
 
 export const Route = createRootRoute({
   head: () => ({
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-      { name: 'theme-color', content: '#0B0C0E' }
+      { name: 'theme-color', content: '#fffcf5' },
+      { name: 'site-kind', content: 'software' },
+      { name: 'page-type', content: 'software' }
     ],
-    links: [{ rel: 'icon', type: 'image/png', href: '/images/icon-trimmed.png' }]
+    links: [
+      { rel: 'icon', type: 'image/png', href: '/images/icon-trimmed.png' },
+      {
+        rel: 'preload',
+        href: '/fonts/dm-sans-latin.woff2',
+        as: 'font',
+        type: 'font/woff2',
+        crossOrigin: 'anonymous'
+      },
+      {
+        rel: 'preload',
+        href: '/fonts/newsreader-italic-latin.woff2',
+        as: 'font',
+        type: 'font/woff2',
+        crossOrigin: 'anonymous'
+      }
+    ]
   }),
   component: RootComponent
 })
@@ -38,8 +53,11 @@ function RootComponent() {
       <MotionConfig reducedMotion="user">
         <LazyMotion features={domAnimation}>
           <div className="flex min-h-screen flex-col bg-background text-foreground">
+            <a href="#main-content" className="skip-link">
+              Skip to main content
+            </a>
             <SiteHeader />
-            <main className="flex-1">
+            <main id="main-content" className="flex-1">
               <Outlet />
             </main>
             <SiteFooter />
@@ -54,11 +72,11 @@ function RootComponent() {
 
 function RootDocument({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className="dark" suppressHydrationWarning>
+    <html lang="en" data-type="software" suppressHydrationWarning>
       <head>
         <HeadContent />
         <script
-          // biome-ignore lint/security/noDangerouslySetInnerHtml: Synchronous theme script prevents dark/light FOUC before hydration.
+          // biome-ignore lint/security/noDangerouslySetInnerHtml: Synchronous theme script prevents light/dark FOUC before hydration.
           dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }}
         />
       </head>

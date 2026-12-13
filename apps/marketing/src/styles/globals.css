@@ -1,12 +1,75 @@
-@import "@fontsource-variable/inter";
 @import "@fontsource-variable/jetbrains-mono";
 @import "tailwindcss";
 @import "./tokens.generated.css";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
+@font-face {
+  font-family: "DM Sans";
+  font-style: normal;
+  font-weight: 100 1000;
+  src: url("/fonts/dm-sans-latin.woff2") format("woff2");
+  font-display: swap;
+}
+
+@font-face {
+  font-family: Newsreader;
+  font-style: italic;
+  font-weight: 200 800;
+  src: url("/fonts/newsreader-italic-latin.woff2") format("woff2");
+  font-display: swap;
+}
+
+:root {
+  --sbz-font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
+  --background: #fffcf5;
+  --foreground: #152f29;
+  --muted-foreground: #485d55;
+  --subtle-foreground: #53675e;
+  --muted: #f3f1e7;
+  --card: #fff;
+  --card-foreground: var(--foreground);
+  --popover: #fff;
+  --popover-foreground: var(--foreground);
+  --border: #dedfd4;
+  --input: #d5d8ca;
+  --primary: #ffcb48;
+  --primary-foreground: #152c24;
+  --primary-hover: #f8bb29;
+  --primary-active: #f2b31c;
+  --primary-text: #225746;
+  --primary-subtle: #fff1c5;
+  --accent: #f5ecd2;
+  --accent-foreground: var(--foreground);
+  --ring: #276454;
+  --secondary: #fffdf8;
+  --secondary-foreground: var(--foreground);
+  --leaf: #dcebe0;
+  --ink: #12382f;
+}
+
+:root.dark {
+  --background: #10241f;
+  --foreground: #fcf8ee;
+  --muted-foreground: #c9d5cc;
+  --subtle-foreground: #adbbb5;
+  --card: #19332c;
+  --card-foreground: var(--foreground);
+  --popover: #1e3932;
+  --popover-foreground: var(--foreground);
+  --muted: #1a362e;
+  --border: #3a5249;
+  --input: #49645a;
+  --primary-text: #ffd269;
+  --primary-subtle: #483c20;
+  --secondary: #243f37;
+  --secondary-foreground: var(--foreground);
+  --accent: #304c42;
+  --leaf: #1f4136;
+  --ring: #ffd269;
+}
+
 @theme inline {
-  /* Semantic colors */
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
@@ -41,39 +104,20 @@
   --color-info: var(--info);
   --color-info-foreground: var(--info-foreground);
   --color-info-subtle: var(--info-subtle);
-
-  /* Primitive brand scale */
-  --color-brand-50: var(--brand-50);
-  --color-brand-100: var(--brand-100);
-  --color-brand-200: var(--brand-200);
-  --color-brand-300: var(--brand-300);
-  --color-brand-400: var(--brand-400);
-  --color-brand-500: var(--brand-500);
-  --color-brand-600: var(--brand-600);
-  --color-brand-700: var(--brand-700);
-  --color-brand-800: var(--brand-800);
-  --color-brand-900: var(--brand-900);
-  --color-brand-950: var(--brand-950);
-
-  /* Typography */
+  --color-leaf: var(--leaf);
+  --color-ink: var(--ink);
   --font-sans: var(--sbz-font-sans);
   --font-mono: var(--sbz-font-mono);
-
-  /* Radius */
   --radius-sm: var(--sbz-radius-sm);
   --radius-md: var(--sbz-radius-md);
   --radius-lg: var(--sbz-radius-lg);
   --radius-xl: var(--sbz-radius-xl);
   --radius-2xl: var(--sbz-radius-2xl);
   --radius-pill: var(--sbz-radius-pill);
-
-  /* Elevation */
   --shadow-sm: var(--sbz-shadow-sm);
   --shadow-md: var(--sbz-shadow-md);
   --shadow-lg: var(--sbz-shadow-lg);
   --shadow-overlay: var(--sbz-shadow-overlay);
-
-  /* Motion */
   --ease-out: var(--sbz-motion-ease-out);
   --ease-in-out: var(--sbz-motion-ease-in-out);
 }
@@ -96,64 +140,169 @@
   html {
     background: var(--background);
     scroll-behavior: smooth;
+    scroll-padding-top: 104px;
   }
 
   body {
+    min-width: 320px;
     background: var(--background);
     color: var(--foreground);
     font-family: var(--sbz-font-sans);
-    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    overflow-x: clip;
+  }
+
+  input,
+  textarea,
+  select {
+    font-size: 16px;
+  }
+
+  @media (min-width: 768px) {
+    input,
+    textarea,
+    select {
+      font-size: 14px;
+    }
+  }
+
+  code,
+  pre,
+  kbd {
+    font-family: var(--sbz-font-mono);
   }
 
   ::selection {
-    background: color-mix(in oklab, var(--primary) 24%, transparent);
+    background: color-mix(in oklab, var(--primary) 34%, transparent);
   }
 }
 
-.surface-grid {
-  background-image:
-    linear-gradient(
-      to right,
-      color-mix(in oklab, var(--border) 48%, transparent) 1px,
-      transparent 1px
-    ),
-    linear-gradient(
-      to bottom,
-      color-mix(in oklab, var(--border) 48%, transparent) 1px,
-      transparent 1px
-    );
-  background-size: 48px 48px;
+.wrap {
+  width: min(1240px, calc(100% - clamp(2.5rem, 9vw, 9rem)));
+  margin-inline: auto;
 }
 
-.gold-aura {
-  background: radial-gradient(
-    ellipse 70% 55% at 50% 0%,
-    color-mix(in oklab, var(--primary) 13%, transparent),
-    transparent 75%
-  );
+/* Grid children must be allowed to shrink below long code and UI min-content widths. */
+.wrap.grid > * {
+  min-width: 0;
 }
 
-.gold-card-highlight {
-  box-shadow:
-    inset 0 1px 0 0 rgb(255 255 255 / 0.28),
-    0 12px 28px -10px color-mix(in oklab, var(--primary) 32%, transparent);
+@media (max-width: 480px) {
+  .wrap {
+    width: calc(100% - 2rem);
+  }
 }
 
-.glass-nav {
-  background: color-mix(in oklab, var(--background) 84%, transparent);
-  backdrop-filter: blur(14px);
+.display {
+  font-weight: 650;
+  letter-spacing: -0.04em;
+  line-height: 1.02;
+  text-wrap: balance;
+  font-size: clamp(2.65rem, 1rem + 4.1vw, 4.55rem);
 }
 
-.gold-hairline {
-  background: linear-gradient(
-    90deg,
-    transparent,
-    color-mix(in oklab, var(--primary) 42%, transparent),
-    transparent
-  );
+.home-title {
+  font-size: clamp(2rem, 10.55vw, 3.85rem);
+}
+
+@media (min-width: 1024px) {
+  .home-title {
+    font-size: min(4.95vw, 4.45rem);
+  }
+}
+
+.display em,
+.section-title em {
+  font-family: Newsreader, Georgia, serif;
+  font-weight: 450;
+  font-style: italic;
+  letter-spacing: -0.035em;
+}
+
+.section-title {
+  font-size: clamp(2rem, 1.35rem + 2.45vw, 3.65rem);
+  letter-spacing: -0.035em;
+  line-height: 1.08;
+  font-weight: 600;
+  text-wrap: balance;
+}
+
+.lede {
+  font-size: clamp(1.05rem, 0.98rem + 0.35vw, 1.2rem);
+  line-height: 1.65;
+  color: var(--muted-foreground);
+  text-wrap: pretty;
+}
+
+.fine-rule {
+  border-color: color-mix(in oklab, var(--border) 78%, transparent);
+}
+
+.skip-link {
+  position: fixed;
+  top: 0.75rem;
+  left: 0.75rem;
+  z-index: 100;
+  transform: translateY(-180%);
+  border-radius: 999px;
+  background: var(--ink);
+  color: #fffdf8;
+  padding: 0.7rem 1rem;
+  font-weight: 650;
+  transition: transform 160ms ease-out;
+}
+
+.skip-link:focus-visible {
+  transform: translateY(0);
+  outline: 3px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.hero-enter {
+  animation: hero-rise 480ms cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.hero-enter-art {
+  animation: hero-rise 480ms cubic-bezier(0.16, 1, 0.3, 1) 110ms both;
+}
+
+.hero-enter-bubble {
+  animation: hero-rise 480ms cubic-bezier(0.16, 1, 0.3, 1) 280ms both;
+}
+
+.hero-enter-bubble-late {
+  animation: hero-rise 480ms cubic-bezier(0.16, 1, 0.3, 1) 390ms both;
+}
+
+@keyframes hero-rise {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.interactive-lift {
+  transition:
+    transform 180ms cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 180ms,
+    background-color 180ms,
+    box-shadow 180ms;
+}
+
+.interactive-lift:hover {
+  transform: translateY(-2px);
+}
+
+.interactive-lift:active {
+  transform: translateY(0);
+}
+
+.popover-enter {
+  animation: popover-enter 150ms cubic-bezier(0.2, 0, 0, 1) both;
 }
 
 @keyframes popover-enter {
@@ -165,10 +314,6 @@
     opacity: 1;
     transform: scale(1);
   }
-}
-
-.popover-enter {
-  animation: popover-enter 150ms var(--sbz-ease-ui, cubic-bezier(0.2, 0, 0, 1)) both;
 }
 
 .tabular-nums {
@@ -183,8 +328,13 @@
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms;
-    animation-iteration-count: 1;
-    transition-duration: 0.01ms;
+    /* biome-ignore lint/complexity/noImportantStyles: Reduced-motion overrides must beat component animation rules. */
+    animation-duration: 0.01ms !important;
+    /* biome-ignore lint/complexity/noImportantStyles: Reduced-motion overrides must beat component animation rules. */
+    animation-delay: 0s !important;
+    /* biome-ignore lint/complexity/noImportantStyles: Reduced-motion overrides must beat component animation rules. */
+    animation-iteration-count: 1 !important;
+    /* biome-ignore lint/complexity/noImportantStyles: Reduced-motion overrides must beat component transition rules. */
+    transition-duration: 0.01ms !important;
   }
 }

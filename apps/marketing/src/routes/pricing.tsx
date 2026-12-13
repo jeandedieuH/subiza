@@ -13,9 +13,9 @@ import { buildPageHead } from '@/lib/seo'
 export const Route = createFileRoute('/pricing')({
   head: () =>
     buildPageHead({
-      title: 'Pricing — Subiza Cloud & Apache-2.0 Self-Hosted',
+      title: 'Pricing — Subiza Cloud, self-hosted, and Enterprise',
       description:
-        'Flat workspace pricing with unlimited seats and $0 BYOK AI markup. Start on the free manual live-chat tier of Subiza Cloud ($0 Free, $39 Growth, $129 Scale) or self-host the Apache-2.0 core free forever.',
+        'Compare Cloud Free, Growth, Scale, Enterprise, and the Apache-2.0 self-hosted core. Paid Cloud plans use flat workspace pricing rather than per-seat charges.',
       path: '/pricing',
       jsonLd: {
         '@context': 'https://schema.org',

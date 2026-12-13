@@ -1,50 +1,34 @@
-import { ArrowRight, MessageSquareText, Terminal } from 'lucide-react'
-import { Button, buttonVariants } from '@/components/ui/button'
+import { ArrowRight } from 'lucide-react'
+import { CloudLink } from '@/components/layout/cloud-link'
+import { Button } from '@/components/ui/button'
 import { FINAL_CTA_CONTENT } from '@/content/landing'
-import { getPlatformUrl, siteConfig } from '@/lib/site-config'
-import { cn } from '@/lib/utils'
 import { useModalStore } from '@/stores/modal-store'
 
 export function FinalCtaBand() {
   const openContactModal = useModalStore((state) => state.openContactModal)
 
   return (
-    <section className="border-t border-border py-16 sm:py-24">
-      <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
-        <div className="relative overflow-hidden rounded-2xl border border-border bg-card px-6 py-14 text-center shadow-lg sm:px-12 sm:py-16">
-          <div
+    <section className="border-t fine-rule py-16 sm:py-24">
+      <div className="wrap">
+        <div className="relative overflow-hidden rounded-[36px] bg-ink px-6 py-14 text-[#fffdf8] sm:px-12 sm:py-16">
+          <svg
             aria-hidden="true"
-            className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-primary/70 to-transparent"
-          />
-          <div aria-hidden="true" className="gold-aura pointer-events-none absolute inset-0" />
-
-          <div className="relative mx-auto max-w-2xl">
-            <h2 className="text-3xl font-semibold tracking-[-0.03em] text-foreground sm:text-4xl">
-              {FINAL_CTA_CONTENT.headline}
-            </h2>
-            <p className="mt-3.5 text-base leading-relaxed text-muted-foreground sm:text-lg">
-              {FINAL_CTA_CONTENT.subtitle}
-            </p>
-
-            <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
-              <a
-                href={getPlatformUrl('/signup')}
-                className={cn(buttonVariants({ variant: 'primary', size: 'lg' }))}
-              >
-                Start Free on Cloud
-                <ArrowRight className="h-4 w-4" />
-              </a>
-              <a
-                href={siteConfig.githubUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={cn(buttonVariants({ variant: 'secondary', size: 'lg' }))}
-              >
-                <Terminal className="h-4 w-4 text-primary-text" />
-                Self-Host via Docker
-              </a>
+            viewBox="0 0 240 20"
+            className="absolute -top-2 right-10 h-16 w-64 rotate-3 fill-primary/70"
+          >
+            <path d="M1 14Q89 -5 238 7Q244 10 232 12Q111 7 6 20Z" />
+          </svg>
+          <div className="relative grid gap-8 lg:grid-cols-[1fr_auto] lg:items-center">
+            <div className="max-w-2xl">
+              <h2 className="section-title">{FINAL_CTA_CONTENT.headline}</h2>
+              <p className="mt-4 text-lg leading-relaxed text-[#d7e4dc]">
+                {FINAL_CTA_CONTENT.subtitle}
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-3 lg:flex-col lg:items-stretch">
+              <CloudLink />
               <Button
-                variant="ghost"
+                variant="secondary"
                 size="lg"
                 onClick={() =>
                   openContactModal({
@@ -52,9 +36,10 @@ export function FinalCtaBand() {
                     source: 'landing-final-cta'
                   })
                 }
+                className="border-white/20 bg-white/10 text-white hover:bg-white/16"
               >
-                <MessageSquareText className="h-4 w-4" />
-                Talk to Sales
+                Talk to sales
+                <ArrowRight aria-hidden="true" className="size-4" />
               </Button>
             </div>
           </div>

@@ -2,6 +2,12 @@
 
 All notable changes to Subiza are documented in this file. Versions follow semantic versioning with a leading `v` in git tags.
 
+## [Unreleased]
+
+### Changed
+
+- 🎨 Explore Subiza through everyday support conversations and compare Cloud, self-hosted, and Enterprise options.
+
 ## [0.1.0] - 2026-12-10
 
 Initial public beta release.

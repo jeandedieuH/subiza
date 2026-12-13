@@ -1,4 +1,4 @@
-import { BookOpen, Database, Globe, Sparkles } from 'lucide-react'
+import { BookOpenCheck, Globe } from 'lucide-react'
 import { SectionShell } from '@/components/layout/section-shell'
 import { Badge } from '@/components/ui/badge'
 import { HELP_CENTER_SOURCES, LLMS_TXT_PREVIEW } from '@/content/features'
@@ -8,77 +8,67 @@ export function HelpCenterFeatureSection() {
     <SectionShell
       id="help-center"
       withTopBorder
-      eyebrow="05 · SSR HELP CENTER & KNOWLEDGE BASE"
-      title="Docs built for humans under 15 ms—and AI agents via /llms.txt."
-      description="Serve Bun-native React SSR Help Centers on custom domains with Shiki LRU caching, public SEO sitemaps, private JWT portals, and raw Markdown endpoints."
+      title="Publish the answer once. Use it everywhere."
+      description="A help center gives customers a reliable self-service answer and gives AI better source material for future replies."
     >
-      <div className="grid grid-cols-1 items-start gap-8 lg:grid-cols-12">
-        <div className="space-y-5 lg:col-span-6">
-          <div className="rounded-2xl border border-border bg-card p-6">
-            <div className="flex items-center gap-2 font-mono type-caption text-primary-text">
-              <Database className="h-4 w-4" />
-              MULTI-SOURCE INGESTION PIPELINE
+      <div className="grid items-start gap-8 lg:grid-cols-2">
+        <div className="rounded-[28px] border fine-rule bg-card p-6 shadow-[0_24px_55px_-40px_rgb(21_47_41/0.55)]">
+          <div className="flex items-center justify-between gap-3 border-b fine-rule pb-4">
+            <div>
+              <p className="font-semibold">Change a delivery address</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                Draft article · orders collection
+              </p>
             </div>
-            <h3 className="mt-2.5 text-lg font-semibold tracking-tight text-foreground">
-              One knowledge pipeline feeds both SSR docs and Hybrid RAG
-            </h3>
-            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
-              Markdown-aware chunking runs via pg-boss and invalidates cached HTML immediately over
-              Postgres LISTEN/NOTIFY whenever an article publishes.
-            </p>
-
-            <div className="mt-5 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-              {HELP_CENTER_SOURCES.map((source) => (
-                <div
-                  key={source}
-                  className="flex items-center gap-2 rounded-lg border border-border bg-muted/40 px-3 py-2.5 text-xs font-medium text-foreground"
-                >
-                  <BookOpen className="h-3.5 w-3.5 shrink-0 text-primary-text" />
-                  <span>{source}</span>
-                </div>
-              ))}
-            </div>
+            <Badge tone="accent">Ready for review</Badge>
           </div>
-
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="rounded-xl border border-border bg-card p-4">
-              <Globe className="h-4 w-4 text-primary-text" />
-              <p className="mt-2 text-sm font-semibold text-foreground">
-                Custom Domains + Auto TLS
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Host-header routing resolves help.acme.com via bundled Caddy on-demand TLS or Cloud
-                CDN.
+          <div className="prose-like mt-5 space-y-4 text-[15px] leading-relaxed">
+            <p className="text-muted-foreground">
+              Customers can change a delivery address while an order is still pending. Once the
+              courier receives the parcel, the team needs to review the request manually.
+            </p>
+            <div className="rounded-2xl bg-leaf p-4 dark:bg-leaf/35">
+              <p className="font-semibold">Suggested reply</p>
+              <p className="mt-1 text-muted-foreground">
+                “Yes—please confirm the new street address and postal code, and we’ll update the
+                order before dispatch.”
               </p>
             </div>
-            <div className="rounded-xl border border-border bg-card p-4">
-              <Sparkles className="h-4 w-4 text-primary-text" />
-              <p className="mt-2 text-sm font-semibold text-foreground">
-                Public &amp; Private Portals
-              </p>
-              <p className="mt-1 text-xs text-muted-foreground">
-                Full RTL i18n, sitemap.xml &amp; OG metadata for public docs, plus JWT-gated B2B
-                portals.
-              </p>
+            <div className="flex items-center justify-between border-t fine-rule pt-4">
+              <span className="text-sm text-muted-foreground">Used in 18 conversations</span>
+              <span className="rounded-full bg-primary px-3 py-1.5 text-xs font-semibold text-primary-foreground">
+                Publish
+              </span>
             </div>
           </div>
         </div>
 
-        <div className="overflow-hidden rounded-2xl border border-border bg-card shadow-lg lg:col-span-6">
-          <div className="flex items-center justify-between border-b border-border bg-muted/40 px-4 py-2.5">
-            <span className="font-mono type-caption text-foreground">
-              GET https://help.acme.dev/llms.txt
-            </span>
-            <Badge tone="success">12 ms TTFB · ETag Cached</Badge>
+        <div className="space-y-5">
+          <div className="rounded-[28px] border fine-rule bg-accent/70 p-6 dark:bg-accent/35">
+            <div className="flex items-center gap-2 text-primary-text">
+              <BookOpenCheck aria-hidden="true" className="size-5" />
+              <h3 className="text-xl font-semibold text-foreground">A practical publishing flow</h3>
+            </div>
+            <div className="mt-5 grid gap-2.5 sm:grid-cols-2">
+              {HELP_CENTER_SOURCES.map((source) => (
+                <div
+                  key={source}
+                  className="rounded-xl border fine-rule bg-card px-3 py-3 text-sm font-medium"
+                >
+                  {source}
+                </div>
+              ))}
+            </div>
           </div>
-          <pre className="overflow-x-auto bg-[#0B0C0E] p-5 font-mono text-xs leading-relaxed text-[#E4E4E7]">
-            <code>{LLMS_TXT_PREVIEW}</code>
-          </pre>
-          <div className="border-t border-border bg-muted/30 px-4 py-2.5 font-mono type-micro text-muted-foreground">
-            Also serves clean raw Markdown at{' '}
-            <code className="text-foreground">/articles/:slug.md</code> for Cursor, Claude, and
-            agentic crawlers.
-          </div>
+          <details className="rounded-[28px] border fine-rule bg-card p-6">
+            <summary className="flex cursor-pointer items-center gap-2 font-semibold">
+              <Globe aria-hidden="true" className="size-4 text-primary-text" />
+              Technical publishing details
+            </summary>
+            <pre className="mt-4 min-w-0 overflow-x-auto rounded-2xl bg-ink p-4 text-xs leading-relaxed text-[#eaf4ed]">
+              <code>{LLMS_TXT_PREVIEW}</code>
+            </pre>
+          </details>
         </div>
       </div>
     </SectionShell>

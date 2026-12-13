@@ -6,8 +6,8 @@ export function CloudVsSelfHostStrip() {
   return (
     <SectionShell
       withTopBorder
-      eyebrow="DEPLOYMENT DECISION"
-      title="Cloud convenience or self-hosted sovereignty—never locked in."
+      title="Choose the operating model your team can sustain."
+      description="Cloud removes maintenance work. Self-hosting provides infrastructure control, with real operational responsibility."
     >
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         {CLOUD_VS_SELFHOST_CARDS.map((card, index) => (
@@ -19,9 +19,7 @@ export function CloudVsSelfHostStrip() {
                 : 'rounded-2xl border border-border bg-card p-6 sm:p-8'
             }
           >
-            <p className="font-mono type-micro font-medium tracking-[0.1em] uppercase text-primary-text">
-              {card.eyebrow}
-            </p>
+            <p className="text-sm font-semibold text-primary-text">{card.eyebrow}</p>
             <h3 className="mt-2.5 text-xl font-semibold tracking-tight text-foreground">
               {card.title}
             </h3>
