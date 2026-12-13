@@ -363,6 +363,7 @@
       "version": "0.1.0",
       "dependencies": {
         "@subiza/core": "workspace:*",
+        "tslib": "^2.8.1",
       },
       "devDependencies": {
         "@angular/compiler-cli": "22.3.3",
@@ -373,8 +374,7 @@
         "typescript": "~6.0.0",
       },
       "peerDependencies": {
-        "@angular/core": ">=17.0.0",
-        "tslib": "^2.3.0",
+        "@angular/core": ">=17.1.0",
       },
     },
     "packages/sdk-core": {
@@ -387,7 +387,7 @@
     },
     "packages/sdk-react": {
       "name": "@subiza/react",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@subiza/core": "workspace:*",
       },
@@ -406,19 +406,19 @@
     },
     "packages/sdk-react-native": {
       "name": "@subiza/react-native",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "dependencies": {
         "@subiza/core": "workspace:*",
       },
       "devDependencies": {
         "@types/react": "^19.3.3",
         "react": "^19.3.1",
-        "typescript": "^5.9.3",
+        "typescript": "^7.0.2",
       },
       "peerDependencies": {
         "expo-notifications": "*",
-        "react": "*",
-        "react-native": "*",
+        "react": ">=18.0.0",
+        "react-native": ">=0.72.0",
       },
       "optionalPeers": [
         "expo-notifications",
@@ -3635,8 +3635,6 @@
     "@subiza/angular/typescript": ["typescript@6.0.3", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="],
 
     "@subiza/mobile-agent/typescript": ["typescript@5.9.3", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw=="],
-
-    "@subiza/react-native/typescript": ["typescript@5.9.3", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-jl1vZzPDinLr9eUt3J/t7V6FgNEw9QjvBPdysz9KfQDD41fQrC2Y4vKQdiaUpFT4bXlb1RHhLpp8wtm6M5TgSw=="],
 
     "@subiza/svelte/svelte-check": ["svelte-check@4.7.9", "", { "dependencies": { "@jridgewell/trace-mapping": "^0.3.25", "@sveltejs/load-config": "^0.2.3", "chokidar": "^4.0.1", "fdir": "^6.2.0", "picocolors": "^1.0.0", "sade": "^1.7.4" }, "peerDependencies": { "svelte": "^4.0.0 || ^5.0.0", "typescript": "^5.0.0 || ^6.0.0" }, "bin": { "svelte-check": "bin/svelte-check" } }, "sha512-hr1mKIZOdY9JSBt1KC7GoWMJbZr6x95wzdFxMOObACSf+Z8tBEr6dp+xpPuAQm3/YwTXQULUVMKDyyWqR7aPBw=="],
 
