@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 // Stateful end-user session — the single public entry point of the client
 // lane (PROTOCOL.md §2, §4).
@@ -9,6 +10,11 @@ import Foundation
 // - proactive renewal scheduled from the token's embedded `exp` at ~90% of TTL
 // - a single renew-and-retry backstop when a request unexpectedly 401s
 // - the realtime connection and conversation controllers hanging off it
+//
+// Locking uses `OSAllocatedUnfairLock` (available at exactly this package's
+// iOS 16/macOS 13 floor): unlike NSLock its scoped `withLock` is async-safe —
+// every critical section here is fully synchronous, with network work always
+// happening outside the lock.
 
 /// Result of sending a message (PROTOCOL.md §4.4).
 public struct SubizaSendMessageResult: Sendable {
@@ -43,6 +49,18 @@ internal func renewalRetryDelayMs(attempt: Int) -> Int64 {
 /// The end-user session. Create with `selfService(...)` or `externalToken(...)`,
 /// then either `connect()` explicitly or let the first authed call connect lazily.
 public final class SubizaSession: @unchecked Sendable {
+    /// Mutable lifecycle state, grouped so the lock's protected surface is explicit.
+    private struct MutableState {
+        var currentToken: String?
+        var info: SubizaSessionInfo?
+        var connectTask: Task<SubizaSessionInfo?, Error>?
+        var renewalTask: Task<Void, Never>?
+        var renewalInFlight: Task<Void, Error>?
+        var destroyed = false
+        var realtimeInstance: SubizaRealtimeConnection?
+        var controllers: [ObjectIdentifier: SubizaConversationController] = [:]
+    }
+
     public let apiUrl: String
 
     private let storage: SubizaStorageAdapter
@@ -55,21 +73,11 @@ public final class SubizaSession: @unchecked Sendable {
     private var tokenProvider: (() async throws -> String)?
     private var storageKey: String?
 
-    private let lock = NSLock()
-    private var currentToken: String?
-    private var _info: SubizaSessionInfo?
-    private var connectTask: Task<SubizaSessionInfo?, Error>?
-    private var renewalTask: Task<Void, Never>?
-    private var renewalInFlight: Task<Void, Error>?
-    private var destroyed = false
-    private var realtimeInstance: SubizaRealtimeConnection?
-    private var controllers: [ObjectIdentifier: SubizaConversationController] = [:]
+    private let lock = OSAllocatedUnfairLock(initialState: MutableState())
 
     /// Init payload after connect in self-service mode; nil in external-token mode.
     public var info: SubizaSessionInfo? {
-        lock.lock()
-        defer { lock.unlock() }
-        return _info
+        lock.withLock { $0.info }
     }
 
     var isSelfService: Bool { workspaceId != nil }
@@ -121,55 +129,49 @@ public final class SubizaSession: @unchecked Sendable {
 
     /// Hidden registration hook so conversation controllers cascade into session teardown.
     internal func trackController(_ controller: SubizaConversationController) {
-        lock.lock()
-        controllers[ObjectIdentifier(controller)] = controller
-        lock.unlock()
+        lock.withLock { $0.controllers[ObjectIdentifier(controller)] = controller }
     }
 
     internal func untrackController(_ controller: SubizaConversationController) {
-        lock.lock()
-        controllers.removeValue(forKey: ObjectIdentifier(controller))
-        lock.unlock()
+        lock.withLock { $0.controllers.removeValue(forKey: ObjectIdentifier(controller)) }
     }
 
     private func clearRenewal() {
-        lock.lock()
-        renewalTask?.cancel()
-        renewalTask = nil
-        lock.unlock()
+        let task = lock.withLock { state -> Task<Void, Never>? in
+            let current = state.renewalTask
+            state.renewalTask = nil
+            return current
+        }
+        task?.cancel()
     }
 
     private func scheduleRenewal(token: String) {
         clearRenewal()
-        lock.lock()
-        guard !destroyed else {
-            lock.unlock()
-            return
-        }
-        lock.unlock()
+        let isDestroyed = lock.withLock { $0.destroyed }
+        guard !isDestroyed else { return }
         guard let delayMs = renewalDelayMs(token: token) else { return } // non-sw1: rely on the reactive 401 path
-        renewalTask = Task { [weak self] in
+        let task = Task { [weak self] in
             try? await Task.sleep(nanoseconds: UInt64(max(delayMs, 0)) * 1_000_000)
             guard !Task.isCancelled else { return }
             await self?.runRenewal(attempt: 0)
         }
+        lock.withLock { $0.renewalTask = task }
     }
 
     private func runRenewal(attempt: Int) async {
         do {
             try await renewToken()
         } catch {
-            lock.lock()
-            let isDestroyed = destroyed
-            lock.unlock()
+            let isDestroyed = lock.withLock { $0.destroyed }
             guard !isDestroyed else { return }
             clearRenewal()
             let delayMs = renewalRetryDelayMs(attempt: attempt)
-            renewalTask = Task { [weak self] in
+            let task = Task { [weak self] in
                 try? await Task.sleep(nanoseconds: UInt64(delayMs) * 1_000_000)
                 guard !Task.isCancelled else { return }
                 await self?.runRenewal(attempt: attempt + 1)
             }
+            lock.withLock { $0.renewalTask = task }
         }
     }
 
@@ -197,14 +199,12 @@ public final class SubizaSession: @unchecked Sendable {
             // Persistence failure (full disk, revoked access) must never fail init.
             await storage.setItem(key, anonymousToken)
         }
-        lock.lock()
-        currentToken = optNullableString(data, "sessionToken")
-        lock.unlock()
 
         let result = SubizaSessionInfo.from(json: data)
-        lock.lock()
-        _info = result
-        lock.unlock()
+        lock.withLock { state in
+            state.currentToken = optNullableString(data, "sessionToken")
+            state.info = result
+        }
         return result
     }
 
@@ -216,52 +216,40 @@ public final class SubizaSession: @unchecked Sendable {
         guard let provider = tokenProvider else { throw SubizaSessionError.noActiveToken }
         let token = try await provider()
         if token.isEmpty { throw SubizaSessionError.emptyTokenProvider }
-        lock.lock()
-        currentToken = token
-        lock.unlock()
+        lock.withLock { $0.currentToken = token }
         return nil
     }
 
     /// Deduplicated token renewal — concurrent callers share one in-flight renewal.
     private func renewToken() async throws {
-        lock.lock()
-        let task: Task<Void, Error>
-        if let existing = renewalInFlight {
-            task = existing
-        } else {
-            let newTask = Task { [weak self] in
+        let task = lock.withLock { state -> Task<Void, Error> in
+            if let existing = state.renewalInFlight {
+                return existing
+            }
+            let newTask = Task<Void, Error> { [weak self] in
                 guard let self else { return }
                 defer {
-                    self.lock.lock()
-                    self.renewalInFlight = nil
-                    self.lock.unlock()
+                    self.lock.withLock { $0.renewalInFlight = nil }
                 }
                 _ = try await self.acquireToken()
-                self.lock.lock()
-                let token = self.currentToken
-                self.lock.unlock()
+                let token = self.lock.withLock { $0.currentToken }
                 if let token { self.scheduleRenewal(token: token) }
             }
-            renewalInFlight = newTask
-            task = newTask
+            state.renewalInFlight = newTask
+            return newTask
         }
-        lock.unlock()
         try await task.value
     }
 
     internal func ensureToken() async throws -> String {
-        lock.lock()
-        let isDestroyed = destroyed
-        let token = currentToken
-        lock.unlock()
+        let (isDestroyed, token) = lock.withLock { ($0.destroyed, $0.currentToken) }
         if isDestroyed { throw SubizaSessionError.destroyed }
         if token == nil {
             _ = try await connect()
         }
-        lock.lock()
-        let resolved = currentToken
-        lock.unlock()
-        guard let resolved else { throw SubizaSessionError.noActiveToken }
+        guard let resolved = lock.withLock({ $0.currentToken }) else {
+            throw SubizaSessionError.noActiveToken
+        }
         return resolved
     }
 
@@ -282,44 +270,37 @@ public final class SubizaSession: @unchecked Sendable {
     /// one attempt; failures allow re-connecting.
     @discardableResult
     public func connect() async throws -> SubizaSessionInfo? {
-        lock.lock()
-        if destroyed {
-            lock.unlock()
-            throw SubizaSessionError.destroyed
-        }
-        let task: Task<SubizaSessionInfo?, Error>
-        if let existing = connectTask {
-            task = existing
-        } else {
-            let newTask = Task { [weak self] in
+        let task = try lock.withLock { state -> Task<SubizaSessionInfo?, Error> in
+            if state.destroyed {
+                throw SubizaSessionError.destroyed
+            }
+            if let existing = state.connectTask {
+                return existing
+            }
+            // The explicit specialization is load-bearing: without it the
+            // closure's return type can't be inferred through the assignment.
+            let newTask = Task<SubizaSessionInfo?, Error> { [weak self] in
                 guard let self else { return nil }
                 let sessionInfo = try await self.acquireToken()
-                self.lock.lock()
-                let token = self.currentToken
-                self.lock.unlock()
+                let token = self.lock.withLock { $0.currentToken }
                 if let token { self.scheduleRenewal(token: token) }
                 return sessionInfo
             }
-            connectTask = newTask
-            task = newTask
+            state.connectTask = newTask
+            return newTask
         }
-        lock.unlock()
         // Clearing unconditionally is correct for single-flight: a new connect
         // only starts when none is in flight, and once this one settles the
         // next caller must be allowed to retry.
         defer {
-            lock.lock()
-            connectTask = nil
-            lock.unlock()
+            lock.withLock { $0.connectTask = nil }
         }
         return try await task.value
     }
 
     /// Imperatively replace the token (external-token mode escape hatch).
     public func updateToken(_ token: String) {
-        lock.lock()
-        currentToken = token
-        lock.unlock()
+        lock.withLock { $0.currentToken = token }
         scheduleRenewal(token: token)
     }
 
@@ -460,9 +441,7 @@ public final class SubizaSession: @unchecked Sendable {
 
     /// Shared realtime connection, created lazily on first access.
     public func realtime() -> SubizaRealtimeConnection {
-        lock.lock()
-        defer { lock.unlock() }
-        if let existing = realtimeInstance { return existing }
+        if let existing = lock.withLock({ $0.realtimeInstance }) { return existing }
         let instance = SubizaRealtimeConnection(
             apiUrl: transport.baseUrl,
             urlSession: urlSession,
@@ -470,21 +449,19 @@ public final class SubizaSession: @unchecked Sendable {
                 guard let self else { throw SubizaSessionError.destroyed }
                 return try await self.ensureToken()
             },
-            initialLastSeq: _info?.lastSeq ?? 0,
+            initialLastSeq: lock.withLock { $0.info?.lastSeq ?? 0 },
             onAuthFailure: { [weak self] in
                 // The server actively rejected our token — force-expire it so
                 // the next reconnect mints a fresh one.
                 guard let self else { return }
-                self.lock.lock()
-                self.currentToken = nil
-                self.lock.unlock()
+                self.lock.withLock { $0.currentToken = nil }
                 Task { [weak self] in
                     try? await self?.renewToken()
                     // renewal backoff handles retry on failure
                 }
             }
         )
-        realtimeInstance = instance
+        lock.withLock { $0.realtimeInstance = instance }
         return instance
     }
 
@@ -511,13 +488,14 @@ public final class SubizaSession: @unchecked Sendable {
 
     /// Tears everything down: renewal tasks, realtime, controllers. Never throws.
     public func destroy() {
-        lock.lock()
-        destroyed = true
-        let realtime = realtimeInstance
-        realtimeInstance = nil
-        let tracked = Array(controllers.values)
-        controllers.removeAll()
-        lock.unlock()
+        let (realtime, tracked) = lock.withLock { state -> (SubizaRealtimeConnection?, [SubizaConversationController]) in
+            state.destroyed = true
+            let realtime = state.realtimeInstance
+            state.realtimeInstance = nil
+            let tracked = Array(state.controllers.values)
+            state.controllers.removeAll()
+            return (realtime, tracked)
+        }
 
         clearRenewal()
         realtime?.close()

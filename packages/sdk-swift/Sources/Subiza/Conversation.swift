@@ -285,7 +285,7 @@ public final class SubizaConversationController: ObservableObject {
             typingExpiryTask = Task { [weak self] in
                 try? await Task.sleep(nanoseconds: typingActorExpiryMs * 1_000_000)
                 guard !Task.isCancelled else { return }
-                await self?.expireTypingActors()
+                self?.expireTypingActors()
             }
         case .messageRead(let frameConversationId, let seqNum, let readerType, let readAt):
             guard readerType == "agent" else { return }
@@ -459,7 +459,7 @@ public final class SubizaConversationController: ObservableObject {
             typingIdleTask = Task { [weak self] in
                 try? await Task.sleep(nanoseconds: typingIdleMs * 1_000_000)
                 guard !Task.isCancelled else { return }
-                await self?.sendTypingStopped(conversationId: conversationId)
+                self?.sendTypingStopped(conversationId: conversationId)
             }
         } else if isTypingSent {
             isTypingSent = false

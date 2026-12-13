@@ -1,6 +1,7 @@
 import CryptoKit
 import Foundation
 import Network
+import os
 
 // Fixture-driven test harness: an NWListener-based localhost server speaking
 // real HTTP and RFC 6455 WebSocket, serving the shared wire fixtures from
@@ -67,11 +68,15 @@ struct RecordedRequest {
 
 /// A connected WebSocket client as seen by the server.
 final class ServerSocket {
+    /// Mutable wire state, grouped so the lock's protected surface is explicit.
+    private struct SocketState {
+        var received: [String] = []
+        var buffer = Data()
+    }
+
     let connection: NWConnection
     private let server: FixtureServer
-    private(set) var received: [String] = []
-    private var buffer = Data()
-    private let lock = NSLock()
+    private let lock = OSAllocatedUnfairLock(initialState: SocketState())
 
     init(connection: NWConnection, server: FixtureServer) {
         self.connection = connection
@@ -79,25 +84,18 @@ final class ServerSocket {
     }
 
     var receivedCount: Int {
-        lock.lock()
-        defer { lock.unlock() }
-        return received.count
+        lock.withLock { $0.received.count }
     }
 
     func receivedJson() -> [[String: Any]] {
-        lock.lock()
-        let snapshot = received
-        lock.unlock()
-        return snapshot.compactMap { raw in
+        lock.withLock { $0.received }.compactMap { raw in
             guard let data = raw.data(using: .utf8) else { return nil }
             return try? JSONSerialization.jsonObject(with: data) as? [String: Any]
         }
     }
 
     func snapshot() -> [String] {
-        lock.lock()
-        defer { lock.unlock() }
-        return received
+        lock.withLock { $0.received }
     }
 
     /// Sends a text frame, RFC 6455 server-side (unmasked).
@@ -134,17 +132,13 @@ final class ServerSocket {
 
     /// Accumulates bytes and decodes complete frames. Client frames are masked per RFC.
     func consume(_ data: Data) {
-        lock.lock()
-        buffer.append(data)
-        lock.unlock()
+        lock.withLock { $0.buffer.append(data) }
         drainFrames()
     }
 
     private func drainFrames() {
         while true {
-            lock.lock()
-            let available = buffer
-            lock.unlock()
+            let available = lock.withLock { $0.buffer }
             guard available.count >= 2 else { return }
             let bytes = [UInt8](available)
             let opcode = bytes[0] & 0x0F
@@ -176,16 +170,14 @@ final class ServerSocket {
                 payload = unmasked
             }
 
-            lock.lock()
-            buffer = Data(buffer.suffix(from: offset + maskSize + length))
-            lock.unlock()
+            lock.withLock { state in
+                state.buffer = Data(state.buffer.suffix(from: offset + maskSize + length))
+            }
 
             switch opcode {
             case 0x1: // text
                 if let text = String(data: payload, encoding: .utf8) {
-                    lock.lock()
-                    received.append(text)
-                    lock.unlock()
+                    lock.withLock { $0.received.append(text) }
                 }
             case 0x8: // close — echo per RFC
                 sendFrame(opcode: 0x8, payload: payload)
@@ -201,12 +193,25 @@ final class ServerSocket {
 
 /// The localhost fixture server with programmable routes and WS capture.
 final class FixtureServer {
+    /// Mutable capture state, grouped so the lock's protected surface is explicit.
+    private struct ServerState {
+        var requests: [RecordedRequest] = []
+        var sockets: [ServerSocket] = []
+        var port: UInt16 = 0
+    }
+
     private var listener: NWListener?
     let queue = DispatchQueue(label: "subiza.fixture-server")
 
-    private let lock = NSLock()
-    private(set) var requests: [RecordedRequest] = []
-    private(set) var sockets: [ServerSocket] = []
+    private let lock = OSAllocatedUnfairLock(initialState: ServerState())
+
+    var requests: [RecordedRequest] {
+        lock.withLock { $0.requests }
+    }
+
+    var sockets: [ServerSocket] {
+        lock.withLock { $0.sockets }
+    }
 
     /// Route table: `METHOD /path` → response body (+ status). Replaceable mid-test.
     var routes: [String: (String, Int)] = [:]
@@ -218,7 +223,9 @@ final class FixtureServer {
     /// When true, WebSocket upgrade requests are rejected — drives the polling fallback.
     var refuseWebSockets = false
 
-    var port: UInt16 = 0
+    var port: UInt16 {
+        lock.withLock { $0.port }
+    }
     var baseUrl: String { "http://127.0.0.1:\(port)" }
 
     func respond(method: String, path: String, body: String, status: Int = 200) {
@@ -255,11 +262,11 @@ final class FixtureServer {
         }
         listener.stateUpdateHandler = { [weak self] state in
             if case .ready = state, let self {
-                self.lock.lock()
-                if self.port == 0, let p = listener.port?.rawValue {
-                    self.port = p
+                self.lock.withLock { serverState in
+                    if serverState.port == 0, let p = listener.port?.rawValue {
+                        serverState.port = p
+                    }
                 }
-                self.lock.unlock()
             }
         }
         listener.start(queue: queue)
@@ -268,16 +275,11 @@ final class FixtureServer {
         while port == 0 {
             guard Date() < deadline else { throw NSError(domain: "FixtureServer", code: 1) }
             Thread.sleep(forTimeInterval: 0.005)
-            lock.lock()
-            _ = port
-            lock.unlock()
         }
     }
 
     func close() {
-        lock.lock()
         let openSockets = sockets
-        lock.unlock()
         for socket in openSockets {
             socket.connection.cancel()
         }
@@ -344,9 +346,9 @@ final class FixtureServer {
         let body = state.buffer[bodyStart..<(bodyStart + contentLength)]
         let remainder = state.buffer[(bodyStart + contentLength)...]
 
-        lock.lock()
-        requests.append(RecordedRequest(method: method, path: fullPath, body: Data(body), headers: headers))
-        lock.unlock()
+        lock.withLock { state in
+            state.requests.append(RecordedRequest(method: method, path: fullPath, body: Data(body), headers: headers))
+        }
 
         let path = fullPath.components(separatedBy: "?").first ?? fullPath
 
@@ -427,9 +429,7 @@ final class FixtureServer {
         let socket = ServerSocket(connection: state.connection, server: self)
         state.upgraded = true
         state.socket = socket
-        lock.lock()
-        sockets.append(socket)
-        lock.unlock()
+        lock.withLock { $0.sockets.append(socket) }
         state.connection.send(content: response.data(using: .utf8)!, completion: .contentProcessed { [weak self] _ in
             guard self != nil else { return }
             if !remainder.isEmpty {
@@ -451,14 +451,10 @@ final class FixtureServer {
     func awaitRequests(pathSubstring: String, count: Int = 1, timeoutMs: Int = 5_000) async throws {
         let deadline = Date().addingTimeInterval(TimeInterval(timeoutMs) / 1000)
         while true {
-            lock.lock()
-            let matching = requests.filter { $0.path.contains(pathSubstring) }
-            lock.unlock()
+            let matching = lock.withLock { $0.requests.filter { $0.path.contains(pathSubstring) } }
             if matching.count >= count { return }
             guard Date() < deadline else {
-                lock.lock()
-                let seen = requests.map { "\($0.method) \($0.path)" }
-                lock.unlock()
+                let seen = lock.withLock { $0.requests.map { "\($0.method) \($0.path)" } }
                 throw NSError(
                     domain: "FixtureServer",
                     code: 2,
@@ -472,10 +468,7 @@ final class FixtureServer {
     func awaitSocket(timeoutMs: Int = 5_000) async throws -> ServerSocket {
         let deadline = Date().addingTimeInterval(TimeInterval(timeoutMs) / 1000)
         while true {
-            lock.lock()
-            let socket = sockets.last
-            lock.unlock()
-            if let socket { return socket }
+            if let socket = lock.withLock({ $0.sockets.last }) { return socket }
             guard Date() < deadline else {
                 throw NSError(domain: "FixtureServer", code: 3, userInfo: [NSLocalizedDescriptionKey: "timed out waiting for a WebSocket connection"])
             }
@@ -486,9 +479,7 @@ final class FixtureServer {
     func awaitSocketCount(_ count: Int, timeoutMs: Int = 5_000) async throws {
         let deadline = Date().addingTimeInterval(TimeInterval(timeoutMs) / 1000)
         while true {
-            lock.lock()
-            let current = sockets.count
-            lock.unlock()
+            let current = lock.withLock { $0.sockets.count }
             if current >= count { return }
             guard Date() < deadline else {
                 throw NSError(domain: "FixtureServer", code: 4, userInfo: [NSLocalizedDescriptionKey: "timed out waiting for \(count) sockets; got \(current)"])

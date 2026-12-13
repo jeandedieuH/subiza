@@ -1,21 +1,19 @@
 import XCTest
+import os
 @testable import Subiza
 
 /// Collects realtime events into a synchronized list. Subscription through
 /// addListener is synchronous and total — unlike stream-based subscription,
 /// no event can race ahead of it.
 private final class EventLog {
-    private let lock = NSLock()
-    private var events: [SubizaRealtimeEvent] = []
+    private let lock = OSAllocatedUnfairLock(initialState: [SubizaRealtimeEvent]())
     private let id: UUID
     private let connection: SubizaRealtimeConnection
 
     init(connection: SubizaRealtimeConnection) {
         self.connection = connection
         id = connection.addListener { [weak self] event in
-            self?.lock.lock()
-            self?.events.append(event)
-            self?.lock.unlock()
+            self?.lock.withLock { $0.append(event) }
         }
     }
 
@@ -24,9 +22,7 @@ private final class EventLog {
     }
 
     private func snapshot() -> [SubizaRealtimeEvent] {
-        lock.lock()
-        defer { lock.unlock() }
-        return events
+        lock.withLock { $0 }
     }
 
     func awaitEvent(
@@ -280,18 +276,13 @@ final class RealtimeTests: XCTestCase {
 }
 
 private final class LockedCounter {
-    private let lock = NSLock()
-    private var count = 0
+    private let lock = OSAllocatedUnfairLock(initialState: 0)
 
     var value: Int {
-        lock.lock()
-        defer { lock.unlock() }
-        return count
+        lock.withLock { $0 }
     }
 
     func increment() {
-        lock.lock()
-        count += 1
-        lock.unlock()
+        lock.withLock { $0 += 1 }
     }
 }

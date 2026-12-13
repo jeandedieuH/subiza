@@ -1,4 +1,5 @@
 import Foundation
+import os
 
 // Pluggable persistence for session continuity (PROTOCOL.md §2.1).
 //
@@ -17,27 +18,24 @@ public protocol SubizaStorageAdapter: Sendable {
 }
 
 /// Volatile in-memory adapter — the default, and the right choice for tests.
+///
+/// Locking uses `OSAllocatedUnfairLock` (available at exactly this package's
+/// iOS 16/macOS 13 floor): unlike NSLock its scoped `withLock` is async-safe
+/// and it is itself Sendable.
 public final class MemoryStorage: SubizaStorageAdapter, @unchecked Sendable {
-    private let lock = NSLock()
-    private var map: [String: String] = [:]
+    private let lock = OSAllocatedUnfairLock<[String: String]>(initialState: [:])
 
     public init() {}
 
     public func getItem(_ key: String) async -> String? {
-        lock.lock()
-        defer { lock.unlock() }
-        return map[key]
+        lock.withLock { $0[key] }
     }
 
     public func setItem(_ key: String, _ value: String) async {
-        lock.lock()
-        map[key] = value
-        lock.unlock()
+        lock.withLock { $0[key] = value }
     }
 
     public func removeItem(_ key: String) async {
-        lock.lock()
-        map.removeValue(forKey: key)
-        lock.unlock()
+        lock.withLock { $0.removeValue(forKey: key) }
     }
 }
