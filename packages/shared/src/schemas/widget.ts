@@ -11,6 +11,7 @@ export const widgetInitInputSchema = z.object({
     .optional(),
   name: z.string().trim().min(1).max(120).optional(),
   email: z.string().email().optional(),
+  phone: z.string().trim().min(1).max(40).optional(),
   locale: z.string().trim().min(2).max(16).optional(),
   attributes: z.record(z.string(), z.unknown()).optional()
 })
@@ -22,15 +23,27 @@ export const prechatFieldSchema = z.object({
   label: z.string(),
   type: z.enum(['text', 'email', 'phone', 'textarea', 'select']),
   required: z.boolean().optional(),
+  placeholder: z.string().optional(),
+  helpText: z.string().optional(),
   options: z.array(z.string()).optional(),
   attributeKey: z.string().optional()
 })
 
+/** Wire/read shape of the pre-chat config (lenient; input validation lives in the workspace schema). */
 export const prechatConfigSchema = z.object({
   enabled: z.boolean().optional(),
+  displayMode: z.enum(['always', 'offline']).optional(),
+  collectName: z.boolean().optional(),
+  requireName: z.boolean().optional(),
   collectEmail: z.boolean().optional(),
   title: z.string().optional(),
   introMarkdown: z.string().optional(),
+  offlineTitle: z.string().optional(),
+  offlineIntro: z.string().optional(),
+  submitLabel: z.string().optional(),
+  privacyNotice: z.string().optional(),
+  privacyUrl: z.string().optional(),
+  followUpEmail: z.boolean().optional(),
   fields: z.array(prechatFieldSchema).optional()
 })
 
@@ -145,6 +158,13 @@ export const widgetInitResponseSchema = z.object({
   csatUrl: z.string().nullable().optional(),
   supportOnline: z.boolean().optional(),
   lastSeq: z.number().int().nonnegative(),
+  contact: z
+    .object({
+      name: z.string().nullable(),
+      email: z.string().nullable(),
+      phone: z.string().nullable()
+    })
+    .optional(),
   branding: widgetBrandingSchema,
   messages: z.array(widgetMessageSchema)
 })
@@ -194,3 +214,27 @@ export const widgetHelpSearchResultSchema = z.object({
 })
 
 export type WidgetHelpSearchResultDto = z.infer<typeof widgetHelpSearchResultSchema>
+
+/** Popular articles shown in the widget before the visitor searches. */
+export const widgetHelpArticleListResponseSchema = z.object({
+  /** False when the workspace plan has no Help Center; the widget hides article UI. */
+  enabled: z.boolean(),
+  articles: z.array(widgetHelpSearchResultSchema)
+})
+
+export type WidgetHelpArticleListResponse = z.infer<typeof widgetHelpArticleListResponseSchema>
+
+/** Full article payload for the in-widget reader. */
+export const widgetHelpArticleSchema = widgetHelpSearchResultSchema.extend({
+  contentMarkdown: z.string(),
+  collectionTitle: z.string().nullable(),
+  updatedAt: z.string()
+})
+
+export type WidgetHelpArticleDto = z.infer<typeof widgetHelpArticleSchema>
+
+export const widgetHelpArticleFeedbackSchema = z.object({
+  workspace: z.string().min(1),
+  helpful: z.boolean(),
+  comment: z.string().trim().max(1000).optional()
+})

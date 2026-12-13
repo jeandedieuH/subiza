@@ -1,0 +1,188 @@
+import { getBrandForeground, resolveBrandColor } from '@subiza/shared'
+import { ShieldCheck } from 'lucide-react'
+import { useState } from 'react'
+import { Badge } from '@/components/ui/badge'
+import { Button } from '@/components/ui/button'
+import { cn } from '@/lib/utils'
+import { type PrechatFieldDraft, parseSelectOptions } from './prechat-field-editor'
+
+export interface PrechatPreviewProps {
+  brandColor: string
+  workspaceName: string
+  enabled: boolean
+  displayMode: 'always' | 'offline'
+  collectName: boolean
+  requireName: boolean
+  collectEmail: boolean
+  title: string
+  introMarkdown: string
+  offlineTitle: string
+  offlineIntro: string
+  submitLabel: string
+  privacyNotice: string
+  fields: PrechatFieldDraft[]
+}
+
+/** Compact live widget preview so admins see online/offline and skip behavior before saving. */
+export function PrechatPreview({
+  brandColor,
+  workspaceName,
+  enabled,
+  displayMode,
+  collectName,
+  requireName,
+  collectEmail,
+  title,
+  introMarkdown,
+  offlineTitle,
+  offlineIntro,
+  submitLabel,
+  privacyNotice,
+  fields
+}: PrechatPreviewProps) {
+  const [simulateOffline, setSimulateOffline] = useState(displayMode === 'offline')
+  const accent = resolveBrandColor(brandColor)
+  const accentFg = getBrandForeground(accent)
+
+  const formVisible = enabled && (displayMode === 'always' || simulateOffline)
+  const activeTitle = simulateOffline
+    ? offlineTitle.trim() || "We're currently offline"
+    : title.trim() || 'Before we start'
+  const activeIntro = simulateOffline
+    ? offlineIntro.trim() || "Leave your details and we'll follow up by email."
+    : introMarkdown.trim()
+
+  return (
+    <div className="space-y-2.5 rounded-xl border border-border/80 bg-background/40 p-3.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2">
+          <span className="text-xs font-medium text-foreground">Widget Preview</span>
+          <Badge pill tone={formVisible ? 'accent' : 'neutral'}>
+            {formVisible ? 'Form visible' : enabled ? 'Hidden when online' : 'Disabled'}
+          </Badge>
+        </div>
+        <div className="inline-flex rounded-lg border border-border/80 bg-background p-0.5">
+          <Button
+            type="button"
+            variant={!simulateOffline ? 'secondary' : 'ghost'}
+            size="xs"
+            className="h-6 px-2 text-[11px]"
+            onClick={() => setSimulateOffline(false)}
+          >
+            Online
+          </Button>
+          <Button
+            type="button"
+            variant={simulateOffline ? 'secondary' : 'ghost'}
+            size="xs"
+            className="h-6 px-2 text-[11px]"
+            onClick={() => setSimulateOffline(true)}
+          >
+            Offline
+          </Button>
+        </div>
+      </div>
+
+      <div className="mx-auto max-w-sm overflow-hidden rounded-2xl border border-border/80 bg-card shadow-sm">
+        <div
+          style={{ backgroundColor: accent, color: accentFg }}
+          className="flex items-center justify-between px-3.5 py-2.5 text-xs font-semibold"
+        >
+          <span>{workspaceName}</span>
+          <span className="inline-flex items-center gap-1.5 text-[11px] font-normal opacity-90">
+            <span
+              className={cn(
+                'h-2 w-2 rounded-full',
+                simulateOffline ? 'bg-slate-300' : 'bg-emerald-400'
+              )}
+            />
+            {simulateOffline ? 'Offline' : 'Online'}
+          </span>
+        </div>
+
+        <div className="space-y-3 p-3.5">
+          {formVisible ? (
+            <div className="space-y-2.5 rounded-xl border border-border/80 bg-background/70 p-3">
+              <div>
+                <p className="text-xs font-semibold text-foreground">{activeTitle}</p>
+                {activeIntro ? (
+                  <p className="mt-0.5 text-[11px] text-subtle-foreground">{activeIntro}</p>
+                ) : null}
+              </div>
+
+              {collectName ? (
+                <div className="space-y-1">
+                  <p className="text-[11px] font-medium text-muted-foreground">
+                    Name{requireName ? ' *' : ''}
+                  </p>
+                  <div className="h-7 rounded-md border border-input bg-background px-2 text-[11px] leading-7 text-subtle-foreground">
+                    Jane Doe
+                  </div>
+                </div>
+              ) : null}
+
+              <div className="space-y-1">
+                <p className="text-[11px] font-medium text-muted-foreground">
+                  Email{collectEmail ? ' *' : ''}
+                </p>
+                <div className="h-7 rounded-md border border-input bg-background px-2 text-[11px] leading-7 text-subtle-foreground">
+                  you@company.com
+                </div>
+              </div>
+
+              {fields.slice(0, 4).map((field) => {
+                const options = field.type === 'select' ? parseSelectOptions(field.optionsText) : []
+                return (
+                  <div key={field.id} className="space-y-1">
+                    <p className="text-[11px] font-medium text-muted-foreground">
+                      {field.label.trim() || field.key || 'Custom field'}
+                      {field.required ? ' *' : ''}
+                    </p>
+                    <div className="h-7 truncate rounded-md border border-input bg-background px-2 text-[11px] leading-7 text-subtle-foreground">
+                      {field.type === 'select'
+                        ? (options[0] ?? 'Select an option…')
+                        : field.placeholder.trim() || `Enter ${field.label || field.type}…`}
+                    </div>
+                  </div>
+                )
+              })}
+              {fields.length > 4 ? (
+                <p className="text-[11px] text-subtle-foreground">
+                  +{fields.length - 4} more field(s)
+                </p>
+              ) : null}
+
+              {privacyNotice.trim() ? (
+                <p className="flex items-start gap-1.5 text-[10.5px] text-subtle-foreground">
+                  <ShieldCheck className="mt-0.5 h-3 w-3 shrink-0" />
+                  <span>{privacyNotice.trim()}</span>
+                </p>
+              ) : null}
+
+              <div className="flex flex-col gap-1.5 pt-1">
+                <div
+                  style={{ backgroundColor: accent, color: accentFg }}
+                  className="flex h-8 items-center justify-center rounded-lg text-xs font-medium"
+                >
+                  {submitLabel.trim() || 'Start chat'}
+                </div>
+                <div className="flex h-7 items-center justify-center rounded-lg text-[11px] font-medium text-muted-foreground">
+                  Skip &amp; chat anonymously
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-xl border border-border/80 bg-background/70 p-3 text-center">
+              <p className="text-xs font-medium text-foreground">Hi there! How can we help?</p>
+              <p className="mt-0.5 text-[11px] text-subtle-foreground">
+                {enabled
+                  ? 'Pre-chat form is skipped automatically while agents are online.'
+                  : 'Visitors start chatting immediately without a form.'}
+              </p>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}

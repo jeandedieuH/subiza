@@ -49,14 +49,25 @@ export interface SubizaBranding {
   hidePoweredBy?: boolean
   prechat?: {
     enabled?: boolean
+    displayMode?: 'always' | 'offline'
+    collectName?: boolean
+    requireName?: boolean
     collectEmail?: boolean
     title?: string
     introMarkdown?: string
+    offlineTitle?: string
+    offlineIntro?: string
+    submitLabel?: string
+    privacyNotice?: string
+    privacyUrl?: string
+    followUpEmail?: boolean
     fields?: Array<{
       key: string
       label: string
       type: 'text' | 'email' | 'phone' | 'textarea' | 'select'
       required?: boolean
+      placeholder?: string
+      helpText?: string
       options?: string[]
       attributeKey?: string
     }>

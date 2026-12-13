@@ -10,6 +10,7 @@ export interface SubizaWidgetSettings {
   userHash?: string | undefined
   name?: string | undefined
   email?: string | undefined
+  phone?: string | undefined
   attributes?: Record<string, unknown> | undefined
   theme?: WidgetThemeMode | undefined
   position?: WidgetPosition | undefined
@@ -42,6 +43,7 @@ export interface SubizaIdentifyPayload {
   userHash: string
   name?: string | undefined
   email?: string | undefined
+  phone?: string | undefined
   attributes?: Record<string, unknown> | undefined
 }
 
@@ -94,15 +96,26 @@ export interface PrechatField {
   label: string
   type: 'text' | 'email' | 'phone' | 'textarea' | 'select'
   required?: boolean | undefined
+  placeholder?: string | undefined
+  helpText?: string | undefined
   options?: string[] | undefined
   attributeKey?: string | undefined
 }
 
 export interface PrechatConfig {
   enabled?: boolean | undefined
+  displayMode?: 'always' | 'offline' | undefined
+  collectName?: boolean | undefined
+  requireName?: boolean | undefined
   collectEmail?: boolean | undefined
   title?: string | undefined
   introMarkdown?: string | undefined
+  offlineTitle?: string | undefined
+  offlineIntro?: string | undefined
+  submitLabel?: string | undefined
+  privacyNotice?: string | undefined
+  privacyUrl?: string | undefined
+  followUpEmail?: boolean | undefined
   fields?: PrechatField[] | undefined
 }
 
@@ -115,6 +128,13 @@ export interface InitResponse {
   csatUrl?: string | null
   supportOnline?: boolean | undefined
   lastSeq: number
+  contact?:
+    | {
+        name: string | null
+        email: string | null
+        phone: string | null
+      }
+    | undefined
   branding: {
     workspaceName: string
     brandColor: string

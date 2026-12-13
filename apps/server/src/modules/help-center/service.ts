@@ -14,7 +14,12 @@ import {
 } from '@subiza/db'
 import type { AppEnv } from '@subiza/env/server'
 import { renderMarkdownToSafeHtml } from '@subiza/kb'
-import { isValidUuid, safeParsePublicId } from '@subiza/shared'
+import {
+  isValidUuid,
+  safeParsePublicId,
+  type WidgetHelpArticleDto,
+  type WidgetHelpArticleListResponse
+} from '@subiza/shared'
 import React from 'react'
 import { renderToString } from 'react-dom/server'
 import { workspaceHasFeature } from '../../libs/entitlements'
@@ -613,6 +618,121 @@ export async function submitPublicArticleFeedback({
   return true
 }
 
+function stripMarkdownExcerpt(markdown: string): string {
+  return markdown.replace(/[#*`|[\]()]/g, '').slice(0, 180)
+}
+
+export async function listPublicHelpArticles({
+  dbClients,
+  env,
+  workspaceKey,
+  locale,
+  limit = 5
+}: {
+  dbClients: DbClients
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'ADMIN_ALLOWLIST_EMAILS'>
+  workspaceKey: string
+  locale?: string | undefined
+  limit?: number | undefined
+}): Promise<WidgetHelpArticleListResponse> {
+  const context = await resolvePortalContext(dbClients, workspaceKey, false)
+  if (!context) return { enabled: false, articles: [] }
+  const { workspace, portal } = context
+  if (
+    !(await workspaceHasFeature({
+      dbClients,
+      workspaceId: workspace.id,
+      env,
+      feature: 'helpCenter'
+    }))
+  ) {
+    return { enabled: false, articles: [] }
+  }
+  const { articles } = await loadHelpData(
+    dbClients,
+    workspace.id,
+    false,
+    portal?.id,
+    locale,
+    portal?.defaultLocale ?? 'en'
+  )
+  const clampedLimit = Math.min(Math.max(limit, 1), 20)
+  const sorted = [...articles].sort((a, b) => {
+    if (b.viewCount !== a.viewCount) return b.viewCount - a.viewCount
+    if (b.helpfulCount !== a.helpfulCount) return b.helpfulCount - a.helpfulCount
+    return (b.publishedAt?.getTime() ?? 0) - (a.publishedAt?.getTime() ?? 0)
+  })
+  return {
+    enabled: true,
+    articles: sorted.slice(0, clampedLimit).map((row) => ({
+      articleId: row.id,
+      title: row.title,
+      slug: row.slug,
+      excerpt: stripMarkdownExcerpt(row.contentMarkdown.slice(0, 260)),
+      locale: row.locale,
+      url: `/help/${portal?.slug ?? workspace.slug}/articles/${row.slug}`
+    }))
+  }
+}
+
+export async function getPublicHelpArticle({
+  dbClients,
+  env,
+  workspaceKey,
+  slug,
+  locale
+}: {
+  dbClients: DbClients
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'ADMIN_ALLOWLIST_EMAILS'>
+  workspaceKey: string
+  slug: string
+  locale?: string | undefined
+}): Promise<WidgetHelpArticleDto | null> {
+  const context = await resolvePortalContext(dbClients, workspaceKey, false)
+  if (!context) return null
+  const { workspace, portal } = context
+  if (
+    !(await workspaceHasFeature({
+      dbClients,
+      workspaceId: workspace.id,
+      env,
+      feature: 'helpCenter'
+    }))
+  ) {
+    return null
+  }
+  const { collections, articles } = await loadHelpData(
+    dbClients,
+    workspace.id,
+    false,
+    portal?.id,
+    locale,
+    portal?.defaultLocale ?? 'en'
+  )
+  const article = articles.find((item) => item.slug === slug)
+  if (!article) return null
+  const collection = collections.find((item) => item.id === article.collectionId)
+  if (!collection) return null
+
+  void dbClients.adminDb
+    .update(kbArticles)
+    .set({ viewCount: sql`${kbArticles.viewCount} + 1` })
+    .where(eq(kbArticles.id, article.id))
+    .catch(() => undefined)
+
+  return {
+    articleId: article.id,
+    title: article.title,
+    slug: article.slug,
+    excerpt: stripMarkdownExcerpt(article.contentMarkdown.slice(0, 260)),
+    locale: article.locale,
+    url: `/help/${portal?.slug ?? workspace.slug}/articles/${article.slug}`,
+    contentMarkdown: article.contentMarkdown,
+    collectionTitle: collection.title ?? null,
+    updatedAt: article.updatedAt.toISOString()
+  }
+}
+
 export async function searchPublicHelpCenter({
   dbClients,
   env,
@@ -649,19 +769,25 @@ export async function searchPublicHelpCenter({
       excerpt: sql<string>`left(${kbArticles.contentMarkdown}, 260)`,
       collectionId: kbArticles.collectionId,
       portalId: kbArticles.portalId,
+      collectionPortalId: kbCollections.portalId,
       translationGroupId: kbArticles.translationGroupId
     })
     .from(kbArticles)
+    .innerJoin(kbCollections, eq(kbArticles.collectionId, kbCollections.id))
     .where(
       and(
         eq(kbArticles.workspaceId, workspace.id),
         eq(kbArticles.status, 'published'),
+        eq(kbCollections.visibility, 'public'),
         sql`(${kbArticles.title} ILIKE ${q} ESCAPE '\' OR ${kbArticles.contentMarkdown} ILIKE ${q} ESCAPE '\')`
       )
     )
     .limit(50)
   const portalRows = rows.filter(
-    (row) => !portal || row.portalId === portal.id || row.portalId == null
+    (row) =>
+      !portal ||
+      ((row.portalId === portal.id || row.portalId == null) &&
+        (row.collectionPortalId === portal.id || row.collectionPortalId == null))
   )
   return chooseLocalizedRows({
     rows: portalRows,
@@ -673,7 +799,7 @@ export async function searchPublicHelpCenter({
       articleId: row.id,
       title: row.title,
       slug: row.slug,
-      excerpt: row.excerpt.replace(/[#*`|[\]()]/g, '').slice(0, 180),
+      excerpt: stripMarkdownExcerpt(row.excerpt),
       locale: row.locale,
       url: `/help/${portal?.slug ?? workspace.slug}/articles/${row.slug}`
     }))

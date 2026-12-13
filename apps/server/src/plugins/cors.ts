@@ -13,6 +13,7 @@ export function isPublicWidgetCorsPath(pathname: string) {
   return (
     pathname.startsWith('/api/v1/widget/') ||
     pathname.startsWith('/widget/') ||
+    pathname.startsWith('/api/v1/public/help-center/') ||
     pathname === '/api/v1/csat'
   )
 }

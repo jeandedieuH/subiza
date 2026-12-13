@@ -1,5 +1,10 @@
 import { describe, expect, test } from 'bun:test'
-import { updateWorkspaceSchema } from '@subiza/shared'
+import {
+  prechatWorkspaceConfigSchema,
+  updateWorkspaceSchema,
+  widgetInitInputSchema,
+  widgetInitResponseSchema
+} from '@subiza/shared'
 import { validateMemberRemoval, validateMemberRoleChange } from '../modules/workspaces/service'
 
 describe('workspace settings schemas & membership guards', () => {
@@ -170,5 +175,91 @@ describe('workspace settings schemas & membership guards', () => {
         ownerCount: 2
       })
     ).toEqual({ ok: true })
+  })
+
+  test('prechatWorkspaceConfigSchema validates display modes, fields, select options, and key uniqueness', () => {
+    const valid = prechatWorkspaceConfigSchema.safeParse({
+      enabled: true,
+      displayMode: 'offline',
+      collectName: true,
+      requireName: true,
+      collectEmail: true,
+      followUpEmail: true,
+      title: 'Before we start',
+      introMarkdown: 'Tell us how we can help.',
+      offlineTitle: "We're offline",
+      offlineIntro: 'Leave your email for a reply.',
+      submitLabel: 'Continue',
+      privacyNotice: 'We respect your privacy.',
+      privacyUrl: 'https://subiza.xyz/privacy',
+      fields: [
+        {
+          key: 'company_name',
+          label: 'Company',
+          type: 'text',
+          required: true,
+          placeholder: 'Acme Corp'
+        },
+        {
+          key: 'topic',
+          label: 'Topic',
+          type: 'select',
+          options: ['Billing', 'Support']
+        }
+      ]
+    })
+    expect(valid.success).toBe(true)
+
+    const emptySelect = prechatWorkspaceConfigSchema.safeParse({
+      enabled: true,
+      fields: [{ key: 'topic', label: 'Topic', type: 'select', options: [] }]
+    })
+    expect(emptySelect.success).toBe(false)
+
+    const duplicateKeys = prechatWorkspaceConfigSchema.safeParse({
+      enabled: true,
+      fields: [
+        { key: 'plan', label: 'Plan', type: 'text' },
+        { key: 'Plan', label: 'Plan 2', type: 'text' }
+      ]
+    })
+    expect(duplicateKeys.success).toBe(false)
+
+    const badKey = prechatWorkspaceConfigSchema.safeParse({
+      enabled: true,
+      fields: [{ key: '123-bad', label: 'Bad', type: 'text' }]
+    })
+    expect(badKey.success).toBe(false)
+  })
+
+  test('widgetInit schemas support phone input and hydrated contact info', () => {
+    const initIn = widgetInitInputSchema.safeParse({
+      workspaceId: 'ws_1',
+      name: 'Jane Doe',
+      email: 'jane@example.com',
+      phone: '+1 555 0100'
+    })
+    expect(initIn.success).toBe(true)
+
+    const initOut = widgetInitResponseSchema.safeParse({
+      sessionToken: 'tok',
+      anonymousToken: 'anon',
+      contactId: 'cnt_1',
+      merged: false,
+      conversationId: null,
+      lastSeq: 0,
+      contact: {
+        name: 'Jane Doe',
+        email: 'jane@example.com',
+        phone: '+1 555 0100'
+      },
+      branding: {
+        workspaceName: 'Acme',
+        brandColor: '#D6A829',
+        defaultLocale: 'en'
+      },
+      messages: []
+    })
+    expect(initOut.success).toBe(true)
   })
 })

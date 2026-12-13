@@ -277,6 +277,12 @@ export async function initWidgetSession({
             }
           })
           contactId = existingAuthContactId
+          if (input.phone) {
+            await tx
+              .update(contacts)
+              .set({ phone: input.phone, updatedAt: now })
+              .where(and(eq(contacts.workspaceId, workspaceUuid), eq(contacts.id, contactId)))
+          }
           merged = true
           mergeEvents = mergeOutcome.createdEvents
         } else if (existingAuthContactId) {
@@ -292,6 +298,7 @@ export async function initWidgetSession({
             .set({
               name: input.name ?? existingContact?.name ?? null,
               primaryEmail: input.email ?? existingContact?.primaryEmail ?? null,
+              phone: input.phone ?? existingContact?.phone ?? null,
               locale: input.locale ?? existingContact?.locale ?? 'en',
               attributesJson: {
                 ...(existingContact?.attributesJson ?? {}),
@@ -315,6 +322,7 @@ export async function initWidgetSession({
             .set({
               name: input.name ?? existingContact?.name ?? null,
               primaryEmail: input.email ?? existingContact?.primaryEmail ?? null,
+              phone: input.phone ?? existingContact?.phone ?? null,
               locale: input.locale ?? existingContact?.locale ?? 'en',
               attributesJson: {
                 ...(existingContact?.attributesJson ?? {}),
@@ -351,6 +359,7 @@ export async function initWidgetSession({
             workspaceId: workspaceUuid,
             name: input.name ?? null,
             primaryEmail: input.email ?? null,
+            phone: input.phone ?? null,
             locale: input.locale ?? workspace.settingsJson.defaultLocale ?? 'en',
             attributesJson: sanitizedAttributes ?? {},
             firstSeenAt: now,
@@ -375,10 +384,14 @@ export async function initWidgetSession({
             })
           : null
 
-        let validAnonContactId: string | null = null
+        let validAnonContact: { id: string; attributesJson: Record<string, unknown> } | null = null
         if (existingAnonId) {
           const [anonRow] = await tx
-            .select({ id: contacts.id, mergedIntoContactId: contacts.mergedIntoContactId })
+            .select({
+              id: contacts.id,
+              mergedIntoContactId: contacts.mergedIntoContactId,
+              attributesJson: contacts.attributesJson
+            })
             .from(contacts)
             .where(and(eq(contacts.workspaceId, workspaceUuid), eq(contacts.id, existingAnonId)))
             .limit(1)
@@ -397,19 +410,32 @@ export async function initWidgetSession({
 
           // Never grant an unauthenticated anonymous token access to a merged or authenticated contact
           if (anonRow && !anonRow.mergedIntoContactId && !authIdentity) {
-            validAnonContactId = anonRow.id
+            validAnonContact = {
+              id: anonRow.id,
+              attributesJson: anonRow.attributesJson ?? {}
+            }
           } else {
             anonymousToken = generateUuidV7()
           }
         }
 
-        if (validAnonContactId) {
-          contactId = validAnonContactId
+        if (validAnonContact) {
+          contactId = validAnonContact.id
           await tx
             .update(contacts)
             .set({
               ...(input.name ? { name: input.name } : {}),
               ...(input.email ? { primaryEmail: input.email } : {}),
+              ...(input.phone ? { phone: input.phone } : {}),
+              ...(input.locale ? { locale: input.locale } : {}),
+              ...(sanitizedAttributes && Object.keys(sanitizedAttributes).length > 0
+                ? {
+                    attributesJson: {
+                      ...validAnonContact.attributesJson,
+                      ...sanitizedAttributes
+                    }
+                  }
+                : {}),
               lastSeenAt: now,
               updatedAt: now
             })
@@ -421,6 +447,7 @@ export async function initWidgetSession({
             workspaceId: workspaceUuid,
             name: input.name ?? null,
             primaryEmail: input.email ?? null,
+            phone: input.phone ?? null,
             locale: input.locale ?? workspace.settingsJson.defaultLocale ?? 'en',
             attributesJson: sanitizedAttributes ?? {},
             firstSeenAt: now,
@@ -436,6 +463,31 @@ export async function initWidgetSession({
         }
       }
 
+      if (input.email) {
+        // Record unverified email identity for CRM visibility; never auto-merge on self-reported email.
+        await tx
+          .insert(contactIdentities)
+          .values({
+            id: generateUuidV7(),
+            workspaceId: workspaceUuid,
+            contactId,
+            provider: 'email',
+            identifier: input.email.toLowerCase(),
+            verifiedAt: null
+          })
+          .onConflictDoNothing()
+      }
+
+      const [currentContact] = await tx
+        .select({
+          name: contacts.name,
+          primaryEmail: contacts.primaryEmail,
+          phone: contacts.phone
+        })
+        .from(contacts)
+        .where(and(eq(contacts.workspaceId, workspaceUuid), eq(contacts.id, contactId)))
+        .limit(1)
+
       // Load the most recent conversation for this contact so returning/merged visitors see history
       const [latestConv] = await tx
         .select({ id: conversations.id, status: conversations.status })
@@ -445,6 +497,15 @@ export async function initWidgetSession({
         )
         .orderBy(desc(conversations.updatedAt))
         .limit(1)
+
+      const updatedConversationSummary =
+        latestConv && (input.name || input.email || input.phone)
+          ? await loadConversationSummary({
+              tx,
+              workspaceId: workspaceUuid,
+              conversationId: latestConv.id
+            })
+          : null
 
       const messageRows = latestConv
         ? await tx
@@ -478,6 +539,7 @@ export async function initWidgetSession({
       return {
         ok: true as const,
         mergeEvents,
+        updatedConversationSummary,
         data: {
           sessionToken,
           anonymousToken,
@@ -496,6 +558,11 @@ export async function initWidgetSession({
               : null,
           supportOnline: realtimeHub ? realtimeHub.isSupportOnline(workspaceUuid) : false,
           lastSeq: Number(seqRow?.lastSeq ?? 0),
+          contact: {
+            name: currentContact?.name ?? null,
+            email: currentContact?.primaryEmail ?? null,
+            phone: currentContact?.phone ?? null
+          },
           branding: {
             workspaceName: workspace.name,
             brandColor: workspace.settingsJson.brandColor ?? DEFAULT_BRAND_COLOR,
@@ -518,6 +585,12 @@ export async function initWidgetSession({
     for (const evt of txOutcome.mergeEvents) {
       await realtimeHub.publishTimelineEvent({ workspaceId: workspaceUuid, event: evt })
     }
+  }
+  if (realtimeHub && txOutcome.updatedConversationSummary) {
+    await realtimeHub.publishConversationUpdated({
+      workspaceId: workspaceUuid,
+      conversation: txOutcome.updatedConversationSummary
+    })
   }
 
   return { ok: true, data: txOutcome.data }

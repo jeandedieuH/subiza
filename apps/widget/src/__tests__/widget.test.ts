@@ -7,6 +7,7 @@ import { INTERACTIVE_CSS } from '../interactive'
 import { formatFileSize, hasMarkdownSyntax, resolveWidgetAttachmentUrl } from '../lib/helpers'
 import { LOCALES } from '../locales'
 import { isSafeUrl, parseMarkdown } from '../markdown'
+import { isSafeHttpUrl, PRECHAT_CSS, shouldShowPrechat } from '../prechat'
 import { CHAT_CSS } from '../styles/chat'
 import { LOADER_CSS } from '../styles/loader'
 
@@ -119,12 +120,76 @@ describe('@subiza/widget composer & media helpers', () => {
     expect(EXTRAS_CSS).toContain('grid-template-columns:repeat(8,minmax(0,1fr))')
   })
 
-  test('ships accessible help-search styling with a visible focus state', () => {
+  test('ships accessible help-search, popular list, and reader styling', () => {
     expect(HELP_CSS).toContain('.sbz-visually-hidden')
     expect(HELP_CSS).toContain('.sbz-help-input')
     expect(HELP_CSS).toContain('.sbz-help-input:focus-visible')
     expect(HELP_CSS).toContain('.sbz-help-clear[hidden]')
     expect(HELP_CSS).toContain('.sbz-help-clear:focus-visible')
+    expect(HELP_CSS).toContain('.sbz-help-reader')
+    expect(HELP_CSS).toContain('.sbz-help-state')
+  })
+
+  test('evaluates pre-chat visibility and validates safe privacy URLs', () => {
+    expect(PRECHAT_CSS).toContain('.sbz-prechat-skip')
+    expect(PRECHAT_CSS).toContain('.sbz-followup')
+
+    expect(
+      shouldShowPrechat({
+        config: { enabled: false },
+        supportOnline: true,
+        hasIdentity: false,
+        dismissed: false
+      })
+    ).toBe(false)
+
+    expect(
+      shouldShowPrechat({
+        config: { enabled: true, displayMode: 'always' },
+        supportOnline: true,
+        hasIdentity: false,
+        dismissed: false
+      })
+    ).toBe(true)
+
+    expect(
+      shouldShowPrechat({
+        config: { enabled: true, displayMode: 'offline' },
+        supportOnline: true,
+        hasIdentity: false,
+        dismissed: false
+      })
+    ).toBe(false)
+
+    expect(
+      shouldShowPrechat({
+        config: { enabled: true, displayMode: 'offline' },
+        supportOnline: false,
+        hasIdentity: false,
+        dismissed: false
+      })
+    ).toBe(true)
+
+    expect(
+      shouldShowPrechat({
+        config: { enabled: true, displayMode: 'always' },
+        supportOnline: false,
+        hasIdentity: true,
+        dismissed: false
+      })
+    ).toBe(false)
+
+    expect(
+      shouldShowPrechat({
+        config: { enabled: true, displayMode: 'always' },
+        supportOnline: false,
+        hasIdentity: false,
+        dismissed: true
+      })
+    ).toBe(false)
+
+    expect(isSafeHttpUrl('https://subiza.xyz/privacy')).toBe(true)
+    expect(isSafeHttpUrl('javascript:alert(1)')).toBe(false)
   })
 })
 
@@ -206,5 +271,14 @@ describe('@subiza/widget embed lifecycle contract', () => {
     expect(embedRuntimeSource).toContain('widgetModule.destroyWidget()')
     expect(providerSource).not.toContain("createElement('script')")
     expect(embedRuntimeSource).not.toContain("createElement('script')")
+  })
+
+  test('prechat module maps phone fields to tel, captures name & phone, and provides an anonymous skip action', () => {
+    const prechatSource = readFileSync(new URL('../prechat.ts', import.meta.url), 'utf8')
+    expect(prechatSource).toContain("field.type === 'phone' ? 'tel'")
+    expect(prechatSource).toContain('config.requireName')
+    expect(prechatSource).toContain('values.phone')
+    expect(prechatSource).toContain('Your name (optional)')
+    expect(prechatSource).toContain('Skip & chat anonymously')
   })
 })

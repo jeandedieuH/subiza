@@ -18,15 +18,27 @@ export interface PrechatFieldConfig {
   label: string
   type: 'text' | 'email' | 'phone' | 'textarea' | 'select'
   required?: boolean
+  placeholder?: string
+  helpText?: string
   options?: string[]
   attributeKey?: string
 }
 
+/** Mirrors `prechatWorkspaceConfigSchema` in @subiza/shared; every key is optional for old rows. */
 export interface PrechatConfig {
   enabled?: boolean
+  displayMode?: 'always' | 'offline'
+  collectName?: boolean
+  requireName?: boolean
   collectEmail?: boolean
   title?: string
   introMarkdown?: string
+  offlineTitle?: string
+  offlineIntro?: string
+  submitLabel?: string
+  privacyNotice?: string
+  privacyUrl?: string
+  followUpEmail?: boolean
   fields?: PrechatFieldConfig[]
 }
 

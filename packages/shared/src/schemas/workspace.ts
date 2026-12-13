@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { normalizeHexColor } from '../brand-contrast'
 import { TEAM_ROUTING_MODE_VALUES, WORKSPACE_ROLE_VALUES } from '../constants'
 import { slugSchema, workspaceNameSchema, workspaceSlugSchema } from './setup'
+import { prechatConfigSchema } from './widget'
 import { businessHoursSchema } from './workflow'
 
 const hostnamePattern =
@@ -9,25 +10,73 @@ const hostnamePattern =
 
 const localePattern = /^[a-zA-Z]{2,3}(?:-[a-zA-Z0-9]{2,8})*$/
 
+export const PRECHAT_FIELD_TYPES = ['text', 'email', 'phone', 'textarea', 'select'] as const
+export const PRECHAT_DISPLAY_MODES = ['always', 'offline'] as const
+
+export const prechatWorkspaceFieldSchema = z
+  .object({
+    // Field keys become CRM attribute keys by default, so keep them identifier-safe.
+    key: z
+      .string()
+      .trim()
+      .min(1)
+      .max(60)
+      .regex(
+        /^[a-zA-Z][a-zA-Z0-9_]*$/,
+        'Use letters, numbers and underscores (start with a letter)'
+      ),
+    label: z.string().trim().min(1).max(120),
+    type: z.enum(PRECHAT_FIELD_TYPES),
+    required: z.boolean().optional(),
+    placeholder: z.string().trim().max(120).optional(),
+    helpText: z.string().trim().max(160).optional(),
+    options: z.array(z.string().trim().min(1).max(120)).max(30).optional(),
+    attributeKey: z.string().trim().max(80).optional()
+  })
+  .refine((field) => field.type !== 'select' || (field.options?.length ?? 0) > 0, {
+    message: 'Dropdown fields need at least one option',
+    path: ['options']
+  })
+
+/**
+ * Pre-chat form configuration. The form is always skippable in the widget
+ * (anonymous conversations are supported), so `required` flags only apply
+ * when a visitor chooses to submit the form.
+ */
 export const prechatWorkspaceConfigSchema = z.object({
   enabled: z.boolean().optional(),
+  /** Show the form on every new conversation, or only while no agent is online. */
+  displayMode: z.enum(PRECHAT_DISPLAY_MODES).optional(),
+  /** Ask for the visitor's name (defaults to true). */
+  collectName: z.boolean().optional(),
+  /** Require a name when the visitor submits the form. */
+  requireName: z.boolean().optional(),
+  /** Require an email address when the visitor submits the form. */
   collectEmail: z.boolean().optional(),
   title: z.string().trim().max(120).optional(),
   introMarkdown: z.string().trim().max(1000).optional(),
+  /** Copy used instead of title/intro while the team is offline. */
+  offlineTitle: z.string().trim().max(120).optional(),
+  offlineIntro: z.string().trim().max(1000).optional(),
+  submitLabel: z.string().trim().max(40).optional(),
+  privacyNotice: z.string().trim().max(300).optional(),
+  privacyUrl: z.union([z.string().trim().url().max(500), z.literal('')]).optional(),
+  /** After a skipped form, ask for an email inside the conversation while offline (defaults to true). */
+  followUpEmail: z.boolean().optional(),
   fields: z
-    .array(
-      z.object({
-        key: z.string().trim().min(1).max(60),
-        label: z.string().trim().min(1).max(120),
-        type: z.enum(['text', 'email', 'phone', 'textarea', 'select']),
-        required: z.boolean().optional(),
-        options: z.array(z.string().trim().max(120)).max(30).optional(),
-        attributeKey: z.string().trim().max(80).optional()
-      })
-    )
+    .array(prechatWorkspaceFieldSchema)
     .max(20)
+    .refine(
+      (fields) => new Set(fields.map((field) => field.key.toLowerCase())).size === fields.length,
+      {
+        message: 'Field keys must be unique'
+      }
+    )
     .optional()
 })
+
+export type PrechatWorkspaceConfig = z.infer<typeof prechatWorkspaceConfigSchema>
+export type PrechatWorkspaceField = z.infer<typeof prechatWorkspaceFieldSchema>
 
 export const workspaceSettingsSchema = z.object({
   brandColor: z
@@ -90,7 +139,8 @@ export const workspaceDetailSchema = z.object({
   autoResolveMinutes: z.number().int().nullable().optional(),
   whiteLabelHidePoweredBy: z.boolean().optional(),
   logoUrl: z.string().nullable().optional(),
-  prechatConfig: prechatWorkspaceConfigSchema.optional(),
+  // Lenient read schema: rows saved before stricter input validation must still load.
+  prechatConfig: prechatConfigSchema.optional(),
   memberCount: z.number().int().nonnegative(),
   teamCount: z.number().int().nonnegative(),
   createdAt: z.string(),

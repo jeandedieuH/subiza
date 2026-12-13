@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "inter",
+        "createdAt": "2026-12-13T14:48:08.745Z",
+        "reason": "Pre-existing SSR Help Center stylesheet unrelated to this change"
+      }
+    ]
+  }
+}

@@ -196,6 +196,7 @@ describe('@subiza/server modules & services', () => {
       '/api/v1/public/workspaces/{workspaceId}/integrations',
       '/api/v1/public/workspaces/{workspaceId}/gdpr/requests',
       '/api/v1/workspaces/{workspaceId}/kb/portals',
+      '/api/v1/public/help-center/articles',
       '/api/v1/public/help-center/search'
     ]) {
       expect(paths).toContain(requiredPath)

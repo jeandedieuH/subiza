@@ -72,7 +72,11 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
   let stopPoller: (() => void) | undefined
   let cleanupCsat: (() => void) | undefined
   let activeCsatUrl: string | null = null
-  let prechatComplete = false
+  let helpLocale = ''
+  const helpHost = el('div', { class: 'sbz-welcome-help' })
+  const prechatHost = el('div', { class: 'sbz-welcome', hidden: true })
+  const followUpHost = el('div', { hidden: true })
+  let pendingInit: Promise<void> | null = null
   let disposed = false
 
   const renderedMsgs = new Map<
@@ -286,6 +290,7 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
     renderFoot()
 
     try {
+      if (pendingInit) await pendingInit
       const data = await withTokenRetry((tok) =>
         apiJson<{ conversationId: string; message: WidgetMessage }>(
           `${apiUrl}/api/v1/widget/messages`,
@@ -296,11 +301,11 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
               Authorization: `Bearer ${tok}`
             },
             body: JSON.stringify({
-              ...(conversationId ? { conversationId } : {}),
+              conversationId: conversationId || undefined,
               bodyMarkdown: bodyText,
-              ...(attachmentIds.length > 0 ? { attachmentIds } : {}),
-              ...(interactiveSubmission ? { interactiveSubmission } : {}),
-              ...(replyToMessage ? { replyToEventId: replyToMessage.id } : {})
+              attachmentIds: attachmentIds.length ? attachmentIds : undefined,
+              interactiveSubmission,
+              replyToEventId: replyToMessage?.id
             })
           }
         )
@@ -497,64 +502,55 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
     }
 
     if (messages.length === 0) {
-      if (branding.prechat?.enabled && !prechatComplete) {
-        const host = el('div', { class: 'sbz-welcome' })
-        nodes.push(host)
+      if (branding.prechat?.enabled) nodes.push(prechatHost)
+      const loc = activeLocale()
+      if (helpLocale !== loc) {
+        helpLocale = loc
         void loadWidgetChunk<{
-          createPrechatForm: (o: {
-            config: NonNullable<typeof branding.prechat>
-            onSubmit: (values: {
-              name?: string
-              email?: string
-              attributes: Record<string, unknown>
-            }) => void
+          createHelpSearch: (o: {
+            apiUrl: string
+            workspace: string
+            locale: string
+            articleBaseUrl: string
+            shadowRoot: ShadowRoot
+            moduleBaseUrl?: string
+            onStartChat?: (prefill?: string) => void
           }) => HTMLElement
-        }>(ctx.moduleBaseUrl, 'prechat.js').then((mod) => {
-          host.replaceChildren(
-            mod.createPrechatForm({
-              config: branding.prechat ?? {},
-              onSubmit: (values) => {
-                settings = {
-                  ...settings,
-                  ...(values.name ? { name: values.name } : {}),
-                  ...(values.email ? { email: values.email } : {}),
-                  attributes: { ...(settings.attributes ?? {}), ...values.attributes }
+        }>(ctx.moduleBaseUrl, 'help.js').then((mod) => {
+          helpHost.replaceChildren(
+            mod.createHelpSearch({
+              apiUrl,
+              workspace: settings.workspaceId,
+              locale: loc,
+              articleBaseUrl: apiUrl,
+              shadowRoot: ctx.shadowRoot,
+              moduleBaseUrl: ctx.moduleBaseUrl,
+              onStartChat: (prefill) => {
+                if (prefill && !draft) {
+                  draft = prefill
+                  composer.setDraft(prefill)
                 }
-                prechatComplete = true
-                void initSession(settings)
-                renderBody()
+                composer.root.querySelector('textarea')?.focus()
               }
             })
           )
         })
       }
-      const helpHost = el('div', { class: 'sbz-welcome-help' })
       nodes.push(helpHost)
-      void loadWidgetChunk<{
-        createHelpSearch: (o: {
-          apiUrl: string
-          workspace: string
-          locale: string
-          articleBaseUrl: string
-          shadowRoot: ShadowRoot
-        }) => HTMLElement
-      }>(ctx.moduleBaseUrl, 'help.js').then((mod) => {
-        helpHost.replaceChildren(
-          mod.createHelpSearch({
-            apiUrl,
-            workspace: settings.workspaceId,
-            locale: activeLocale(),
-            articleBaseUrl: apiUrl,
-            shadowRoot: ctx.shadowRoot
-          })
-        )
-      })
       const prompts = settings.quickPrompts ?? strings.quickPrompts
+      const firstName = settings.name?.trim().split(' ')[0]
       nodes.push(
         el(
           'div',
           { class: 'sbz-welcome' },
-          el('p', { class: 'sbz-welcome-title', text: settings.greeting ?? strings.greeting }),
+          el('p', {
+            class: 'sbz-welcome-title',
+            text:
+              settings.greeting ??
+              (firstName
+                ? strings.greeting.replace('Hi there!', `Hi ${firstName}!`)
+                : strings.greeting)
+          }),
           el('p', { class: 'sbz-welcome-sub', text: settings.subtitle ?? strings.subtitle }),
           prompts.length > 0
             ? el(
@@ -623,6 +619,39 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
           renderedMsgs.set(msg.id, cached)
         }
         nodes.push(cached.root)
+      })
+      if (branding.prechat?.enabled) nodes.push(followUpHost)
+    }
+
+    if (branding.prechat?.enabled) {
+      void loadWidgetChunk<{
+        syncPrechatSlots: (o: {
+          settings: SubizaWidgetSettings
+          config?: typeof branding.prechat
+          supportOnline: boolean
+          hasMessages: boolean
+          shadowRoot: ShadowRoot
+          prechatHost: HTMLElement
+          followUpHost: HTMLElement
+          onUpdateSettings: (next: SubizaWidgetSettings) => void
+          onRerender: () => void
+        }) => void
+      }>(ctx.moduleBaseUrl, 'prechat.js').then((mod) => {
+        mod.syncPrechatSlots({
+          settings,
+          config: branding.prechat,
+          supportOnline,
+          hasMessages: messages.length > 0,
+          shadowRoot: ctx.shadowRoot,
+          prechatHost,
+          followUpHost,
+          onUpdateSettings: (next) => {
+            settings = next
+            void initSession(settings)
+            renderBody()
+          },
+          onRerender: renderBody
+        })
       })
     }
 
@@ -902,63 +931,70 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
     }, 4500)
   }
 
-  const initSession = async (active: SubizaWidgetSettings) => {
-    try {
-      errorText = null
-      let storedAnon: string | undefined
+  const initSession = (active: SubizaWidgetSettings): Promise<void> =>
+    (pendingInit = (async () => {
       try {
-        storedAnon = localStorage.getItem(anonKey) ?? undefined
-      } catch {}
-      const data = await apiJson<InitResponse>(`${apiUrl}/api/v1/widget/init`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          workspaceId: active.workspaceId,
-          ...(storedAnon ? { anonymousToken: storedAnon } : {}),
-          ...(active.userId ? { userId: active.userId } : {}),
-          ...(active.userHash ? { userHash: active.userHash } : {}),
-          ...(active.name ? { name: active.name } : {}),
-          ...(active.email ? { email: active.email } : {}),
-          ...(active.locale ? { locale: active.locale } : {}),
-          ...(active.attributes ? { attributes: active.attributes } : {})
+        errorText = null
+        let storedAnon: string | undefined
+        try {
+          storedAnon = localStorage.getItem(anonKey) ?? undefined
+        } catch {}
+        const data = await apiJson<InitResponse>(`${apiUrl}/api/v1/widget/init`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            workspaceId: active.workspaceId,
+            anonymousToken: storedAnon,
+            userId: active.userId,
+            userHash: active.userHash,
+            name: active.name,
+            email: active.email,
+            phone: active.phone,
+            locale: active.locale,
+            attributes: active.attributes
+          })
         })
-      })
-      if (disposed) return
-      try {
-        localStorage.setItem(anonKey, data.anonymousToken)
-      } catch {}
-      sessionToken = data.sessionToken
-      conversationId = data.conversationId
-      csatUrl = data.csatUrl ?? null
-      supportOnline = Boolean(data.supportOnline)
-      clearSupportTyping()
-      branding = data.branding
-      messages = data.messages
-      lastSeq = data.lastSeq
-
-      // Seed the launcher badge from persisted read state so a returning
-      // visitor sees replies that arrived since their last visit — before any
-      // realtime event fires.
-      if (!isOpen) setUnread(countUnreadSupport(data.messages))
-
-      ctx.applyBrand(active.brandColor ?? data.branding.brandColor)
-      if (wrapEl) {
-        if (isRtlLocale(active.locale ?? data.branding.defaultLocale)) {
-          wrapEl.setAttribute('dir', 'rtl')
-        } else {
-          wrapEl.removeAttribute('dir')
+        if (disposed) return
+        try {
+          localStorage.setItem(anonKey, data.anonymousToken)
+        } catch {}
+        sessionToken = data.sessionToken
+        conversationId = data.conversationId
+        csatUrl = data.csatUrl ?? null
+        supportOnline = Boolean(data.supportOnline)
+        clearSupportTyping()
+        branding = data.branding
+        messages = data.messages
+        lastSeq = data.lastSeq
+        if (data.contact) {
+          settings.name ||= data.contact.name ?? undefined
+          settings.email ||= data.contact.email ?? undefined
+          settings.phone ||= data.contact.phone ?? undefined
         }
+
+        // Seed the launcher badge from persisted read state so a returning
+        // visitor sees replies that arrived since their last visit — before any
+        // realtime event fires.
+        if (!isOpen) setUnread(countUnreadSupport(data.messages))
+
+        ctx.applyBrand(active.brandColor ?? data.branding.brandColor)
+        if (wrapEl) {
+          if (isRtlLocale(active.locale ?? data.branding.defaultLocale)) {
+            wrapEl.setAttribute('dir', 'rtl')
+          } else {
+            wrapEl.removeAttribute('dir')
+          }
+        }
+        await syncLocale(activeLocale())
+        if (disposed) return
+        connectWs()
+        startProactive()
+      } catch (err) {
+        if (disposed) return
+        errorText = err instanceof Error ? err.message : 'Unable to connect'
+        renderFoot()
       }
-      await syncLocale(activeLocale())
-      if (disposed) return
-      connectWs()
-      startProactive()
-    } catch (err) {
-      if (disposed) return
-      errorText = err instanceof Error ? err.message : 'Unable to connect'
-      renderFoot()
-    }
-  }
+    })())
 
   ctx.onOpenChange((nextOpen) => {
     isOpen = nextOpen
@@ -970,9 +1006,9 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
       ...ctx.settings,
       userId: payload.userId,
       userHash: payload.userHash,
-      ...(payload.name ? { name: payload.name } : {}),
-      ...(payload.email ? { email: payload.email } : {}),
-      ...(payload.attributes ? { attributes: payload.attributes } : {})
+      name: payload.name || ctx.settings.name,
+      email: payload.email || ctx.settings.email,
+      attributes: payload.attributes ?? ctx.settings.attributes
     }
     void initSession(settings)
   })

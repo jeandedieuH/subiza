@@ -1,10 +1,13 @@
 import type { SubizaAuth } from '@subiza/auth'
 import type { DbClients } from '@subiza/db'
 import type { AppEnv } from '@subiza/env/server'
+import { widgetHelpArticleFeedbackSchema } from '@subiza/shared'
 import { Elysia } from 'elysia'
 import { z } from 'zod'
 import {
+  getPublicHelpArticle,
   hasHelpCenterCustomDomain,
+  listPublicHelpArticles,
   renderHelpCenter,
   searchPublicHelpCenter,
   submitPublicArticleFeedback
@@ -77,6 +80,68 @@ export function createHelpCenterModule({
         const domain = query.domain.trim().toLowerCase()
         const allowed = await hasHelpCenterCustomDomain({ dbClients, env, domain })
         return allowed ? status(200, '') : status(403, '')
+      }
+    )
+    .get(
+      '/api/v1/public/help-center/articles',
+      {
+        query: z.object({
+          workspace: z.string().min(1),
+          locale: z.string().optional(),
+          limit: z.coerce.number().int().min(1).max(20).optional()
+        })
+      },
+      async ({ query }) =>
+        listPublicHelpArticles({
+          dbClients,
+          env,
+          workspaceKey: query.workspace,
+          locale: query.locale,
+          limit: query.limit
+        })
+    )
+    .get(
+      '/api/v1/public/help-center/articles/:articleSlug',
+      {
+        params: z.object({
+          articleSlug: z.string().min(1)
+        }),
+        query: z.object({
+          workspace: z.string().min(1),
+          locale: z.string().optional()
+        })
+      },
+      async ({ params, query, status }) => {
+        const article = await getPublicHelpArticle({
+          dbClients,
+          env,
+          workspaceKey: query.workspace,
+          slug: params.articleSlug,
+          locale: query.locale
+        })
+        if (!article) return status(404, { error: 'Article not found' })
+        return { article }
+      }
+    )
+    .post(
+      '/api/v1/public/help-center/articles/:articleSlug/feedback',
+      {
+        params: z.object({
+          articleSlug: z.string().min(1)
+        }),
+        body: widgetHelpArticleFeedbackSchema
+      },
+      async ({ params, body, status }) => {
+        const ok = await submitPublicArticleFeedback({
+          dbClients,
+          env,
+          workspaceSlug: body.workspace,
+          articleSlug: params.articleSlug,
+          helpful: body.helpful,
+          comment: body.comment
+        })
+        if (!ok) return status(404, { error: 'Article not found' })
+        return { ok: true }
       }
     )
     .get(
