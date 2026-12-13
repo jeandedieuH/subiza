@@ -170,8 +170,9 @@ final class ServerSocket {
                 payload = unmasked
             }
 
+            let consumedEnd = offset + maskSize + length
             lock.withLock { state in
-                state.buffer = Data(state.buffer.suffix(from: offset + maskSize + length))
+                state.buffer = Data(state.buffer.suffix(from: consumedEnd))
             }
 
             switch opcode {
@@ -346,8 +347,9 @@ final class FixtureServer {
         let body = state.buffer[bodyStart..<(bodyStart + contentLength)]
         let remainder = state.buffer[(bodyStart + contentLength)...]
 
+        let record = RecordedRequest(method: method, path: fullPath, body: Data(body), headers: headers)
         lock.withLock { state in
-            state.requests.append(RecordedRequest(method: method, path: fullPath, body: Data(body), headers: headers))
+            state.requests.append(record)
         }
 
         let path = fullPath.components(separatedBy: "?").first ?? fullPath
@@ -419,7 +421,7 @@ final class FixtureServer {
         // Sec-WebSocket-Accept = base64(sha1(key + RFC6455 GUID)).
         let key = headers["sec-websocket-key"] ?? ""
         let acceptInput = (key + "258EAFA5-E914-47DA-95CA-C5AB0DC85B11")
-        let digest = SHA1.hash(data: acceptInput.data(using: .utf8)!)
+        let digest = Insecure.SHA1.hash(data: acceptInput.data(using: .utf8)!)
         let accept = Data(digest).base64EncodedString()
 
         var response = "HTTP/1.1 101 Switching Protocols\r\n"

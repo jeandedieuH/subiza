@@ -7,7 +7,9 @@ import os
 /// no event can race ahead of it.
 private final class EventLog {
     private let lock = OSAllocatedUnfairLock(initialState: [SubizaRealtimeEvent]())
-    private let id: UUID
+    // Optional-var rather than let: the listener closure captures self weakly,
+    // which is only legal after every stored property is initialized.
+    private var id: UUID?
     private let connection: SubizaRealtimeConnection
 
     init(connection: SubizaRealtimeConnection) {
@@ -18,7 +20,7 @@ private final class EventLog {
     }
 
     func cancel() {
-        connection.removeListener(id)
+        if let id { connection.removeListener(id) }
     }
 
     private func snapshot() -> [SubizaRealtimeEvent] {
