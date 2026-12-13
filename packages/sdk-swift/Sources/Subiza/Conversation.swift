@@ -78,15 +78,32 @@ func mergeMessages(
     incoming: [SubizaMessage]
 ) -> [SubizaControllerMessage] {
     if incoming.isEmpty { return existing }
-    var seen = Set(existing.map { $0.id })
+    var indexById: [String: Int] = [:]
+    for (idx, item) in existing.enumerated() {
+        indexById[item.id] = idx
+    }
     var next = existing
     var changed = false
-    for message in incoming where !seen.contains(message.id) {
-        seen.insert(message.id)
-        next.append(SubizaControllerMessage(message: message))
-        changed = true
+    var added = false
+    for message in incoming {
+        if let existingIdx = indexById[message.id] {
+            let current = next[existingIdx]
+            if current.localState == nil &&
+                (current.message.deliveryStatus != message.deliveryStatus ||
+                    current.message.deliveredAt != message.deliveredAt ||
+                    current.message.readAt != message.readAt) {
+                next[existingIdx] = SubizaControllerMessage(message: message)
+                changed = true
+            }
+        } else {
+            indexById[message.id] = next.count
+            next.append(SubizaControllerMessage(message: message))
+            changed = true
+            added = true
+        }
     }
     if !changed { return existing }
+    if !added { return next }
     // Local echoes sort after confirmed messages; equal keys keep insertion order.
     return next.enumerated()
         .sorted { lhs, rhs in
@@ -108,6 +125,7 @@ public final class SubizaConversationController: ObservableObject {
 
     private let session: SubizaSession
     private let followSession: Bool
+    private let pinnedNull: Bool
     private let pollIntervalMs: Int64
 
     private var destroyed = false
@@ -137,8 +155,10 @@ public final class SubizaConversationController: ObservableObject {
     ) {
         self.session = session
         self.followSession = followSession
+        self.pinnedNull = !followSession && initialConversationId == nil
         self.pollIntervalMs = pollIntervalMs
 
+        let realtime = session.realtime()
         let infoAtCreation = followSession ? session.info : nil
         let initialSeed = seedMessages ?? (infoAtCreation?.conversationId != nil ? infoAtCreation?.messages : nil)
         var initial = SubizaConversationState()
@@ -146,10 +166,10 @@ public final class SubizaConversationController: ObservableObject {
         if let initialSeed {
             initial.messages = mergeMessages(existing: [], incoming: initialSeed)
         }
+        initial.connected = realtime.connected
         initial.supportOnline = session.info?.supportOnline ?? false
         state = initial
 
-        let realtime = session.realtime()
         realtime.start()
         realtimeListenerId = realtime.addListener { [weak self] event in
             Task { @MainActor [weak self] in
@@ -205,6 +225,9 @@ public final class SubizaConversationController: ObservableObject {
         do {
             let result = try await session.listMessages(conversationId: conversationId)
             if destroyed { return }
+            if let maxSeq = result.map(\.seqNum).max(), maxSeq > 0 {
+                session.realtime().advanceLastSeq(maxSeq)
+            }
             patch {
                 $0.messages = mergeMessages(existing: $0.messages, incoming: result)
                 $0.status = "ready"
@@ -213,7 +236,7 @@ public final class SubizaConversationController: ObservableObject {
         } catch {
             if destroyed { return }
             patch {
-                if $0.status == "idle" { $0.status = "error" }
+                if $0.status == "idle" || $0.status == "loading" { $0.status = "error" }
                 $0.error = error.localizedDescription
             }
         }
@@ -261,7 +284,11 @@ public final class SubizaConversationController: ObservableObject {
         case .connection(let connected):
             patch { $0.connected = connected }
         case .messageCreated(let message):
-            if let conversationId, message.conversationId != conversationId { return }
+            if let conversationId {
+                if message.conversationId != conversationId { return }
+            } else if pinnedNull {
+                return
+            }
             patch {
                 $0.messages = mergeMessages(existing: $0.messages, incoming: [message])
                 if $0.conversationId == nil { $0.conversationId = message.conversationId }
@@ -271,13 +298,18 @@ public final class SubizaConversationController: ObservableObject {
                 clearTypingActors()
             }
         case .syncBatch(let events, _):
+            if pinnedNull && conversationId == nil { return }
             let scoped = conversationId != nil ? events.filter { $0.conversationId == conversationId } : events
             if scoped.isEmpty { return }
             patch { $0.messages = mergeMessages(existing: $0.messages, incoming: scoped) }
         case .syncRequired:
             Task { await self.refresh() }
         case .typing(let frameConversationId, let typers):
-            if let conversationId, frameConversationId != conversationId { return }
+            if let conversationId {
+                if frameConversationId != conversationId { return }
+            } else if pinnedNull {
+                return
+            }
             let agents = typers.filter { $0.actorType == "agent" }
             patch { $0.typingActors = agents }
             // Server-side typing TTL is ~6s; the safety timer covers lost frames.
@@ -289,7 +321,11 @@ public final class SubizaConversationController: ObservableObject {
             }
         case .messageRead(let frameConversationId, let seqNum, let readerType, let readAt):
             guard readerType == "agent" else { return }
-            if let conversationId, frameConversationId != conversationId { return }
+            if let conversationId {
+                if frameConversationId != conversationId { return }
+            } else if pinnedNull {
+                return
+            }
             handleAgentRead(seqNum: seqNum, readAt: readAt)
         case .supportPresence(let online, _):
             patch { $0.supportOnline = online }
@@ -338,7 +374,13 @@ public final class SubizaConversationController: ObservableObject {
     }
 
     private func performSend(localId: String) async {
-        guard let input = pendingInputs[localId] else { return }
+        guard let input = pendingInputs[localId] else {
+            let stillPending = state.messages.contains { $0.localState == "pending" }
+            if state.sending != stillPending {
+                patch { $0.sending = stillPending }
+            }
+            return
+        }
         do {
             let result = try await session.sendMessage(
                 conversationId: state.conversationId,
@@ -351,17 +393,19 @@ public final class SubizaConversationController: ObservableObject {
             pendingInputs.removeValue(forKey: localId)
             patch {
                 let withoutEcho = $0.messages.filter { $0.localId != localId }
-                $0.messages = mergeMessages(existing: withoutEcho, incoming: [result.message])
+                let nextMessages = mergeMessages(existing: withoutEcho, incoming: [result.message])
+                $0.messages = nextMessages
                 $0.conversationId = result.conversationId
-                $0.sending = false
+                $0.sending = nextMessages.contains { $0.localState == "pending" }
             }
         } catch {
             if destroyed { return }
             patch {
-                $0.messages = $0.messages.map { message in
+                let nextMessages = $0.messages.map { message in
                     message.localId == localId ? message.with(localState: "failed") : message
                 }
-                $0.sending = false
+                $0.messages = nextMessages
+                $0.sending = nextMessages.contains { $0.localState == "pending" }
                 $0.error = error.localizedDescription
             }
         }
@@ -405,24 +449,30 @@ public final class SubizaConversationController: ObservableObject {
             $0.error = nil
         }
         pendingInputs[localId] = (
-            bodyMarkdown: trimmed.isEmpty ? "(attachment)" : trimmed,
+            bodyMarkdown: trimmed,
             attachmentIds: attachmentIds,
             replyToEventId: replyToEventId
         )
         // A completed send implies the user stopped typing.
         setTyping(false)
         let previous = sendChain
-        sendChain = Task { [weak self] in
+        let nextTask = Task { [weak self] in
             await previous.value
             guard let self else { return }
             await self.performSend(localId: localId)
         }
+        sendChain = nextTask
+        await nextTask.value
     }
 
     /// Remove a failed local echo, e.g. when the user discards it.
     public func discardLocal(_ localId: String) {
         pendingInputs.removeValue(forKey: localId)
-        patch { $0.messages = $0.messages.filter { $0.localId != localId } }
+        patch {
+            let nextMessages = $0.messages.filter { $0.localId != localId }
+            $0.messages = nextMessages
+            $0.sending = nextMessages.contains { $0.localState == "pending" }
+        }
     }
 
     /// Re-sends a failed local echo.
@@ -436,11 +486,13 @@ public final class SubizaConversationController: ObservableObject {
             $0.error = nil
         }
         let previous = sendChain
-        sendChain = Task { [weak self] in
+        let nextTask = Task { [weak self] in
             await previous.value
             guard let self else { return }
             await self.performSend(localId: localId)
         }
+        sendChain = nextTask
+        await nextTask.value
     }
 
     /// Typing notification with protocol-correct timing baked in (§6.5): calling
@@ -484,8 +536,9 @@ public final class SubizaConversationController: ObservableObject {
             .map { $0.seqNum }
             .max() ?? 0
         if maxSupportSeq <= 0 || maxSupportSeq <= lastReadSeqSent { return }
-        lastReadSeqSent = maxSupportSeq
-        session.realtime().sendReadReceipt(conversationId: conversationId, seqNum: maxSupportSeq)
+        if session.realtime().sendReadReceipt(conversationId: conversationId, seqNum: maxSupportSeq) {
+            lastReadSeqSent = maxSupportSeq
+        }
     }
 
     /// Tears the controller down. Never throws (§6.9).

@@ -64,7 +64,6 @@ export interface SubizaSession {
   readonly mode: 'self-service' | 'external-token'
   /** Init payload after connect in self-service mode; null in external-token mode. */
   readonly info: SubizaSessionInfo | null
-  /** Current sync cursor across realtime traffic; 0 before any connection. */
   connect(): Promise<SubizaSessionInfo | null>
   /** Imperatively replace the token (external-token mode escape hatch). */
   updateToken(token: string): void
@@ -159,9 +158,8 @@ export function createSubizaSession(options: SubizaSessionOptions): SubizaSessio
 
   let currentToken: string | null = null
   let sessionInfo: SubizaSessionInfo | null = null
-  let connectPromise: Promise<SubizaSessionInfo | null> | null = null
+  let acquireInFlight: Promise<SubizaSessionInfo | null> | null = null
   let renewalTimer: ReturnType<typeof setTimeout> | null = null
-  let renewalInFlight: Promise<void> | null = null
   let destroyed = false
   let realtimeInstance: SubizaRealtime | null = null
   const controllers = new Set<{ destroy(): void }>()
@@ -189,7 +187,7 @@ export function createSubizaSession(options: SubizaSessionOptions): SubizaSessio
     clearRenewalTimer()
     renewalTimer = setTimeout(() => {
       renewalTimer = null
-      void runRenewal(attempt)
+      void runRenewal(attempt + 1)
     }, renewalRetryDelayMs(attempt))
   }
 
@@ -197,13 +195,21 @@ export function createSubizaSession(options: SubizaSessionOptions): SubizaSessio
     try {
       await renewToken()
     } catch {
-      scheduleRenewalRetry(attempt + 1)
+      scheduleRenewalRetry(attempt)
     }
   }
 
   async function performInit(): Promise<SubizaSessionInfo> {
     if (!selfService) throw new Error('init is only available in self-service mode')
-    const storedAnonymous = storageKey ? await storage.getItem(storageKey) : null
+    let storedAnonymous: string | null = null
+    if (storageKey) {
+      // Storage read failure must never fail init.
+      try {
+        storedAnonymous = (await storage.getItem(storageKey)) || null
+      } catch {
+        storedAnonymous = null
+      }
+    }
     const body: Record<string, unknown> = {
       workspaceId: options.workspaceId,
       ...(storedAnonymous ? { anonymousToken: storedAnonymous } : {})
@@ -229,7 +235,7 @@ export function createSubizaSession(options: SubizaSessionOptions): SubizaSessio
       messages: SubizaMessage[]
     }>({ method: 'POST', path: '/api/v1/widget/init', body })
 
-    if (storageKey) {
+    if (storageKey && data.anonymousToken) {
       // Persistence failure (full disk, revoked access) must never fail init.
       try {
         await storage.setItem(storageKey, data.anonymousToken)
@@ -248,6 +254,7 @@ export function createSubizaSession(options: SubizaSessionOptions): SubizaSessio
       branding: data.branding,
       messages: data.messages
     }
+    realtimeInstance?.advanceLastSeq(data.lastSeq)
     return sessionInfo
   }
 
@@ -262,24 +269,38 @@ export function createSubizaSession(options: SubizaSessionOptions): SubizaSessio
     return null
   }
 
-  /** Deduplicated token renewal — concurrent callers share one in-flight renewal. */
-  function renewToken(): Promise<void> {
-    if (renewalInFlight) return renewalInFlight
-    renewalInFlight = (async () => {
+  /** Single-flight token acquisition shared by connect(), renewToken(), and onAuthFailure. */
+  function acquireShared(): Promise<SubizaSessionInfo | null> {
+    if (acquireInFlight) return acquireInFlight
+    acquireInFlight = (async () => {
       try {
-        await acquireToken()
+        const info = await acquireToken()
         if (currentToken) scheduleRenewal(currentToken)
+        return info
       } finally {
-        renewalInFlight = null
+        acquireInFlight = null
       }
     })()
-    return renewalInFlight
+    return acquireInFlight
+  }
+
+  /** Deduplicated token renewal — concurrent callers share one in-flight acquisition. */
+  async function renewToken(): Promise<void> {
+    await acquireShared()
+  }
+
+  function isTokenExpired(token: string): boolean {
+    const claims = decodeSubizaToken(token)
+    return claims !== null && claims.exp * 1000 <= Date.now()
   }
 
   async function ensureToken(): Promise<string> {
     if (destroyed) throw new Error('Subiza session has been destroyed')
     if (!currentToken) {
       await connect()
+    } else if (isTokenExpired(currentToken)) {
+      currentToken = null
+      await renewToken()
     }
     if (!currentToken) throw new Error('Subiza session has no active token')
     return currentToken
@@ -300,16 +321,7 @@ export function createSubizaSession(options: SubizaSessionOptions): SubizaSessio
 
   async function connect(): Promise<SubizaSessionInfo | null> {
     if (destroyed) throw new Error('Subiza session has been destroyed')
-    if (connectPromise) return connectPromise
-    connectPromise = (async () => {
-      const info = await acquireToken()
-      if (currentToken) scheduleRenewal(currentToken)
-      return info
-    })().finally(() => {
-      // Allow re-connecting after failures; concurrent callers share the attempt.
-      connectPromise = null
-    })
-    return connectPromise
+    return await acquireShared()
   }
 
   function realtime(): SubizaRealtime {
@@ -379,22 +391,26 @@ export function createSubizaSession(options: SubizaSessionOptions): SubizaSessio
         )
     },
     attachments: {
-      upload: async ({ file, filename }) => {
-        const form = new FormData()
-        if (file instanceof Blob) {
-          form.append('file', file, filename ?? 'attachment')
-        } else {
-          // React Native's FormData accepts this object shape for Expo picker files.
-          form.append('file', file as never)
-        }
-        return authed((token) =>
-          transport.requestForm({
+      upload: async ({ file, filename }) =>
+        authed((token) => {
+          const form = new FormData()
+          if (typeof Blob !== 'undefined' && file instanceof Blob) {
+            const resolvedName =
+              filename ??
+              (typeof File !== 'undefined' && file instanceof File && file.name
+                ? file.name
+                : 'attachment')
+            form.append('file', file, resolvedName)
+          } else {
+            // React Native's FormData accepts this object shape for Expo picker files.
+            form.append('file', file as never)
+          }
+          return transport.requestForm({
             path: '/api/v1/widget/attachments',
             form,
             token
           })
-        )
-      }
+        })
     },
     devices: {
       registerPush: (input) =>

@@ -189,6 +189,20 @@ public struct SubizaBranding: Equatable, Sendable {
     public let logoUrl: String?
     public let hidePoweredBy: Bool
 
+    public init(
+        workspaceName: String,
+        brandColor: String = "#1D4ED8",
+        defaultLocale: String = "en",
+        logoUrl: String? = nil,
+        hidePoweredBy: Bool = false
+    ) {
+        self.workspaceName = workspaceName
+        self.brandColor = brandColor
+        self.defaultLocale = defaultLocale
+        self.logoUrl = logoUrl
+        self.hidePoweredBy = hidePoweredBy
+    }
+
     static func from(json: [String: Any]) -> SubizaBranding {
         SubizaBranding(
             workspaceName: optString(json, "workspaceName"),
@@ -227,7 +241,7 @@ public struct SubizaIdentity {
 }
 
 /// Result of a successful session connect in self-service mode.
-public struct SubizaSessionInfo: Sendable {
+public struct SubizaSessionInfo: Equatable, Sendable {
     public let contactId: String
     public let conversationId: String?
     public let merged: Bool
@@ -236,6 +250,26 @@ public struct SubizaSessionInfo: Sendable {
     public let lastSeq: Int64
     public let branding: SubizaBranding
     public let messages: [SubizaMessage]
+
+    public init(
+        contactId: String,
+        conversationId: String? = nil,
+        merged: Bool = false,
+        csatUrl: String? = nil,
+        supportOnline: Bool = false,
+        lastSeq: Int64 = 0,
+        branding: SubizaBranding,
+        messages: [SubizaMessage] = []
+    ) {
+        self.contactId = contactId
+        self.conversationId = conversationId
+        self.merged = merged
+        self.csatUrl = csatUrl
+        self.supportOnline = supportOnline
+        self.lastSeq = lastSeq
+        self.branding = branding
+        self.messages = messages
+    }
 
     static func from(json: [String: Any]) -> SubizaSessionInfo {
         SubizaSessionInfo(
@@ -263,6 +297,28 @@ public struct SubizaConversationSummary: Equatable, Sendable {
     public let createdAt: String
     public let updatedAt: String
 
+    public init(
+        id: String,
+        channel: String,
+        status: String,
+        priority: String,
+        subject: String? = nil,
+        lastEventAt: String? = nil,
+        lastEventPreview: String? = nil,
+        createdAt: String,
+        updatedAt: String
+    ) {
+        self.id = id
+        self.channel = channel
+        self.status = status
+        self.priority = priority
+        self.subject = subject
+        self.lastEventAt = lastEventAt
+        self.lastEventPreview = lastEventPreview
+        self.createdAt = createdAt
+        self.updatedAt = updatedAt
+    }
+
     static func from(json: [String: Any]) -> SubizaConversationSummary {
         SubizaConversationSummary(
             id: optString(json, "id"),
@@ -285,6 +341,18 @@ public struct SubizaProactiveTrigger: Equatable, Sendable {
     public let delaySeconds: Int64
     public let oncePerContact: Bool?
 
+    public init(
+        id: String,
+        messageMarkdown: String,
+        delaySeconds: Int64,
+        oncePerContact: Bool? = nil
+    ) {
+        self.id = id
+        self.messageMarkdown = messageMarkdown
+        self.delaySeconds = delaySeconds
+        self.oncePerContact = oncePerContact
+    }
+
     static func from(json: [String: Any]) -> SubizaProactiveTrigger {
         SubizaProactiveTrigger(
             id: optString(json, "id"),
@@ -301,6 +369,12 @@ public struct SubizaTypingActor: Equatable, Sendable {
     public let name: String
     /// 'agent' or 'contact' — the wire enum is narrower here than timeline actors.
     public let actorType: String
+
+    public init(userId: String, name: String, actorType: String) {
+        self.userId = userId
+        self.name = name
+        self.actorType = actorType
+    }
 
     static func from(json: [String: Any]) -> SubizaTypingActor {
         SubizaTypingActor(

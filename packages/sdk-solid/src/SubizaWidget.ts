@@ -109,7 +109,10 @@ export function SubizaWidget(props: ParentProps<SubizaWidgetProps>): JSX.Element
   let lastIdentifyKey: string | null = null
 
   function identifyFromProps(target: SubizaEmbedController | null): void {
-    if (!props.userId || !props.userHash) return
+    if (!props.userId || !props.userHash) {
+      lastIdentifyKey = null
+      return
+    }
     const key = identifyKey(props)
     if (lastIdentifyKey === key) return
     lastIdentifyKey = key

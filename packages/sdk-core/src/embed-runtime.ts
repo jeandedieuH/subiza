@@ -205,7 +205,9 @@ function dispatchWidgetCommand(cmd: SubizaCommand, payload?: unknown): void {
 
 function cleanupWithoutLoader(win: SubizaWindow): void {
   document.getElementById('subiza-widget-root')?.remove()
-  delete win.Subiza
+  // Only remove our pre-loader queue stub; loader.js installs a permanent
+  // dispatcher that stays valid across mount/destroy cycles.
+  if (Array.isArray(win.Subiza?.q)) delete win.Subiza
 }
 
 function importWidgetModule(loaderUrl: string): Promise<SubizaWidgetModule> {
@@ -358,6 +360,8 @@ export function createSubizaEmbedRuntime(runtimeOptions: SubizaEmbedRuntimeOptio
           ...(payload.email ? { email: payload.email } : {}),
           ...(payload.attributes ? { attributes: payload.attributes } : {})
         }
+        const win = getBrowserWindow()
+        if (win) win.SubizaSettings = { ...session.settings }
         dispatchWidgetCommand('identify', payload)
       },
       destroy() {
@@ -385,6 +389,7 @@ export function createSubizaEmbedRuntime(runtimeOptions: SubizaEmbedRuntimeOptio
     const settings = buildSettings(options, workspaceId, apiUrl)
     const active = state.activeSession
     if (active && active.workspaceId === workspaceId && active.apiUrl === apiUrl) {
+      active.onError = options.onError
       updateSessionSettings(active, settings)
       return createController(active)
     }

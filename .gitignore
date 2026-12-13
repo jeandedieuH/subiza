@@ -38,6 +38,7 @@ nul
 .flutter-plugins
 .flutter-plugins-dependencies
 .gradle/
+.kotlin/
 local.properties
 *.iml
 .idea/

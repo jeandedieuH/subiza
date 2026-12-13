@@ -1,5 +1,5 @@
 import { Component, effect, forwardRef, InjectionToken, input, untracked } from '@angular/core'
-import type { SubizaIdentifyInput } from '@subiza/core/embed'
+import type { SubizaEmbedUpdate, SubizaIdentifyInput } from '@subiza/core/embed'
 import { type SubizaEmbedInputs, SubizaEmbedLifecycle } from './embed-lifecycle'
 
 /**
@@ -23,8 +23,8 @@ export const SUBIZA_CONTROLS = new InjectionToken<SubizaControls>('SUBIZA_CONTRO
  * dedupe, teardown) live in `SubizaEmbedLifecycle`; this class is only the
  * reactive adapter from signal inputs to that state machine.
  *
- * SSR-safe: effects never run outside the browser rendering pass, and the
- * embed runtime itself no-ops without `window`.
+ * SSR-safe: `mountSubizaWidget` no-ops when `window` is unavailable, so
+ * rendering this component during Angular SSR never touches browser APIs.
  */
 @Component({
   selector: 'subiza-widget',
@@ -63,7 +63,7 @@ export class SubizaWidget implements SubizaControls {
       const workspaceId = this.workspaceId()
       const apiUrl = this.apiUrl()
       if (!workspaceId || !apiUrl) return
-      untracked(() => this.lifecycle.mount(this.readUpdatableInputs()))
+      untracked(() => this.lifecycle.mount(this.readAllInputs()))
       onCleanup(() => this.lifecycle.destroy())
     })
 
@@ -117,10 +117,8 @@ export class SubizaWidget implements SubizaControls {
     }
   }
 
-  private readUpdatableInputs(): SubizaEmbedInputs {
+  private readUpdatableInputs(): SubizaEmbedUpdate {
     return {
-      workspaceId: this.workspaceId(),
-      apiUrl: this.apiUrl(),
       brandColor: this.brandColor(),
       locale: this.locale(),
       userId: this.userId(),
@@ -136,6 +134,14 @@ export class SubizaWidget implements SubizaControls {
       voiceNotes: this.voiceNotes(),
       sound: this.sound(),
       launcherText: this.launcherText()
+    }
+  }
+
+  private readAllInputs(): SubizaEmbedInputs {
+    return {
+      workspaceId: this.workspaceId(),
+      apiUrl: this.apiUrl(),
+      ...this.readUpdatableInputs()
     }
   }
 }

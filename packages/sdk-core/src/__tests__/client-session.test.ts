@@ -345,19 +345,102 @@ describe('mintClientToken server helper', () => {
     expect(jsonOf(call).ttlSeconds).toBe(3600)
   })
 
-  it('surfaces api errors', async () => {
-    const { mintClientToken } = await import('../server')
+  it('surfaces api errors and re-exports error classes from server subpath', async () => {
+    const serverMod = await import('../server')
     const fake = createFakeFetch(() =>
       jsonResponse({ error: 'Invalid or insufficient API key' }, 401)
     )
-    const error = await mintClientToken({
-      apiUrl: 'https://api.test',
-      workspaceId: 'ws-1',
-      apiKey: 'szk_bad',
-      contactId: 'contact-1',
-      fetcher: fake.fetcher
-    }).catch((e) => e)
+    const error = await serverMod
+      .mintClientToken({
+        apiUrl: 'https://api.test',
+        workspaceId: 'ws-1',
+        apiKey: 'szk_bad',
+        contactId: 'contact-1',
+        fetcher: fake.fetcher
+      })
+      .catch((e) => e)
+    expect(error).toBeInstanceOf(serverMod.SubizaApiError)
     expect(error).toBeInstanceOf(SubizaApiError)
     expect((error as SubizaApiError).status).toBe(401)
+  })
+})
+
+describe('createSubizaSession — resilience & uploads', () => {
+  it('preserves File.name during attachment uploads', async () => {
+    const token = makeToken()
+    let uploadedFilename: string | null = null
+    const fetcher = (async (input: string | URL | Request, init?: RequestInit) => {
+      const url = String(input)
+      if (url.endsWith('/api/v1/widget/init')) return jsonResponse(initResponse(token))
+      if (url.endsWith('/api/v1/widget/attachments')) {
+        const body = init?.body as FormData
+        const entry = body.get('file')
+        uploadedFilename = entry instanceof File ? entry.name : null
+        return jsonResponse(
+          {
+            attachment: {
+              id: 'att-1',
+              filename: 'receipt.png',
+              mimeType: 'image/png',
+              sizeBytes: 3,
+              url: '/api/v1/widget/attachments/att-1'
+            }
+          },
+          201
+        )
+      }
+      return jsonResponse({ error: 'not found' }, 404)
+    }) as typeof fetch
+    const session = createSubizaSession({
+      apiUrl: 'https://api.test',
+      workspaceId: 'ws-1',
+      storage: createMemoryStorage(),
+      fetcher
+    })
+    const file = new File(['abc'], 'receipt.png', { type: 'image/png' })
+    await session.attachments.upload({ file })
+    expect(uploadedFilename === 'receipt.png').toBe(true)
+    session.destroy()
+  })
+
+  it('forces renewal in ensureToken when the cached token is already expired', async () => {
+    const expired = makeToken({ expiresInSeconds: -10 })
+    const fresh = makeToken({ expiresInSeconds: 3600 })
+    let providerCalls = 0
+    const fake = createFakeFetch(() => jsonResponse({ conversations: [] }))
+    const session = createSubizaSession({
+      apiUrl: 'https://api.test',
+      tokenProvider: () => {
+        providerCalls += 1
+        return fresh
+      },
+      fetcher: fake.fetcher
+    })
+    session.updateToken(expired)
+    await session.conversations.list()
+    expect(providerCalls).toBe(1)
+    expect(fake.calls[0]?.authorization).toBe(`Bearer ${fresh}`)
+    session.destroy()
+  })
+
+  it('survives storage.getItem failures during init', async () => {
+    const fake = createFakeFetch(() => jsonResponse(initResponse(makeToken())))
+    const session = createSubizaSession({
+      apiUrl: 'https://api.test',
+      workspaceId: 'ws-1',
+      storage: {
+        getItem: () => {
+          throw new Error('storage locked')
+        },
+        setItem: () => {
+          throw new Error('storage locked')
+        },
+        removeItem: () => undefined
+      },
+      fetcher: fake.fetcher
+    })
+    const info = await session.connect()
+    expect(info?.contactId).toBe('contact-1')
+    session.destroy()
   })
 })

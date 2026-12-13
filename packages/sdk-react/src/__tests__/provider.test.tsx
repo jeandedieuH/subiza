@@ -227,6 +227,43 @@ describe('@subiza/react SubizaProvider', () => {
     )
     expect(controllers[0]?.identifies).toHaveLength(2)
 
+    // Logout clears credentials; re-login with the same user must re-identify.
+    await rerender(
+      rendered,
+      <SubizaProvider workspaceId="ws_1" apiUrl="https://api.example">
+        <div />
+      </SubizaProvider>
+    )
+    await rerender(
+      rendered,
+      <SubizaProvider
+        workspaceId="ws_1"
+        apiUrl="https://api.example"
+        userId="u_1"
+        userHash="hash"
+        email="changed@example.com"
+      >
+        <div />
+      </SubizaProvider>
+    )
+    expect(controllers[0]?.identifies).toHaveLength(3)
+
+    // apiUrl change remounts and re-identifies.
+    await rerender(
+      rendered,
+      <SubizaProvider
+        workspaceId="ws_1"
+        apiUrl="https://api2.example"
+        userId="u_1"
+        userHash="hash"
+        email="changed@example.com"
+      >
+        <div />
+      </SubizaProvider>
+    )
+    expect(controllers).toHaveLength(2)
+    expect(controllers[1]?.identifies).toHaveLength(1)
+
     await unmount(rendered)
   })
 

@@ -47,7 +47,9 @@ export function buildEmbedOptions(props: SubizaWidgetSettingsProps): SubizaEmbed
   }
 }
 
-export function buildEmbedUpdate(props: SubizaWidgetSettingsProps): SubizaEmbedUpdate {
+export function buildEmbedUpdate(
+  props: Omit<SubizaWidgetSettingsProps, 'workspaceId' | 'apiUrl'>
+): SubizaEmbedUpdate {
   return {
     brandColor: props.brandColor,
     locale: props.locale,
@@ -67,6 +69,11 @@ export function buildEmbedUpdate(props: SubizaWidgetSettingsProps): SubizaEmbedU
   }
 }
 
-export function identifyKey(props: SubizaWidgetSettingsProps): string {
+export function identifyKey(
+  props: Pick<
+    SubizaWidgetSettingsProps,
+    'workspaceId' | 'userId' | 'userHash' | 'name' | 'email' | 'attributes'
+  >
+): string {
   return `${props.workspaceId}:${props.userId ?? ''}:${props.userHash ?? ''}:${props.name ?? ''}:${props.email ?? ''}:${JSON.stringify(props.attributes ?? {})}`
 }

@@ -14,6 +14,18 @@ public struct SubizaTokenClaims: Equatable, Sendable {
     /// Expiry in unix seconds.
     public let exp: Int64
     public let anonymousToken: String?
+
+    public init(
+        workspaceId: String,
+        contactId: String,
+        exp: Int64,
+        anonymousToken: String? = nil
+    ) {
+        self.workspaceId = workspaceId
+        self.contactId = contactId
+        self.exp = exp
+        self.anonymousToken = anonymousToken
+    }
 }
 
 /// Base64url → base64 translation with padding restoration. Foundation's

@@ -99,9 +99,9 @@ class SubizaTransport {
 
     writeLine('--$boundary\r\n');
     writeLine(
-      'Content-Disposition: form-data; name="file"; filename="${_sanitizeFilename(file.filename)}"\r\n',
+      'Content-Disposition: form-data; name="file"; filename="${_sanitizeHeaderValue(file.filename)}"\r\n',
     );
-    writeLine('Content-Type: ${file.mimeType}\r\n');
+    writeLine('Content-Type: ${_sanitizeHeaderValue(file.mimeType)}\r\n');
     writeLine('\r\n');
     builder.add(bytes);
     writeLine('\r\n--$boundary--\r\n');
@@ -112,14 +112,18 @@ class SubizaTransport {
     return _execute(request);
   }
 
-  /// Filenames ride inside a quoted multipart header — strip characters that
-  /// would break or inject into it.
-  static String _sanitizeFilename(String filename) {
-    return filename.replaceAll(RegExp('["\r\n\\\\]'), '_');
+  /// Header values must not contain quotes or CRLF line breaks.
+  static String _sanitizeHeaderValue(String value) {
+    return value.replaceAll(RegExp('["\r\n\\\\]'), '_');
   }
 
   Future<HttpClientRequest> _open(String method, String path, String? token) async {
-    final uri = Uri.parse('$baseUrl$path');
+    final Uri uri;
+    try {
+      uri = Uri.parse('$baseUrl$path');
+    } on FormatException catch (cause) {
+      throw SubizaNetworkError('Invalid Subiza URL: $cause', cause);
+    }
     HttpClientRequest request;
     try {
       request = await _client.openUrl(method, uri);
@@ -134,13 +138,14 @@ class SubizaTransport {
 
   Future<Map<String, dynamic>> _execute(HttpClientRequest request) async {
     final HttpClientResponse response;
+    final String text;
     try {
       response = await request.close();
+      text = await response.transform(utf8.decoder).join();
     } on IOException catch (cause) {
       throw SubizaNetworkError('Network request to Subiza failed: $cause', cause);
     }
 
-    final text = await response.transform(utf8.decoder).join();
     final status = response.statusCode;
     if (status < 200 || status >= 300) {
       // The API consistently answers errors as `{ error: string }`; fall back
@@ -162,8 +167,12 @@ class SubizaTransport {
       );
     }
 
-    final decoded = jsonDecode(text.isEmpty ? '{}' : text);
-    if (decoded is Map<String, dynamic>) return decoded;
+    try {
+      final decoded = jsonDecode(text.isEmpty ? '{}' : text);
+      if (decoded is Map<String, dynamic>) return decoded;
+    } on FormatException {
+      throw SubizaApiError(status, 'Unexpected non-JSON response', text.isEmpty ? null : text);
+    }
     throw SubizaApiError(status, 'Unexpected non-object JSON response', text);
   }
 

@@ -23,7 +23,7 @@ export function createClientTransport({
   apiUrl: string
   fetcher?: typeof fetch
 }): ClientTransport {
-  const baseUrl = apiUrl.replace(/\/+$/, '')
+  const baseUrl = apiUrl.trim().replace(/\/+$/, '')
 
   async function execute<T>(path: string, init: RequestInit, token?: string | null): Promise<T> {
     const headers = new Headers(init.headers)

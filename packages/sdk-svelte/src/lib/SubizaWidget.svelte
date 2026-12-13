@@ -1,13 +1,13 @@
 <script lang="ts">
 import { mountSubizaWidget, type SubizaEmbedController } from '@subiza/core/embed'
 import { type Snippet, untrack } from 'svelte'
-import { setSubizaContext } from './context'
+import { setSubizaContext } from './context.js'
 import {
   buildEmbedOptions,
   buildEmbedUpdate,
   identifyKey,
   type SubizaWidgetSettingsProps
-} from './settings'
+} from './settings.js'
 
 interface Props extends SubizaWidgetSettingsProps {
   children?: Snippet | undefined
@@ -38,12 +38,11 @@ let {
 // The controller is an external lifecycle object, not reactive UI state;
 // raw state prevents Svelte from deeply proxying its methods and internals.
 let controller = $state.raw<SubizaEmbedController | null>(null)
-let lastIdentifyKey = $state<string | null>(null)
+let lastIdentifyKey: string | null = null
+let skipNextUpdate = false
 
-function currentProps(): SubizaWidgetSettingsProps {
+function readUpdatableProps() {
   return {
-    workspaceId,
-    apiUrl,
     brandColor,
     locale,
     userId,
@@ -68,15 +67,18 @@ function currentProps(): SubizaWidgetSettingsProps {
 $effect(() => {
   const sessionWorkspaceId = workspaceId
   const sessionApiUrl = apiUrl
+  if (!sessionWorkspaceId || !sessionApiUrl) return
+
   const active = mountSubizaWidget(
     untrack(() =>
       buildEmbedOptions({
-        ...currentProps(),
+        ...readUpdatableProps(),
         workspaceId: sessionWorkspaceId,
         apiUrl: sessionApiUrl
       })
     )
   )
+  skipNextUpdate = true
   controller = active
   lastIdentifyKey = null
 
@@ -88,14 +90,23 @@ $effect(() => {
 
 $effect(() => {
   const active = controller
+  const update = buildEmbedUpdate(readUpdatableProps())
   if (!active) return
-  active.update(buildEmbedUpdate(currentProps()))
+  if (skipNextUpdate) {
+    skipNextUpdate = false
+    return
+  }
+  active.update(update)
 })
 
 $effect(() => {
   const active = controller
-  if (!active || !userId || !userHash) return
-  const key = identifyKey(currentProps())
+  if (!active) return
+  if (!userId || !userHash) {
+    lastIdentifyKey = null
+    return
+  }
+  const key = identifyKey({ workspaceId, userId, userHash, name, email, attributes })
   if (lastIdentifyKey === key) return
   lastIdentifyKey = key
   active.identify({ userId, userHash, name, email, attributes })

@@ -189,12 +189,10 @@ final class ConversationTests: XCTestCase {
         }
 
         await controller.discardLocal(echo.localId!)
-        let restored = try await awaitState(
-            history: history,
-            description: "post-discard state",
-            predicate: { $0.messages.count == 3 && !$0.messages.contains { $0.localState != nil } }
-        )
+        let restored = await controller.state
         XCTAssertEqual(restored.messages.count, 3, "discard must restore the pre-send list")
+        XCTAssertFalse(restored.messages.contains { $0.localState != nil })
+        XCTAssertFalse(restored.sending)
         await controller.destroy()
         session.destroy()
     }

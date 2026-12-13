@@ -29,10 +29,7 @@ export class SubizaApiError extends Error {
 export class SubizaNetworkError extends Error {
   readonly name = 'SubizaNetworkError'
 
-  constructor(
-    message: string,
-    readonly cause?: unknown
-  ) {
-    super(message)
+  constructor(message: string, cause?: unknown) {
+    super(message, cause !== undefined ? { cause } : undefined)
   }
 }

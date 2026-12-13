@@ -46,6 +46,7 @@ class SubizaAttachmentUpload private constructor(
 class SubizaTransport internal constructor(
     apiUrl: String,
     internal val client: OkHttpClient,
+    private val ownsClient: Boolean = false,
 ) {
     val baseUrl: String = apiUrl.trim().trimEnd('/')
 
@@ -72,19 +73,33 @@ class SubizaTransport internal constructor(
         file: SubizaAttachmentUpload,
         token: String? = null,
     ): JSONObject {
-        val fileBody = file.readBytes().toRequestBody(file.mimeType.toMediaType())
-        val multipart = MultipartBody.Builder()
-            .setType(MultipartBody.FORM)
-            .addFormDataPart("file", file.filename, fileBody)
-            .build()
-        val request = buildRequest("POST", path, token, multipart)
+        val request = withContext(Dispatchers.IO) {
+            val bytes = try {
+                file.readBytes()
+            } catch (e: IOException) {
+                throw SubizaNetworkError("Failed to read attachment file: ${e.message}", e)
+            }
+            val mediaType = try {
+                file.mimeType.toMediaType()
+            } catch (e: IllegalArgumentException) {
+                throw SubizaNetworkError("Invalid attachment MIME type: ${e.message}", e)
+            }
+            val multipart = MultipartBody.Builder()
+                .setType(MultipartBody.FORM)
+                .addFormDataPart("file", file.filename, bytes.toRequestBody(mediaType))
+                .build()
+            buildRequest("POST", path, token, multipart)
+        }
         return execute(request)
     }
 
     private fun buildRequest(method: String, path: String, token: String?, body: RequestBody?): Request {
-        val builder = Request.Builder()
-            .url("$baseUrl$path")
-            .method(method, if (method == "GET" || method == "HEAD") null else body ?: "".toRequestBody(null))
+        val builder = try {
+            Request.Builder().url("$baseUrl$path")
+        } catch (e: IllegalArgumentException) {
+            throw SubizaNetworkError("Invalid Subiza URL: ${e.message}", e)
+        }
+        builder.method(method, if (method == "GET" || method == "HEAD") null else body ?: "".toRequestBody(null))
         token?.let { builder.header("Authorization", "Bearer $it") }
         return builder.build()
     }
@@ -93,42 +108,45 @@ class SubizaTransport internal constructor(
     // coroutine-friendly dispatcher keeps the implementation dependency-light
     // (no okhttp-coroutines artifact) without blocking caller threads.
     private suspend fun execute(request: Request): JSONObject = withContext(Dispatchers.IO) {
-        val response = try {
-            client.newCall(request).execute()
+        val text: String
+        val status: Int
+        try {
+            val response = client.newCall(request).execute()
+            response.use {
+                status = it.code
+                text = it.body?.string().orEmpty()
+            }
         } catch (e: IOException) {
             throw SubizaNetworkError("Network request to Subiza failed: ${e.message}", e)
         }
-        response.use {
-            val text = it.body?.string().orEmpty()
-            val status = it.code
-            if (status < 200 || status >= 300) {
-                // The API consistently answers errors as `{ error: string }`; fall back
-                // to the raw body or status line when a proxy/edge produced something else.
-                var message = text
-                try {
-                    val parsed = JSONObject(text)
-                    if (parsed.has("error") && !parsed.isNull("error")) {
-                        message = parsed.optString("error", text)
-                    }
-                } catch (e: org.json.JSONException) {
-                    // keep raw text
-                }
-                throw SubizaApiError(
-                    status,
-                    message.ifEmpty { "Subiza API request failed with status $status" },
-                    text.ifEmpty { null },
-                )
-            }
-            if (text.isEmpty()) return@use JSONObject()
+        if (status < 200 || status >= 300) {
+            // The API consistently answers errors as `{ error: string }`; fall back
+            // to the raw body or status line when a proxy/edge produced something else.
+            var message = text
             try {
-                JSONObject(text)
+                val parsed = JSONObject(text)
+                if (parsed.has("error") && !parsed.isNull("error")) {
+                    message = parsed.optString("error", text)
+                }
             } catch (e: org.json.JSONException) {
-                throw SubizaApiError(status, "Unexpected non-object JSON response", text)
+                // keep raw text
             }
+            throw SubizaApiError(
+                status,
+                message.ifEmpty { "Subiza API request failed with status $status" },
+                text.ifEmpty { null },
+            )
+        }
+        if (text.isEmpty()) return@withContext JSONObject()
+        try {
+            JSONObject(text)
+        } catch (e: org.json.JSONException) {
+            throw SubizaApiError(status, "Unexpected non-object JSON response", text)
         }
     }
 
     fun close() {
+        if (!ownsClient) return
         client.dispatcher.executorService.shutdown()
         client.connectionPool.evictAll()
         client.cache?.close()

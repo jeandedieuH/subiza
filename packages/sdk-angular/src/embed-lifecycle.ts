@@ -64,7 +64,7 @@ export class SubizaEmbedLifecycle {
   }
 
   /** Forwards updatable settings to the live widget. No-op before mount. */
-  syncUpdate(inputs: SubizaEmbedInputs): void {
+  syncUpdate(inputs: SubizaEmbedUpdate | SubizaEmbedInputs): void {
     this.controller?.update(buildEmbedUpdate(inputs))
   }
 
@@ -73,7 +73,10 @@ export class SubizaEmbedLifecycle {
    * distinct payload so reactive re-runs never re-identify unchanged users.
    */
   syncIdentify(inputs: SubizaEmbedInputs): void {
-    if (!inputs.userId || !inputs.userHash) return
+    if (!inputs.userId || !inputs.userHash) {
+      this.lastIdentifyKey = null
+      return
+    }
     const key = identifyKey(inputs)
     if (this.lastIdentifyKey === key) return
     this.lastIdentifyKey = key
@@ -132,7 +135,7 @@ export function buildEmbedOptions(inputs: SubizaEmbedInputs): SubizaEmbedOptions
   }
 }
 
-export function buildEmbedUpdate(inputs: SubizaEmbedInputs): SubizaEmbedUpdate {
+export function buildEmbedUpdate(inputs: SubizaEmbedUpdate | SubizaEmbedInputs): SubizaEmbedUpdate {
   return {
     brandColor: inputs.brandColor,
     locale: inputs.locale,

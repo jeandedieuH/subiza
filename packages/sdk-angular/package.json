@@ -5,14 +5,20 @@
   "license": "Apache-2.0",
   "type": "module",
   "sideEffects": false,
+  "files": [
+    "dist",
+    "LICENSE",
+    "README.md"
+  ],
   "scripts": {
-    "build": "ng-packagr -p ng-package.json",
-    "prepublishOnly": "ng-packagr -p ng-package.json",
+    "build": "ng-packagr -p ng-package.json && node scripts/prepare-dist.mjs",
+    "prepublishOnly": "ng-packagr -p ng-package.json && node scripts/prepare-dist.mjs",
     "test": "bun test",
     "typecheck": "tsc --noEmit"
   },
   "publishConfig": {
-    "access": "public"
+    "access": "public",
+    "directory": "dist"
   },
   "repository": {
     "type": "git",

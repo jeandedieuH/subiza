@@ -4,14 +4,13 @@ import type {
   SubizaConversationState,
   SubizaSession
 } from '@subiza/core/client'
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import {
   FlatList,
   KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
-  SafeAreaView,
   StyleSheet,
   Text,
   TextInput,
@@ -45,7 +44,7 @@ function deliveryIndicator(message: SubizaControllerMessage): {
   read: boolean
 } | null {
   if (message.localState === 'pending') return { text: '…', read: false }
-  if (message.localState === 'failed') return { text: '!', read: false }
+  if (message.localState === 'failed') return null
   if (message.actorType !== 'contact') return null
   if (message.deliveryStatus === 'read' || message.readAt) return { text: '✓✓', read: true }
   if (message.deliveryStatus === 'delivered') return { text: '✓✓', read: false }
@@ -60,6 +59,17 @@ function typingLabel(state: SubizaConversationState): string | null {
   return 'Support is typing…'
 }
 
+const EMPTY_STATE: SubizaConversationState = {
+  conversationId: null,
+  messages: [],
+  status: 'idle',
+  error: null,
+  sending: false,
+  typingActors: [],
+  connected: false,
+  supportOnline: false
+}
+
 /**
  * React Native chat sheet bound to the core conversation controller: realtime
  * updates with polling fallback, optimistic sends, typing indicators in both
@@ -70,34 +80,44 @@ export function SubizaChatSheet({
   session,
   visible,
   onClose,
-  brandColor = '#D6A829',
+  brandColor,
   conversationId,
   onPickAttachments
 }: SubizaChatSheetProps) {
-  const controller: SubizaConversationController = useMemo(
-    () =>
-      conversationId === undefined
-        ? session.conversation()
-        : session.conversation({ conversationId }),
-    [session, conversationId]
-  )
-  const [state, setState] = useState<SubizaConversationState>(() => controller.getState())
+  const controllerRef = useRef<SubizaConversationController | null>(null)
+  const listRef = useRef<FlatList<SubizaControllerMessage> | null>(null)
+  const activeScopeRef = useRef(0)
+  const [state, setState] = useState<SubizaConversationState>(EMPTY_STATE)
   const [draft, setDraft] = useState('')
   const [pendingUploads, setPendingUploads] = useState<Array<{ id: string; name: string }>>([])
   const [attaching, setAttaching] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const resolvedBrand = resolveBrandColor(brandColor)
+  const effectiveBrand = brandColor ?? session.info?.branding.brandColor ?? '#D6A829'
+  const resolvedBrand = resolveBrandColor(effectiveBrand)
   const brandForeground = getBrandForeground(resolvedBrand)
+  const sheetTitle = session.info?.branding.workspaceName || 'Support'
 
+  // Create and destroy the controller strictly inside useEffect so React
+  // StrictMode double-invocation never leaves a permanently destroyed instance.
   useEffect(() => {
-    setState(controller.getState())
-    const unsubscribe = controller.subscribe(setState)
+    const scope = ++activeScopeRef.current
+    setPendingUploads([])
+    setError(null)
+    const nextController =
+      conversationId === undefined
+        ? session.conversation()
+        : session.conversation({ conversationId })
+    controllerRef.current = nextController
+    setState(nextController.getState())
+    const unsubscribe = nextController.subscribe(setState)
     return () => {
+      if (activeScopeRef.current === scope) activeScopeRef.current += 1
       unsubscribe()
-      controller.destroy()
+      nextController.destroy()
+      if (controllerRef.current === nextController) controllerRef.current = null
     }
-  }, [controller])
+  }, [session, conversationId])
 
   // Read receipts fire only while the sheet is actually visible — reading is a
   // user action, not a network event. New support messages arriving while open
@@ -108,59 +128,70 @@ export function SubizaChatSheet({
     0
   )
   useEffect(() => {
-    if (visible && newestSupportSeq > 0) controller.markRead()
-  }, [visible, controller, newestSupportSeq])
+    if (visible && newestSupportSeq > 0) controllerRef.current?.markRead()
+  }, [visible, newestSupportSeq])
 
   // Closing the sheet ends any in-flight typing notification.
   useEffect(() => {
-    if (!visible) controller.setTyping(false)
-  }, [visible, controller])
+    if (!visible) controllerRef.current?.setTyping(false)
+  }, [visible])
 
-  const updateDraft = useCallback(
-    (value: string) => {
-      setDraft(value)
-      controller.setTyping(value.trim().length > 0)
-    },
-    [controller]
-  )
+  const prevMessageCountRef = useRef(0)
+  useEffect(() => {
+    if (state.messages.length > prevMessageCountRef.current) {
+      listRef.current?.scrollToEnd({ animated: true })
+    }
+    prevMessageCountRef.current = state.messages.length
+  }, [state.messages.length])
+
+  const updateDraft = useCallback((value: string) => {
+    setDraft(value)
+    controllerRef.current?.setTyping(value.trim().length > 0)
+  }, [])
 
   async function pickAttachments() {
     if (!onPickAttachments || attaching) return
+    const scope = activeScopeRef.current
     setAttaching(true)
     setError(null)
     try {
       const files = await onPickAttachments()
       for (const file of files) {
-        const name = file instanceof Blob ? 'attachment' : file.name
+        if (activeScopeRef.current !== scope) return
+        const name =
+          typeof Blob !== 'undefined' && file instanceof Blob
+            ? 'attachment'
+            : (file as { name: string }).name
         const result = await session.attachments.upload({ file })
+        if (activeScopeRef.current !== scope) return
         setPendingUploads((prev) => [...prev, { id: result.attachment.id, name }])
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : String(err))
+      if (activeScopeRef.current === scope)
+        setError(err instanceof Error ? err.message : String(err))
     } finally {
-      setAttaching(false)
+      if (activeScopeRef.current === scope) setAttaching(false)
     }
   }
 
   async function send() {
+    const controller = controllerRef.current
     const bodyMarkdown = draft.trim()
     const attachmentIds = pendingUploads.map((upload) => upload.id)
-    if ((!bodyMarkdown && attachmentIds.length === 0) || state.sending) return
+    if (!controller || (!bodyMarkdown && attachmentIds.length === 0) || state.sending) return
+    // Clear composer immediately because controller.send appends a retryable
+    // local echo; leaving draft intact on failure would cause duplicate sends.
     setError(null)
+    setDraft('')
+    setPendingUploads([])
     await controller.send({
-      bodyMarkdown: bodyMarkdown || '(attachment)',
+      bodyMarkdown,
       ...(attachmentIds.length > 0 ? { attachmentIds } : {})
     })
-    const postSend = controller.getState()
-    if (!postSend.error) {
-      setDraft('')
-      setPendingUploads([])
-    } else {
-      setError(postSend.error)
-    }
   }
 
   const typingText = typingLabel(state)
+  const displayError = error ?? state.error
 
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
@@ -168,10 +199,10 @@ export function SubizaChatSheet({
         style={styles.backdrop}
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
       >
-        <SafeAreaView style={styles.sheet}>
+        <View style={styles.sheet}>
           <View style={styles.header}>
             <View>
-              <Text style={styles.title}>Support</Text>
+              <Text style={styles.title}>{sheetTitle}</Text>
               {state.supportOnline ? <Text style={styles.presence}>Online</Text> : null}
             </View>
             <Pressable onPress={onClose} accessibilityLabel="Close chat">
@@ -179,6 +210,7 @@ export function SubizaChatSheet({
             </Pressable>
           </View>
           <FlatList
+            ref={listRef}
             data={state.messages}
             keyExtractor={(item) => item.localId ?? item.id}
             style={styles.messages}
@@ -209,7 +241,7 @@ export function SubizaChatSheet({
                         : styles.agentText
                     }
                   >
-                    {item.bodyMarkdown}
+                    {item.bodyMarkdown || (item.attachments?.length ? '(attachment)' : '')}
                   </Text>
                   {item.attachments?.map((attachment) => (
                     <Text
@@ -239,7 +271,10 @@ export function SubizaChatSheet({
               return (
                 <Pressable
                   onPress={() => {
-                    if (item.localId) void controller.retryLocal(item.localId)
+                    if (item.localId) {
+                      setError(null)
+                      void controllerRef.current?.retryLocal(item.localId)
+                    }
                   }}
                   accessibilityLabel="Retry sending message"
                 >
@@ -249,7 +284,7 @@ export function SubizaChatSheet({
             }}
           />
           {typingText ? <Text style={styles.typing}>{typingText}</Text> : null}
-          {error ? <Text style={styles.error}>{error}</Text> : null}
+          {displayError ? <Text style={styles.error}>{displayError}</Text> : null}
           <View style={styles.composer}>
             {onPickAttachments ? (
               <Pressable
@@ -280,7 +315,7 @@ export function SubizaChatSheet({
               </Text>
             </Pressable>
           </View>
-        </SafeAreaView>
+        </View>
       </KeyboardAvoidingView>
     </Modal>
   )
@@ -334,6 +369,7 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     gap: 8,
     padding: 12,
+    paddingBottom: Platform.OS === 'ios' ? 24 : 14,
     borderTopWidth: 1,
     borderTopColor: '#e5e7eb'
   },

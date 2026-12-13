@@ -170,6 +170,23 @@ describe('@subiza/svelte SubizaWidget', () => {
     expect(controllers[0]?.identifies).toHaveLength(2)
     expect(controllers[0]?.identifies[1]).toMatchObject({ email: 'changed@example.com' })
 
+    mounted.updateProps({ userId: undefined, userHash: undefined })
+    mounted.updateProps({ userId: 'u_1', userHash: 'hash' })
+    expect(controllers[0]?.identifies).toHaveLength(3)
+
+    await mounted.destroy()
+  })
+
+  it('skips mounting when workspaceId or apiUrl is empty', async () => {
+    const mounted = await mountHarness({
+      workspaceId: '',
+      apiUrl: 'https://api.example'
+    })
+    expect(mountedOptions).toHaveLength(0)
+
+    mounted.updateProps({ workspaceId: 'ws_1' })
+    expect(mountedOptions).toHaveLength(1)
+
     await mounted.destroy()
   })
 

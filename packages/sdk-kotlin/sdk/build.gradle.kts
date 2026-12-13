@@ -12,6 +12,7 @@ android {
     defaultConfig {
         minSdk = 24
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+        consumerProguardFiles("consumer-rules.pro")
     }
 
     buildFeatures {
@@ -25,7 +26,10 @@ android {
     }
 
     publishing {
-        singleVariant("release")
+        singleVariant("release") {
+            withSourcesJar()
+            withJavadocJar()
+        }
     }
 
     testOptions {
@@ -70,30 +74,46 @@ tasks.withType<Test> {
 // Publish-ready Maven coordinates: xyz.subiza:sdk — the actual publishing is
 // deliberately not wired to any repository yet.
 afterEvaluate {
+    val pomGroup = findProperty("GROUP")?.toString() ?: "xyz.subiza"
+    val pomVersion = findProperty("VERSION_NAME")?.toString() ?: "0.1.0"
+    val pomDescription = findProperty("POM_DESCRIPTION")?.toString()
+        ?: "Android SDK for the Subiza support chat platform — headless session client, realtime conversations, and a Jetpack Compose chat UI."
+    val pomUrl = findProperty("POM_URL")?.toString() ?: "https://subiza.xyz"
+    val pomScmUrl = findProperty("POM_SCM_URL")?.toString()
+        ?: "https://github.com/jeandedieuh/subiza/tree/main/packages/sdk-kotlin"
+    val pomLicenseName = findProperty("POM_LICENSE_NAME")?.toString() ?: "The Apache License, Version 2.0"
+    val pomLicenseUrl = findProperty("POM_LICENSE_URL")?.toString() ?: "https://www.apache.org/licenses/LICENSE-2.0.txt"
+
     configure<PublishingExtension> {
         publications {
             create<MavenPublication>("release") {
-                groupId = "xyz.subiza"
+                groupId = pomGroup
                 artifactId = "sdk"
-                version = "0.1.0"
+                version = pomVersion
 
                 from(components.findByName("release"))
 
                 pom {
                     name.set("Subiza Android SDK")
-                    description.set(
-                        "Android SDK for the Subiza support chat platform — headless session " +
-                            "client, realtime conversations, and a Jetpack Compose chat UI.",
-                    )
-                    url.set("https://subiza.xyz")
+                    description.set(pomDescription)
+                    url.set(pomUrl)
                     licenses {
                         license {
-                            name.set("The Apache License, Version 2.0")
-                            url.set("https://www.apache.org/licenses/LICENSE-2.0.txt")
+                            name.set(pomLicenseName)
+                            url.set(pomLicenseUrl)
+                        }
+                    }
+                    developers {
+                        developer {
+                            id.set("subiza")
+                            name.set("Subiza")
+                            url.set("https://subiza.xyz")
                         }
                     }
                     scm {
-                        url.set("https://github.com/jeandedieuh/subiza/tree/main/packages/sdk-kotlin")
+                        url.set(pomScmUrl)
+                        connection.set("scm:git:https://github.com/jeandedieuh/subiza.git")
+                        developerConnection.set("scm:git:ssh://git@github.com/jeandedieuh/subiza.git")
                     }
                 }
             }

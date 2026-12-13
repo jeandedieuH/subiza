@@ -177,7 +177,7 @@ class SubizaRealtimeConnection {
 
   void _scheduleReconnect() {
     if (_closed || _reconnectTimer != null) return;
-    final exponential = _baseBackoff.inMilliseconds * pow(2, _attempt).toInt();
+    final exponential = _baseBackoff.inMilliseconds * (1 << _attempt.clamp(0, 20));
     final delayMs = min(_maxBackoff.inMilliseconds, exponential) + _random.nextInt(400);
     _attempt += 1;
     _reconnectTimer = Timer(Duration(milliseconds: delayMs), () {
@@ -274,6 +274,13 @@ class SubizaRealtimeConnection {
     final WebSocket ws;
     try {
       ws = await _connector(buildWidgetWsUrl(apiUrl, token));
+    } on WebSocketException catch (error) {
+      if (_closed || generation != _connectGeneration) return;
+      if (error.message.contains('401')) {
+        _onAuthFailure?.call();
+      }
+      _scheduleReconnect();
+      return;
     } on Object {
       if (_closed || generation != _connectGeneration) return;
       _scheduleReconnect();
@@ -331,8 +338,12 @@ class SubizaRealtimeConnection {
     );
   }
 
-  void sendReadReceipt({required String conversationId, required int seqNum}) {
-    if (_socket?.readyState != WebSocket.open) return;
+  void advanceLastSeq(int seq) {
+    if (seq > _lastSeq) _lastSeq = seq;
+  }
+
+  bool sendReadReceipt({required String conversationId, required int seqNum}) {
+    if (_socket?.readyState != WebSocket.open) return false;
     _socket?.add(
       jsonEncode(<String, Object>{
         'type': 'message.read',
@@ -340,6 +351,7 @@ class SubizaRealtimeConnection {
         'seqNum': seqNum,
       }),
     );
+    return true;
   }
 
   /// Permanently closes the connection; no further reconnects. Never throws.

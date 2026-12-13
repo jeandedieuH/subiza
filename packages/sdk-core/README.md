@@ -2,13 +2,14 @@
 
 Framework-agnostic core primitives for [Subiza](https://subiza.xyz) customer-facing SDKs, with zero runtime dependencies. Three entry points:
 
-| Subpath               | Audience                                   | Purpose                                 |
-| --------------------- | ------------------------------------------ | --------------------------------------- |
-| `@subiza/core/embed`  | browser apps                               | mount/control the hosted support widget |
-| `@subiza/core/client` | end-user apps (RN/Expo, browser, Node 18+) | headless customer chat client           |
-| `@subiza/core/server` | integrator backends only                   | mint end-user client tokens             |
+| Subpath               | Audience                                   | Purpose                                               |
+| --------------------- | ------------------------------------------ | ----------------------------------------------------- |
+| `@subiza/core`        | browser apps                               | default entry point (re-exports `@subiza/core/embed`) |
+| `@subiza/core/embed`  | browser apps                               | mount/control the hosted support widget               |
+| `@subiza/core/client` | end-user apps (RN/Expo, browser, Node 18+) | headless customer chat client                         |
+| `@subiza/core/server` | integrator backends only                   | mint end-user client tokens                           |
 
-Framework packages such as `@subiza/react`, `@subiza/vue`, and `@subiza/svelte` build on the embed runtime; `@subiza/react-native` builds on the client.
+Framework packages such as `@subiza/react`, `@subiza/vue`, `@subiza/svelte`, `@subiza/solid`, and `@subiza/angular` build on the embed runtime; `@subiza/react-native` builds on the client.
 
 ## Install
 
@@ -102,7 +103,7 @@ const session = createSubizaSession({
     name: user.name,
     email: user.email
   },
-  storage // optional: AsyncStorage on RN, localStorage wrapper on web; memory by default
+  storage // optional: AsyncStorage on RN, localStorage in browsers, memory in Node by default
 })
 
 const info = await session.connect()
@@ -162,7 +163,7 @@ controller.discardLocal(localId) // or drop it
 Pinning semantics for `session.conversation(input)`:
 
 - omitted `conversationId` → follows the session's current conversation (safe to create before `connect()`; it binds lazily)
-- `conversationId: 'cnv_...'` → pinned to that conversation
+- `conversationId: 'conv_...'` → pinned to that conversation
 - `conversationId: null` → pinned to "no conversation yet"; the first send creates one
 
 ### Token renewal

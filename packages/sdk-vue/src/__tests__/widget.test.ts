@@ -177,6 +177,28 @@ describe('@subiza/vue SubizaWidget', () => {
     expect(controllers[0]?.identifies).toHaveLength(2)
     expect(controllers[0]?.identifies[1]).toMatchObject({ email: 'changed@example.com' })
 
+    mounted.props.userId = undefined
+    mounted.props.userHash = undefined
+    await flushVue()
+    mounted.props.userId = 'u_1'
+    mounted.props.userHash = 'hash'
+    await flushVue()
+    expect(controllers[0]?.identifies).toHaveLength(3)
+
+    mounted.unmount()
+  })
+
+  it('skips mounting when workspaceId or apiUrl is empty', async () => {
+    const mounted = await mountWidget({
+      workspaceId: '',
+      apiUrl: 'https://api.example'
+    })
+    expect(mountedOptions).toHaveLength(0)
+
+    mounted.props.workspaceId = 'ws_1'
+    await flushVue()
+    expect(mountedOptions).toHaveLength(1)
+
     mounted.unmount()
   })
 

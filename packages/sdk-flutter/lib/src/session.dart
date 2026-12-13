@@ -152,7 +152,7 @@ class SubizaSession {
     _clearRenewalTimer();
     _renewalTimer = Timer(renewalRetryDelay(attempt), () {
       _renewalTimer = null;
-      unawaited(_runRenewal(attempt));
+      unawaited(_runRenewal(attempt + 1));
     });
   }
 
@@ -160,7 +160,7 @@ class SubizaSession {
     try {
       await _renewToken();
     } on Object {
-      _scheduleRenewalRetry(attempt + 1);
+      _scheduleRenewalRetry(attempt);
     }
   }
 
@@ -170,7 +170,15 @@ class SubizaSession {
       throw StateError('init is only available in self-service mode');
     }
     final storageKey = _storageKey;
-    final storedAnonymous = storageKey != null ? await _storage.getItem(storageKey) : null;
+    String? storedAnonymous;
+    if (storageKey != null) {
+      try {
+        final raw = await _storage.getItem(storageKey);
+        if (raw != null && raw.isNotEmpty) storedAnonymous = raw;
+      } on Object {
+        storedAnonymous = null;
+      }
+    }
     final body = <String, Object?>{
       'workspaceId': options.workspaceId,
       if (storedAnonymous != null) 'anonymousToken': storedAnonymous,
@@ -188,7 +196,7 @@ class SubizaSession {
     final data = await _transport.requestJson(method: 'POST', path: '/api/v1/widget/init', body: body);
 
     final anonymousToken = data['anonymousToken'] as String? ?? '';
-    if (storageKey != null) {
+    if (storageKey != null && anonymousToken.isNotEmpty) {
       // Persistence failure (full disk, revoked access) must never fail init.
       try {
         await _storage.setItem(storageKey, anonymousToken);
@@ -200,7 +208,7 @@ class SubizaSession {
 
     final rawMessages = data['messages'];
     final brandingJson = data['branding'];
-    _sessionInfo = SubizaSessionInfo(
+    final info = SubizaSessionInfo(
       contactId: data['contactId'] as String? ?? '',
       conversationId: data['conversationId'] as String?,
       merged: data['merged'] as bool? ?? false,
@@ -214,7 +222,9 @@ class SubizaSession {
           ? rawMessages.whereType<Map<String, dynamic>>().map(SubizaMessage.fromJson).toList()
           : const [],
     );
-    return _sessionInfo!;
+    _sessionInfo = info;
+    _realtimeInstance?.advanceLastSeq(info.lastSeq);
+    return info;
   }
 
   /// Acquires a fresh token regardless of mode; used by connect, renewal, and
@@ -249,10 +259,19 @@ class SubizaSession {
     return future;
   }
 
+  bool _isTokenExpired(String token) {
+    final claims = decodeSubizaToken(token);
+    return claims != null && claims.exp * 1000 <= DateTime.now().millisecondsSinceEpoch;
+  }
+
   Future<String> _ensureToken() async {
     if (_destroyed) throw StateError('Subiza session has been destroyed');
-    if (_currentToken == null) {
+    final current = _currentToken;
+    if (current == null) {
       await connect();
+    } else if (_isTokenExpired(current)) {
+      _currentToken = null;
+      await _renewToken();
     }
     final token = _currentToken;
     if (token == null) throw StateError('Subiza session has no active token');
@@ -280,17 +299,18 @@ class SubizaSession {
     if (_destroyed) throw StateError('Subiza session has been destroyed');
     final existing = _connectFuture;
     if (existing != null) return existing;
-    final future = () async {
-      final info = await _acquireToken();
-      final token = _currentToken;
-      if (token != null) _scheduleRenewal(token);
-      return info;
+    late final Future<SubizaSessionInfo?> future;
+    future = () async {
+      try {
+        final info = await _acquireToken();
+        final token = _currentToken;
+        if (token != null) _scheduleRenewal(token);
+        return info;
+      } finally {
+        if (identical(_connectFuture, future)) _connectFuture = null;
+      }
     }();
     _connectFuture = future;
-    future.whenComplete(() {
-      // Allow re-connecting after failures; concurrent callers share the attempt.
-      if (identical(_connectFuture, future)) _connectFuture = null;
-    });
     return future;
   }
 

@@ -72,8 +72,12 @@ export function createWebStorageAdapter(storage: {
  * importing it here would create a hard dependency.
  */
 export function createDefaultStorage(): SubizaStorageAdapter {
-  if (typeof localStorage !== 'undefined') {
-    return createWebStorageAdapter(localStorage)
+  try {
+    if (typeof localStorage !== 'undefined') {
+      return createWebStorageAdapter(localStorage)
+    }
+  } catch {
+    // Restricted environments (sandboxed iframes, Node with unconfigured webstorage) throw on access.
   }
   return createMemoryStorage()
 }

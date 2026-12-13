@@ -88,6 +88,7 @@ class _SubizaChatSheetState extends State<SubizaChatSheet> {
   late SubizaConversationState _state;
   StreamSubscription<SubizaConversationState>? _subscription;
   final TextEditingController _draftController = TextEditingController();
+  final ScrollController _scrollController = ScrollController();
   final FocusNode _composerFocus = FocusNode();
   final List<({String id, String name})> _pendingUploads = [];
   bool _attaching = false;
@@ -111,7 +112,21 @@ class _SubizaChatSheetState extends State<SubizaChatSheet> {
     _subscription = _controller.stream.listen((state) {
       if (!mounted) return;
       final previousSupportSeq = _newestSupportSeq(_state);
+      final previousCount = _state.messages.length;
       setState(() => _state = state);
+      if (state.messages.length > previousCount) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _scrollController.hasClients) {
+            unawaited(
+              _scrollController.animateTo(
+                _scrollController.position.maxScrollExtent,
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOut,
+              ),
+            );
+          }
+        });
+      }
       // Read receipts fire only while the sheet is visible — reading is a user
       // action, not a network event. New support messages arriving while open
       // re-trigger through the seq comparison.
@@ -158,6 +173,7 @@ class _SubizaChatSheetState extends State<SubizaChatSheet> {
     unawaited(_subscription?.cancel());
     _controller.destroy();
     _draftController.dispose();
+    _scrollController.dispose();
     _composerFocus.dispose();
     super.dispose();
   }
@@ -247,15 +263,19 @@ class _SubizaChatSheetState extends State<SubizaChatSheet> {
             ],
           ),
           if (widget.onClose != null)
-            GestureDetector(
-              onTap: widget.onClose,
-              behavior: HitTestBehavior.opaque,
-              child: Padding(
-                padding: const EdgeInsets.all(8),
-                child: Text(
-                  '×',
-                  semanticsLabel: strings.closeButtonLabel,
-                  style: const TextStyle(fontSize: 30, height: 1, color: Color(0xFF6B7280)),
+            Semantics(
+              button: true,
+              label: strings.closeButtonLabel,
+              child: GestureDetector(
+                onTap: widget.onClose,
+                behavior: HitTestBehavior.opaque,
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Text(
+                    '×',
+                    semanticsLabel: strings.closeButtonLabel,
+                    style: const TextStyle(fontSize: 30, height: 1, color: Color(0xFF6B7280)),
+                  ),
                 ),
               ),
             ),
@@ -272,11 +292,15 @@ class _SubizaChatSheetState extends State<SubizaChatSheet> {
           children: [
             Text(strings.failedToLoadLabel, style: const TextStyle(color: Color(0xFF6B7280))),
             const SizedBox(height: 8),
-            GestureDetector(
-              onTap: () => unawaited(_controller.refresh()),
-              child: Text(
-                strings.retryLoadLabel,
-                style: TextStyle(color: _brand, fontWeight: FontWeight.w700),
+            Semantics(
+              button: true,
+              label: strings.retryLoadLabel,
+              child: GestureDetector(
+                onTap: () => unawaited(_controller.refresh()),
+                child: Text(
+                  strings.retryLoadLabel,
+                  style: TextStyle(color: _brand, fontWeight: FontWeight.w700),
+                ),
               ),
             ),
           ],
@@ -289,6 +313,7 @@ class _SubizaChatSheetState extends State<SubizaChatSheet> {
       );
     }
     return ListView.builder(
+      controller: _scrollController,
       padding: const EdgeInsets.all(12),
       itemCount: _state.messages.length,
       itemBuilder: (context, index) => _buildMessage(_state.messages[index], strings),
@@ -378,12 +403,16 @@ class _SubizaChatSheetState extends State<SubizaChatSheet> {
     );
 
     if (!failed) return bubble;
-    return GestureDetector(
-      onTap: () {
-        final localId = message.localId;
-        if (localId != null) unawaited(_controller.retryLocal(localId));
-      },
-      child: bubble,
+    return Semantics(
+      button: true,
+      label: strings.failedRetryLabel,
+      child: GestureDetector(
+        onTap: () {
+          final localId = message.localId;
+          if (localId != null) unawaited(_controller.retryLocal(localId));
+        },
+        child: bubble,
+      ),
     );
   }
 
@@ -425,20 +454,24 @@ class _SubizaChatSheetState extends State<SubizaChatSheet> {
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           if (widget.onPickAttachments != null) ...[
-            GestureDetector(
-              onTap: _attaching ? null : _pickAttachments,
-              child: Container(
-                width: 40,
-                height: 42,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  border: Border.all(color: const Color(0xFFD1D5DB)),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Text(
-                  _pendingUploads.isNotEmpty ? '+${_pendingUploads.length}' : '+',
-                  semanticsLabel: strings.attachmentsButtonLabel,
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF374151)),
+            Semantics(
+              button: true,
+              label: strings.attachmentsButtonLabel,
+              child: GestureDetector(
+                onTap: _attaching ? null : _pickAttachments,
+                child: Container(
+                  width: 40,
+                  height: 42,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    border: Border.all(color: const Color(0xFFD1D5DB)),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    _pendingUploads.isNotEmpty ? '+${_pendingUploads.length}' : '+',
+                    semanticsLabel: strings.attachmentsButtonLabel,
+                    style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w600, color: Color(0xFF374151)),
+                  ),
                 ),
               ),
             ),
@@ -480,16 +513,20 @@ class _SubizaChatSheetState extends State<SubizaChatSheet> {
             ),
           ),
           const SizedBox(width: 8),
-          GestureDetector(
-            onTap: canSend ? _send : null,
-            child: Opacity(
-              opacity: canSend ? 1 : 0.5,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                decoration: BoxDecoration(color: _brand, borderRadius: BorderRadius.circular(12)),
-                child: Text(
-                  _state.sending ? '…' : strings.sendButtonLabel,
-                  style: TextStyle(fontWeight: FontWeight.w700, color: _brandForeground),
+          Semantics(
+            button: true,
+            label: strings.sendButtonLabel,
+            child: GestureDetector(
+              onTap: canSend ? _send : null,
+              child: Opacity(
+                opacity: canSend ? 1 : 0.5,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  decoration: BoxDecoration(color: _brand, borderRadius: BorderRadius.circular(12)),
+                  child: Text(
+                    _state.sending ? '…' : strings.sendButtonLabel,
+                    style: TextStyle(fontWeight: FontWeight.w700, color: _brandForeground),
+                  ),
                 ),
               ),
             ),
@@ -508,6 +545,7 @@ Future<void> showSubizaChatSheet(
   BuildContext context, {
   required SubizaSession session,
   String? conversationId,
+  bool pinEmptyConversation = false,
   Color? brandColor,
   SubizaChatStrings strings = const SubizaChatStrings(),
   SubizaAttachmentPicker? onPickAttachments,
@@ -541,6 +579,7 @@ Future<void> showSubizaChatSheet(
               child: SubizaChatSheet(
                 session: session,
                 conversationId: conversationId,
+                pinEmptyConversation: pinEmptyConversation,
                 brandColor: brandColor,
                 strings: strings,
                 onPickAttachments: onPickAttachments,

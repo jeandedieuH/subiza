@@ -22,10 +22,29 @@ private func deliveryIndicator(_ message: SubizaControllerMessage) -> (text: Str
     return ("✓", false)
 }
 
+/// Holds the controller for the sheet's true lifetime (destroyed on deinit,
+/// never on transient `.onDisappear` events such as presenting a picker).
+@MainActor
+private final class ControllerLifetime: ObservableObject {
+    let controller: SubizaConversationController
+
+    init(controller: SubizaConversationController) {
+        self.controller = controller
+    }
+
+    deinit {
+        let controller = self.controller
+        Task { @MainActor in
+            controller.destroy()
+        }
+    }
+}
+
 /// Chat sheet bound to the session's conversation controller.
 ///
 /// The sheet owns its controller for its view lifetime and destroys it when
-/// disappearing — matching the RN/Flutter/Kotlin lifecycle.
+/// dismissed — matching the RN/Flutter/Kotlin lifecycle.
+@MainActor
 public struct SubizaChatSheet: View {
     private let session: SubizaSession
     private let brandColor: Color
@@ -34,15 +53,14 @@ public struct SubizaChatSheet: View {
     private let onPickAttachments: SubizaAttachmentPicker?
 
     @StateObject private var controller: SubizaConversationController
+    @StateObject private var lifetime: ControllerLifetime
 
     @State private var draft = ""
     @State private var pendingUploads: [(id: String, filename: String)] = []
     @State private var attaching = false
     @State private var pickError: String?
 
-    // @MainActor because the conversation controller is MainActor-isolated;
-    // SwiftUI views are constructed on the main thread in practice.
-    @MainActor public init(
+    public init(
         session: SubizaSession,
         conversationId: String? = nil,
         pinEmptyConversation: Bool = false,
@@ -58,10 +76,12 @@ public struct SubizaChatSheet: View {
         self.onPickAttachments = onPickAttachments
         // The controller is created eagerly for the view's lifetime — creating
         // it inside @StateObject's autoclosure guarantees exactly one instance.
-        _controller = StateObject(wrappedValue: session.conversation(
+        let created = session.conversation(
             conversationId: conversationId,
             pinNull: pinEmptyConversation
-        ))
+        )
+        _controller = StateObject(wrappedValue: created)
+        _lifetime = StateObject(wrappedValue: ControllerLifetime(controller: created))
     }
 
     public var body: some View {
@@ -130,7 +150,6 @@ public struct SubizaChatSheet: View {
         }
         .onDisappear {
             controller.setTyping(false)
-            controller.destroy()
         }
     }
 
@@ -161,16 +180,15 @@ public struct SubizaChatSheet: View {
     private func send() {
         let bodyMarkdown = draft.trimmingCharacters(in: .whitespacesAndNewlines)
         let attachmentIds = pendingUploads.map { $0.id }
+        guard (!bodyMarkdown.isEmpty || !attachmentIds.isEmpty), !controller.state.sending else { return }
+        pickError = nil
+        draft = ""
+        pendingUploads = []
         Task {
-            pickError = nil
             await controller.send(
-                bodyMarkdown: bodyMarkdown.isEmpty ? "(attachment)" : bodyMarkdown,
+                bodyMarkdown: bodyMarkdown,
                 attachmentIds: attachmentIds.isEmpty ? nil : attachmentIds
             )
-            if controller.state.error == nil {
-                draft = ""
-                pendingUploads = []
-            }
         }
     }
 }
@@ -298,7 +316,6 @@ private struct MessageBubble: View {
 
     private var isContact: Bool { message.actorType == .contact }
     private var failed: Bool { message.localState == "failed" }
-    private var pending: Bool { message.localState == "pending" }
 
     var body: some View {
         HStack {
@@ -310,14 +327,22 @@ private struct MessageBubble: View {
                         .foregroundColor(Color(red: 107 / 255, green: 114 / 255, blue: 128 / 255))
                         .padding(.horizontal, 4)
                 }
-                Text(message.bodyMarkdown)
-                    .font(.system(size: 15))
-                    .foregroundColor(bubbleForeground)
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                    .background(bubbleBackground)
-                    .clipShape(RoundedRectangle(cornerRadius: 16))
-                    .opacity(failed ? 0.7 : 1)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(message.bodyMarkdown.isEmpty && !message.attachments.isEmpty ? "(attachment)" : message.bodyMarkdown)
+                        .font(.system(size: 15))
+                        .foregroundColor(bubbleForeground)
+                    ForEach(message.attachments, id: \.id) { attachment in
+                        Text("Attachment: \(attachment.filename)")
+                            .font(.system(size: 12))
+                            .underline()
+                            .foregroundColor(bubbleForeground)
+                    }
+                }
+                .padding(.horizontal, 14)
+                .padding(.vertical, 10)
+                .background(bubbleBackground)
+                .clipShape(RoundedRectangle(cornerRadius: 16))
+                .opacity(failed ? 0.7 : 1)
                 HStack(spacing: 4) {
                     if let indicator = deliveryIndicator(message), isContact {
                         Text(indicator.text)

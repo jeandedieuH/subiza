@@ -64,7 +64,8 @@ internal func buildWidgetWsUrl(apiUrl: String, token: String) -> String {
     if base.lowercased().hasPrefix("http") {
         base = "ws" + base.dropFirst(4)
     }
-    let encoded = token.addingPercentEncoding(withAllowedCharacters: .urlQueryAllowed) ?? token
+    let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))
+    let encoded = token.addingPercentEncoding(withAllowedCharacters: allowed) ?? token
     return "\(base)/ws/widget?token=\(encoded)"
 }
 
@@ -75,6 +76,9 @@ public final class SubizaRealtimeConnection: @unchecked Sendable {
     /// Mutable lifecycle state, grouped so the lock's protected surface is explicit.
     private struct MutableState {
         var task: URLSessionWebSocketTask?
+        var receiveTask: Task<Void, Never>?
+        var pingTask: Task<Void, Never>?
+        var reconnectTask: Task<Void, Never>?
         var closed = false
         var attempt = 0
         var generation = 0
@@ -96,9 +100,6 @@ public final class SubizaRealtimeConnection: @unchecked Sendable {
     private let broadcast = SubizaEventBroadcast()
 
     private let lock: OSAllocatedUnfairLock<MutableState>
-    private var receiveTask: Task<Void, Never>?
-    private var pingTask: Task<Void, Never>?
-    private var reconnectTask: Task<Void, Never>?
 
     /// True while the socket handshake has completed and no close has been seen.
     public var connected: Bool {
@@ -133,7 +134,9 @@ public final class SubizaRealtimeConnection: @unchecked Sendable {
     /// Subscribes a listener closure; remove it with the returned id.
     @discardableResult
     public func addListener(_ listener: @escaping (SubizaRealtimeEvent) -> Void) -> UUID {
-        broadcast.add(listener)
+        let id = broadcast.add(listener)
+        start()
+        return id
     }
 
     public func removeListener(_ id: UUID) {
@@ -142,9 +145,18 @@ public final class SubizaRealtimeConnection: @unchecked Sendable {
 
     /// One AsyncStream per access — each consumer gets every event.
     public var events: AsyncStream<SubizaRealtimeEvent> {
-        AsyncStream { continuation in
+        let broadcast = self.broadcast
+        start()
+        return AsyncStream { continuation in
             let id = broadcast.add { event in continuation.yield(event) }
             continuation.onTermination = { [weak broadcast] _ in broadcast?.remove(id) }
+        }
+    }
+
+    /// Advances the sync cursor (e.g. after init or REST refresh) without regressing it.
+    public func advanceLastSeq(_ seq: Int64) {
+        lock.withLock { state in
+            if seq > state.lastSeq { state.lastSeq = seq }
         }
     }
 
@@ -177,23 +189,29 @@ public final class SubizaRealtimeConnection: @unchecked Sendable {
 
     private func scheduleReconnect(generation gen: Int) {
         let delayMs: Int64? = lock.withLock { state in
-            guard !state.closed, state.generation == gen, self.reconnectTask == nil else { return nil }
+            guard !state.closed, state.generation == gen, state.reconnectTask == nil else { return nil }
             let exponential = baseBackoffMs * (Int64(1) << min(state.attempt, 20))
             let jitter = Int64.random(in: 0..<400)
             state.attempt += 1
             return min(maxBackoffMs, exponential) + jitter
         }
         guard let delayMs else { return }
-        reconnectTask = Task { [weak self] in
+        let task = Task { [weak self] in
             try? await Task.sleep(nanoseconds: UInt64(delayMs) * 1_000_000)
             guard let self else { return }
             let stillValid = self.lock.withLock { state -> Bool in
-                self.reconnectTask = nil
+                state.reconnectTask = nil
                 return !state.closed && state.generation == gen
             }
             guard stillValid else { return }
             await self.connect(generation: gen)
         }
+        let cancelled = lock.withLock { state -> Bool in
+            guard !state.closed, state.generation == gen else { return true }
+            state.reconnectTask = task
+            return false
+        }
+        if cancelled { task.cancel() }
     }
 
     private func connect(generation gen: Int) async {
@@ -240,9 +258,15 @@ public final class SubizaRealtimeConnection: @unchecked Sendable {
             }
         }
 
-        receiveTask = Task { [weak self] in
+        let receive = Task { [weak self] in
             await self?.receiveLoop(task: newTask, generation: gen)
         }
+        let cancelled = lock.withLock { state -> Bool in
+            guard !state.closed, state.generation == gen, state.task === newTask else { return true }
+            state.receiveTask = receive
+            return false
+        }
+        if cancelled { receive.cancel() }
     }
 
     private func receiveLoop(task wsTask: URLSessionWebSocketTask, generation gen: Int) async {
@@ -266,18 +290,20 @@ public final class SubizaRealtimeConnection: @unchecked Sendable {
     }
 
     private func handleSocketEnd(ended wsTask: URLSessionWebSocketTask, generation gen: Int) {
-        let closeCode: Int? = lock.withLock { state in
+        let result: (closeCode: Int, ping: Task<Void, Never>?)? = lock.withLock { state in
             guard !state.closed, state.generation == gen, state.task === wsTask else { return nil }
             state.task = nil
-            return wsTask.closeCode.rawValue
+            let ping = state.pingTask
+            state.pingTask = nil
+            return (wsTask.closeCode.rawValue, ping)
         }
-        guard let closeCode else { return }
+        guard let result else { return }
 
-        pingTask?.cancel()
-        pingTask = nil
+        result.ping?.cancel()
         setConnected(false)
 
-        if closeCode == 1008 {
+        let httpStatus = (wsTask.response as? HTTPURLResponse)?.statusCode
+        if result.closeCode == 1008 || httpStatus == 401 {
             // Token rejected — force the session layer to mint a fresh one
             // before the next attempt rather than retrying the dead token forever.
             onAuthFailure?()
@@ -285,20 +311,37 @@ public final class SubizaRealtimeConnection: @unchecked Sendable {
         scheduleReconnect(generation: gen)
     }
 
+    private func sendJson(_ payload: [String: Any]) {
+        guard let data = try? JSONSerialization.data(withJSONObject: payload),
+              let text = String(data: data, encoding: .utf8) else { return }
+        sendText(text)
+    }
+
     private func sendSync() {
         let seq = lock.withLock { $0.lastSeq }
-        sendText(#"{"type":"sync","lastSeq":\#(seq)}"#)
+        sendJson(["type": "sync", "lastSeq": seq])
     }
 
     private func startPingLoop() {
-        pingTask?.cancel()
-        pingTask = Task { [weak self] in
+        let newPing = Task { [weak self] in
             guard let self else { return }
             while !Task.isCancelled {
                 try? await Task.sleep(nanoseconds: UInt64(self.pingIntervalMs) * 1_000_000)
                 if Task.isCancelled { return }
-                self.sendText(#"{"type":"ping"}"#)
+                self.sendJson(["type": "ping"])
             }
+        }
+        let previous = lock.withLock { state -> Task<Void, Never>? in
+            let prev = state.pingTask
+            if state.closed {
+                return prev
+            }
+            state.pingTask = newPing
+            return prev
+        }
+        previous?.cancel()
+        if lock.withLock({ $0.closed }) {
+            newPing.cancel()
         }
     }
 
@@ -356,27 +399,42 @@ public final class SubizaRealtimeConnection: @unchecked Sendable {
 
     /// Typing notification frame (PROTOCOL.md §5.2).
     public func sendTyping(conversationId: String, isTyping: Bool) {
-        sendText(#"{"type":"presence.typing","conversationId":"\#(conversationId)","isTyping":\#(isTyping ? "true" : "false")}"#)
+        sendJson(["type": "presence.typing", "conversationId": conversationId, "isTyping": isTyping])
     }
 
     /// Read receipt frame (PROTOCOL.md §5.2).
-    public func sendReadReceipt(conversationId: String, seqNum: Int64) {
-        sendText(#"{"type":"message.read","conversationId":"\#(conversationId)","seqNum":\#(seqNum)}"#)
+    @discardableResult
+    public func sendReadReceipt(conversationId: String, seqNum: Int64) -> Bool {
+        let isOpen = lock.withLock { $0.connected && $0.task != nil }
+        guard isOpen else { return false }
+        sendJson(["type": "message.read", "conversationId": conversationId, "seqNum": seqNum])
+        return true
     }
 
     /// Permanently closes the connection; no further reconnects. Never throws.
     public func close() {
-        let wsTask = lock.withLock { state -> URLSessionWebSocketTask? in
+        let (wsTask, ping, reconnect, receive) = lock.withLock { state -> (
+            URLSessionWebSocketTask?,
+            Task<Void, Never>?,
+            Task<Void, Never>?,
+            Task<Void, Never>?
+        ) in
             state.closed = true
             state.generation += 1
             let current = state.task
             state.task = nil
-            return current
+            let p = state.pingTask
+            state.pingTask = nil
+            let r = state.reconnectTask
+            state.reconnectTask = nil
+            let rx = state.receiveTask
+            state.receiveTask = nil
+            return (current, p, r, rx)
         }
 
-        pingTask?.cancel()
-        reconnectTask?.cancel()
-        receiveTask?.cancel()
+        ping?.cancel()
+        reconnect?.cancel()
+        receive?.cancel()
         wsTask?.cancel(with: .normalClosure, reason: nil)
         setConnected(false)
     }

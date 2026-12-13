@@ -20,11 +20,14 @@ Place `SubizaWidget` around the part of your application that should be able to 
 
 ```svelte
 <script lang="ts">
+  import type { Snippet } from 'svelte'
   import { SubizaWidget } from '@subiza/svelte'
+
+  let { children }: { children?: Snippet } = $props()
 </script>
 
 <SubizaWidget workspaceId="ws_..." apiUrl="https://api.example.com">
-  <slot />
+  {@render children?.()}
 </SubizaWidget>
 ```
 
@@ -55,8 +58,10 @@ Props can be reactive Svelte state. Changes are patched into the active widget; 
 
 ```svelte
 <script lang="ts">
+  import type { Snippet } from 'svelte'
   import { SubizaWidget } from '@subiza/svelte'
 
+  let { children }: { children?: Snippet } = $props()
   let locale = $state('en')
   let brandColor = $state('#D6A829')
 </script>
@@ -69,7 +74,7 @@ Props can be reactive Svelte state. Changes are patched into the active widget; 
   theme="auto"
   position="right"
 >
-  <slot />
+  {@render children?.()}
 </SubizaWidget>
 ```
 
@@ -88,7 +93,7 @@ Pass `userId` and the server-generated `userHash` to identify a verified user:
   email={user.email}
   name={user.name}
 >
-  <slot />
+  {@render children?.()}
 </SubizaWidget>
 ```
 

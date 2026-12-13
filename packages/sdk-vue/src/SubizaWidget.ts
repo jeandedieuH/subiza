@@ -126,7 +126,10 @@ export const SubizaWidget = defineComponent({
     let isMounted = false
 
     function identifyFromProps(): void {
-      if (!props.userId || !props.userHash) return
+      if (!props.userId || !props.userHash) {
+        lastIdentifyKey.value = null
+        return
+      }
       const key = identifyKey(props)
       if (lastIdentifyKey.value === key) return
       lastIdentifyKey.value = key
@@ -141,8 +144,10 @@ export const SubizaWidget = defineComponent({
 
     function mount(): void {
       controller.value?.destroy()
-      controller.value = mountSubizaWidget(buildEmbedOptions(props))
+      controller.value = null
       lastIdentifyKey.value = null
+      if (!props.workspaceId || !props.apiUrl) return
+      controller.value = mountSubizaWidget(buildEmbedOptions(props))
       identifyFromProps()
     }
 

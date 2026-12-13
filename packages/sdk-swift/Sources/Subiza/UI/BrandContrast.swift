@@ -32,7 +32,9 @@ private func srgbComponents(of color: Color) -> (r: Double, g: Double, b: Double
     uiColor.getRed(&r, green: &g, blue: &b, alpha: &a)
     return (Double(r), Double(g), Double(b))
     #else
-    let nsColor = NSColor(color)
+    guard let nsColor = NSColor(color).usingColorSpace(.sRGB) else {
+        return (0, 0, 0)
+    }
     var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
     nsColor.getRed(&r, green: &g, blue: &b, alpha: &a)
     return (Double(r), Double(g), Double(b))

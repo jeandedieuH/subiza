@@ -1,9 +1,11 @@
 package xyz.subiza.sdk
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.cancel
@@ -11,6 +13,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import org.json.JSONObject
 import java.util.concurrent.TimeUnit
@@ -58,13 +61,14 @@ class SubizaSession private constructor(
     private val storage: SubizaStorageAdapter,
     private val scope: CoroutineScope,
     private val okHttpClient: OkHttpClient,
+    ownsClient: Boolean,
 ) {
     private var workspaceId: String? = null
     private var identity: SubizaIdentity? = null
     private var tokenProvider: (suspend () -> String)? = null
     private var storageKey: String? = null
 
-    private val transport = SubizaTransport(apiUrl, okHttpClient)
+    private val transport = SubizaTransport(apiUrl, okHttpClient, ownsClient = ownsClient)
 
     // Supervised child of the host scope: destroy() cancels OUR subtree without
     // ever touching a scope the host owns.
@@ -87,6 +91,7 @@ class SubizaSession private constructor(
 
     @Volatile
     private var destroyed = false
+    private val realtimeLock = Any()
     private var realtimeInstance: SubizaRealtimeConnection? = null
     private val controllers = java.util.Collections.synchronizedSet(mutableSetOf<SubizaConversationController>())
 
@@ -99,10 +104,17 @@ class SubizaSession private constructor(
             workspaceId: String,
             identity: SubizaIdentity? = null,
             storage: SubizaStorageAdapter? = null,
-            okHttpClient: OkHttpClient = OkHttpClient(),
+            okHttpClient: OkHttpClient? = null,
             scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
         ): SubizaSession {
-            val session = SubizaSession(apiUrl, storage ?: MemoryStorage(), scope, okHttpClient)
+            val client = okHttpClient ?: OkHttpClient()
+            val session = SubizaSession(
+                apiUrl,
+                storage ?: MemoryStorage(),
+                scope,
+                client,
+                ownsClient = okHttpClient == null,
+            )
             session.workspaceId = workspaceId
             session.identity = identity
             session.storageKey = "subiza:client:v1|${session.transport.baseUrl}|$workspaceId|anonymous-token"
@@ -112,11 +124,18 @@ class SubizaSession private constructor(
         /** Mode B — externally-minted token session for bespoke integrations. */
         fun externalToken(
             apiUrl: String,
-            okHttpClient: OkHttpClient = OkHttpClient(),
+            okHttpClient: OkHttpClient? = null,
             scope: CoroutineScope = CoroutineScope(SupervisorJob() + Dispatchers.IO),
             tokenProvider: suspend () -> String,
         ): SubizaSession {
-            val session = SubizaSession(apiUrl, MemoryStorage(), scope, okHttpClient)
+            val client = okHttpClient ?: OkHttpClient()
+            val session = SubizaSession(
+                apiUrl,
+                MemoryStorage(),
+                scope,
+                client,
+                ownsClient = okHttpClient == null,
+            )
             session.tokenProvider = tokenProvider
             return session
         }
@@ -149,6 +168,8 @@ class SubizaSession private constructor(
     private suspend fun runRenewal(attempt: Int) {
         try {
             renewToken()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             if (destroyed) return
             clearRenewal()
@@ -162,7 +183,15 @@ class SubizaSession private constructor(
     private suspend fun performInit(): SubizaSessionInfo {
         val workspace = workspaceId ?: throw IllegalStateException("init is only available in self-service mode")
         val key = storageKey
-        val storedAnonymous = key?.let { storage.getItem(it) }
+        val storedAnonymous = key?.let {
+            try {
+                storage.getItem(it)?.ifEmpty { null }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                null
+            }
+        }
         val body = JSONObject()
             .put("workspaceId", workspace)
         storedAnonymous?.let { body.put("anonymousToken", it) }
@@ -178,10 +207,12 @@ class SubizaSession private constructor(
         val data = transport.requestJson(method = "POST", path = "/api/v1/widget/init", body = body)
 
         val anonymousToken = data.optString("anonymousToken", "")
-        if (key != null) {
+        if (key != null && anonymousToken.isNotEmpty()) {
             // Persistence failure (full disk, revoked access) must never fail init.
             try {
                 storage.setItem(key, anonymousToken)
+            } catch (e: CancellationException) {
+                throw e
             } catch (e: Exception) {
                 // ignore
             }
@@ -205,6 +236,7 @@ class SubizaSession private constructor(
             messages = parseMessageArray(data.optJSONArray("messages")),
         )
         info = result
+        synchronized(realtimeLock) { realtimeInstance }?.advanceLastSeq(result.lastSeq)
         return result
     }
 
@@ -229,16 +261,29 @@ class SubizaSession private constructor(
                     currentToken?.let(::scheduleRenewal)
                     Unit
                 } finally {
-                    renewalMutex.withLock { renewalInFlight = null }
+                    withContext(NonCancellable) {
+                        renewalMutex.withLock { renewalInFlight = null }
+                    }
                 }
             }.also { renewalInFlight = it }
         }
         deferred.await()
     }
 
+    private fun isTokenExpired(token: String): Boolean {
+        val claims = decodeSubizaToken(token) ?: return false
+        return claims.exp * 1000 <= System.currentTimeMillis()
+    }
+
     private suspend fun ensureToken(): String {
         if (destroyed) throw IllegalStateException("Subiza session has been destroyed")
-        if (currentToken == null) connect()
+        val token = currentToken
+        if (token == null) {
+            connect()
+        } else if (isTokenExpired(token)) {
+            currentToken = null
+            renewToken()
+        }
         return currentToken ?: throw IllegalStateException("Subiza session has no active token")
     }
 
@@ -262,19 +307,26 @@ class SubizaSession private constructor(
     suspend fun connect(): SubizaSessionInfo? {
         if (destroyed) throw IllegalStateException("Subiza session has been destroyed")
         val deferred = connectMutex.withLock {
-            connectJob ?: internalScope.async {
-                val sessionInfo = acquireToken()
-                currentToken?.let(::scheduleRenewal)
-                sessionInfo
-            }.also { connectJob = it }
-        }
-        try {
-            return deferred.await()
-        } finally {
-            connectMutex.withLock {
-                if (connectJob === deferred) connectJob = null
+            connectJob ?: run {
+                lateinit var created: Deferred<SubizaSessionInfo?>
+                created = internalScope.async {
+                    try {
+                        val sessionInfo = acquireToken()
+                        currentToken?.let(::scheduleRenewal)
+                        sessionInfo
+                    } finally {
+                        withContext(NonCancellable) {
+                            connectMutex.withLock {
+                                if (connectJob === created) connectJob = null
+                            }
+                        }
+                    }
+                }
+                connectJob = created
+                created
             }
         }
+        return deferred.await()
     }
 
     /** Imperatively replace the token (external-token mode escape hatch). */
@@ -313,8 +365,9 @@ class SubizaSession private constructor(
     }
 
     suspend fun listMessages(conversationId: String): List<SubizaMessage> = authed { token ->
+        val encodedId = java.net.URLEncoder.encode(conversationId, "UTF-8").replace("+", "%20")
         val data = transport.requestJson(
-            path = "/api/v1/client/conversations/${java.net.URLEncoder.encode(conversationId, Charsets.UTF_8)}/messages",
+            path = "/api/v1/client/conversations/$encodedId/messages",
             token = token,
         )
         parseMessageArray(data.optJSONArray("messages"))
@@ -374,11 +427,13 @@ class SubizaSession private constructor(
         pageUrl: String? = null,
         timeOnPageSeconds: Long = 0,
         events: List<String> = emptyList(),
+        attributes: Map<String, Any?>? = null,
     ): SubizaProactiveTrigger? = authed { token ->
         val body = JSONObject()
         pageUrl?.let { body.put("pageUrl", it) }
         body.put("timeOnPageSeconds", timeOnPageSeconds)
         body.put("events", org.json.JSONArray(events))
+        attributes?.let { body.put("attributes", JSONObject(it)) }
         val data = transport.requestJson(method = "POST", path = "/api/v1/widget/proactive/evaluate", body = body, token = token)
         data.optJSONObject("trigger")?.let(SubizaProactiveTrigger::fromJson)
     }
@@ -394,8 +449,8 @@ class SubizaSession private constructor(
     }
 
     /** Shared realtime connection, created lazily on first access. */
-    fun realtime(): SubizaRealtimeConnection {
-        realtimeInstance?.let { return it }
+    fun realtime(): SubizaRealtimeConnection = synchronized(realtimeLock) {
+        realtimeInstance?.let { return@synchronized it }
         val instance = SubizaRealtimeConnection(
             apiUrl = transport.baseUrl,
             client = okHttpClient,
@@ -408,6 +463,8 @@ class SubizaSession private constructor(
                 internalScope.launch {
                     try {
                         renewToken()
+                    } catch (e: CancellationException) {
+                        throw e
                     } catch (e: Exception) {
                         // renewal backoff handles retry
                     }
@@ -415,7 +472,7 @@ class SubizaSession private constructor(
             },
         )
         realtimeInstance = instance
-        return instance
+        instance
     }
 
     /**

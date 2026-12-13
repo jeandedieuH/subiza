@@ -20,14 +20,28 @@ import os
 public struct SubizaSendMessageResult: Sendable {
     public let conversationId: String
     public let message: SubizaMessage
+
+    public init(conversationId: String, message: SubizaMessage) {
+        self.conversationId = conversationId
+        self.message = message
+    }
 }
 
 /// Errors raised by session lifecycle misuse (destroyed sessions, empty providers).
-public enum SubizaSessionError: Error, Equatable {
+public enum SubizaSessionError: Error, LocalizedError, Equatable {
     case destroyed
     case noActiveToken
     case emptyTokenProvider
     case missingMessageInResponse
+
+    public var errorDescription: String? {
+        switch self {
+        case .destroyed: return "Subiza session has been destroyed"
+        case .noActiveToken: return "Subiza session has no active token"
+        case .emptyTokenProvider: return "Subiza tokenProvider returned an empty token"
+        case .missingMessageInResponse: return "Subiza send response missing message"
+        }
+    }
 }
 
 // Renewal scheduling: renew at ~90% of remaining TTL, minimum 60s margin so
@@ -195,16 +209,18 @@ public final class SubizaSession: @unchecked Sendable {
         let data = try await transport.requestJson(method: "POST", path: "/api/v1/widget/init", body: body)
 
         let anonymousToken = optString(data, "anonymousToken")
-        if let key = storageKey {
+        if let key = storageKey, !anonymousToken.isEmpty {
             // Persistence failure (full disk, revoked access) must never fail init.
             await storage.setItem(key, anonymousToken)
         }
 
         let result = SubizaSessionInfo.from(json: data)
-        lock.withLock { state in
+        let realtime = lock.withLock { state -> SubizaRealtimeConnection? in
             state.currentToken = optNullableString(data, "sessionToken")
             state.info = result
+            return state.realtimeInstance
         }
+        realtime?.advanceLastSeq(result.lastSeq)
         return result
     }
 
@@ -241,11 +257,19 @@ public final class SubizaSession: @unchecked Sendable {
         try await task.value
     }
 
+    private func isTokenExpired(_ token: String) -> Bool {
+        guard let claims = decodeSubizaToken(token) else { return false }
+        return claims.exp * 1000 <= Int64(Date().timeIntervalSince1970 * 1000)
+    }
+
     internal func ensureToken() async throws -> String {
         let (isDestroyed, token) = lock.withLock { ($0.destroyed, $0.currentToken) }
         if isDestroyed { throw SubizaSessionError.destroyed }
         if token == nil {
             _ = try await connect()
+        } else if let token, isTokenExpired(token) {
+            lock.withLock { $0.currentToken = nil }
+            try await renewToken()
         }
         guard let resolved = lock.withLock({ $0.currentToken }) else {
             throw SubizaSessionError.noActiveToken
@@ -281,6 +305,9 @@ public final class SubizaSession: @unchecked Sendable {
             // closure's return type can't be inferred through the assignment.
             let newTask = Task<SubizaSessionInfo?, Error> { [weak self] in
                 guard let self else { return nil }
+                defer {
+                    self.lock.withLock { $0.connectTask = nil }
+                }
                 let sessionInfo = try await self.acquireToken()
                 let token = self.lock.withLock { $0.currentToken }
                 if let token { self.scheduleRenewal(token: token) }
@@ -288,12 +315,6 @@ public final class SubizaSession: @unchecked Sendable {
             }
             state.connectTask = newTask
             return newTask
-        }
-        // Clearing unconditionally is correct for single-flight: a new connect
-        // only starts when none is in flight, and once this one settles the
-        // next caller must be allowed to retry.
-        defer {
-            lock.withLock { $0.connectTask = nil }
         }
         return try await task.value
     }
@@ -335,7 +356,8 @@ public final class SubizaSession: @unchecked Sendable {
 
     public func listMessages(conversationId: String) async throws -> [SubizaMessage] {
         try await authed { token in
-            let encoded = conversationId.addingPercentEncoding(withAllowedCharacters: .urlPathAllowed) ?? conversationId
+            let allowed = CharacterSet.alphanumerics.union(CharacterSet(charactersIn: "-._~"))
+            let encoded = conversationId.addingPercentEncoding(withAllowedCharacters: allowed) ?? conversationId
             let data = try await transport.requestJson(
                 path: "/api/v1/client/conversations/\(encoded)/messages",
                 token: token
@@ -415,11 +437,13 @@ public final class SubizaSession: @unchecked Sendable {
     public func evaluateProactive(
         pageUrl: String? = nil,
         timeOnPageSeconds: Int64 = 0,
-        events: [String] = []
+        events: [String] = [],
+        attributes: [String: Any]? = nil
     ) async throws -> SubizaProactiveTrigger? {
         try await authed { token in
             var body: [String: Any] = ["timeOnPageSeconds": timeOnPageSeconds, "events": events]
             if let pageUrl { body["pageUrl"] = pageUrl }
+            if let attributes { body["attributes"] = attributes }
             let data = try await transport.requestJson(
                 method: "POST",
                 path: "/api/v1/widget/proactive/evaluate",
@@ -441,28 +465,30 @@ public final class SubizaSession: @unchecked Sendable {
 
     /// Shared realtime connection, created lazily on first access.
     public func realtime() -> SubizaRealtimeConnection {
-        if let existing = lock.withLock({ $0.realtimeInstance }) { return existing }
-        let instance = SubizaRealtimeConnection(
-            apiUrl: transport.baseUrl,
-            urlSession: urlSession,
-            getToken: { [weak self] in
-                guard let self else { throw SubizaSessionError.destroyed }
-                return try await self.ensureToken()
-            },
-            initialLastSeq: lock.withLock { $0.info?.lastSeq ?? 0 },
-            onAuthFailure: { [weak self] in
-                // The server actively rejected our token — force-expire it so
-                // the next reconnect mints a fresh one.
-                guard let self else { return }
-                self.lock.withLock { $0.currentToken = nil }
-                Task { [weak self] in
-                    try? await self?.renewToken()
-                    // renewal backoff handles retry on failure
+        lock.withLock { state in
+            if let existing = state.realtimeInstance { return existing }
+            let instance = SubizaRealtimeConnection(
+                apiUrl: transport.baseUrl,
+                urlSession: urlSession,
+                getToken: { [weak self] in
+                    guard let self else { throw SubizaSessionError.destroyed }
+                    return try await self.ensureToken()
+                },
+                initialLastSeq: state.info?.lastSeq ?? 0,
+                onAuthFailure: { [weak self] in
+                    // The server actively rejected our token — force-expire it so
+                    // the next reconnect mints a fresh one.
+                    guard let self else { return }
+                    self.lock.withLock { $0.currentToken = nil }
+                    Task { [weak self] in
+                        try? await self?.renewToken()
+                        // renewal backoff handles retry on failure
+                    }
                 }
-            }
-        )
-        lock.withLock { $0.realtimeInstance = instance }
-        return instance
+            )
+            state.realtimeInstance = instance
+            return instance
+        }
     }
 
     /// Creates a headless conversation controller (PROTOCOL.md §6).

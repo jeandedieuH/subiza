@@ -1,13 +1,20 @@
 package xyz.subiza.sdk
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.TimeZone
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 
@@ -66,6 +73,17 @@ internal data class PendingInput(
     val replyToEventId: String?,
 )
 
+private data class QueuedSend(
+    val localId: String,
+    val completion: CompletableDeferred<Unit> = CompletableDeferred(),
+)
+
+private fun currentUtcIso8601(): String {
+    val formatter = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US)
+    formatter.timeZone = TimeZone.getTimeZone("UTC")
+    return formatter.format(Date())
+}
+
 /**
  * Union-by-id merge, never replacement (PROTOCOL.md §6.3). Kotlin's sortBy is
  * stable, so equal keys (multiple echoes sharing the sentinel seq) keep
@@ -76,16 +94,33 @@ fun mergeMessages(
     incoming: List<SubizaMessage>,
 ): List<SubizaControllerMessage> {
     if (incoming.isEmpty()) return existing
-    val seen = existing.map { it.id }.toMutableSet()
+    val indexById = HashMap<String, Int>(existing.size)
+    existing.forEachIndexed { idx, item -> indexById[item.id] = idx }
     val next = existing.toMutableList()
     var changed = false
+    var added = false
     for (message in incoming) {
-        if (seen.add(message.id)) {
+        val existingIdx = indexById[message.id]
+        if (existingIdx == null) {
+            indexById[message.id] = next.size
             next.add(SubizaControllerMessage(message))
             changed = true
+            added = true
+        } else {
+            val current = next[existingIdx]
+            if (
+                current.localState == null &&
+                (current.message.deliveryStatus != message.deliveryStatus ||
+                    current.message.deliveredAt != message.deliveredAt ||
+                    current.message.readAt != message.readAt)
+            ) {
+                next[existingIdx] = SubizaControllerMessage(message)
+                changed = true
+            }
         }
     }
     if (!changed) return existing
+    if (!added) return next
     // Local echoes sort after confirmed messages; equal keys keep insertion
     // order because sortedWith is stable (the same guarantee TS relies on).
     return next.sortedWith(
@@ -128,12 +163,14 @@ class SubizaConversationController internal constructor(
     // Sends are serialized through a channel consumer (PROTOCOL.md §6.4.2):
     // before the first conversation exists, two concurrent sends would
     // otherwise both POST without a conversationId and create two conversations.
-    private val sendQueue = Channel<String>(Channel.UNLIMITED)
+    private val pinnedNull = !followSession && initialConversationId == null
+    private val sendQueue = Channel<QueuedSend>(Channel.UNLIMITED)
     private val sendConsumer: Job
 
     private var eventCollector: Job? = null
 
     init {
+        val realtime = session.realtime()
         val infoAtCreation = if (followSession) session.info else null
         val initialSeed = seedMessages
             ?: infoAtCreation?.takeIf { it.conversationId != null }?.messages
@@ -141,15 +178,15 @@ class SubizaConversationController internal constructor(
             SubizaConversationState(
                 conversationId = if (followSession) infoAtCreation?.conversationId else initialConversationId,
                 messages = initialSeed?.let { mergeMessages(emptyList(), it) } ?: emptyList(),
+                connected = realtime.connected,
                 supportOnline = session.info?.supportOnline ?: false,
             ),
         )
 
-        val realtime = session.realtime()
-        realtime.start()
-        eventCollector = scope.launch {
+        eventCollector = scope.launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
             realtime.events.collect { event -> handleRealtimeEvent(event) }
         }
+        realtime.start()
 
         if (followSession && infoAtCreation == null) {
             // Created before connect() finished: wait for the session, then bind
@@ -175,6 +212,8 @@ class SubizaConversationController internal constructor(
                         }
                     }
                     initializeLoaded()
+                } catch (error: CancellationException) {
+                    throw error
                 } catch (error: Exception) {
                     if (!destroyed.get()) {
                         patch { it.copy(status = "error", error = error.message ?: error.toString()) }
@@ -188,8 +227,12 @@ class SubizaConversationController internal constructor(
         session.trackController(this)
 
         sendConsumer = scope.launch {
-            for (localId in sendQueue) {
-                performSend(localId)
+            for (queued in sendQueue) {
+                try {
+                    performSend(queued.localId)
+                } finally {
+                    queued.completion.complete(Unit)
+                }
             }
         }
     }
@@ -199,7 +242,7 @@ class SubizaConversationController internal constructor(
     }
 
     private fun patch(transform: (SubizaConversationState) -> SubizaConversationState) {
-        _state.value = transform(_state.value)
+        _state.update(transform)
         syncPolling()
     }
 
@@ -210,6 +253,8 @@ class SubizaConversationController internal constructor(
         try {
             val result = session.listMessages(conversationId)
             if (destroyed.get()) return
+            val maxSeq = result.maxOfOrNull { it.seqNum } ?: 0
+            if (maxSeq > 0) session.realtime().advanceLastSeq(maxSeq)
             patch {
                 it.copy(
                     messages = mergeMessages(it.messages, result),
@@ -217,11 +262,13 @@ class SubizaConversationController internal constructor(
                     error = null,
                 )
             }
+        } catch (error: CancellationException) {
+            throw error
         } catch (error: Exception) {
             if (destroyed.get()) return
             patch {
                 it.copy(
-                    status = if (it.status == "idle") "error" else it.status,
+                    status = if (it.status == "idle" || it.status == "loading") "error" else it.status,
                     error = error.message ?: error.toString(),
                 )
             }
@@ -264,7 +311,7 @@ class SubizaConversationController internal constructor(
             is SubizaRealtimeEvent.Connection -> patch { it.copy(connected = event.connected) }
             is SubizaRealtimeEvent.MessageCreated -> {
                 val message = event.message
-                if (conversationId != null && message.conversationId != conversationId) return
+                if (if (conversationId != null) message.conversationId != conversationId else pinnedNull) return
                 patch {
                     it.copy(
                         messages = mergeMessages(it.messages, listOf(message)),
@@ -277,6 +324,7 @@ class SubizaConversationController internal constructor(
                 }
             }
             is SubizaRealtimeEvent.SyncBatch -> {
+                if (pinnedNull && conversationId == null) return
                 val scoped = if (conversationId != null) {
                     event.events.filter { item -> item.conversationId == conversationId }
                 } else {
@@ -287,7 +335,7 @@ class SubizaConversationController internal constructor(
             }
             is SubizaRealtimeEvent.SyncRequired -> scope.launch { refresh() }.let { }
             is SubizaRealtimeEvent.Typing -> {
-                if (conversationId != null && event.conversationId != conversationId) return
+                if (if (conversationId != null) event.conversationId != conversationId else pinnedNull) return
                 val agents = event.typers.filter { t -> t.actorType == "agent" }
                 patch { it.copy(typingActors = agents) }
                 // Server-side typing TTL is ~6s; the safety timer covers lost frames.
@@ -299,7 +347,7 @@ class SubizaConversationController internal constructor(
             }
             is SubizaRealtimeEvent.MessageRead -> {
                 if (event.readerType != "agent") return
-                if (conversationId != null && event.conversationId != conversationId) return
+                if (if (conversationId != null) event.conversationId != conversationId else pinnedNull) return
                 handleAgentRead(event.seqNum, event.readAt)
             }
             is SubizaRealtimeEvent.SupportPresence -> {
@@ -340,7 +388,14 @@ class SubizaConversationController internal constructor(
     }
 
     private suspend fun performSend(localId: String) {
-        val input = synchronized(pendingInputs) { pendingInputs[localId] } ?: return
+        val input = synchronized(pendingInputs) { pendingInputs[localId] }
+        if (input == null) {
+            patch { state ->
+                val stillPending = state.messages.any { it.localState == "pending" }
+                if (state.sending == stillPending) state else state.copy(sending = stillPending)
+            }
+            return
+        }
         try {
             val result = session.sendMessage(
                 conversationId = _state.value.conversationId,
@@ -353,20 +408,24 @@ class SubizaConversationController internal constructor(
             synchronized(pendingInputs) { pendingInputs.remove(localId) }
             patch {
                 val withoutEcho = it.messages.filter { m -> m.localId != localId }
+                val nextMessages = mergeMessages(withoutEcho, listOf(result.message))
                 it.copy(
-                    messages = mergeMessages(withoutEcho, listOf(result.message)),
+                    messages = nextMessages,
                     conversationId = result.conversationId,
-                    sending = false,
+                    sending = nextMessages.any { m -> m.localState == "pending" },
                 )
             }
+        } catch (error: CancellationException) {
+            throw error
         } catch (error: Exception) {
             if (destroyed.get()) return
             patch {
+                val nextMessages = it.messages.map { m ->
+                    if (m.localId == localId) m.copy(localState = "failed") else m
+                }
                 it.copy(
-                    messages = it.messages.map { m ->
-                        if (m.localId == localId) m.copy(localState = "failed") else m
-                    },
-                    sending = false,
+                    messages = nextMessages,
+                    sending = nextMessages.any { m -> m.localState == "pending" },
                     error = error.message ?: error.toString(),
                 )
             }
@@ -399,7 +458,7 @@ class SubizaConversationController internal constructor(
                 deliveryStatus = null,
                 deliveredAt = null,
                 readAt = null,
-                createdAt = java.time.Instant.now().toString(),
+                createdAt = currentUtcIso8601(),
             ),
             localState = "pending",
             localId = localId,
@@ -413,26 +472,35 @@ class SubizaConversationController internal constructor(
         }
         synchronized(pendingInputs) {
             pendingInputs[localId] = PendingInput(
-                bodyMarkdown = trimmed.ifEmpty { "(attachment)" },
+                bodyMarkdown = trimmed,
                 attachmentIds = attachmentIds,
                 replyToEventId = replyToEventId,
             )
         }
         // A completed send implies the user stopped typing.
         setTyping(false)
-        sendQueue.send(localId)
+        val queued = QueuedSend(localId)
+        sendQueue.send(queued)
+        queued.completion.await()
     }
 
     /** Remove a failed local echo, e.g. when the user discards it. */
     fun discardLocal(localId: String) {
         synchronized(pendingInputs) { pendingInputs.remove(localId) }
-        patch { it.copy(messages = it.messages.filter { m -> m.localId != localId }) }
+        patch {
+            val nextMessages = it.messages.filter { m -> m.localId != localId }
+            it.copy(
+                messages = nextMessages,
+                sending = nextMessages.any { m -> m.localState == "pending" },
+            )
+        }
     }
 
     /** Re-sends a failed local echo. */
     suspend fun retryLocal(localId: String) {
         val echo = _state.value.messages.firstOrNull { it.localId == localId && it.localState == "failed" }
             ?: return
+        val targetId = echo.localId ?: return
         patch {
             it.copy(
                 messages = it.messages.map { m ->
@@ -442,7 +510,9 @@ class SubizaConversationController internal constructor(
                 error = null,
             )
         }
-        sendQueue.send(echo.localId!!)
+        val queued = QueuedSend(targetId)
+        sendQueue.send(queued)
+        queued.completion.await()
     }
 
     /**
@@ -485,8 +555,9 @@ class SubizaConversationController internal constructor(
             .filter { it.localState == null && it.actorType != SubizaActorType.CONTACT }
             .maxOfOrNull { it.seqNum } ?: 0
         if (maxSupportSeq <= 0 || maxSupportSeq <= lastReadSeqSent) return
-        lastReadSeqSent = maxSupportSeq
-        session.realtime().sendReadReceipt(conversationId, maxSupportSeq)
+        if (session.realtime().sendReadReceipt(conversationId, maxSupportSeq)) {
+            lastReadSeqSent = maxSupportSeq
+        }
     }
 
     /** Tears the controller down. Never throws (§6.9). */

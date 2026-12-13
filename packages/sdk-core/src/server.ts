@@ -1,5 +1,7 @@
 import { SubizaApiError, SubizaNetworkError } from './client-errors'
 
+export { SubizaApiError, SubizaNetworkError }
+
 /**
  * Backend-only helpers for bespoke headless integrations.
  *
@@ -36,7 +38,7 @@ export async function mintClientToken({
   ttlSeconds,
   fetcher = fetch
 }: MintClientTokenInput): Promise<MintClientTokenResult> {
-  const baseUrl = apiUrl.replace(/\/+$/, '')
+  const baseUrl = apiUrl.trim().replace(/\/+$/, '')
 
   let response: Response
   try {

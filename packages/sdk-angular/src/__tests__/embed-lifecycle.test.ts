@@ -138,6 +138,11 @@ describe('SubizaEmbedLifecycle', () => {
     lifecycle.syncIdentify(inputs({ userId: 'u_1', userHash: 'hash', email: 'new@example.com' }))
     expect(controllers[0]?.identifies).toHaveLength(2)
     expect(controllers[0]?.identifies[1]).toMatchObject({ email: 'new@example.com' })
+
+    // Logout clears credentials; re-login with the same payload re-identifies.
+    lifecycle.syncIdentify(inputs())
+    lifecycle.syncIdentify(inputs({ userId: 'u_1', userHash: 'hash', email: 'new@example.com' }))
+    expect(controllers[0]?.identifies).toHaveLength(3)
     lifecycle.destroy()
   })
 

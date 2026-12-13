@@ -1,5 +1,6 @@
 package xyz.subiza.sdk
 
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -63,7 +64,7 @@ sealed interface SubizaRealtimeEvent {
 internal fun buildWidgetWsUrl(apiUrl: String, token: String): String {
     val base = apiUrl.trim().trimEnd('/')
         .replaceFirst(Regex("^http", RegexOption.IGNORE_CASE), "ws")
-    return "$base/ws/widget?token=" + java.net.URLEncoder.encode(token, Charsets.UTF_8)
+    return "$base/ws/widget?token=" + java.net.URLEncoder.encode(token, "UTF-8")
 }
 
 /**
@@ -104,6 +105,7 @@ class SubizaRealtimeConnection internal constructor(
     var lastSeq: Long = initialLastSeq
         private set
 
+    private val stateLock = Any()
     private var attempt = 0
     private var reconnectJob: Job? = null
     private var pingJob: Job? = null
@@ -117,24 +119,40 @@ class SubizaRealtimeConnection internal constructor(
         }
     }
 
+    fun advanceLastSeq(seq: Long) {
+        if (seq > lastSeq) lastSeq = seq
+    }
+
     private fun emit(event: SubizaRealtimeEvent) {
         _events.tryEmit(event)
     }
 
     private fun setConnected(value: Boolean) {
-        if (connected == value) return
-        connected = value
+        synchronized(stateLock) {
+            if (connected == value) return
+            connected = value
+        }
         emit(SubizaRealtimeEvent.Connection(value))
     }
 
     private fun scheduleReconnect() {
-        if (closed || reconnectJob?.isActive == true) return
-        val exponential = baseBackoffMs * (1L shl min(attempt, 20))
-        val delayMs = min(maxBackoffMs, exponential) + Random.nextLong(0, 400)
-        attempt += 1
-        reconnectJob = scope.launch {
+        val delayMs = synchronized(stateLock) {
+            if (closed || reconnectJob?.isActive == true) return
+            val exponential = baseBackoffMs * (1L shl min(attempt, 20))
+            val computed = min(maxBackoffMs, exponential) + Random.nextLong(0, 400)
+            attempt += 1
+            computed
+        }
+        val job = scope.launch {
             delay(delayMs)
             connect()
+        }
+        synchronized(stateLock) {
+            if (closed) {
+                job.cancel()
+            } else {
+                reconnectJob = job
+            }
         }
     }
 
@@ -191,6 +209,8 @@ class SubizaRealtimeConnection internal constructor(
 
         val token = try {
             getToken()
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             // Token renewal itself failed (offline/expired provider) — back off and retry.
             if (generation == connectGeneration.get()) scheduleReconnect()
@@ -201,19 +221,29 @@ class SubizaRealtimeConnection internal constructor(
         val request = Request.Builder().url(buildWidgetWsUrl(apiUrl, token)).build()
         val listener = object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
-                if (closed || generation != connectGeneration.get()) {
+                val shouldClose = synchronized(stateLock) {
+                    if (closed || generation != connectGeneration.get()) {
+                        true
+                    } else {
+                        attempt = 0
+                        false
+                    }
+                }
+                if (shouldClose) {
                     webSocket.close(1000, null)
                     return
                 }
-                attempt = 0
                 setConnected(true)
                 webSocket.send(JSONObject().put("type", "sync").put("lastSeq", lastSeq).toString())
-                pingJob?.cancel()
-                pingJob = scope.launch {
+                val newPing = scope.launch {
                     while (isActive) {
                         delay(pingIntervalMs)
                         socket?.send(JSONObject().put("type", "ping").toString())
                     }
+                }
+                synchronized(stateLock) {
+                    pingJob?.cancel()
+                    if (closed) newPing.cancel() else pingJob = newPing
                 }
             }
 
@@ -231,17 +261,24 @@ class SubizaRealtimeConnection internal constructor(
             }
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
-                handleSocketEnd(webSocket, -1, generation)
+                val code = if (response?.code == 401) 1008 else -1
+                handleSocketEnd(webSocket, code, generation)
             }
         }
-        socket = client.newWebSocket(request, listener)
+        synchronized(stateLock) {
+            if (closed || generation != connectGeneration.get()) return
+            socket = client.newWebSocket(request, listener)
+        }
     }
 
     private fun handleSocketEnd(ended: WebSocket, code: Int, generation: Int) {
-        if (closed || generation != connectGeneration.get()) return
-        if (socket !== ended) return
-        socket = null
-        pingJob?.cancel()
+        synchronized(stateLock) {
+            if (closed || generation != connectGeneration.get()) return
+            if (socket !== ended) return
+            socket = null
+            pingJob?.cancel()
+            pingJob = null
+        }
         setConnected(false)
         if (code == 1008) {
             // Token rejected — force the session layer to mint a fresh one
@@ -261,8 +298,9 @@ class SubizaRealtimeConnection internal constructor(
         )
     }
 
-    fun sendReadReceipt(conversationId: String, seqNum: Long) {
-        socket?.send(
+    fun sendReadReceipt(conversationId: String, seqNum: Long): Boolean {
+        val current = socket ?: return false
+        return current.send(
             JSONObject()
                 .put("type", "message.read")
                 .put("conversationId", conversationId)
@@ -273,16 +311,22 @@ class SubizaRealtimeConnection internal constructor(
 
     /** Permanently closes the connection; no further reconnects. Never throws. */
     fun close() {
-        closed = true
-        connectGeneration.incrementAndGet()
-        pingJob?.cancel()
-        reconnectJob?.cancel()
+        val current: WebSocket?
+        synchronized(stateLock) {
+            closed = true
+            connectGeneration.incrementAndGet()
+            pingJob?.cancel()
+            pingJob = null
+            reconnectJob?.cancel()
+            reconnectJob = null
+            current = socket
+            socket = null
+        }
         try {
-            socket?.close(1000, null)
+            current?.close(1000, null)
         } catch (e: Exception) {
             // close() must never throw during teardown.
         }
-        socket = null
         setConnected(false)
         scope.cancel()
     }

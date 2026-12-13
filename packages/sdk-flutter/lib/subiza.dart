@@ -50,5 +50,6 @@ export 'src/types.dart'
         SubizaProactiveTrigger,
         SubizaSessionInfo,
         SubizaTypingActor;
+export 'src/ui/brand_contrast.dart' show brandForeground, defaultBrandColor;
 export 'src/ui/chat_sheet.dart' show SubizaChatSheet, showSubizaChatSheet;
 export 'src/ui/chat_strings.dart' show SubizaChatStrings;

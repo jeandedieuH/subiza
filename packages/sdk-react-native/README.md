@@ -32,7 +32,7 @@ const session = createSubizaSession({
 
 Passing a storage adapter (AsyncStorage, or any object with `getItem`/`setItem`/`removeItem`) lets returning visitors keep their contact identity and conversation history. The SDK decodes token expiry itself and renews sessions proactively — your app never handles token refresh.
 
-`createSubizaSession` and all its types are re-exported from [`@subiza/core/client`](../sdk-core/README.md), which documents the full resource surface (`session.conversations`, `session.messages`, `session.attachments`, `session.devices`, `session.proactive`, `session.csat`), externally-minted token sessions for bespoke integrations, and the headless conversation controller you can use to build fully custom chat UIs.
+`createSubizaSession` and all its types are re-exported from `@subiza/core/client`, which documents the full resource surface (`session.conversations`, `session.messages`, `session.attachments`, `session.devices`, `session.proactive`, `session.csat`), externally-minted token sessions for bespoke integrations, and the headless conversation controller you can use to build fully custom chat UIs.
 
 ### Identity verification (HMAC)
 
@@ -48,7 +48,7 @@ const userHash = createHmac('sha256', WORKSPACE_HMAC_SECRET).update(userId).dige
 ## Chat sheet UI
 
 ```tsx
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { Button } from 'react-native'
 import { SubizaChatSheet } from '@subiza/react-native/chat-sheet'
 

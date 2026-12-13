@@ -58,7 +58,9 @@ export interface SubizaRealtime {
   readonly lastSeq: number
   subscribe(listener: SubizaRealtimeListener): () => void
   sendTyping(input: { conversationId: string; isTyping: boolean }): void
-  sendReadReceipt(input: { conversationId: string; seqNum: number }): void
+  sendReadReceipt(input: { conversationId: string; seqNum: number }): boolean
+  /** Advances the sync cursor (e.g. after init or REST refresh) without regressing it. */
+  advanceLastSeq(seq: number): void
   /** Permanently closes the connection; no further reconnects. */
   close(): void
 }
@@ -68,7 +70,10 @@ const MAX_BACKOFF_MS = 15_000
 const BASE_BACKOFF_MS = 500
 
 function buildWidgetWsUrl(apiUrl: string, token: string): string {
-  const base = apiUrl.replace(/^http(s?):\/\//i, 'ws$1://').replace(/\/+$/, '')
+  const base = apiUrl
+    .trim()
+    .replace(/^http(s?):\/\//i, 'ws$1://')
+    .replace(/\/+$/, '')
   return `${base}/ws/widget?token=${encodeURIComponent(token)}`
 }
 
@@ -239,7 +244,13 @@ export function createRealtimeConnection({
       return
     }
 
-    const ws = new Ctor(buildWidgetWsUrl(apiUrl, token))
+    let ws: WebSocketLike
+    try {
+      ws = new Ctor(buildWidgetWsUrl(apiUrl, token))
+    } catch {
+      if (!closed && generation === connectGeneration) scheduleReconnect()
+      return
+    }
     socket = ws
 
     ws.addEventListener('open', () => {
@@ -302,8 +313,12 @@ export function createRealtimeConnection({
       socket.send(JSON.stringify({ type: 'presence.typing', conversationId, isTyping }))
     },
     sendReadReceipt({ conversationId, seqNum }) {
-      if (socket?.readyState !== 1) return
+      if (socket?.readyState !== 1) return false
       socket.send(JSON.stringify({ type: 'message.read', conversationId, seqNum }))
+      return true
+    },
+    advanceLastSeq(seq: number) {
+      if (seq > lastSeq) lastSeq = seq
     },
     close() {
       closed = true

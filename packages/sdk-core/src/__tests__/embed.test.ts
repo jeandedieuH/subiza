@@ -305,4 +305,26 @@ describe('@subiza/core embed runtime', () => {
 
     expect(errors[0]?.message).toContain('requires workspaceId and apiUrl')
   })
+
+  it('preserves loader.js window.Subiza dispatcher on destroy before cached module settles', async () => {
+    const win = installBrowserGlobals()
+    const mock = createModuleMock()
+    const state = createState()
+    const runtime = createSubizaEmbedRuntime({
+      state,
+      importModule: async () => mock.module
+    })
+
+    // First mount loads the module and installs loader.js window.Subiza dispatcher.
+    const c1 = runtime.mountSubizaWidget({ workspaceId: 'ws_1', apiUrl: 'https://api.example' })
+    await flushLoader()
+    expect(typeof win.Subiza).toBe('function')
+
+    // Switching workspace creates a fresh session whose module ref starts null;
+    // destroying immediately must not delete loader.js's window.Subiza function.
+    const c2 = runtime.mountSubizaWidget({ workspaceId: 'ws_2', apiUrl: 'https://api.example' })
+    c2.destroy()
+    expect(typeof win.Subiza).toBe('function')
+    c1.destroy()
+  })
 })

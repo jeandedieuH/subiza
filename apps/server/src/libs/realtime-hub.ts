@@ -86,6 +86,9 @@ export function toWidgetMessage(event: TimelineEventDto): WidgetMessageDto {
     deliveryStatus: event.deliveryStatus ?? null,
     deliveredAt: event.deliveredAt ?? null,
     readAt: event.readAt ?? null,
+    ...(event.interactivePayload && Object.keys(event.interactivePayload).length > 0
+      ? { interactivePayload: event.interactivePayload }
+      : {}),
     createdAt: event.createdAt
   }
 }

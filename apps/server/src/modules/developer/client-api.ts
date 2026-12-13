@@ -48,7 +48,7 @@ export function createHeadlessClientApiModule({
     {
       params: workspaceParams,
       body: z.object({
-        contactId: z.string().min(1),
+        contactId: flexibleIdSchema('contact'),
         ttlSeconds: z
           .number()
           .int()
@@ -70,7 +70,7 @@ export function createHeadlessClientApiModule({
         scope: 'contacts:write'
       })
       if (!auth) return status(401, { error: 'Invalid or insufficient API key' })
-      const contactUuid = body.contactId.replace(/^[a-z]+_/i, '').toLowerCase()
+      const contactUuid = body.contactId
       const [contact] = await withWorkspace(
         { db: dbClients.appDb, workspaceId: params.workspaceId },
         async (tx) =>

@@ -187,12 +187,11 @@ class ConversationTest {
         val echo = failed.messages.first { it.localState == "failed" }
 
         controller.discardLocal(echo.localId!!)
-        val restored = watch.awaitWhere(
-            // Empty lists satisfy `none` vacuously — require the seeds to be back.
-            { st -> st.messages.size == 3 && st.messages.none { it.localState != null } },
-            description = "post-discard state",
-        )
-        assertEquals(3, restored.messages.size, "discard must restore the pre-send list")
+        // Verify the live controller state directly (and wait for StateFlow propagation),
+        // rather than scanning pre-send history.
+        assertEquals(3, controller.state.value.messages.size, "discard must restore the pre-send list")
+        assertTrue(controller.state.value.messages.none { it.localState != null })
+        assertFalse(controller.state.value.sending)
         watch.cancel()
         controller.destroy()
         session.destroy()
@@ -417,5 +416,34 @@ class ConversationTest {
         watch.cancel()
         controller.destroy()
         session.destroy()
+    }
+
+    @Test
+    fun `send awaits network completion and destroy preserves host OkHttpClient`() = runBlocking {
+        val hostClient = okhttp3.OkHttpClient()
+        val session = SubizaSession.selfService(
+            apiUrl = server.baseUrl,
+            workspaceId = "ws_example",
+            okHttpClient = hostClient,
+        )
+        val controller = session.conversation()
+        val watch = StateWatch(controller, scope)
+        watch.awaitWhere({ it.status == "ready" })
+
+        controller.send(bodyMarkdown = "Thanks for your help!")
+        // Because send() awaits completion, the confirmed server message is already in state.
+        assertTrue(
+            controller.state.value.messages.any { it.id == "evt_0191e9b57c007aa0800000000000301" },
+        )
+        assertFalse(controller.state.value.sending)
+
+        watch.cancel()
+        controller.destroy()
+        session.destroy()
+        assertFalse(
+            hostClient.dispatcher.executorService.isShutdown,
+            "session.destroy() must never shut down a host-provided OkHttpClient",
+        )
+        hostClient.dispatcher.executorService.shutdown()
     }
 }

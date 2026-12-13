@@ -440,3 +440,111 @@ describe('conversation controller — polling fallback', () => {
     session.destroy()
   }, 10_000)
 })
+
+describe('conversation controller — edge cases', () => {
+  it('inherits connected=true on a second controller when socket is already open', async () => {
+    const { session } = createHarness()
+    const first = session.conversation()
+    await connectAndOpen(session)
+    const second = session.conversation({ conversationId: 'conv-1' })
+    expect(second.getState().connected).toBe(true)
+    first.destroy()
+    second.destroy()
+    session.destroy()
+  })
+
+  it('prevents live frames from hijacking a pinned-null controller', async () => {
+    const { session } = createHarness()
+    const follow = session.conversation()
+    await connectAndOpen(session)
+    const pinnedNull = session.conversation({ conversationId: null })
+    FakeWebSocket.latest().simulateMessage({
+      type: 'timeline.event.created',
+      message: makeMessage({ id: 'm-other', seqNum: 20, conversationId: 'conv-other' })
+    })
+    expect(pinnedNull.getState().conversationId).toBeNull()
+    expect(pinnedNull.getState().messages).toHaveLength(0)
+    follow.destroy()
+    pinnedNull.destroy()
+    session.destroy()
+  })
+
+  it('transitions pinned initial load failures to status=error and updates delivery status on refresh', async () => {
+    let failFirst = true
+    const token = makeToken()
+    const initialMsg = makeMessage({
+      id: 'm-1',
+      seqNum: 1,
+      actorType: 'contact',
+      deliveryStatus: 'sent'
+    })
+    const updatedMsg = makeMessage({
+      id: 'm-1',
+      seqNum: 1,
+      actorType: 'contact',
+      deliveryStatus: 'read',
+      readAt: '2026-01-01T00:01:00Z'
+    })
+    const fake = createFakeFetch((call) => {
+      if (call.url.endsWith('/api/v1/widget/init')) {
+        return jsonResponse({
+          sessionToken: token,
+          anonymousToken: 'anon-1',
+          contactId: 'contact-1',
+          merged: false,
+          conversationId: 'conv-1',
+          supportOnline: true,
+          lastSeq: 1,
+          branding: { workspaceName: 'Acme', brandColor: '#000', defaultLocale: 'en' },
+          messages: [initialMsg]
+        })
+      }
+      if (call.url.includes('/messages') && call.method === 'GET') {
+        if (failFirst) {
+          failFirst = false
+          return jsonResponse({ error: 'server error' }, 500)
+        }
+        return jsonResponse({ messages: [updatedMsg] })
+      }
+      return jsonResponse({ error: 'not found' }, 404)
+    })
+    const session = createSubizaSession({
+      apiUrl: 'https://api.test',
+      workspaceId: 'ws-1',
+      storage: createMemoryStorage(),
+      fetcher: fake.fetcher,
+      webSocketConstructor: FakeWebSocket as unknown as WebSocketConstructor
+    })
+    await session.connect()
+    const pinned = session.conversation({ conversationId: 'conv-other' })
+    await flushMicrotasks()
+    await flushMicrotasks()
+    expect(pinned.getState().status).toBe('error')
+
+    await pinned.refresh()
+    expect(pinned.getState().status).toBe('ready')
+    await pinned.refresh()
+    expect(pinned.getState().messages[0]?.deliveryStatus).toBe('read')
+    pinned.destroy()
+    session.destroy()
+  })
+
+  it('does not burn markRead dedupe while socket is disconnected', async () => {
+    const seed = [makeMessage({ id: 'm-1', seqNum: 5, actorType: 'agent' })]
+    const { session } = createHarness({ messages: seed })
+    const controller = session.conversation()
+    await session.connect()
+    await flushMicrotasks()
+    // Socket has not opened yet — markRead must not record seq 5 as sent.
+    controller.markRead()
+    FakeWebSocket.latest().simulateOpen()
+    await flushMicrotasks()
+    controller.markRead()
+    const reads = (FakeWebSocket.latest().sentJson() as Array<Record<string, unknown>>).filter(
+      (f) => f.type === 'message.read'
+    )
+    expect(reads).toEqual([{ type: 'message.read', conversationId: 'conv-1', seqNum: 5 }])
+    controller.destroy()
+    session.destroy()
+  })
+})

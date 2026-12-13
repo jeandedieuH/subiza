@@ -28,7 +28,13 @@ public struct SubizaAttachmentUpload: Sendable {
 
     func readBytes() throws -> Data {
         if let bytes { return bytes }
-        if let fileURL { return try Data(contentsOf: fileURL) }
+        if let fileURL {
+            do {
+                return try Data(contentsOf: fileURL)
+            } catch {
+                throw SubizaNetworkError("Failed to read attachment file: \(error.localizedDescription)")
+            }
+        }
         throw SubizaNetworkError("SubizaAttachmentUpload has neither bytes nor a file URL")
     }
 }
@@ -52,7 +58,7 @@ final class SubizaTransport: @unchecked Sendable {
         body: [String: Any]? = nil,
         token: String? = nil
     ) async throws -> [String: Any] {
-        var request = buildRequest(method: method, path: path, token: token)
+        var request = try buildRequest(method: method, path: path, token: token)
         if let body {
             request.httpBody = try JSONSerialization.data(withJSONObject: body)
             request.setValue("application/json; charset=utf-8", forHTTPHeaderField: "Content-Type")
@@ -60,6 +66,14 @@ final class SubizaTransport: @unchecked Sendable {
             request.httpBody = Data()
         }
         return try await execute(request)
+    }
+
+    private static func sanitizeHeaderValue(_ value: String) -> String {
+        value
+            .replacingOccurrences(of: "\"", with: "_")
+            .replacingOccurrences(of: "\r", with: "_")
+            .replacingOccurrences(of: "\n", with: "_")
+            .replacingOccurrences(of: "\\", with: "_")
     }
 
     /// Multipart form upload with a single `file` part, hand-rolled per RFC 7578 —
@@ -70,15 +84,17 @@ final class SubizaTransport: @unchecked Sendable {
         token: String? = nil
     ) async throws -> [String: Any] {
         let boundary = "SubizaBoundary-\(UUID().uuidString)"
-        var request = buildRequest(method: "POST", path: path, token: token)
+        var request = try buildRequest(method: "POST", path: path, token: token)
         request.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
 
+        let safeFilename = Self.sanitizeHeaderValue(file.filename)
+        let safeMimeType = Self.sanitizeHeaderValue(file.mimeType)
         var body = Data()
         body.append("--\(boundary)\r\n".data(using: .utf8)!)
         body.append(
-            "Content-Disposition: form-data; name=\"file\"; filename=\"\(file.filename)\"\r\n".data(using: .utf8)!
+            "Content-Disposition: form-data; name=\"file\"; filename=\"\(safeFilename)\"\r\n".data(using: .utf8)!
         )
-        body.append("Content-Type: \(file.mimeType)\r\n\r\n".data(using: .utf8)!)
+        body.append("Content-Type: \(safeMimeType)\r\n\r\n".data(using: .utf8)!)
         body.append(try file.readBytes())
         body.append("\r\n--\(boundary)--\r\n".data(using: .utf8)!)
         request.httpBody = body
@@ -86,8 +102,11 @@ final class SubizaTransport: @unchecked Sendable {
         return try await execute(request)
     }
 
-    private func buildRequest(method: String, path: String, token: String?) -> URLRequest {
-        var request = URLRequest(url: URL(string: "\(baseUrl)\(path)")!)
+    private func buildRequest(method: String, path: String, token: String?) throws -> URLRequest {
+        guard let url = URL(string: "\(baseUrl)\(path)") else {
+            throw SubizaNetworkError("Invalid Subiza URL: \(baseUrl)\(path)")
+        }
+        var request = URLRequest(url: url)
         request.httpMethod = method
         if let token {
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
@@ -100,7 +119,9 @@ final class SubizaTransport: @unchecked Sendable {
         let response: URLResponse
         do {
             (data, response) = try await session.data(for: request)
-        } catch let error as URLError {
+        } catch let error as CancellationError {
+            throw error
+        } catch {
             throw SubizaNetworkError("Network request to Subiza failed: \(error.localizedDescription)")
         }
         let status = (response as? HTTPURLResponse)?.statusCode ?? 0

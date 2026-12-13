@@ -75,17 +75,42 @@ function mergeMessages(
   incoming: SubizaMessage[]
 ): SubizaControllerMessage[] {
   if (incoming.length === 0) return existing
-  const seen = new Set(existing.map((m) => m.id))
+  const indexById = new Map<string, number>()
+  for (let i = 0; i < existing.length; i += 1) {
+    const item = existing[i]
+    if (item) indexById.set(item.id, i)
+  }
   const next = [...existing]
   let changed = false
+  let added = false
   for (const message of incoming) {
-    if (!seen.has(message.id)) {
-      seen.add(message.id)
+    const existingIndex = indexById.get(message.id)
+    if (existingIndex === undefined) {
+      indexById.set(message.id, next.length)
       next.push(message)
       changed = true
+      added = true
+    } else {
+      const current = next[existingIndex]
+      if (
+        current &&
+        !current.localState &&
+        (current.deliveryStatus !== message.deliveryStatus ||
+          current.deliveredAt !== message.deliveredAt ||
+          current.readAt !== message.readAt)
+      ) {
+        next[existingIndex] = {
+          ...current,
+          deliveryStatus: message.deliveryStatus ?? null,
+          deliveredAt: message.deliveredAt ?? null,
+          readAt: message.readAt ?? null
+        }
+        changed = true
+      }
     }
   }
   if (!changed) return existing
+  if (!added) return next
   // Local echoes have seqNum 0 semantics for sorting: keep them at the end by
   // falling back to insertion order via createdAt comparison on tie.
   return next.sort((a, b) => {
@@ -116,6 +141,8 @@ export function createConversationController({
   pollIntervalMs?: number
 }): SubizaConversationController {
   const followSession = initialConversationId === undefined
+  const pinnedNull = initialConversationId === null
+  const realtime = session.realtime()
   // Follow mode resolves eagerly when the session is already connected, and
   // lazily (below) when the controller is created before connect() finishes.
   const infoAtCreation = followSession ? session.info : null
@@ -130,7 +157,7 @@ export function createConversationController({
     error: null,
     sending: false,
     typingActors: [],
-    connected: false,
+    connected: realtime.connected,
     supportOnline: session.info?.supportOnline ?? false
   }
   const listeners = new Set<(state: SubizaConversationState) => void>()
@@ -171,6 +198,8 @@ export function createConversationController({
     try {
       const result = await session.conversations.listMessages({ conversationId })
       if (destroyed) return
+      const maxSeq = result.messages.reduce((max, message) => Math.max(max, message.seqNum), 0)
+      if (maxSeq > 0) realtime.advanceLastSeq(maxSeq)
       // Union semantics, not replacement: realtime may have delivered messages
       // newer than this REST snapshot, and union-by-id never loses them. (End
       // users can't delete messages, so nothing needs removing.)
@@ -182,7 +211,7 @@ export function createConversationController({
     } catch (error) {
       if (destroyed) return
       patch({
-        status: state.status === 'idle' ? 'error' : state.status,
+        status: state.status === 'idle' || state.status === 'loading' ? 'error' : state.status,
         error: error instanceof Error ? error.message : String(error)
       })
     }
@@ -208,7 +237,7 @@ export function createConversationController({
 
   // Live frames drive every incremental state transition; REST is only for
   // initial load and gap recovery.
-  const unsubscribeRealtime = session.realtime().subscribe((event) => {
+  const unsubscribeRealtime = realtime.subscribe((event) => {
     if (destroyed) return
     const conversationId = state.conversationId
     switch (event.type) {
@@ -218,7 +247,7 @@ export function createConversationController({
       }
       case 'message.created': {
         const message = event.message
-        if (conversationId && message.conversationId !== conversationId) return
+        if (conversationId ? message.conversationId !== conversationId : pinnedNull) return
         const patchInput: Partial<SubizaConversationState> = {
           messages: mergeMessages(state.messages, [message])
         }
@@ -231,6 +260,7 @@ export function createConversationController({
         return
       }
       case 'sync.batch': {
+        if (pinnedNull && !conversationId) return
         const scoped = conversationId
           ? event.events.filter((item) => item.conversationId === conversationId)
           : event.events
@@ -243,7 +273,7 @@ export function createConversationController({
         return
       }
       case 'typing': {
-        if (conversationId && event.conversationId !== conversationId) return
+        if (conversationId ? event.conversationId !== conversationId : pinnedNull) return
         const agents = event.typers.filter((t) => t.actorType === 'agent')
         patch({ typingActors: agents })
         // Server-side typing TTL is ~6s; the safety timer covers lost frames.
@@ -256,7 +286,7 @@ export function createConversationController({
       }
       case 'message.read': {
         if (event.readerType !== 'agent') return
-        if (conversationId && event.conversationId !== conversationId) return
+        if (conversationId ? event.conversationId !== conversationId : pinnedNull) return
         handleAgentRead(event.seqNum, event.readAt)
         return
       }
@@ -359,7 +389,11 @@ export function createConversationController({
 
   async function performSend(localId: string): Promise<void> {
     const input = pendingInputs.get(localId)
-    if (!input) return
+    if (!input) {
+      const stillPending = state.messages.some((m) => m.localState === 'pending')
+      if (state.sending !== stillPending) patch({ sending: stillPending })
+      return
+    }
     try {
       const result = await session.messages.send({
         ...(state.conversationId ? { conversationId: state.conversationId } : {}),
@@ -373,18 +407,20 @@ export function createConversationController({
       // Replace the local echo with the server-confirmed message.
       pendingInputs.delete(localId)
       const withoutEcho = state.messages.filter((m) => m.localId !== localId)
+      const nextMessages = mergeMessages(withoutEcho, [result.message])
       patch({
-        messages: mergeMessages(withoutEcho, [result.message]),
+        messages: nextMessages,
         conversationId: result.conversationId,
-        sending: false
+        sending: nextMessages.some((m) => m.localState === 'pending')
       })
     } catch (error) {
       if (destroyed) return
+      const nextMessages = state.messages.map((m) =>
+        m.localId === localId ? { ...m, localState: 'failed' as const } : m
+      )
       patch({
-        messages: state.messages.map((m) =>
-          m.localId === localId ? { ...m, localState: 'failed' as const } : m
-        ),
-        sending: false,
+        messages: nextMessages,
+        sending: nextMessages.some((m) => m.localState === 'pending'),
         error: error instanceof Error ? error.message : String(error)
       })
     }
@@ -424,7 +460,7 @@ export function createConversationController({
         error: null
       })
       pendingInputs.set(localId, {
-        bodyMarkdown: trimmed || '(attachment)',
+        bodyMarkdown: trimmed,
         ...(attachmentIds && attachmentIds.length > 0 ? { attachmentIds } : {}),
         ...(replyToEventId ? { replyToEventId } : {})
       })
@@ -434,7 +470,11 @@ export function createConversationController({
     },
     discardLocal(localId) {
       pendingInputs.delete(localId)
-      patch({ messages: state.messages.filter((m) => m.localId !== localId) })
+      const nextMessages = state.messages.filter((m) => m.localId !== localId)
+      patch({
+        messages: nextMessages,
+        sending: nextMessages.some((m) => m.localState === 'pending')
+      })
     },
     async retryLocal(localId) {
       const echo = state.messages.find((m) => m.localId === localId && m.localState === 'failed')
@@ -483,8 +523,9 @@ export function createConversationController({
         0
       )
       if (maxSupportSeq <= 0 || maxSupportSeq <= lastReadSeqSent) return
-      lastReadSeqSent = maxSupportSeq
-      session.realtime().sendReadReceipt({ conversationId, seqNum: maxSupportSeq })
+      if (realtime.sendReadReceipt({ conversationId, seqNum: maxSupportSeq })) {
+        lastReadSeqSent = maxSupportSeq
+      }
     },
     refresh,
     destroy() {

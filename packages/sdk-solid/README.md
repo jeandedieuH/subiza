@@ -21,10 +21,10 @@ Place `SubizaWidget` around the part of your application that should be able to 
 ```tsx
 import { SubizaWidget } from '@subiza/solid'
 
-export default function App() {
+export default function App(props: { children?: unknown }) {
   return (
     <SubizaWidget workspaceId="ws_..." apiUrl="https://api.example.com">
-      <RouterView />
+      {props.children}
     </SubizaWidget>
   )
 }

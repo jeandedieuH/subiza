@@ -52,8 +52,12 @@
   },
   "files": [
     "dist",
+    "LICENSE",
     "README.md"
   ],
+  "engines": {
+    "node": ">=18"
+  },
   "sideEffects": false,
   "scripts": {
     "build": "vp pack",

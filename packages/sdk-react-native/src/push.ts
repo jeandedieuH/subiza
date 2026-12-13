@@ -88,7 +88,7 @@ export function useSubizaPushRegistration(
     // Registration is idempotent per session+device-params combination; the
     // server upserts on (workspace, platform, pushToken) anyway. A new session
     // object re-registers because the underlying contact may have changed.
-    const registrationKey = `${platform}|${projectId ?? ''}|${appVersion ?? ''}`
+    const registrationKey = `${platform}|${projectId ?? ''}|${appVersion ?? ''}|${locale ?? ''}|${timezone ?? ''}`
     const last = lastRegistrationRef.current
     if (last && last.session === session && last.key === registrationKey) return
 

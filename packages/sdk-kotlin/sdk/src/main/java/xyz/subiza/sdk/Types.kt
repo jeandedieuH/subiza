@@ -92,7 +92,7 @@ data class SubizaMessage(
                 id = json.optString("id", ""),
                 conversationId = json.optString("conversationId", ""),
                 seqNum = json.optLong("seqNum", 0),
-                actorType = SubizaActorType.parse(json.optString("actorType", null)),
+                actorType = SubizaActorType.parse(json.optNullableString("actorType")),
                 actorName = json.optNullableString("actorName"),
                 eventType = json.optString("eventType", "message"),
                 bodyMarkdown = json.optString("bodyMarkdown", ""),
@@ -102,7 +102,7 @@ data class SubizaMessage(
                     }
                 } ?: emptyList(),
                 replyToEventId = json.optNullableString("replyToEventId"),
-                deliveryStatus = SubizaDeliveryStatus.parse(json.optString("deliveryStatus", null)),
+                deliveryStatus = SubizaDeliveryStatus.parse(json.optNullableString("deliveryStatus")),
                 deliveredAt = json.optNullableString("deliveredAt"),
                 readAt = json.optNullableString("readAt"),
                 createdAt = json.optString("createdAt", ""),

@@ -120,7 +120,7 @@ fun SubizaChatSheet(
     val newestSupportSeq = state.messages
         .filter { it.localState == null && it.actorType != SubizaActorType.CONTACT }
         .maxOfOrNull { it.seqNum } ?: 0
-    DisposableEffect(newestSupportSeq) {
+    DisposableEffect(controller, newestSupportSeq) {
         if (newestSupportSeq > 0) controller.markRead()
         onDispose { }
     }
@@ -194,15 +194,15 @@ fun SubizaChatSheet(
             onSend = {
                 val bodyMarkdown = draft.trim()
                 val attachmentIds = pendingUploads.map { it.first }
-                scope.launch {
+                if ((bodyMarkdown.isNotEmpty() || attachmentIds.isNotEmpty()) && !state.sending) {
                     pickError = null
-                    controller.send(
-                        bodyMarkdown = bodyMarkdown.ifEmpty { "(attachment)" },
-                        attachmentIds = attachmentIds.ifEmpty { null },
-                    )
-                    if (controller.state.value.error == null) {
-                        draft = ""
-                        pendingUploads.clear()
+                    draft = ""
+                    pendingUploads.clear()
+                    scope.launch {
+                        controller.send(
+                            bodyMarkdown = bodyMarkdown,
+                            attachmentIds = attachmentIds.ifEmpty { null },
+                        )
                     }
                 }
             },

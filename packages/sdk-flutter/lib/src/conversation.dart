@@ -156,16 +156,32 @@ List<SubizaControllerMessage> mergeMessages(
   List<SubizaMessage> incoming,
 ) {
   if (incoming.isEmpty) return existing;
-  final seen = existing.map((m) => m.id).toSet();
+  final indexById = <String, int>{
+    for (var i = 0; i < existing.length; i += 1) existing[i].id: i,
+  };
   final next = List<SubizaControllerMessage>.of(existing);
   var changed = false;
+  var added = false;
   for (final message in incoming) {
-    if (seen.add(message.id)) {
+    final existingIndex = indexById[message.id];
+    if (existingIndex == null) {
+      indexById[message.id] = next.length;
       next.add(SubizaControllerMessage.fromMessage(message));
       changed = true;
+      added = true;
+    } else {
+      final current = next[existingIndex];
+      if (current.localState == null &&
+          (current.deliveryStatus != message.deliveryStatus ||
+              current.deliveredAt != message.deliveredAt ||
+              current.readAt != message.readAt)) {
+        next[existingIndex] = SubizaControllerMessage.fromMessage(message);
+        changed = true;
+      }
     }
   }
   if (!changed) return existing;
+  if (!added) return next;
   // Dart's List.sort is unstable — decorate with the insertion index so equal
   // keys (notably multiple local echoes sharing the sentinel seq) never
   // scramble. JavaScript's sort is stable, which the TS reference relies on.
@@ -192,7 +208,9 @@ class SubizaConversationController {
     bool followSession = true,
     List<SubizaMessage>? seedMessages,
     Duration pollInterval = const Duration(seconds: 5),
-  }) : _pollInterval = pollInterval {
+  })  : _pollInterval = pollInterval,
+        _pinnedNull = !followSession && conversationId == null {
+    final realtime = session.realtime();
     final infoAtCreation = followSession ? session.info : null;
     final initialSeed = seedMessages ??
         (infoAtCreation?.conversationId != null ? infoAtCreation?.messages : null);
@@ -203,11 +221,11 @@ class SubizaConversationController {
       error: null,
       sending: false,
       typingActors: const [],
-      connected: false,
+      connected: realtime.connected,
       supportOnline: session.info?.supportOnline ?? false,
     );
 
-    _realtimeSubscription = session.realtime().events.listen(_handleRealtimeEvent);
+    _realtimeSubscription = realtime.events.listen(_handleRealtimeEvent);
     // Polling needs no separate connectivity watcher: `_patch` re-evaluates it
     // on every state change, and connectivity changes always come through a patch.
 
@@ -245,6 +263,7 @@ class SubizaConversationController {
 
   final SubizaSession session;
   final Duration _pollInterval;
+  final bool _pinnedNull;
 
   late SubizaConversationState _state;
   final StreamController<SubizaConversationState> _stateController =
@@ -312,6 +331,11 @@ class SubizaConversationController {
     try {
       final result = await session.listMessages(conversationId: conversationId);
       if (_destroyed) return;
+      var maxSeq = 0;
+      for (final message in result) {
+        if (message.seqNum > maxSeq) maxSeq = message.seqNum;
+      }
+      if (maxSeq > 0) session.realtime().advanceLastSeq(maxSeq);
       _patch(
         messages: mergeMessages(_state.messages, result),
         status: 'ready',
@@ -320,7 +344,7 @@ class SubizaConversationController {
     } on Object catch (error) {
       if (_destroyed) return;
       _patch(
-        status: _state.status == 'idle' ? 'error' : _state.status,
+        status: (_state.status == 'idle' || _state.status == 'loading') ? 'error' : _state.status,
         error: () => error.toString(),
       );
     }
@@ -360,7 +384,7 @@ class SubizaConversationController {
         _patch(connected: event.connected);
       case SubizaMessageCreatedEvent():
         final message = event.message;
-        if (conversationId != null && message.conversationId != conversationId) return;
+        if (conversationId != null ? message.conversationId != conversationId : _pinnedNull) return;
         _patch(
           messages: mergeMessages(_state.messages, [message]),
           conversationId: conversationId == null ? () => message.conversationId : null,
@@ -370,6 +394,7 @@ class SubizaConversationController {
           _clearTypingActors();
         }
       case SubizaSyncBatchEvent():
+        if (_pinnedNull && conversationId == null) return;
         final scoped = conversationId != null
             ? event.events.where((item) => item.conversationId == conversationId).toList()
             : event.events;
@@ -378,7 +403,7 @@ class SubizaConversationController {
       case SubizaSyncRequiredEvent():
         unawaited(refresh());
       case SubizaTypingEvent():
-        if (conversationId != null && event.conversationId != conversationId) return;
+        if (conversationId != null ? event.conversationId != conversationId : _pinnedNull) return;
         final agents = event.typers.where((t) => t.actorType == 'agent').toList();
         _patch(typingActors: agents);
         // Server-side typing TTL is ~6s; the safety timer covers lost frames.
@@ -389,7 +414,7 @@ class SubizaConversationController {
         });
       case SubizaMessageReadEvent():
         if (event.readerType != 'agent') return;
-        if (conversationId != null && event.conversationId != conversationId) return;
+        if (conversationId != null ? event.conversationId != conversationId : _pinnedNull) return;
         _handleAgentRead(event.seqNum, event.readAt);
       case SubizaSupportPresenceEvent():
         _patch(supportOnline: event.online);
@@ -439,7 +464,11 @@ class SubizaConversationController {
 
   Future<void> _performSend(String localId) async {
     final input = _pendingInputs[localId];
-    if (input == null) return;
+    if (input == null) {
+      final stillPending = _state.messages.any((m) => m.localState == 'pending');
+      if (_state.sending != stillPending) _patch(sending: stillPending);
+      return;
+    }
     try {
       final result = await session.sendMessage(
         conversationId: _state.conversationId,
@@ -451,18 +480,20 @@ class SubizaConversationController {
       // Replace the local echo with the server-confirmed message.
       _pendingInputs.remove(localId);
       final withoutEcho = _state.messages.where((m) => m.localId != localId).toList();
+      final nextMessages = mergeMessages(withoutEcho, [result.message]);
       _patch(
-        messages: mergeMessages(withoutEcho, [result.message]),
+        messages: nextMessages,
         conversationId: () => result.conversationId,
-        sending: false,
+        sending: nextMessages.any((m) => m.localState == 'pending'),
       );
     } on Object catch (error) {
       if (_destroyed) return;
+      final nextMessages = _state.messages
+          .map((m) => m.localId == localId ? m.copyEcho(localState: 'failed') : m)
+          .toList();
       _patch(
-        messages: _state.messages
-            .map((m) => m.localId == localId ? m.copyEcho(localState: 'failed') : m)
-            .toList(),
-        sending: false,
+        messages: nextMessages,
+        sending: nextMessages.any((m) => m.localState == 'pending'),
         error: () => error.toString(),
       );
     }
@@ -500,7 +531,7 @@ class SubizaConversationController {
       error: () => null,
     );
     _pendingInputs[localId] = _PendingInput(
-      bodyMarkdown: trimmed.isEmpty ? '(attachment)' : trimmed,
+      bodyMarkdown: trimmed,
       attachmentIds: attachmentIds,
       replyToEventId: replyToEventId,
     );
@@ -512,7 +543,11 @@ class SubizaConversationController {
   /// Remove a failed local echo, e.g. when the user discards it.
   void discardLocal(String localId) {
     _pendingInputs.remove(localId);
-    _patch(messages: _state.messages.where((m) => m.localId != localId).toList());
+    final nextMessages = _state.messages.where((m) => m.localId != localId).toList();
+    _patch(
+      messages: nextMessages,
+      sending: nextMessages.any((m) => m.localState == 'pending'),
+    );
   }
 
   /// Re-sends a failed local echo.
@@ -576,8 +611,9 @@ class SubizaConversationController {
       }
     }
     if (maxSupportSeq <= 0 || maxSupportSeq <= _lastReadSeqSent) return;
-    _lastReadSeqSent = maxSupportSeq;
-    session.realtime().sendReadReceipt(conversationId: conversationId, seqNum: maxSupportSeq);
+    if (session.realtime().sendReadReceipt(conversationId: conversationId, seqNum: maxSupportSeq)) {
+      _lastReadSeqSent = maxSupportSeq;
+    }
   }
 
   /// Tears the controller down. Never throws (PROTOCOL.md §6.9).

@@ -18,12 +18,13 @@ Place `subiza-widget` around the part of your application that should be able to
 
 ```ts
 import { Component } from '@angular/core'
+import { RouterOutlet } from '@angular/router'
 import { SubizaWidget } from '@subiza/angular'
 
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [SubizaWidget],
+  imports: [RouterOutlet, SubizaWidget],
   template: `
     <subiza-widget workspaceId="ws_..." apiUrl="https://api.example.com">
       <router-outlet />
@@ -86,4 +87,4 @@ All behavioral rules (remount keys, update forwarding, identify dedupe, teardown
 
 ## Publishing
 
-Angular libraries publish their `dist` output (the generated package manifest lives there): `npm publish dist`.
+Angular libraries publish their built `dist` output (`npm publish dist` or `bun publish --cwd dist`), where `scripts/prepare-dist.mjs` resolves `@subiza/core`'s concrete semver range and copies `LICENSE`.

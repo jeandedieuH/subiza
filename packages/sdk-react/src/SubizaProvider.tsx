@@ -115,6 +115,7 @@ export function SubizaProvider({
 }: SubizaProviderProps) {
   const lastIdentifyKeyRef = useRef<string | null>(null)
   const controllerRef = useRef<SubizaEmbedController | null>(null)
+  const skipInitialUpdateRef = useRef(true)
   const embedOptions = useMemo(
     () =>
       buildEmbedOptions({
@@ -165,6 +166,7 @@ export function SubizaProvider({
 
     const controller = mountSubizaWidget(embedOptionsRef.current)
     controllerRef.current = controller
+    skipInitialUpdateRef.current = true
 
     return () => {
       controller.destroy()
@@ -174,16 +176,24 @@ export function SubizaProvider({
   }, [workspaceId, apiUrl])
 
   useEffect(() => {
+    if (skipInitialUpdateRef.current) {
+      skipInitialUpdateRef.current = false
+      return
+    }
     controllerRef.current?.update(buildEmbedUpdate(embedOptions))
   }, [embedOptions])
 
   useEffect(() => {
-    if (!userId || !userHash) return
-    const key = `${workspaceId}:${userId}:${userHash}:${name ?? ''}:${email ?? ''}:${JSON.stringify(attributes ?? {})}`
+    if (!controllerRef.current) return
+    if (!userId || !userHash) {
+      lastIdentifyKeyRef.current = null
+      return
+    }
+    const key = `${workspaceId}:${apiUrl}:${userId}:${userHash}:${name ?? ''}:${email ?? ''}:${JSON.stringify(attributes ?? {})}`
     if (lastIdentifyKeyRef.current === key) return
     lastIdentifyKeyRef.current = key
-    controllerRef.current?.identify({ userId, userHash, name, email, attributes })
-  }, [workspaceId, userId, userHash, name, email, attributes])
+    controllerRef.current.identify({ userId, userHash, name, email, attributes })
+  }, [workspaceId, apiUrl, userId, userHash, name, email, attributes])
 
   const open = useCallback(() => controllerRef.current?.open(), [])
   const close = useCallback(() => controllerRef.current?.close(), [])

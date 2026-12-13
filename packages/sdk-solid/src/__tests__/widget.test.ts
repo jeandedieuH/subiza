@@ -222,6 +222,12 @@ describe('@subiza/solid SubizaWidget', () => {
     expect(controllers[0]?.identifies).toHaveLength(2)
     expect(controllers[0]?.identifies[1]).toMatchObject({ email: 'changed@example.com' })
 
+    mounted.setProps({ userId: undefined, userHash: undefined })
+    await flushSolid()
+    mounted.setProps({ userId: 'u_1', userHash: 'hash' })
+    await flushSolid()
+    expect(controllers[0]?.identifies).toHaveLength(3)
+
     mounted.unmount()
   })
 
