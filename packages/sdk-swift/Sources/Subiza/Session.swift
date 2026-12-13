@@ -147,7 +147,7 @@ public final class SubizaSession: @unchecked Sendable {
     }
 
     internal func untrackController(_ controller: SubizaConversationController) {
-        lock.withLock { $0.controllers.removeValue(forKey: ObjectIdentifier(controller)) }
+        lock.withLock { _ = $0.controllers.removeValue(forKey: ObjectIdentifier(controller)) }
     }
 
     private func clearRenewal() {

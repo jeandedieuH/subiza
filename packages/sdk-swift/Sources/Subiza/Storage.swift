@@ -36,6 +36,6 @@ public final class MemoryStorage: SubizaStorageAdapter, @unchecked Sendable {
     }
 
     public func removeItem(_ key: String) async {
-        lock.withLock { $0.removeValue(forKey: key) }
+        lock.withLock { _ = $0.removeValue(forKey: key) }
     }
 }

@@ -46,7 +46,7 @@ final class SubizaEventBroadcast: @unchecked Sendable {
     }
 
     func remove(_ id: UUID) {
-        lock.withLock { $0.removeValue(forKey: id) }
+        lock.withLock { _ = $0.removeValue(forKey: id) }
     }
 
     func emit(_ event: SubizaRealtimeEvent) {
@@ -259,7 +259,8 @@ public final class SubizaRealtimeConnection: @unchecked Sendable {
         }
 
         let receive = Task { [weak self] in
-            await self?.receiveLoop(task: newTask, generation: gen)
+            guard let self else { return }
+            await self.receiveLoop(task: newTask, generation: gen)
         }
         let cancelled = lock.withLock { state -> Bool in
             guard !state.closed, state.generation == gen, state.task === newTask else { return true }
