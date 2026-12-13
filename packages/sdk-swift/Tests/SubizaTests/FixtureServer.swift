@@ -18,9 +18,10 @@ func fixtureURL(_ name: String) -> URL {
     // #filePath is Tests/SubizaTests/FixtureServer.swift inside packages/sdk-swift;
     // the fixtures live in the sibling package sdk-core.
     URL(fileURLWithPath: #filePath)
+        .deletingLastPathComponent() // FixtureServer.swift
         .deletingLastPathComponent() // SubizaTests
         .deletingLastPathComponent() // Tests
-        .deletingLastPathComponent() // sdk-swift
+        .deletingLastPathComponent() // sdk-swift — leaving packages/
         .appendingPathComponent("sdk-core/contract/fixtures/\(name)")
 }
 
