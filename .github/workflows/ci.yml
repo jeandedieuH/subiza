@@ -54,6 +54,9 @@ jobs:
         with:
           bun-version: 1.4.5
       - run: bun install --frozen-lockfile
+      # The server contract suite exercises the published SDK entrypoint, which is
+      # packaged into dist/ rather than resolved directly from src/ on a fresh checkout.
+      - run: bun --filter @subiza/core build
       - run: bun run db:migrate
       - run: bun run test:rls
       - name: Run DB-backed server integration tests (PostgreSQL 19)
