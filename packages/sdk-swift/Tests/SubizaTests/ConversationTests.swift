@@ -1,4 +1,6 @@
+import Combine
 import XCTest
+import os
 @testable import Subiza
 
 final class ConversationTests: XCTestCase {
@@ -18,34 +20,69 @@ final class ConversationTests: XCTestCase {
         SubizaSession.selfService(apiUrl: server.baseUrl, workspaceId: "ws_example")
     }
 
-    /// Polls the MainActor-isolated state until the predicate matches.
+    /// Records every state emission — the exact mirror of Kotlin's StateWatch.
+    /// Polling current state cannot observe transient states at all: on
+    /// localhost the optimistic echo is replaced by the server-confirmed
+    /// message within a few milliseconds, inside a single poll window.
+    private final class StateHistory {
+        private let lock = OSAllocatedUnfairLock(initialState: [SubizaConversationState]())
+        private var cancellable: AnyCancellable?
+
+        init(_ publisher: Published<SubizaConversationState>.Publisher) {
+            // Subscription is total: @Published replays the current value and
+            // every subsequent mutation is appended in emission order.
+            cancellable = publisher.sink { [weak self] state in
+                self?.lock.withLock { $0.append(state) }
+            }
+        }
+
+        func snapshot() -> [SubizaConversationState] {
+            lock.withLock { $0 }
+        }
+
+        /// The first recorded state matching the predicate — historical
+        /// matches count, which is the entire point for transient states.
+        func firstWhere(_ predicate: (SubizaConversationState) -> Bool) -> SubizaConversationState? {
+            snapshot().first(where: predicate)
+        }
+    }
+
+    private func historyFor(_ controller: SubizaConversationController) async -> StateHistory {
+        StateHistory(await controller.$state)
+    }
+
+    /// Scans the emission history until the predicate matches. Predicates must
+    /// not be vacuously true of the initial idle state (the discard-test trap
+    /// from the Kotlin port) — pair negative conditions with positive evidence.
     private func awaitState(
-        controller: SubizaConversationController,
+        history: StateHistory,
         timeoutMs: Int = 5_000,
         description: String,
         predicate: @escaping (SubizaConversationState) -> Bool
     ) async throws -> SubizaConversationState {
         let deadline = Date().addingTimeInterval(TimeInterval(timeoutMs) / 1000)
         while true {
-            let state = await controller.state
-            if predicate(state) { return state }
+            if let match = history.firstWhere(predicate) { return match }
             guard Date() < deadline else {
+                let states = history.snapshot()
+                let last = states.last ?? SubizaConversationState()
                 throw NSError(
                     domain: "ConversationTests",
                     code: 1,
-                    userInfo: [NSLocalizedDescriptionKey: "timed out waiting for state (\(description)); status=\(state.status) messages=\(state.messages.count) error=\(state.error ?? "nil")"]
+                    userInfo: [NSLocalizedDescriptionKey: "timed out waiting for state (\(description)); status=\(last.status) messages=\(last.messages.count) error=\(last.error ?? "nil") emissions=\(states.count)"]
                 )
             }
-            try? await Task.sleep(nanoseconds: 10_000_000)
+            try? await Task.sleep(nanoseconds: 5_000_000)
         }
     }
 
     func testFollowModeBindsInitConversationAndSeedsMessages() async throws {
         let session = selfService()
         let controller = await session.conversation()
+        let history = await historyFor(controller)
 
         let ready = try await awaitState(
-            controller: controller,
+            history: history,
             description: "ready state after lazy bind",
             predicate: { $0.status == "ready" }
         )
@@ -65,14 +102,15 @@ final class ConversationTests: XCTestCase {
     func testSendOptimisticallyEchoesThenReplacesWithServerMessage() async throws {
         let session = selfService()
         let controller = await session.conversation()
-        _ = try await awaitState(controller: controller, description: "ready", predicate: { $0.status == "ready" })
+        let history = await historyFor(controller)
+        _ = try await awaitState(history: history, description: "ready", predicate: { $0.status == "ready" })
 
         Task {
             await controller.send(bodyMarkdown: "Thanks for your help!")
         }
 
         let withEcho = try await awaitState(
-            controller: controller,
+            history: history,
             description: "pending echo before server confirmation",
             predicate: { $0.messages.contains { $0.localState == "pending" } }
         )
@@ -84,7 +122,7 @@ final class ConversationTests: XCTestCase {
         XCTAssertEqual(withEcho.messages.count, 4)
 
         let settled = try await awaitState(
-            controller: controller,
+            history: history,
             description: "server-confirmed message replacing the echo",
             predicate: { $0.messages.contains { $0.id == "evt_0191e9b57c007aa0800000000000301" } }
         )
@@ -104,11 +142,12 @@ final class ConversationTests: XCTestCase {
         ])
         let session = selfService()
         let controller = await session.conversation()
-        _ = try await awaitState(controller: controller, description: "ready", predicate: { $0.status == "ready" })
+        let history = await historyFor(controller)
+        _ = try await awaitState(history: history, description: "ready", predicate: { $0.status == "ready" })
 
         await controller.send(bodyMarkdown: "first attempt fails")
         let failed = try await awaitState(
-            controller: controller,
+            history: history,
             description: "failed echo",
             predicate: { $0.messages.contains { $0.localState == "failed" } }
         )
@@ -119,7 +158,7 @@ final class ConversationTests: XCTestCase {
 
         await controller.retryLocal(failedEcho.localId!)
         let recovered = try await awaitState(
-            controller: controller,
+            history: history,
             description: "retry confirmed by server",
             predicate: { $0.messages.contains { $0.id == "evt_0191e9b57c007aa0800000000000301" } }
         )
@@ -136,11 +175,12 @@ final class ConversationTests: XCTestCase {
         ])
         let session = selfService()
         let controller = await session.conversation()
-        _ = try await awaitState(controller: controller, description: "ready", predicate: { $0.status == "ready" })
+        let history = await historyFor(controller)
+        _ = try await awaitState(history: history, description: "ready", predicate: { $0.status == "ready" })
 
         await controller.send(bodyMarkdown: "will fail")
         let failed = try await awaitState(
-            controller: controller,
+            history: history,
             description: "failed echo",
             predicate: { $0.messages.contains { $0.localState == "failed" } }
         )
@@ -150,7 +190,7 @@ final class ConversationTests: XCTestCase {
 
         await controller.discardLocal(echo.localId!)
         let restored = try await awaitState(
-            controller: controller,
+            history: history,
             description: "post-discard state",
             predicate: { $0.messages.count == 3 && !$0.messages.contains { $0.localState != nil } }
         )
@@ -162,7 +202,8 @@ final class ConversationTests: XCTestCase {
     func testOutboundTypingImmediateTrueThenIdleFalseAfter3s() async throws {
         let session = selfService()
         let controller = await session.conversation()
-        _ = try await awaitState(controller: controller, description: "ready", predicate: { $0.status == "ready" })
+        let history = await historyFor(controller)
+        _ = try await awaitState(history: history, description: "ready", predicate: { $0.status == "ready" })
         let socket = try await server.awaitSocket()
         try await server.awaitFrames(socket: socket, count: 1) // consume sync
 
@@ -187,7 +228,8 @@ final class ConversationTests: XCTestCase {
     func testInboundTypingPopulatesActorsAndAgentMessageClearsThem() async throws {
         let session = selfService()
         let controller = await session.conversation()
-        _ = try await awaitState(controller: controller, description: "ready", predicate: { $0.status == "ready" })
+        let history = await historyFor(controller)
+        _ = try await awaitState(history: history, description: "ready", predicate: { $0.status == "ready" })
         let socket = try await server.awaitSocket()
 
         socket.send([
@@ -202,7 +244,7 @@ final class ConversationTests: XCTestCase {
         ])
 
         let withTyping = try await awaitState(
-            controller: controller,
+            history: history,
             description: "typing actor visible",
             predicate: { !$0.typingActors.isEmpty }
         )
@@ -224,7 +266,7 @@ final class ConversationTests: XCTestCase {
         ])
 
         let cleared = try await awaitState(
-            controller: controller,
+            history: history,
             description: "typing cleared after agent message",
             predicate: { $0.typingActors.isEmpty && $0.messages.contains { $0.id == "evt_agent_clears_typing" } }
         )
@@ -236,7 +278,8 @@ final class ConversationTests: XCTestCase {
     func testMarkReadSendsOneDedupedReceiptForNewestSupportMessage() async throws {
         let session = selfService()
         let controller = await session.conversation()
-        _ = try await awaitState(controller: controller, description: "ready", predicate: { $0.status == "ready" })
+        let history = await historyFor(controller)
+        _ = try await awaitState(history: history, description: "ready", predicate: { $0.status == "ready" })
         let socket = try await server.awaitSocket()
         try await server.awaitFrames(socket: socket, count: 1) // consume sync
 
@@ -249,7 +292,7 @@ final class ConversationTests: XCTestCase {
         message["actorType"] = "agent"
         socket.send(["type": "timeline.event.created", "message": message])
         _ = try await awaitState(
-            controller: controller,
+            history: history,
             description: "agent message merged",
             predicate: { $0.messages.contains { $0.id == "evt_agent_new" } }
         )
@@ -273,7 +316,8 @@ final class ConversationTests: XCTestCase {
     func testAgentReadFramesMarkContactMessagesAsRead() async throws {
         let session = selfService()
         let controller = await session.conversation()
-        _ = try await awaitState(controller: controller, description: "ready", predicate: { $0.status == "ready" })
+        let history = await historyFor(controller)
+        _ = try await awaitState(history: history, description: "ready", predicate: { $0.status == "ready" })
         let socket = try await server.awaitSocket()
 
         // Seed has contact messages at seq 10 (already read) and 12 (delivered).
@@ -286,7 +330,7 @@ final class ConversationTests: XCTestCase {
         ])
 
         let read = try await awaitState(
-            controller: controller,
+            history: history,
             description: "contact message marked read",
             predicate: { state in
                 state.messages.contains { $0.seqNum == 12 && $0.deliveryStatus == .read }
@@ -304,8 +348,9 @@ final class ConversationTests: XCTestCase {
         server.refuseWebSockets = true
         let session = selfService()
         let controller = await session.conversation(pollIntervalMs: 200)
+        let history = await historyFor(controller)
         _ = try await awaitState(
-            controller: controller,
+            history: history,
             description: "ready despite refused socket",
             predicate: { $0.status == "ready" }
         )
@@ -318,7 +363,8 @@ final class ConversationTests: XCTestCase {
     func testLiveFramesForOtherConversationsIgnoredWhenPinned() async throws {
         let session = selfService()
         let controller = await session.conversation(conversationId: "conv_0191e9b57c007aa0800000000000100")
-        _ = try await awaitState(controller: controller, description: "ready", predicate: { $0.status == "ready" })
+        let history = await historyFor(controller)
+        _ = try await awaitState(history: history, description: "ready", predicate: { $0.status == "ready" })
         let socket = try await server.awaitSocket()
 
         socket.send([
@@ -348,7 +394,8 @@ final class ConversationTests: XCTestCase {
     func testSyncRequiredTriggersRestRefresh() async throws {
         let session = selfService()
         let controller = await session.conversation()
-        _ = try await awaitState(controller: controller, description: "ready", predicate: { $0.status == "ready" })
+        let history = await historyFor(controller)
+        _ = try await awaitState(history: history, description: "ready", predicate: { $0.status == "ready" })
         let socket = try await server.awaitSocket()
 
         socket.send(["type": "sync.required", "reason": "test"])
