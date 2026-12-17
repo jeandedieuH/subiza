@@ -1,5 +1,5 @@
 const SHELL_CACHE = 'subiza-shell-v1'
-const SHELL_ASSETS = ['/', '/manifest.webmanifest', '/images/icon-trimmed.png']
+const SHELL_ASSETS = ['/', '/manifest.webmanifest', '/images/icon.png']
 
 self.addEventListener('install', (event) => {
   event.waitUntil(
@@ -69,8 +69,8 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(data.title, {
       body: data.body,
-      icon: '/images/icon-trimmed.png',
-      badge: '/images/icon-trimmed.png',
+      icon: '/images/icon.png',
+      badge: '/images/icon.png',
       data: { url: data.url }
     })
   )

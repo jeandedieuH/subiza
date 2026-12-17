@@ -197,7 +197,7 @@ export function useRealtimeSync(workspaceId: string | null, selectedConversation
             ) {
               new Notification(msg.notification.title, {
                 body: msg.notification.bodyPreview,
-                icon: '/images/icon-trimmed.png'
+                icon: '/images/icon.png'
               })
             } else {
               toast.info(msg.notification.title, msg.notification.bodyPreview)

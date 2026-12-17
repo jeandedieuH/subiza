@@ -21,7 +21,7 @@ export const Route = createFileRoute('/')({
           '@type': 'Organization',
           name: 'Subiza',
           url: getSiteUrl('/'),
-          logo: getSiteUrl('/images/icon-trimmed.png'),
+          logo: getSiteUrl('/images/icon.png'),
           sameAs: [siteConfig.githubUrl]
         },
         {

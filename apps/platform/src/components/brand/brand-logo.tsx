@@ -15,7 +15,7 @@ export function BrandLogo({ className = 'h-7' }: BrandMarkProps) {
   const theme = useUiStore((state) => state.theme)
   return (
     <img
-      src={theme === 'dark' ? '/images/logo-white-trimmed.png' : '/images/logo-trimmed.png'}
+      src={theme === 'dark' ? '/images/logo-white.png' : '/images/logo.png'}
       alt="Subiza"
       className={className}
     />
@@ -27,5 +27,5 @@ export function BrandLogo({ className = 'h-7' }: BrandMarkProps) {
  * asset works on both dark and light surfaces.
  */
 export function BrandIcon({ className = 'h-7 w-7' }: BrandMarkProps) {
-  return <img src="/images/icon-trimmed.png" alt="Subiza" className={className} />
+  return <img src="/images/icon.png" alt="Subiza" className={className} />
 }

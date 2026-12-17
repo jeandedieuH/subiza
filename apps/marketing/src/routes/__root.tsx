@@ -21,7 +21,7 @@ export const Route = createRootRoute({
       { name: 'page-type', content: 'software' }
     ],
     links: [
-      { rel: 'icon', type: 'image/png', href: '/images/icon-trimmed.png' },
+      { rel: 'icon', type: 'image/png', href: '/images/icon.png' },
       {
         rel: 'preload',
         href: '/fonts/dm-sans-latin.woff2',
