@@ -4,8 +4,8 @@
   "description": "Fast, self-hostable omnichannel customer support workspace.",
   "start_url": "/",
   "display": "standalone",
-  "background_color": "#09090b",
-  "theme_color": "#09090b",
+  "background_color": "#10241f",
+  "theme_color": "#10241f",
   "icons": [
     {
       "src": "/images/icon.png",
