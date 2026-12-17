@@ -12,53 +12,13 @@
   font-display: swap;
 }
 
-:root {
-  --sbz-font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
-  --background: #fffcf5;
-  --foreground: #152f29;
-  --muted-foreground: #485d55;
-  --subtle-foreground: #53675e;
-  --muted: #f3f1e7;
-  --card: #fff;
-  --card-foreground: var(--foreground);
-  --popover: #fff;
-  --popover-foreground: var(--foreground);
-  --border: #dedfd4;
-  --input: #d5d8ca;
-  --primary: #ffcb48;
-  --primary-foreground: #152c24;
-  --primary-hover: #f8bb29;
-  --primary-active: #f2b31c;
-  --primary-text: #225746;
-  --primary-subtle: #fff1c5;
-  --accent: #f5ecd2;
-  --accent-foreground: var(--foreground);
-  --ring: #276454;
-  --secondary: #fffdf8;
-  --secondary-foreground: var(--foreground);
-  --leaf: #dcebe0;
-  --ink: #12382f;
-}
-
-:root.dark {
-  --background: #10241f;
-  --foreground: #fcf8ee;
-  --muted-foreground: #c9d5cc;
-  --subtle-foreground: #adbbb5;
-  --card: #19332c;
-  --card-foreground: var(--foreground);
-  --popover: #1e3932;
-  --popover-foreground: var(--foreground);
-  --muted: #1a362e;
-  --border: #3a5249;
-  --input: #49645a;
-  --primary-text: #ffd269;
-  --primary-subtle: #483c20;
-  --secondary: #243f37;
-  --secondary-foreground: var(--foreground);
-  --accent: #304c42;
-  --leaf: #1f4136;
-  --ring: #ffd269;
+/* Brand tokens and semantic colors are generated from packages/shared/src/design-tokens.ts. */
+@font-face {
+  font-family: "DM Sans";
+  font-style: normal;
+  font-weight: 100 1000;
+  src: url("/fonts/dm-sans-latin.woff2") format("woff2");
+  font-display: swap;
 }
 
 @theme inline {

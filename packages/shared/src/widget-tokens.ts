@@ -15,31 +15,31 @@ export const WIDGET_TOKENS = {
   brandText: BRAND_COLOR_700,
   brandSubtle: BRAND_COLOR_50,
   canvas: '#FFFFFF',
-  body: '#F8FAFC',
-  text: '#0F172A',
-  textMuted: '#64748B',
-  textFaint: '#94A3B8',
-  icon: '#475569',
-  border: '#E2E8F0',
-  inputBorder: '#CBD5E1',
+  body: '#FFFCF5',
+  text: '#152F29',
+  textMuted: '#485D55',
+  textFaint: '#53675E',
+  icon: '#53675E',
+  border: '#DEDFD4',
+  inputBorder: '#D5D8CA',
   danger: STATUS_DESTRUCTIVE_600,
-  mutedWash: 'rgb(15 23 42 / 0.08)',
-  overlayShadow: '0 20px 50px rgb(15 23 42 / 0.22)',
-  launcherShadow: '0 10px 25px rgb(15 23 42 / 0.22)',
-  launcherShadowHover: '0 14px 30px rgb(15 23 42 / 0.28)'
+  mutedWash: 'rgb(21 47 41/8%)',
+  overlayShadow: '0 20px 50px rgb(16 36 31/22%)',
+  launcherShadow: '0 10px 25px rgb(16 36 31/22%)',
+  launcherShadowHover: '0 14px 30px rgb(16 36 31/28%)'
 } as const
 
 /** Dark theme surface overrides for the embeddable widget, aligned with Subiza dark palette. */
 export const WIDGET_DARK_TOKENS = {
-  canvas: '#111317',
-  body: '#0B0C0E',
-  surface: '#181B21',
-  text: '#F4F4F5',
-  textMuted: '#A1A1AA',
-  textFaint: '#71717A',
-  icon: '#A1A1AA',
-  border: '#232730',
-  inputBorder: '#2A2F38',
-  mutedWash: 'rgb(255 255 255 / 0.08)',
-  overlayShadow: '0 24px 60px rgb(0 0 0 / 0.55)'
+  canvas: '#19332C',
+  body: '#10241F',
+  surface: '#1A362E',
+  text: '#FCF8EE',
+  textMuted: '#C9D5CC',
+  textFaint: '#ADBBB5',
+  icon: '#ADBBB5',
+  border: '#3A5249',
+  inputBorder: '#49645A',
+  mutedWash: 'rgb(252 248 238/8%)',
+  overlayShadow: '0 24px 60px rgb(0 0 0/55%)'
 } as const

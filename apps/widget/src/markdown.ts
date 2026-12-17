@@ -160,8 +160,8 @@ const MD_CSS = `
 .sbz-md-list{margin:4px 0;padding-inline-start:18px}
 .sbz-code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;padding:1px 5px;border-radius:4px;background:var(--sbz-muted-wash)}
 .sbz-msg-contact .sbz-code{background:color-mix(in srgb,var(--sbz-brand-fg) 18%,transparent)}
-.sbz-code-wrap{margin:6px 0;border-radius:var(--sbz-radius-md);overflow:hidden;border:1px solid var(--sbz-border);background:#0f172a;color:#e2e8f0}
-.sbz-code-head{display:flex;justify-content:space-between;align-items:center;padding:4px 8px;font-size:10.5px;background:#1e293b;color:#94a3b8}
+.sbz-code-wrap{margin:6px 0;border-radius:var(--sbz-radius-md);overflow:hidden;border:1px solid var(--sbz-border);background:#12382f;color:#eaf4ed}
+.sbz-code-head{display:flex;justify-content:space-between;align-items:center;padding:4px 8px;font-size:10.5px;background:#1a4338;color:#adbbb5}
 .sbz-code-copy{border:none;background:none;color:inherit;cursor:pointer;font-size:10.5px}
 .sbz-pre{margin:0;padding:8px 10px;overflow-x:auto;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;line-height:1.4}
 .sbz-link{color:inherit;text-decoration:underline;text-underline-offset:2px;font-weight:500}

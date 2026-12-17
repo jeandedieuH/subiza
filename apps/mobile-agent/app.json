@@ -15,7 +15,7 @@
     "android": {
       "package": "xyz.subiza.agent",
       "adaptiveIcon": {
-        "backgroundColor": "#0B0C0E"
+        "backgroundColor": "#10241F"
       },
       "intentFilters": [
         {

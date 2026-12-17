@@ -323,7 +323,7 @@ export function TimelineEventItem({
             {formatMessageTimestamp(event.createdAt)}
           </Text>
           {isOutgoing
-            ? renderDeliveryStatus(event.deliveryStatus, 'rgba(24,18,7,0.65)', '#181207')
+            ? renderDeliveryStatus(event.deliveryStatus, 'rgba(21,44,36,0.65)', '#152C24')
             : null}
         </View>
       </Pressable>
