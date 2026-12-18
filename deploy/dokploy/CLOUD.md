@@ -118,7 +118,7 @@ requires coordinating both users in Postgres.
 Free tier is the launch state; workspaces without a subscription row get
 `CLOUD_PLAN_CATALOG.free` limits. To activate:
 
-1. Polar: create products for Growth/Scale × monthly/annual + credit packs (500/1000/2500),
+1. Polar: create products for Starter/Growth/Scale × monthly/annual + credit packs (500/1000/2500),
    an access token, and a webhook pointing at `https://app.subiza.xyz/api/v1/ee/billing/webhook/polar`.
 2. Fill the `POLAR_*` values in Dokploy's Environment tab, redeploy. No compose edits needed —
    the vars are already wired with `${VAR:-}` expansion.

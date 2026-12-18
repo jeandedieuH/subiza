@@ -27,7 +27,8 @@ const SCOPES = [
   { scope: 'global' as const, scopeKey: 'default', label: 'Global Default' },
   { scope: 'plan_tier' as const, scopeKey: 'free', label: 'Plan: Free' },
   { scope: 'plan_tier' as const, scopeKey: 'starter', label: 'Plan: Starter' },
-  { scope: 'plan_tier' as const, scopeKey: 'pro', label: 'Plan: Pro' },
+  { scope: 'plan_tier' as const, scopeKey: 'growth', label: 'Plan: Growth' },
+  { scope: 'plan_tier' as const, scopeKey: 'scale', label: 'Plan: Scale' },
   { scope: 'plan_tier' as const, scopeKey: 'enterprise', label: 'Plan: Enterprise' }
 ] as const
 

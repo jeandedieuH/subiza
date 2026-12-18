@@ -329,13 +329,14 @@ export const PLAN_TIERS = {
   oss: 'oss',
   free: 'free',
   starter: 'starter',
-  pro: 'pro',
+  growth: 'growth',
+  scale: 'scale',
   enterprise: 'enterprise'
 } as const
 
 export type PlanTier = (typeof PLAN_TIERS)[keyof typeof PLAN_TIERS]
 
-export const PLAN_TIER_VALUES = ['oss', 'free', 'starter', 'pro', 'enterprise'] as const
+export const PLAN_TIER_VALUES = ['oss', 'free', 'starter', 'growth', 'scale', 'enterprise'] as const
 
 export const WORKSPACE_STATUS_VALUES = ['active', 'suspended'] as const
 export type WorkspaceStatus = (typeof WORKSPACE_STATUS_VALUES)[number]

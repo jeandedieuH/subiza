@@ -6,13 +6,13 @@
 
 Subiza brings customer conversations from live chat, email, community channels, and WhatsApp into one shared support inbox. Teammates can assign conversations, write private notes, see customer context, publish help-center answers, and approve sensitive AI actions before they run.
 
-Cloud Free includes manual live chat for two people and 300 conversations per month. Growth and Scale use flat monthly workspace pricing with unlimited team members and plan-based conversation and feature allowances. The Apache-2.0 core can also be self-hosted without agent or conversation limits, with the operating team responsible for infrastructure, backups, updates, email, and AI provider costs.
+Cloud Free includes manual live chat for two people and 300 conversations per month. Starter, Growth, and Scale use flat monthly workspace pricing with plan-based seat, conversation, and feature allowances: Starter includes live chat and email for up to five team members, while Growth and Scale include every channel and unlimited team members. The Apache-2.0 core can also be self-hosted without agent or conversation limits, with the operating team responsible for infrastructure, backups, updates, email, and AI provider costs.
 
 ## Primary Pages
 
 - [Home](https://subiza.xyz/): A buyer-focused overview with an interactive sample inbox, channel choices, and Cloud, self-hosted, and Enterprise paths.
 - [Features](https://subiza.xyz/features): A guided tour from the shared inbox through the chat widget, AI approvals, channels, help center publishing, workflows, and self-hosting.
-- [Pricing](https://subiza.xyz/pricing): Cloud Free, Growth, Scale, Enterprise, and the self-hosted core, with an illustrative monthly-billing calculator.
+- [Pricing](https://subiza.xyz/pricing): Cloud Free, Starter, Growth, Scale, Enterprise, and the self-hosted core, with an illustrative monthly-billing calculator.
 - [Self-hosting](https://subiza.xyz/self-hosted): The Apache-2.0 deployment model, operational responsibilities, and accurate Docker Compose guidance.
 - [Enterprise](https://subiza.xyz/enterprise): Cloud or self-hosted Enterprise conversations covering SAML/OIDC single sign-on, custom roles, private help centers, and rollout planning.
 - [Privacy Policy](https://subiza.xyz/privacy): How Subiza Cloud processes customer and workspace data.

@@ -1,5 +1,5 @@
 import { createHash, randomBytes } from 'node:crypto'
-import type { BillingInterval } from '@subiza/shared'
+import type { BillingInterval, PaidSelfServeTier } from '@subiza/shared'
 import { type EnterprisePluginContext, requireEnterpriseWorkspaceRole } from '../types'
 import {
   flutterwavePaymentExactlyMatches,
@@ -26,6 +26,16 @@ const billingJobNames = {
   flutterwaveSweep: 'ee.billing.flutterwave.sweep',
   renewalSweep: 'ee.billing.renewal.sweep'
 } as const
+
+const PAID_PLAN_TIER_RANK: Record<PaidSelfServeTier, number> = {
+  starter: 0,
+  growth: 1,
+  scale: 2
+}
+
+function isPaidPlanTier(value: string | null | undefined): value is PaidSelfServeTier {
+  return value === 'starter' || value === 'growth' || value === 'scale'
+}
 
 function addDays(date: Date, days: number): Date {
   return new Date(date.getTime() + days * 86_400_000)
@@ -141,7 +151,7 @@ async function insertPaymentIntent({
   workspaceId: string
   provider: 'polar' | 'flutterwave'
   kind: 'plan_subscription' | 'ai_credit_topup'
-  planTier?: 'growth' | 'scale' | null
+  planTier?: PaidSelfServeTier | null
   billingInterval?: BillingInterval | null
   creditPack?: number | null
   amount: number
@@ -212,10 +222,7 @@ async function fulfillPaymentIntent({
   if (intent.status === 'succeeded') return true
 
   const now = new Date()
-  if (
-    intent.kind === 'plan_subscription' &&
-    (intent.planTier === 'growth' || intent.planTier === 'scale')
-  ) {
+  if (intent.kind === 'plan_subscription' && isPaidPlanTier(intent.planTier)) {
     const interval = intent.billingInterval === 'annual' ? 'annual' : 'monthly'
     const periodDays = interval === 'annual' ? 365 : 30
     await ctx.deps.db.applyWorkspacePlanTransition({
@@ -455,7 +462,7 @@ export function createEnterpriseBillingModule(ctx: EnterprisePluginContext) {
     user: { id: string; email?: string; name?: string }
     workspaceId: string
     kind: 'plan_subscription' | 'ai_credit_topup'
-    planTier?: 'growth' | 'scale'
+    planTier?: PaidSelfServeTier
     interval?: BillingInterval
     credits?: 500 | 1000 | 2500
   }) {
@@ -570,7 +577,7 @@ export function createEnterpriseBillingModule(ctx: EnterprisePluginContext) {
       let sub = await ensureCloudSubscription(ctx, workspaceId)
       if (
         sub.billingProvider === 'flutterwave' &&
-        (sub.planTier === 'growth' || sub.planTier === 'scale') &&
+        isPaidPlanTier(sub.planTier) &&
         sub.gracePeriodEndsAt &&
         sub.gracePeriodEndsAt.getTime() < Date.now()
       ) {
@@ -639,7 +646,7 @@ export function createEnterpriseBillingModule(ctx: EnterprisePluginContext) {
           overQuotaConversations: usageRow?.overQuotaConversations ?? 0,
           conversationLimit: isPlatformAdminExempt
             ? null
-            : sub.planTier === 'free' || sub.planTier === 'growth' || sub.planTier === 'scale'
+            : sub.planTier === 'free' || isPaidPlanTier(sub.planTier)
               ? CLOUD_PLAN_CATALOG[sub.planTier].monthlyConversationLimit
               : null
         },
@@ -702,7 +709,7 @@ export function createEnterpriseBillingModule(ctx: EnterprisePluginContext) {
         if (!env.POLAR_ACCESS_TOKEN || !productId)
           return status(503, { error: 'Polar is not configured' })
         const sub = await ensureCloudSubscription(ctx, workspaceId)
-        const catalogTier = CLOUD_PLAN_CATALOG[body.planTier as 'growth' | 'scale']
+        const catalogTier = CLOUD_PLAN_CATALOG[body.planTier as PaidSelfServeTier]
         const intent = await insertPaymentIntent({
           ctx,
           workspaceId,
@@ -716,7 +723,8 @@ export function createEnterpriseBillingModule(ctx: EnterprisePluginContext) {
         })
 
         if (sub.polarSubscriptionId && sub.billingProvider === 'polar') {
-          const upgrading = body.planTier === 'scale' && sub.planTier === 'growth'
+          const currentRank = isPaidPlanTier(sub.planTier) ? PAID_PLAN_TIER_RANK[sub.planTier] : -1
+          const upgrading = PAID_PLAN_TIER_RANK[body.planTier as PaidSelfServeTier] > currentRank
           await updatePolarSubscription({
             env,
             subscriptionId: sub.polarSubscriptionId,
@@ -1184,7 +1192,7 @@ export function createEnterpriseBillingModule(ctx: EnterprisePluginContext) {
         .from(workspaceSubscriptions)
         .where(
           sql`${workspaceSubscriptions.billingProvider} = 'flutterwave'
-            AND ${workspaceSubscriptions.planTier} IN ('growth', 'scale')
+            AND ${workspaceSubscriptions.planTier} IN ('starter', 'growth', 'scale')
             AND ${workspaceSubscriptions.gracePeriodEndsAt} IS NOT NULL
             AND ${workspaceSubscriptions.gracePeriodEndsAt} < ${now}`
         )
@@ -1207,7 +1215,7 @@ export function createEnterpriseBillingModule(ctx: EnterprisePluginContext) {
         .from(workspaceSubscriptions)
         .where(
           sql`${workspaceSubscriptions.billingProvider} = 'flutterwave'
-            AND ${workspaceSubscriptions.planTier} IN ('growth', 'scale')
+            AND ${workspaceSubscriptions.planTier} IN ('starter', 'growth', 'scale')
             AND ${workspaceSubscriptions.currentPeriodEnd} IS NOT NULL
             AND ${workspaceSubscriptions.currentPeriodEnd} > ${now}
             AND ${workspaceSubscriptions.currentPeriodEnd} <= ${soon}`
@@ -1233,7 +1241,8 @@ export function createEnterpriseBillingModule(ctx: EnterprisePluginContext) {
           )
           .limit(1)
         if (owner?.email) {
-          const planName = sub.planTier === 'scale' ? 'Scale' : 'Growth'
+          const planName =
+            sub.planTier === 'starter' ? 'Starter' : sub.planTier === 'scale' ? 'Scale' : 'Growth'
           const plural = daysLeft === 1 ? '' : 's'
           await deps.sendSystemEmail({
             env,

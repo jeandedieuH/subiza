@@ -73,7 +73,7 @@ export const HERO_DEMO_THREADS: ReadonlyArray<HeroDemoThread> = [
     relativeTime: '1m',
     customerCard: {
       plan: 'Growth',
-      mrr: '$39/mo',
+      mrr: '$40/mo',
       region: 'United States',
       lastDeploy: 'Customer for 8 months'
     },

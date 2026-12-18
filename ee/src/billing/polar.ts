@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import type { AppEnv } from '@subiza/env/server'
-import type { BillingInterval } from '@subiza/shared'
+import type { BillingInterval, PaidSelfServeTier } from '@subiza/shared'
 
 export interface PolarCheckoutResult {
   id: string
@@ -45,9 +45,14 @@ export function resolvePolarPlanProductId({
   interval
 }: {
   env: AppEnv
-  tier: 'growth' | 'scale'
+  tier: PaidSelfServeTier
   interval: BillingInterval
 }): string | undefined {
+  if (tier === 'starter') {
+    return interval === 'annual'
+      ? env.POLAR_PRODUCT_STARTER_ANNUAL
+      : env.POLAR_PRODUCT_STARTER_MONTHLY
+  }
   if (tier === 'growth') {
     return interval === 'annual'
       ? env.POLAR_PRODUCT_GROWTH_ANNUAL
@@ -75,11 +80,11 @@ export function describePolarProduct({
   env: AppEnv
   productId: string | null | undefined
 }):
-  | { kind: 'plan'; planTier: 'growth' | 'scale'; interval: BillingInterval }
+  | { kind: 'plan'; planTier: PaidSelfServeTier; interval: BillingInterval }
   | { kind: 'topup'; credits: 500 | 1000 | 2500 }
   | null {
   if (!productId) return null
-  for (const tier of ['growth', 'scale'] as const) {
+  for (const tier of ['starter', 'growth', 'scale'] as const) {
     for (const interval of ['monthly', 'annual'] as const) {
       if (resolvePolarPlanProductId({ env, tier, interval }) === productId) {
         return { kind: 'plan', planTier: tier, interval }

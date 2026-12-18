@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils'
 const TIER_COLUMNS = [
   { key: 'selfHosted', label: 'Self-Hosted' },
   { key: 'free', label: 'Free' },
+  { key: 'starter', label: 'Starter' },
   { key: 'growth', label: 'Growth' },
   { key: 'scale', label: 'Scale' },
   { key: 'enterprise', label: 'Enterprise' }
@@ -105,7 +106,7 @@ export function ComparisonMatrix() {
             <tr>
               <th
                 scope="col"
-                className="w-[36%] px-5 py-4 text-sm font-semibold text-muted-foreground"
+                className="w-[26%] px-5 py-4 text-sm font-semibold text-muted-foreground"
               >
                 Capability
               </th>
@@ -129,7 +130,7 @@ export function ComparisonMatrix() {
                 <tr className="bg-muted/45">
                   <th
                     scope="rowgroup"
-                    colSpan={6}
+                    colSpan={7}
                     className="px-5 py-2.5 text-left text-sm font-semibold text-primary-text"
                   >
                     {group.title}

@@ -82,7 +82,7 @@ export const TERMS_SECTIONS: ReadonlyArray<LegalSection> = [
     id: 'billing',
     heading: '3. Flat Workspace Billing & AI Providers',
     paragraphs: [
-      'Paid Cloud plans (Growth and Scale) are billed flat per workspace on a monthly or annual cadence with unlimited team agent seats, subject to documented conversation allowances.',
+      'Paid Cloud plans (Starter, Growth, and Scale) are billed flat per workspace on a monthly or annual cadence, with up to five team members on Starter and unlimited team agent seats on Growth and Scale, subject to documented conversation allowances.',
       'When using BYOK AI, you are billed directly by your selected model provider (such as OpenAI, Anthropic, or Google) under their respective terms; Subiza adds $0 markup.'
     ]
   },

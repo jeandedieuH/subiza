@@ -4,11 +4,13 @@ import {
   adminImpersonationSessions,
   aiUsageLedger,
   and,
+  applyWorkspacePlanTransition,
   asc,
   channelConnections,
   conversations,
   type DbClients,
   desc,
+  ensureWorkspaceSubscription,
   eq,
   gt,
   gte,
@@ -333,6 +335,33 @@ export async function updateAdminWorkspace({
       updatedAt: new Date()
     })
     .where(eq(workspaces.id, workspaceId))
+
+  // Entitlements resolve plan tiers from workspace_subscriptions while admin views read
+  // workspaces.plan_tier, so a manual plan change must update both through the same
+  // transition path as billing before the new tier actually takes effect.
+  if (
+    input.planTier !== undefined &&
+    input.planTier !== existing.planTier &&
+    input.planTier !== 'oss'
+  ) {
+    const subscription = await ensureWorkspaceSubscription({
+      db: dbClients.adminDb,
+      workspaceId
+    })
+    await applyWorkspacePlanTransition({
+      dbClients,
+      workspaceId,
+      planTier: input.planTier,
+      billingProvider: subscription.billingProvider as 'none' | 'polar' | 'flutterwave' | 'manual',
+      billingInterval: subscription.billingInterval as 'monthly' | 'annual' | null,
+      polarCustomerId: subscription.polarCustomerId,
+      polarSubscriptionId: subscription.polarSubscriptionId,
+      currentPeriodEnd: subscription.currentPeriodEnd,
+      gracePeriodEndsAt: subscription.gracePeriodEndsAt,
+      status: subscription.status,
+      metadata: subscription.metadataJson
+    })
+  }
 
   await recordPlatformAuditLog({
     dbClients,

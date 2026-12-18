@@ -129,11 +129,13 @@ const serverSchema = {
   VAPID_PUBLIC_KEY: z.string().min(1).optional(),
   VAPID_PRIVATE_KEY: z.string().min(1).optional(),
   VAPID_SUBJECT: z.string().min(1).optional(),
-  // Optional Stripe billing configuration for /ee cloud billing
+  // Optional billing configuration for /ee cloud billing.
   // Polar card/global payments. Product IDs are environment-specific and intentionally not hard-coded.
   POLAR_ACCESS_TOKEN: z.string().min(1).optional(),
   POLAR_WEBHOOK_SECRET: z.string().min(1).optional(),
   POLAR_API_BASE_URL: httpEndpointSchema.default('https://api.polar.sh'),
+  POLAR_PRODUCT_STARTER_MONTHLY: z.string().min(1).optional(),
+  POLAR_PRODUCT_STARTER_ANNUAL: z.string().min(1).optional(),
   POLAR_PRODUCT_GROWTH_MONTHLY: z.string().min(1).optional(),
   POLAR_PRODUCT_GROWTH_ANNUAL: z.string().min(1).optional(),
   POLAR_PRODUCT_SCALE_MONTHLY: z.string().min(1).optional(),

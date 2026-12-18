@@ -23,7 +23,7 @@ export const CHANNEL_CARDS = [
   },
   {
     name: 'Email',
-    badge: 'Growth',
+    badge: 'Starter',
     description:
       'Turn support email into shared conversations while keeping the customer timeline in one place.',
     specs: ['Inbound and outbound mail', 'Threading', 'Team assignment']
@@ -37,8 +37,8 @@ export const CHANNEL_CARDS = [
   },
   {
     name: 'WhatsApp',
-    badge: 'Scale',
-    description: 'Support customers in a familiar mobile channel when your plan includes WhatsApp.',
+    badge: 'Growth',
+    description: 'Support customers in a familiar mobile channel on Growth and Scale plans.',
     specs: ['Template replies', 'Media handling', 'Conversation window awareness']
   }
 ] as const

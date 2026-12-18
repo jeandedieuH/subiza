@@ -4,8 +4,21 @@
  * commercial plugin can enforce the exact same plan boundaries without importing each other.
  */
 
-export const CLOUD_BILLING_PLAN_TIERS = ['free', 'growth', 'scale', 'enterprise'] as const
+export const CLOUD_BILLING_PLAN_TIERS = [
+  'free',
+  'starter',
+  'growth',
+  'scale',
+  'enterprise'
+] as const
 export type CloudBillingPlanTier = (typeof CLOUD_BILLING_PLAN_TIERS)[number]
+
+export const PAID_SELF_SERVE_PLAN_TIERS = ['starter', 'growth', 'scale'] as const
+export type PaidSelfServeTier = (typeof PAID_SELF_SERVE_PLAN_TIERS)[number]
+
+export function isPaidSelfServeTier(value: string | null | undefined): value is PaidSelfServeTier {
+  return value === 'starter' || value === 'growth' || value === 'scale'
+}
 
 export const BILLING_INTERVALS = ['monthly', 'annual'] as const
 export type BillingInterval = (typeof BILLING_INTERVALS)[number]
@@ -69,11 +82,28 @@ export const CLOUD_PLAN_CATALOG: Record<CloudBillingPlanTier, CloudPlanSpec> = {
     monthlyAiCredits: 0,
     features: features({ liveChat: true })
   },
+  starter: {
+    tier: 'starter',
+    name: 'Starter',
+    monthlyUsd: 20,
+    annualUsd: 192,
+    seatLimit: 5,
+    monthlyConversationLimit: 1500,
+    monthlyAiCredits: 500,
+    features: features({
+      liveChat: true,
+      emailChannel: true,
+      helpCenter: true,
+      workflows: true,
+      aiByok: true,
+      aiManaged: true
+    })
+  },
   growth: {
     tier: 'growth',
     name: 'Growth',
-    monthlyUsd: 39,
-    annualUsd: 374.4,
+    monthlyUsd: 40,
+    annualUsd: 384,
     seatLimit: null,
     monthlyConversationLimit: 5000,
     monthlyAiCredits: 1000,
@@ -85,14 +115,15 @@ export const CLOUD_PLAN_CATALOG: Record<CloudBillingPlanTier, CloudPlanSpec> = {
       integrations: true,
       aiByok: true,
       aiManaged: true,
+      whatsapp: true,
       customHelpCenterDomain: true
     })
   },
   scale: {
     tier: 'scale',
     name: 'Scale',
-    monthlyUsd: 129,
-    annualUsd: 1238.4,
+    monthlyUsd: 125,
+    annualUsd: 1200,
     seatLimit: null,
     monthlyConversationLimit: 25_000,
     monthlyAiCredits: 4000,
@@ -235,7 +266,6 @@ export const MOBILE_MONEY_MARKETS: readonly MobileMoneyMarket[] = [
 ] as const
 
 type MobileMoneyCurrency = MobileMoneyMarket['currency']
-type PaidSelfServeTier = Exclude<CloudBillingPlanTier, 'free' | 'enterprise'>
 type CreditPack = (typeof AI_CREDIT_TOPUP_PACKS)[number]
 
 const planPrices: Record<
@@ -243,28 +273,45 @@ const planPrices: Record<
   Record<PaidSelfServeTier, Record<BillingInterval, number>>
 > = {
   XOF: {
-    growth: { monthly: 23_500, annual: 225_600 },
-    scale: { monthly: 78_000, annual: 748_800 }
+    starter: { monthly: 12_000, annual: 115_200 },
+    growth: { monthly: 24_000, annual: 230_400 },
+    scale: { monthly: 75_000, annual: 720_000 }
   },
   XAF: {
-    growth: { monthly: 23_500, annual: 225_600 },
-    scale: { monthly: 78_000, annual: 748_800 }
+    starter: { monthly: 12_000, annual: 115_200 },
+    growth: { monthly: 24_000, annual: 230_400 },
+    scale: { monthly: 75_000, annual: 720_000 }
   },
-  GHS: { growth: { monthly: 470, annual: 4510 }, scale: { monthly: 1550, annual: 14_880 } },
-  KES: { growth: { monthly: 5100, annual: 49_000 }, scale: { monthly: 16_800, annual: 161_300 } },
+  GHS: {
+    starter: { monthly: 240, annual: 2_304 },
+    growth: { monthly: 480, annual: 4_608 },
+    scale: { monthly: 1_500, annual: 14_400 }
+  },
+  KES: {
+    starter: { monthly: 2_600, annual: 24_960 },
+    growth: { monthly: 5_200, annual: 49_920 },
+    scale: { monthly: 16_250, annual: 156_000 }
+  },
   RWF: {
-    growth: { monthly: 58_000, annual: 557_000 },
-    scale: { monthly: 191_000, annual: 1_834_000 }
+    starter: { monthly: 30_000, annual: 288_000 },
+    growth: { monthly: 60_000, annual: 576_000 },
+    scale: { monthly: 187_500, annual: 1_800_000 }
   },
   TZS: {
-    growth: { monthly: 105_000, annual: 1_008_000 },
-    scale: { monthly: 346_500, annual: 3_326_500 }
+    starter: { monthly: 54_000, annual: 518_400 },
+    growth: { monthly: 108_000, annual: 1_036_800 },
+    scale: { monthly: 337_500, annual: 3_240_000 }
   },
   UGX: {
-    growth: { monthly: 160_000, annual: 1_536_000 },
-    scale: { monthly: 528_000, annual: 5_069_000 }
+    starter: { monthly: 82_000, annual: 787_200 },
+    growth: { monthly: 164_000, annual: 1_574_400 },
+    scale: { monthly: 512_500, annual: 4_920_000 }
   },
-  ZMW: { growth: { monthly: 830, annual: 7970 }, scale: { monthly: 2750, annual: 26_400 } }
+  ZMW: {
+    starter: { monthly: 425, annual: 4_080 },
+    growth: { monthly: 850, annual: 8_160 },
+    scale: { monthly: 2_660, annual: 25_536 }
+  }
 }
 
 const topupPrices: Record<MobileMoneyCurrency, Record<CreditPack['credits'], number>> = {
@@ -301,7 +348,9 @@ export function getMobileMoneyTopupPrice({
 }
 
 export function resolveCloudPlanTier(raw: string | null | undefined): CloudBillingPlanTier {
-  return raw === 'growth' || raw === 'scale' || raw === 'enterprise' ? raw : 'free'
+  return raw === 'starter' || raw === 'growth' || raw === 'scale' || raw === 'enterprise'
+    ? raw
+    : 'free'
 }
 
 export function planHasFeature(tier: CloudBillingPlanTier, feature: PlanFeatureKey): boolean {

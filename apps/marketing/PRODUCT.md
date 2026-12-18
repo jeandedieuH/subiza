@@ -16,7 +16,7 @@ Subiza brings customer questions into a shared inbox. Teammates can see prior me
 
 ## Positioning
 
-Teams can choose a managed workspace or run the Apache-2.0 core themselves. Growth and Scale charge by workspace rather than by agent. Enterprise buyers can discuss single sign-on and custom roles for Cloud or self-hosting.
+Teams can choose a managed workspace or run the Apache-2.0 core themselves. Starter, Growth, and Scale charge by workspace rather than by agent. Enterprise buyers can discuss single sign-on and custom roles for Cloud or self-hosting.
 
 ## Capabilities and Constraints
 

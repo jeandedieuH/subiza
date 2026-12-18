@@ -13,7 +13,8 @@ export function PricingHero({ billingCycle, onBillingCycleChange }: PricingHeroP
           Plans that fit your <em>support volume.</em>
         </h1>
         <p className="lede mx-auto mt-6 max-w-2xl">
-          Pay for the workspace, not each teammate. Growth and Scale include unlimited team members.
+          Pay for the workspace, not each teammate. Growth and Scale include unlimited team members,
+          and Starter covers up to five.
         </p>
 
         <div className="mt-8 inline-flex rounded-full border fine-rule bg-card p-1.5 shadow-sm">

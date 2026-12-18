@@ -1,7 +1,8 @@
+import { CLOUD_PLAN_CATALOG } from '@subiza/shared'
 import type { EnterpriseInterest } from '@/stores/modal-store'
 
 export interface PricingTier {
-  id: 'free' | 'growth' | 'scale' | 'enterprise'
+  id: 'free' | 'starter' | 'growth' | 'scale' | 'enterprise'
   name: string
   tagline: string
   ctaLabel: string
@@ -15,6 +16,7 @@ export interface ComparisonRow {
   feature: string
   selfHosted: string | boolean
   free: string | boolean
+  starter: string | boolean
   growth: string | boolean
   scale: string | boolean
   enterprise: string | boolean
@@ -46,29 +48,43 @@ export const CLOUD_TIERS: ReadonlyArray<PricingTier> = [
     ]
   },
   {
+    id: 'starter',
+    name: 'Starter',
+    tagline: 'For small teams adding email, help center, and AI to live chat.',
+    ctaLabel: 'Start with Starter',
+    ctaPlanQuery: 'starter',
+    features: [
+      '5 team members',
+      '1,500 conversations each month',
+      'Live chat and email channels',
+      'Help center, workflows, AI, and 500 managed AI credits each month'
+    ]
+  },
+  {
     id: 'growth',
     name: 'Growth',
-    tagline: 'For a growing team moving beyond chat-only support.',
+    tagline: 'For growing teams that need every customer channel and unlimited seats.',
     highlighted: true,
     ctaLabel: 'Start with Growth',
     ctaPlanQuery: 'growth',
     features: [
       'Unlimited team members',
       '5,000 conversations each month',
-      'Email, workflows, AI, help center, and integrations',
+      'All channels: live chat, email, WhatsApp, and social messaging',
+      'Help center, workflows, integrations, AI, and custom domain',
       '1,000 managed AI credits each month'
     ]
   },
   {
     id: 'scale',
     name: 'Scale',
-    tagline: 'For high-volume support across more customer channels.',
+    tagline: 'For high-volume support that needs advanced branding and portals.',
     ctaLabel: 'Start with Scale',
     ctaPlanQuery: 'scale',
     features: [
       'Unlimited team members',
       '25,000 conversations each month',
-      'WhatsApp, private portals, and white-label branding',
+      'Everything in Growth plus private portals and white-label branding',
       '4,000 managed AI credits each month'
     ]
   },
@@ -111,8 +127,10 @@ export interface SavingsInput {
   modelTier: 'fast' | 'reasoning'
 }
 
+export type SavingsPlanName = 'Starter' | 'Growth' | 'Scale'
+
 export interface SavingsResult {
-  recommendedPlanName: 'Growth' | 'Scale'
+  recommendedPlanName: SavingsPlanName
   subizaBaseMonthly: number
   byokAiMonthly: number
   subizaTotalMonthly: number
@@ -129,8 +147,17 @@ export function calculateSavings({ seats, resolutions, modelTier }: SavingsInput
   const safeSeats = Math.max(1, Math.round(seats))
   const safeResolutions = Math.max(0, Math.round(resolutions))
 
-  const recommendedPlanName: 'Growth' | 'Scale' = safeResolutions > 5000 ? 'Scale' : 'Growth'
-  const subizaBaseMonthly = recommendedPlanName === 'Scale' ? 129 : 39
+  const starterLimit = CLOUD_PLAN_CATALOG.starter.monthlyConversationLimit ?? 0
+  const growthLimit = CLOUD_PLAN_CATALOG.growth.monthlyConversationLimit ?? 0
+  const recommendedTier: 'starter' | 'growth' | 'scale' =
+    safeResolutions <= starterLimit
+      ? 'starter'
+      : safeResolutions <= growthLimit
+        ? 'growth'
+        : 'scale'
+  const recommendedPlanName: SavingsPlanName =
+    recommendedTier === 'starter' ? 'Starter' : recommendedTier === 'growth' ? 'Growth' : 'Scale'
+  const subizaBaseMonthly = CLOUD_PLAN_CATALOG[recommendedTier].monthlyUsd
 
   const costPerRes =
     modelTier === 'fast'
@@ -167,6 +194,7 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
         feature: 'Team members',
         selfHosted: 'Unlimited',
         free: '2',
+        starter: '5',
         growth: 'Unlimited',
         scale: 'Unlimited',
         enterprise: 'Discuss'
@@ -175,6 +203,7 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
         feature: 'Monthly conversations',
         selfHosted: 'Unlimited',
         free: '300',
+        starter: '1,500',
         growth: '5,000',
         scale: '25,000',
         enterprise: 'Discuss'
@@ -183,6 +212,7 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
         feature: 'Managed AI credits',
         selfHosted: false,
         free: false,
+        starter: '500',
         growth: '1,000',
         scale: '4,000',
         enterprise: 'Discuss'
@@ -196,6 +226,7 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
         feature: 'Live chat widget',
         selfHosted: true,
         free: true,
+        starter: true,
         growth: true,
         scale: true,
         enterprise: true
@@ -204,14 +235,7 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
         feature: 'Email support',
         selfHosted: true,
         free: false,
-        growth: true,
-        scale: true,
-        enterprise: true
-      },
-      {
-        feature: 'Slack, Discord, and integrations',
-        selfHosted: true,
-        free: false,
+        starter: true,
         growth: true,
         scale: true,
         enterprise: true
@@ -220,7 +244,26 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
         feature: 'WhatsApp',
         selfHosted: true,
         free: false,
-        growth: false,
+        starter: false,
+        growth: true,
+        scale: true,
+        enterprise: true
+      },
+      {
+        feature: 'Instagram, Messenger, Telegram, and SMS',
+        selfHosted: true,
+        free: false,
+        starter: false,
+        growth: true,
+        scale: true,
+        enterprise: true
+      },
+      {
+        feature: 'Slack, Discord, and integrations',
+        selfHosted: true,
+        free: false,
+        starter: false,
+        growth: true,
         scale: true,
         enterprise: true
       }
@@ -233,6 +276,7 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
         feature: 'Help center',
         selfHosted: true,
         free: false,
+        starter: true,
         growth: true,
         scale: true,
         enterprise: true
@@ -241,6 +285,7 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
         feature: 'Automation workflows',
         selfHosted: true,
         free: false,
+        starter: true,
         growth: true,
         scale: true,
         enterprise: true
@@ -249,6 +294,16 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
         feature: 'AI drafting and reviewed actions',
         selfHosted: true,
         free: false,
+        starter: true,
+        growth: true,
+        scale: true,
+        enterprise: true
+      },
+      {
+        feature: 'Custom Help Center domain',
+        selfHosted: true,
+        free: false,
+        starter: false,
         growth: true,
         scale: true,
         enterprise: true
@@ -257,6 +312,16 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
         feature: 'Private help portals',
         selfHosted: true,
         free: false,
+        starter: false,
+        growth: false,
+        scale: true,
+        enterprise: true
+      },
+      {
+        feature: 'White-label branding',
+        selfHosted: true,
+        free: false,
+        starter: false,
         growth: false,
         scale: true,
         enterprise: true
@@ -270,6 +335,7 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
         feature: 'Managed hosting',
         selfHosted: false,
         free: true,
+        starter: true,
         growth: true,
         scale: true,
         enterprise: true
@@ -278,6 +344,7 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
         feature: 'Your infrastructure responsibility',
         selfHosted: true,
         free: false,
+        starter: false,
         growth: false,
         scale: false,
         enterprise: 'Optional'
@@ -286,6 +353,7 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
         feature: 'SAML or OIDC single sign-on',
         selfHosted: 'Enterprise',
         free: false,
+        starter: false,
         growth: false,
         scale: false,
         enterprise: true
@@ -294,6 +362,7 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
         feature: 'Custom roles',
         selfHosted: 'Enterprise',
         free: false,
+        starter: false,
         growth: false,
         scale: false,
         enterprise: true
@@ -309,7 +378,7 @@ export const CLOUD_VS_SELFHOST_CARDS = [
     points: [
       'Create a workspace without provisioning servers',
       'Flat monthly workspace pricing on paid plans',
-      'Managed AI credits are available on Growth and Scale',
+      'Managed AI credits are available on Starter, Growth, and Scale',
       'A managed path for teams that do not want maintenance work'
     ]
   },
@@ -330,19 +399,19 @@ export const PRICING_FAQS: ReadonlyArray<FaqItem> = [
     id: 'flat-pricing',
     question: 'Do paid Cloud plans charge per teammate?',
     answer:
-      'No. Growth and Scale are flat monthly workspace prices with unlimited team members. Your cost is tied to the plan and usage allowance rather than a per-seat license.'
+      'No. Paid Cloud plans are flat monthly workspace prices with no per-seat charges. Starter includes up to five team members; Growth and Scale include unlimited team members. Your cost is tied to the plan and usage allowance rather than a per-seat license.'
   },
   {
     id: 'free-limits',
     question: 'What does Cloud Free include?',
     answer:
-      'Cloud Free covers manual live chat for two people and up to 300 conversations per month. Email, automation, AI, help center, integrations, and WhatsApp depend on the paid plan.'
+      'Cloud Free covers manual live chat for two people and up to 300 conversations per month. Starter adds email, help center, workflows, AI, and 500 managed AI credits for up to five people. WhatsApp, integrations, and social channels start on Growth.'
   },
   {
     id: 'ai-credits',
     question: 'What are managed AI credits?',
     answer:
-      'Managed credits let a Cloud workspace use AI without configuring its own provider account. Growth includes 1,000 credits per month and Scale includes 4,000. Teams can also use their own AI provider keys where supported.'
+      'Managed credits let a Cloud workspace use AI without configuring its own provider account. Starter includes 500 credits per month, Growth includes 1,000, and Scale includes 4,000. Teams can also use their own AI provider keys where supported.'
   },
   {
     id: 'self-host-cost',
@@ -360,6 +429,6 @@ export const PRICING_FAQS: ReadonlyArray<FaqItem> = [
     id: 'annual',
     question: 'How does annual billing work?',
     answer:
-      'Annual billing shows a monthly-equivalent price, but the full annual amount is billed up front. Growth is $374.40 per year and Scale is $1,238.40 per year.'
+      'Annual billing shows a monthly-equivalent price, but the full annual amount is billed up front. Starter is $192 per year, Growth is $384 per year, and Scale is $1,200 per year.'
   }
 ]

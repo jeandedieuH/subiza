@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { PAID_SELF_SERVE_PLAN_TIERS } from '../billing'
 
 export const CONVERSATION_SCOPE_VALUES = [
   'all',
@@ -104,13 +105,13 @@ export const ssoDiscoverResponseSchema = z.object({
 })
 export type SsoDiscoverResponseDto = z.infer<typeof ssoDiscoverResponseSchema>
 
-export const BILLING_PLAN_TIERS = ['free', 'growth', 'scale', 'enterprise'] as const
+export const BILLING_PLAN_TIERS = ['free', 'starter', 'growth', 'scale', 'enterprise'] as const
 export type BillingPlanTier = (typeof BILLING_PLAN_TIERS)[number]
 
 export const workspaceSubscriptionDtoSchema = z.object({
   id: z.string(),
   workspaceId: z.string(),
-  planTier: z.enum(['oss', 'free', 'growth', 'scale', 'enterprise']),
+  planTier: z.enum(['oss', 'free', 'starter', 'growth', 'scale', 'enterprise']),
   seatLimit: z.number().int().nullable(),
   seatsUsed: z.number().int(),
   aiCreditBalance: z.number().int(),
@@ -139,7 +140,7 @@ export const aiCreditLedgerEntrySchema = z.object({
 export type AiCreditLedgerEntryDto = z.infer<typeof aiCreditLedgerEntrySchema>
 
 export const billingCheckoutInputSchema = z.object({
-  planTier: z.enum(['growth', 'scale']),
+  planTier: z.enum(PAID_SELF_SERVE_PLAN_TIERS),
   interval: z.enum(['monthly', 'annual']).default('monthly')
 })
 export type BillingCheckoutInput = z.infer<typeof billingCheckoutInputSchema>
@@ -158,7 +159,7 @@ export const mobileMoneyPaymentInputSchema = z.object({
 export type MobileMoneyPaymentInput = z.infer<typeof mobileMoneyPaymentInputSchema>
 
 export const mobileMoneyPlanCheckoutInputSchema = mobileMoneyPaymentInputSchema.extend({
-  planTier: z.enum(['growth', 'scale']),
+  planTier: z.enum(PAID_SELF_SERVE_PLAN_TIERS),
   interval: z.enum(['monthly', 'annual']).default('monthly')
 })
 export type MobileMoneyPlanCheckoutInput = z.infer<typeof mobileMoneyPlanCheckoutInputSchema>

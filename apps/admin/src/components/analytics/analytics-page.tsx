@@ -1,3 +1,4 @@
+import { PLAN_TIER_VALUES } from '@subiza/shared'
 import { useQuery } from '@tanstack/react-query'
 import {
   Activity,
@@ -87,10 +88,11 @@ export function AnalyticsPage() {
               className="h-8 w-32"
             >
               <option value="all">All plans</option>
-              <option value="free">free</option>
-              <option value="starter">starter</option>
-              <option value="pro">pro</option>
-              <option value="enterprise">enterprise</option>
+              {PLAN_TIER_VALUES.map((tier) => (
+                <option key={tier} value={tier}>
+                  {tier}
+                </option>
+              ))}
             </Select>
             <div className="flex items-center gap-1 rounded-xl border border-border/80 bg-muted/70 p-0.5">
               {(['day', 'hour'] as const).map((g) => (

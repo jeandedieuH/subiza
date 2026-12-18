@@ -4,7 +4,7 @@ import type {
   PlanTier,
   WorkspaceAiPolicy
 } from '@subiza/shared'
-import { safeHref } from '@subiza/shared'
+import { PLAN_TIER_VALUES, safeHref } from '@subiza/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useParams } from '@tanstack/react-router'
 import {
@@ -196,7 +196,7 @@ export function WorkspaceDetailPage() {
                         value={planTier}
                         onChange={(e) => setPlanTier(e.target.value as PlanTier)}
                       >
-                        {(['free', 'starter', 'pro', 'enterprise', 'oss'] as const).map((tier) => (
+                        {PLAN_TIER_VALUES.map((tier) => (
                           <option key={tier} value={tier}>
                             {tier}
                           </option>

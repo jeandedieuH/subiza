@@ -1,3 +1,4 @@
+import { PLAN_TIER_VALUES } from '@subiza/shared'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { ArrowRight, Building2, Search } from 'lucide-react'
@@ -63,11 +64,11 @@ export function WorkspacesPage() {
                 className="w-40"
               >
                 <option value="all">All plans</option>
-                <option value="free">free</option>
-                <option value="starter">starter</option>
-                <option value="pro">pro</option>
-                <option value="enterprise">enterprise</option>
-                <option value="oss">oss</option>
+                {PLAN_TIER_VALUES.map((tier) => (
+                  <option key={tier} value={tier}>
+                    {tier}
+                  </option>
+                ))}
               </Select>
               <Select
                 value={status}

@@ -29,7 +29,7 @@ export function PricingCards({ billingCycle }: PricingCardsProps) {
   return (
     <section className="pt-6 pb-16">
       <div className="wrap">
-        <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
+        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
           {CLOUD_TIERS.map((tier) => {
             const plan = CLOUD_PLAN_CATALOG[tier.id]
             const price = billingCycle === 'annual' ? plan.annualUsd / 12 : plan.monthlyUsd

@@ -3,6 +3,7 @@ import {
   AI_CREDIT_TOPUP_PACKS,
   CLOUD_PLAN_CATALOG,
   creditsForEstimatedCostUsd,
+  getMobileMoneyPlanPrice,
   planHasFeature,
   resolveCloudPlanTier
 } from '../billing'
@@ -14,13 +15,19 @@ describe('cloud billing catalog', () => {
     expect(CLOUD_PLAN_CATALOG.free.monthlyConversationLimit).toBe(300)
     expect(CLOUD_PLAN_CATALOG.free.monthlyAiCredits).toBe(0)
 
-    expect(CLOUD_PLAN_CATALOG.growth.monthlyUsd).toBe(39)
-    expect(CLOUD_PLAN_CATALOG.growth.annualUsd).toBeCloseTo(374.4)
+    expect(CLOUD_PLAN_CATALOG.starter.monthlyUsd).toBe(20)
+    expect(CLOUD_PLAN_CATALOG.starter.annualUsd).toBeCloseTo(192)
+    expect(CLOUD_PLAN_CATALOG.starter.seatLimit).toBe(5)
+    expect(CLOUD_PLAN_CATALOG.starter.monthlyConversationLimit).toBe(1500)
+    expect(CLOUD_PLAN_CATALOG.starter.monthlyAiCredits).toBe(500)
+
+    expect(CLOUD_PLAN_CATALOG.growth.monthlyUsd).toBe(40)
+    expect(CLOUD_PLAN_CATALOG.growth.annualUsd).toBeCloseTo(384)
     expect(CLOUD_PLAN_CATALOG.growth.monthlyConversationLimit).toBe(5000)
     expect(CLOUD_PLAN_CATALOG.growth.monthlyAiCredits).toBe(1000)
 
-    expect(CLOUD_PLAN_CATALOG.scale.monthlyUsd).toBe(129)
-    expect(CLOUD_PLAN_CATALOG.scale.annualUsd).toBeCloseTo(1238.4)
+    expect(CLOUD_PLAN_CATALOG.scale.monthlyUsd).toBe(125)
+    expect(CLOUD_PLAN_CATALOG.scale.annualUsd).toBeCloseTo(1200)
     expect(CLOUD_PLAN_CATALOG.scale.monthlyConversationLimit).toBe(25000)
     expect(CLOUD_PLAN_CATALOG.scale.monthlyAiCredits).toBe(4000)
   })
@@ -41,11 +48,50 @@ describe('cloud billing catalog', () => {
     ] as const) {
       expect(planHasFeature('free', feature)).toBe(false)
     }
+  })
 
-    expect(planHasFeature('growth', 'aiManaged')).toBe(true)
-    expect(planHasFeature('growth', 'whatsapp')).toBe(false)
+  test('Starter adds email, AI, help center, and workflows but keeps channels to live chat and email', () => {
+    for (const feature of [
+      'liveChat',
+      'emailChannel',
+      'helpCenter',
+      'workflows',
+      'aiByok',
+      'aiManaged'
+    ] as const) {
+      expect(planHasFeature('starter', feature)).toBe(true)
+    }
+    for (const feature of [
+      'integrations',
+      'whatsapp',
+      'whiteLabel',
+      'privatePortals',
+      'customHelpCenterDomain'
+    ] as const) {
+      expect(planHasFeature('starter', feature)).toBe(false)
+    }
+  })
+
+  test('Growth includes every channel and Scale adds portals and white-labeling', () => {
+    for (const feature of [
+      'liveChat',
+      'emailChannel',
+      'helpCenter',
+      'workflows',
+      'integrations',
+      'aiByok',
+      'aiManaged',
+      'whatsapp',
+      'customHelpCenterDomain'
+    ] as const) {
+      expect(planHasFeature('growth', feature)).toBe(true)
+    }
+    expect(planHasFeature('growth', 'whiteLabel')).toBe(false)
+    expect(planHasFeature('growth', 'privatePortals')).toBe(false)
+
     expect(planHasFeature('scale', 'whatsapp')).toBe(true)
     expect(planHasFeature('scale', 'whiteLabel')).toBe(true)
+    expect(planHasFeature('scale', 'privatePortals')).toBe(true)
     expect(planHasFeature('enterprise', 'privatePortals')).toBe(true)
   })
 
@@ -63,7 +109,20 @@ describe('cloud billing catalog', () => {
       { credits: 1000, priceUsd: 10 },
       { credits: 2500, priceUsd: 20 }
     ])
+    expect(resolveCloudPlanTier('starter')).toBe('starter')
     expect(resolveCloudPlanTier('growth')).toBe('growth')
     expect(resolveCloudPlanTier('unexpected')).toBe('free')
+  })
+
+  test('mobile money pricing covers every paid self-serve tier', () => {
+    expect(getMobileMoneyPlanPrice({ currency: 'XOF', tier: 'starter', interval: 'monthly' })).toBe(
+      12_000
+    )
+    expect(getMobileMoneyPlanPrice({ currency: 'XOF', tier: 'growth', interval: 'annual' })).toBe(
+      230_400
+    )
+    expect(getMobileMoneyPlanPrice({ currency: 'ZMW', tier: 'scale', interval: 'monthly' })).toBe(
+      2_660
+    )
   })
 })

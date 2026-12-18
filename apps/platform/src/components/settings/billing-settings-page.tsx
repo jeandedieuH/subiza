@@ -5,6 +5,8 @@ import {
   type BillingPlanTier,
   getMobileMoneyPlanPrice,
   getMobileMoneyTopupPrice,
+  isPaidSelfServeTier,
+  type PaidSelfServeTier,
   type WorkspaceSubscriptionDto
 } from '@subiza/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -101,9 +103,9 @@ export function BillingSettingsPage() {
   const [countryCode, setCountryCode] = useState('GH')
   const [network, setNetwork] = useState('MTN')
   const [phoneNumber, setPhoneNumber] = useState('')
-  const [mobilePurchase, setMobilePurchase] = useState<
-    'growth' | 'scale' | '500' | '1000' | '2500'
-  >('growth')
+  const [mobilePurchase, setMobilePurchase] = useState<PaidSelfServeTier | '500' | '1000' | '2500'>(
+    'growth'
+  )
 
   const query = useQuery({
     queryKey: ['ee-billing', workspaceId],
@@ -116,7 +118,7 @@ export function BillingSettingsPage() {
   }
 
   const polarCheckoutMutation = useMutation({
-    mutationFn: async (planTier: 'growth' | 'scale') =>
+    mutationFn: async (planTier: PaidSelfServeTier) =>
       postBilling<{ checkoutUrl: string | null }>(workspaceId ?? '', '/checkout/polar', {
         planTier,
         interval
@@ -146,7 +148,7 @@ export function BillingSettingsPage() {
       )
       if (!market) throw new Error(t`Choose a supported mobile money country`)
       const base = { countryCode, network, phoneNumber }
-      if (mobilePurchase === 'growth' || mobilePurchase === 'scale') {
+      if (isPaidSelfServeTier(mobilePurchase)) {
         return postBilling<{ status: string; message?: string }>(
           workspaceId ?? '',
           '/checkout/mobile-money',
@@ -203,10 +205,10 @@ export function BillingSettingsPage() {
   )
   const mobilePrice = useMemo(() => {
     if (!selectedMarket) return null
-    if (mobilePurchase === 'growth' || mobilePurchase === 'scale') {
+    if (isPaidSelfServeTier(mobilePurchase)) {
       return getMobileMoneyPlanPrice({
         currency: selectedMarket.currency,
-        tier: mobilePurchase as 'growth' | 'scale',
+        tier: mobilePurchase,
         interval
       })
     }
@@ -355,10 +357,11 @@ export function BillingSettingsPage() {
                         <Trans>Annual · 20% off</Trans>
                       </Button>
                     </div>
-                    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+                    <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
                       {data.plans.map((plan) => {
                         const isCurrent = data.subscription.planTier === plan.tier
                         const price = interval === 'annual' ? plan.annualUsd : plan.monthlyUsd
+                        const payableTier = isPaidSelfServeTier(plan.tier) ? plan.tier : null
                         return (
                           <Card
                             key={plan.tier}
@@ -387,7 +390,7 @@ export function BillingSettingsPage() {
                                 {plan.monthlyAiCredits.toLocaleString()}{' '}
                                 <Trans>included AI credits / month</Trans>
                               </div>
-                              {plan.tier === 'growth' || plan.tier === 'scale' ? (
+                              {payableTier ? (
                                 <Button
                                   type="button"
                                   variant={isCurrent ? 'secondary' : 'primary'}
@@ -398,9 +401,7 @@ export function BillingSettingsPage() {
                                     !data.providers.polarConfigured ||
                                     polarCheckoutMutation.isPending
                                   }
-                                  onClick={() =>
-                                    polarCheckoutMutation.mutate(plan.tier as 'growth' | 'scale')
-                                  }
+                                  onClick={() => polarCheckoutMutation.mutate(payableTier)}
                                 >
                                   {isCurrent ? (
                                     <Trans>Active Plan</Trans>
@@ -503,6 +504,7 @@ export function BillingSettingsPage() {
                             setMobilePurchase(event.target.value as typeof mobilePurchase)
                           }
                         >
+                          <option value="starter">Starter plan</option>
                           <option value="growth">Growth plan</option>
                           <option value="scale">Scale plan</option>
                           <option value="500">500 AI credits</option>
