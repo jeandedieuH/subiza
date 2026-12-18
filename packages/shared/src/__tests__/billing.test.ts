@@ -38,6 +38,7 @@ describe('cloud billing catalog', () => {
       'emailChannel',
       'helpCenter',
       'workflows',
+      'teamRouting',
       'integrations',
       'aiByok',
       'aiManaged',
@@ -50,18 +51,19 @@ describe('cloud billing catalog', () => {
     }
   })
 
-  test('Starter adds email, AI, help center, and workflows but keeps channels to live chat and email', () => {
+  test('Starter adds email, AI, and help center but keeps channels to live chat and email', () => {
     for (const feature of [
       'liveChat',
       'emailChannel',
       'helpCenter',
-      'workflows',
       'aiByok',
       'aiManaged'
     ] as const) {
       expect(planHasFeature('starter', feature)).toBe(true)
     }
     for (const feature of [
+      'workflows',
+      'teamRouting',
       'integrations',
       'whatsapp',
       'whiteLabel',
@@ -72,7 +74,7 @@ describe('cloud billing catalog', () => {
     }
   })
 
-  test('Growth includes every channel and Scale adds portals and white-labeling', () => {
+  test('Growth includes workflows and every channel while Scale adds team routing, portals, and white-labeling', () => {
     for (const feature of [
       'liveChat',
       'emailChannel',
@@ -86,12 +88,15 @@ describe('cloud billing catalog', () => {
     ] as const) {
       expect(planHasFeature('growth', feature)).toBe(true)
     }
+    expect(planHasFeature('growth', 'teamRouting')).toBe(false)
     expect(planHasFeature('growth', 'whiteLabel')).toBe(false)
     expect(planHasFeature('growth', 'privatePortals')).toBe(false)
 
     expect(planHasFeature('scale', 'whatsapp')).toBe(true)
+    expect(planHasFeature('scale', 'teamRouting')).toBe(true)
     expect(planHasFeature('scale', 'whiteLabel')).toBe(true)
     expect(planHasFeature('scale', 'privatePortals')).toBe(true)
+    expect(planHasFeature('enterprise', 'teamRouting')).toBe(true)
     expect(planHasFeature('enterprise', 'privatePortals')).toBe(true)
   })
 

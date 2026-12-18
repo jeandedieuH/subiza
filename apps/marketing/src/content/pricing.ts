@@ -1,15 +1,16 @@
 import { CLOUD_PLAN_CATALOG } from '@subiza/shared'
 import type { EnterpriseInterest } from '@/stores/modal-store'
 
+export type PricingTierId = 'free' | 'starter' | 'growth' | 'scale' | 'enterprise'
+
 export interface PricingTier {
-  id: 'free' | 'starter' | 'growth' | 'scale' | 'enterprise'
+  id: PricingTierId
   name: string
   tagline: string
   ctaLabel: string
   ctaPlanQuery?: string | undefined
   contactInterest?: EnterpriseInterest | undefined
   highlighted?: boolean | undefined
-  features: ReadonlyArray<string>
 }
 
 export interface ComparisonRow {
@@ -39,67 +40,36 @@ export const CLOUD_TIERS: ReadonlyArray<PricingTier> = [
     name: 'Free',
     tagline: 'For a founder or very small team starting live chat.',
     ctaLabel: 'Start free',
-    ctaPlanQuery: 'free',
-    features: [
-      '2 team members',
-      '300 conversations each month',
-      'Manual live chat only',
-      'No AI, email, help center, integrations, or workflows'
-    ]
+    ctaPlanQuery: 'free'
   },
   {
     id: 'starter',
     name: 'Starter',
     tagline: 'For small teams adding email, help center, and AI to live chat.',
     ctaLabel: 'Start with Starter',
-    ctaPlanQuery: 'starter',
-    features: [
-      '5 team members',
-      '1,500 conversations each month',
-      'Live chat and email channels',
-      'Help center, workflows, AI, and 500 managed AI credits each month'
-    ]
+    ctaPlanQuery: 'starter'
   },
   {
     id: 'growth',
     name: 'Growth',
-    tagline: 'For growing teams that need every customer channel and unlimited seats.',
+    tagline: 'For growing teams that need every customer channel, workflows, and unlimited seats.',
     highlighted: true,
     ctaLabel: 'Start with Growth',
-    ctaPlanQuery: 'growth',
-    features: [
-      'Unlimited team members',
-      '5,000 conversations each month',
-      'All channels: live chat, email, WhatsApp, and social messaging',
-      'Help center, workflows, integrations, AI, and custom domain',
-      '1,000 managed AI credits each month'
-    ]
+    ctaPlanQuery: 'growth'
   },
   {
     id: 'scale',
     name: 'Scale',
-    tagline: 'For high-volume support that needs advanced branding and portals.',
+    tagline: 'For high-volume support with team routing, portals, and white-label branding.',
     ctaLabel: 'Start with Scale',
-    ctaPlanQuery: 'scale',
-    features: [
-      'Unlimited team members',
-      '25,000 conversations each month',
-      'Everything in Growth plus private portals and white-label branding',
-      '4,000 managed AI credits each month'
-    ]
+    ctaPlanQuery: 'scale'
   },
   {
     id: 'enterprise',
     name: 'Enterprise',
     tagline: 'For teams evaluating access control and rollout needs.',
     ctaLabel: 'Talk to sales',
-    contactInterest: 'Subiza Cloud Enterprise',
-    features: [
-      'Cloud or self-hosted deployment',
-      'Single sign-on with SAML or OIDC',
-      'Custom roles and private help centers',
-      'Migration and rollout planning'
-    ]
+    contactInterest: 'Subiza Cloud Enterprise'
   }
 ]
 
@@ -285,8 +255,17 @@ export const COMPARISON_GROUPS: ReadonlyArray<ComparisonGroup> = [
         feature: 'Automation workflows',
         selfHosted: true,
         free: false,
-        starter: true,
+        starter: false,
         growth: true,
+        scale: true,
+        enterprise: true
+      },
+      {
+        feature: 'Team routing (round-robin & load balanced)',
+        selfHosted: true,
+        free: false,
+        starter: false,
+        growth: false,
         scale: true,
         enterprise: true
       },
@@ -405,7 +384,7 @@ export const PRICING_FAQS: ReadonlyArray<FaqItem> = [
     id: 'free-limits',
     question: 'What does Cloud Free include?',
     answer:
-      'Cloud Free covers manual live chat for two people and up to 300 conversations per month. Starter adds email, help center, workflows, AI, and 500 managed AI credits for up to five people. WhatsApp, integrations, and social channels start on Growth.'
+      'Cloud Free covers manual live chat for two people and up to 300 conversations per month. Starter adds email, help center, AI, and 500 managed AI credits for up to five people. Workflows and all customer channels start on Growth; team routing starts on Scale.'
   },
   {
     id: 'ai-credits',

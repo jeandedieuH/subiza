@@ -6,7 +6,7 @@
 
 Subiza brings customer conversations from live chat, email, community channels, and WhatsApp into one shared support inbox. Teammates can assign conversations, write private notes, see customer context, publish help-center answers, and approve sensitive AI actions before they run.
 
-Cloud Free includes manual live chat for two people and 300 conversations per month. Starter, Growth, and Scale use flat monthly workspace pricing with plan-based seat, conversation, and feature allowances: Starter includes live chat and email for up to five team members, while Growth and Scale include every channel and unlimited team members. The Apache-2.0 core can also be self-hosted without agent or conversation limits, with the operating team responsible for infrastructure, backups, updates, email, and AI provider costs.
+Cloud Free includes manual live chat for two people and 300 conversations per month. Starter, Growth, and Scale use flat monthly workspace pricing with plan-based seat, conversation, and feature allowances: Starter includes live chat, email, help center, and AI for up to five team members; Growth adds every channel, workflows, and unlimited team members; Scale adds team routing, private portals, and white-label branding. The Apache-2.0 core can also be self-hosted without agent or conversation limits, with the operating team responsible for infrastructure, backups, updates, email, and AI provider costs.
 
 ## Primary Pages
 

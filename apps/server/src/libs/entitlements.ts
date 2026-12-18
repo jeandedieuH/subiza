@@ -196,6 +196,7 @@ export function featureError(feature: PlanFeatureKey): string {
     emailChannel: 'Email channels',
     helpCenter: 'Help Center',
     workflows: 'Workflows and automation',
+    teamRouting: 'Team routing',
     integrations: 'Integrations',
     aiByok: 'Bring-your-own-key AI',
     aiManaged: 'Managed AI',

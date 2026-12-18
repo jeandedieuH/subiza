@@ -267,6 +267,7 @@ export function createWorkspacesModule({
       async ({ params, body, user, status }) => {
         const result = await createWorkspaceTeam({
           dbClients,
+          env,
           workspaceId: params.workspaceId,
           userId: user.id,
           input: body
@@ -291,6 +292,7 @@ export function createWorkspacesModule({
       async ({ params, body, user, status }) => {
         const result = await updateWorkspaceTeam({
           dbClients,
+          env,
           workspaceId: params.workspaceId,
           teamId: params.teamId,
           userId: user.id,

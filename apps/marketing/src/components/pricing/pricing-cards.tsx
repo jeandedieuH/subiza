@@ -1,9 +1,9 @@
 import { CLOUD_PLAN_CATALOG } from '@subiza/shared'
 import { Link } from '@tanstack/react-router'
-import { ArrowRight, Check, Copy, Terminal } from 'lucide-react'
+import { ArrowRight, Check, Copy, Minus, Terminal } from 'lucide-react'
 import { useState } from 'react'
 import { buttonVariants } from '@/components/ui/button'
-import { CLOUD_TIERS, SELF_HOSTED_TIER } from '@/content/pricing'
+import { CLOUD_TIERS, COMPARISON_GROUPS, SELF_HOSTED_TIER } from '@/content/pricing'
 import { getPlatformUrl, siteConfig } from '@/lib/site-config'
 import { cn } from '@/lib/utils'
 import { useModalStore } from '@/stores/modal-store'
@@ -54,14 +54,21 @@ export function PricingCards({ billingCycle }: PricingCardsProps) {
                     'border-primary/70 bg-leaf/45 shadow-[0_24px_55px_-42px_rgb(21_47_41/0.7)] dark:bg-leaf/20'
                 )}
               >
-                <div>
-                  <h2 className="text-2xl font-semibold">{tier.name}</h2>
-                  <p className="mt-2 min-h-14 text-sm leading-relaxed text-muted-foreground">
-                    {tier.tagline}
-                  </p>
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h2 className="text-2xl font-semibold">{tier.name}</h2>
+                    <p className="mt-2 min-h-14 text-sm leading-relaxed text-muted-foreground">
+                      {tier.tagline}
+                    </p>
+                  </div>
+                  {isGrowth ? (
+                    <span className="shrink-0 rounded-full bg-primary px-2.5 py-1 text-[11px] font-semibold text-primary-foreground">
+                      Most popular
+                    </span>
+                  ) : null}
                 </div>
 
-                <div className="mt-6 border-y fine-rule py-5">
+                <div className="mt-4 border-y fine-rule py-5">
                   {amount ? (
                     <div className="flex items-end gap-2">
                       <span
@@ -91,22 +98,7 @@ export function PricingCards({ billingCycle }: PricingCardsProps) {
                   </p>
                 </div>
 
-                <ul className="mt-5 flex-1 space-y-3">
-                  {tier.features.map((feature) => (
-                    <li
-                      key={feature}
-                      className="flex gap-2.5 text-sm leading-relaxed text-muted-foreground"
-                    >
-                      <Check
-                        aria-hidden="true"
-                        className="mt-0.5 size-4 shrink-0 text-primary-text"
-                      />
-                      <span>{feature}</span>
-                    </li>
-                  ))}
-                </ul>
-
-                <div className="mt-7">
+                <div className="mt-5">
                   {tier.ctaPlanQuery ? (
                     <a
                       href={getPlatformUrl(`/signup?plan=${tier.ctaPlanQuery}`)}
@@ -133,6 +125,80 @@ export function PricingCards({ billingCycle }: PricingCardsProps) {
                       <ArrowRight aria-hidden="true" className="size-4" />
                     </button>
                   )}
+                </div>
+
+                <div className="mt-6 flex flex-1 flex-col">
+                  <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-t fine-rule pt-4">
+                    <span className="text-[11px] font-semibold uppercase tracking-[0.12em] text-subtle-foreground">
+                      All features
+                    </span>
+                    <span className="inline-flex items-center gap-2.5 text-[11px] text-muted-foreground">
+                      <span className="inline-flex items-center gap-1">
+                        <Check aria-hidden="true" className="size-3 text-primary-text" />
+                        Included
+                      </span>
+                      <span className="inline-flex items-center gap-1">
+                        <Minus aria-hidden="true" className="size-3 text-muted-foreground/40" />
+                        Not included
+                      </span>
+                    </span>
+                  </div>
+
+                  <div className="mt-4 space-y-4">
+                    {COMPARISON_GROUPS.map((group) => (
+                      <div key={group.title}>
+                        <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-subtle-foreground/80">
+                          {group.title}
+                        </p>
+                        <ul className="space-y-1">
+                          {group.rows.map((row) => {
+                            const value = row[tier.id]
+                            const included = value !== false
+                            return (
+                              <li
+                                key={row.feature}
+                                className="flex items-start gap-2 text-xs leading-5"
+                              >
+                                {included ? (
+                                  <Check
+                                    aria-hidden="true"
+                                    className="mt-0.5 size-3.5 shrink-0 text-primary-text"
+                                  />
+                                ) : (
+                                  <Minus
+                                    aria-hidden="true"
+                                    className="mt-0.5 size-3.5 shrink-0 text-muted-foreground/35"
+                                  />
+                                )}
+                                <span
+                                  className={cn(
+                                    'flex-1',
+                                    included
+                                      ? 'font-medium text-foreground'
+                                      : 'text-muted-foreground/45'
+                                  )}
+                                >
+                                  {row.feature}
+                                </span>
+                                {typeof value === 'string' ? (
+                                  <span
+                                    className={cn(
+                                      'ml-2 shrink-0 font-mono text-[11px] tabular-nums',
+                                      included
+                                        ? 'font-semibold text-foreground'
+                                        : 'text-muted-foreground/45'
+                                    )}
+                                  >
+                                    {value}
+                                  </span>
+                                ) : null}
+                              </li>
+                            )
+                          })}
+                        </ul>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </article>
             )

@@ -149,6 +149,35 @@ async function workflowFeatureDenied({
     : { ok: false as const, statusCode: 403 as const, error: featureError('workflows') }
 }
 
+function actionUsesTeamRouting(action: WorkflowAction): boolean {
+  return (
+    action.type === 'assign_team' &&
+    (action.strategy === 'round_robin' || action.strategy === 'load_balanced')
+  )
+}
+
+function workflowDefinitionUsesTeamRouting(definition: WorkflowDefinition): boolean {
+  return (
+    definition.actions.some(actionUsesTeamRouting) ||
+    definition.branches.some((branch) => branch.actions.some(actionUsesTeamRouting))
+  )
+}
+
+async function teamRoutingFeatureDenied({
+  dbClients,
+  workspaceId,
+  env
+}: {
+  dbClients: DbClients
+  workspaceId: string
+  env: EntitlementEnv
+}) {
+  const allowed = await workspaceHasFeature({ dbClients, workspaceId, env, feature: 'teamRouting' })
+  return allowed
+    ? null
+    : { ok: false as const, statusCode: 403 as const, error: featureError('teamRouting') }
+}
+
 export async function validateWorkflowInput(input: {
   yamlSource?: string | undefined
   definition?: unknown
@@ -212,6 +241,10 @@ export async function upsertWorkflow({
   if (!validated.valid || !validated.definition)
     return { ok: false as const, statusCode: 422 as const, error: validated.errors.join('; ') }
   const definition = validated.definition
+  if (workflowDefinitionUsesTeamRouting(definition)) {
+    const denied = await teamRoutingFeatureDenied({ dbClients, workspaceId, env })
+    if (denied) return denied
+  }
   const yamlSource = workflowToYaml(definition)
   const now = new Date()
   const row = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
@@ -1312,9 +1345,11 @@ export async function upsertMacro({
   dbClients,
   workspaceId,
   userId,
+  env,
   macroId,
   input
 }: AccessInput & {
+  env: EntitlementEnv
   macroId?: string
   input: {
     title: string
@@ -1326,6 +1361,10 @@ export async function upsertMacro({
 }) {
   if (!(await hasAccess({ dbClients, workspaceId, userId }, 'agent')))
     return { ok: false as const, statusCode: 403 as const, error: 'Forbidden' }
+  if (input.actions.some(actionUsesTeamRouting)) {
+    const denied = await teamRoutingFeatureDenied({ dbClients, workspaceId, env })
+    if (denied) return denied
+  }
   const values = {
     title: input.title,
     shortcut: input.shortcut,

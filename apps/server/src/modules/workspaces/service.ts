@@ -64,6 +64,32 @@ import {
   resolveWorkspaceCreationEligibility
 } from './provisioning'
 
+type TeamEntitlementEnv = Partial<Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'ADMIN_ALLOWLIST_EMAILS'>>
+
+async function teamRoutingDenied({
+  dbClients,
+  workspaceId,
+  env
+}: {
+  dbClients: DbClients
+  workspaceId: string
+  env: TeamEntitlementEnv | undefined
+}) {
+  if (!env?.SUBIZA_DEPLOYMENT_MODE) return null
+  const allowed = await workspaceHasFeature({
+    dbClients,
+    workspaceId,
+    env: {
+      SUBIZA_DEPLOYMENT_MODE: env.SUBIZA_DEPLOYMENT_MODE,
+      ADMIN_ALLOWLIST_EMAILS: env.ADMIN_ALLOWLIST_EMAILS ?? ''
+    },
+    feature: 'teamRouting'
+  })
+  return allowed
+    ? null
+    : { ok: false as const, statusCode: 403 as const, error: featureError('teamRouting') }
+}
+
 function toSlug(name: string): string {
   return name
     .trim()
@@ -229,8 +255,7 @@ export async function checkWorkspaceSlugAvailability({
 }
 
 export type CreateWorkspaceResult =
-  | { ok: true; data: CreateWorkspaceDto }
-  | { ok: false; statusCode: 403 | 409; error: string }
+  { ok: true; data: CreateWorkspaceDto } | { ok: false; statusCode: 403 | 409; error: string }
 
 export async function createUserWorkspace({
   dbClients,
@@ -478,8 +503,7 @@ function escapeLikePrefix(value: string): string {
 }
 
 export type GetWorkspaceDetailResult =
-  | { ok: true; data: WorkspaceDetailDto }
-  | { ok: false; statusCode: 403 | 404; error: string }
+  { ok: true; data: WorkspaceDetailDto } | { ok: false; statusCode: 403 | 404; error: string }
 
 export async function getWorkspaceDetail({
   dbClients,
@@ -508,8 +532,7 @@ export async function getWorkspaceDetail({
 }
 
 export type UpdateWorkspaceResult =
-  | { ok: true; data: WorkspaceDetailDto }
-  | { ok: false; statusCode: 403 | 404 | 409; error: string }
+  { ok: true; data: WorkspaceDetailDto } | { ok: false; statusCode: 403 | 404 | 409; error: string }
 
 export async function updateWorkspaceSettings({
   dbClients,
@@ -687,8 +710,7 @@ export async function updateWorkspaceSettings({
 }
 
 export type DeleteWorkspaceResult =
-  | { ok: true }
-  | { ok: false; statusCode: 403 | 404 | 409; error: string }
+  { ok: true } | { ok: false; statusCode: 403 | 404 | 409; error: string }
 
 export async function deleteWorkspace({
   dbClients,
@@ -763,8 +785,7 @@ export async function deleteWorkspace({
 }
 
 export type HmacSecretResult =
-  | { ok: true; data: HmacSecretDto }
-  | { ok: false; statusCode: 403 | 404; error: string }
+  { ok: true; data: HmacSecretDto } | { ok: false; statusCode: 403 | 404; error: string }
 
 export async function getWorkspaceHmacSecret({
   dbClients,
@@ -859,8 +880,7 @@ export async function rotateWorkspaceHmacSecret({
 }
 
 export type ListTeamsResult =
-  | { ok: true; data: WorkspaceTeamsDto }
-  | { ok: false; statusCode: 403; error: string }
+  { ok: true; data: WorkspaceTeamsDto } | { ok: false; statusCode: 403; error: string }
 
 export async function listWorkspaceTeams({
   dbClients,
@@ -936,11 +956,13 @@ export type CreateTeamResult =
 
 export async function createWorkspaceTeam({
   dbClients,
+  env,
   workspaceId,
   userId,
   input
 }: {
   dbClients: DbClients
+  env?: TeamEntitlementEnv | undefined
   workspaceId: string
   userId: string
   input: CreateTeamBody
@@ -952,6 +974,11 @@ export async function createWorkspaceTeam({
     requiredRole: 'admin'
   })
   if (!access) return { ok: false, statusCode: 403, error: 'Admin role required to create teams' }
+
+  if (input.routingMode !== 'manual') {
+    const denied = await teamRoutingDenied({ dbClients, workspaceId, env })
+    if (denied) return denied
+  }
 
   const slug = input.slug ?? toSlug(input.name)
   if (slug.length < 2) {
@@ -1021,17 +1048,18 @@ export async function createWorkspaceTeam({
 }
 
 export type TeamMutationResult =
-  | { ok: true; data: TeamDto }
-  | { ok: false; statusCode: 403 | 404; error: string }
+  { ok: true; data: TeamDto } | { ok: false; statusCode: 403 | 404; error: string }
 
 export async function updateWorkspaceTeam({
   dbClients,
+  env,
   workspaceId,
   teamId,
   userId,
   input
 }: {
   dbClients: DbClients
+  env?: TeamEntitlementEnv | undefined
   workspaceId: string
   teamId: string
   userId: string
@@ -1044,6 +1072,11 @@ export async function updateWorkspaceTeam({
     requiredRole: 'admin'
   })
   if (!access) return { ok: false, statusCode: 403, error: 'Admin role required to update teams' }
+
+  if (input.routingMode !== undefined && input.routingMode !== 'manual') {
+    const denied = await teamRoutingDenied({ dbClients, workspaceId, env })
+    if (denied) return denied
+  }
 
   const updated = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
     const [row] = await tx
@@ -1267,8 +1300,7 @@ export async function removeTeamMember({
 }
 
 export type ListWorkspaceMembersResult =
-  | { ok: true; data: WorkspaceMembersDto }
-  | { ok: false; statusCode: 403; error: string }
+  { ok: true; data: WorkspaceMembersDto } | { ok: false; statusCode: 403; error: string }
 
 export async function listWorkspaceMembers({
   dbClients,
@@ -1321,8 +1353,7 @@ export async function listWorkspaceMembers({
 }
 
 export type UpdateWorkspaceMemberResult =
-  | { ok: true; data: MemberDto }
-  | { ok: false; statusCode: 403 | 404 | 409; error: string }
+  { ok: true; data: MemberDto } | { ok: false; statusCode: 403 | 404 | 409; error: string }
 
 export async function updateWorkspaceMember({
   dbClients,
@@ -1447,8 +1478,7 @@ export async function updateWorkspaceMember({
 }
 
 export type RemoveWorkspaceMemberResult =
-  | { ok: true }
-  | { ok: false; statusCode: 403 | 404 | 409; error: string }
+  { ok: true } | { ok: false; statusCode: 403 | 404 | 409; error: string }
 
 export async function removeWorkspaceMember({
   dbClients,
@@ -1539,8 +1569,7 @@ export async function removeWorkspaceMember({
 }
 
 export type ListAuditLogsResult =
-  | { ok: true; data: AuditLogsDto }
-  | { ok: false; statusCode: 403; error: string }
+  { ok: true; data: AuditLogsDto } | { ok: false; statusCode: 403; error: string }
 
 export async function listWorkspaceAuditLogs({
   dbClients,

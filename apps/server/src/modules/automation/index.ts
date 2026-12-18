@@ -235,6 +235,7 @@ export function createAutomationModule({
           dbClients,
           workspaceId: params.workspaceId,
           userId: user.id,
+          env,
           input: body
         })
         if (!result.ok) return status(result.statusCode, { error: result.error })
@@ -249,6 +250,7 @@ export function createAutomationModule({
           dbClients,
           workspaceId: params.workspaceId,
           userId: user.id,
+          env,
           macroId: params.macroId,
           input: body
         })
