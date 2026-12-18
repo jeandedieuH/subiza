@@ -14,15 +14,15 @@
     "@subiza/auth": "workspace:*",
     "@subiza/db": "workspace:*",
     "@subiza/shared": "workspace:*",
-    "imapflow": "^1.0.193",
-    "mailparser": "^3.7.4",
-    "nodemailer": "^7.0.3",
+    "imapflow": "^1.7.8",
+    "mailparser": "^3.15.5",
+    "nodemailer": "^7.0.13",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/bun": "^1.4.5",
-    "@types/mailparser": "^3.4.6",
-    "@types/nodemailer": "^6.4.17",
-    "typescript": "^7.0.2"
+    "@types/mailparser": "^3.9.0",
+    "@types/nodemailer": "^6.4.24",
+    "typescript": "^7.1.2"
   }
 }

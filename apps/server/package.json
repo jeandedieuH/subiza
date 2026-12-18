@@ -15,7 +15,7 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@elysia/openapi": "^2.0.0-rc.1",
+    "@elysia/openapi": "^2.0.0-rc.2",
     "@elysia/static": "2.0.0-rc.0",
     "@emailit/node": "^2.0.4",
     "@subiza/ai": "workspace:*",
@@ -27,8 +27,8 @@
     "@subiza/shared": "workspace:*",
     "@subiza/workflows": "workspace:*",
     "elysia": "2.0.0-rc.6",
-    "fflate": "^0.8.3",
-    "pg-boss": "^12.4.0",
+    "fflate": "^0.8.4",
+    "pg-boss": "^12.43.0",
     "pino": "^10.4.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
@@ -40,8 +40,8 @@
     "@react-email/ui": "6.11.18",
     "@subiza/core": "workspace:*",
     "@types/bun": "^1.4.5",
-    "@types/react": "^19.3.3",
+    "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   }
 }

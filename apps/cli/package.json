@@ -17,11 +17,11 @@
     "@subiza/env": "workspace:*",
     "@subiza/shared": "workspace:*",
     "pg": "^8.23.1",
-    "yaml": "^2.6.1"
+    "yaml": "^2.9.1"
   },
   "devDependencies": {
     "@types/bun": "^1.4.5",
-    "@types/pg": "^8.15.5",
-    "typescript": "^7.0.2"
+    "@types/pg": "^8.23.1",
+    "typescript": "^7.1.2"
   }
 }

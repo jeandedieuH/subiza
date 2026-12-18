@@ -11,14 +11,14 @@
     "test": "bun test"
   },
   "dependencies": {
-    "@better-auth/drizzle-adapter": "^1.7.29",
+    "@better-auth/drizzle-adapter": "^1.7.30",
     "@subiza/db": "workspace:*",
     "@subiza/env": "workspace:*",
     "@subiza/shared": "workspace:*",
-    "better-auth": "^1.7.29"
+    "better-auth": "^1.7.30"
   },
   "devDependencies": {
     "@types/bun": "^1.4.5",
-    "typescript": "^7.0.2"
+    "typescript": "^7.1.2"
   }
 }
