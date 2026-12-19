@@ -3,7 +3,7 @@
 # Pure Vite SPA served as static files by nginx. The dashboard talks to the
 # API cross-origin at VITE_SERVER_URL (baked in at compile time); the server
 # already whitelists ADMIN_URL in its CORS and trusted-origins configuration.
-FROM oven/bun:1.4.5-alpine AS deps
+FROM oven/bun:1.5.0-alpine AS deps
 WORKDIR /app
 # bun install resolves the whole workspace from one lockfile, so every
 # package manifest must be present even though only admin gets built.

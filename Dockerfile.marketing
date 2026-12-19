@@ -8,7 +8,7 @@
 #
 # VITE_* values are compile-time constants baked into the bundle — changing
 # them requires a rebuild, which Dokploy does on every deploy anyway.
-FROM oven/bun:1.4.5-alpine AS deps
+FROM oven/bun:1.5.0-alpine AS deps
 WORKDIR /app
 # bun install resolves the whole workspace from one lockfile, so every
 # package manifest must be present even though only marketing gets built.

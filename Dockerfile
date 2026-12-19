@@ -1,4 +1,4 @@
-FROM oven/bun:1.4.5-alpine AS base
+FROM oven/bun:1.5.0-alpine AS base
 WORKDIR /app
 
 FROM base AS deps
@@ -29,7 +29,7 @@ COPY apps ./apps
 RUN bunx turbo run build --filter=@subiza/widget --filter=@subiza/platform --filter=@subiza/server
 RUN bunx turbo run check:size --filter=@subiza/widget
 
-FROM oven/bun:1.4.5-alpine AS runtime
+FROM oven/bun:1.5.0-alpine AS runtime
 WORKDIR /app
 ENV NODE_ENV=production
 ENV SUBIZA_MIGRATIONS_DIR=/app/packages/db/drizzle

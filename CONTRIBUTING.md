@@ -15,7 +15,7 @@ For larger features or architectural changes, open a Discussion before implement
 
 Requirements:
 
-- Bun `1.4.5`
+- Bun `1.5.0`
 - Docker + Docker Compose v2 for PostgreSQL and integration tests
 - Git with LF line endings preserved (the repository's `.gitattributes` handles this)
 
