@@ -1,6 +1,6 @@
 {
   "name": "@subiza/vue",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Vue SDK for embedding the Subiza support chat widget",
   "license": "Apache-2.0",
   "type": "module",

@@ -17,7 +17,7 @@
     },
     "apps/admin": {
       "name": "@subiza/admin",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "dependencies": {
         "@fontsource-variable/inter": "5.3.0",
         "@fontsource-variable/jetbrains-mono": "5.3.0",
@@ -68,7 +68,7 @@
     },
     "apps/marketing": {
       "name": "@subiza/marketing",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "dependencies": {
         "@fontsource-variable/inter": "5.3.0",
         "@fontsource-variable/jetbrains-mono": "5.3.0",
@@ -108,7 +108,7 @@
     },
     "apps/mobile-agent": {
       "name": "@subiza/mobile-agent",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "dependencies": {
         "@expo/vector-icons": "^15.1.1",
         "@shopify/flash-list": "^2.3.3",
@@ -153,7 +153,7 @@
     },
     "apps/platform": {
       "name": "@subiza/platform",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "dependencies": {
         "@elysia/eden": "2.0.0-rc.1",
         "@fontsource-variable/inter": "5.3.0",
@@ -209,7 +209,7 @@
     },
     "apps/server": {
       "name": "@subiza/server",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "dependencies": {
         "@elysia/openapi": "^2.0.0-rc.2",
         "@elysia/static": "2.0.0-rc.0",
@@ -243,7 +243,7 @@
     },
     "apps/widget": {
       "name": "@subiza/widget",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "dependencies": {
         "@subiza/shared": "workspace:*",
       },
@@ -254,7 +254,7 @@
     },
     "packages/ai": {
       "name": "@subiza/ai",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "dependencies": {
         "@ai-sdk/anthropic": "4.0.108",
         "@ai-sdk/google": "4.0.126",
@@ -273,7 +273,7 @@
     },
     "packages/auth": {
       "name": "@subiza/auth",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "dependencies": {
         "@better-auth/drizzle-adapter": "^1.7.30",
         "@subiza/db": "workspace:*",
@@ -288,7 +288,7 @@
     },
     "packages/channels": {
       "name": "@subiza/channels",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "dependencies": {
         "@subiza/auth": "workspace:*",
         "@subiza/db": "workspace:*",
@@ -307,7 +307,7 @@
     },
     "packages/db": {
       "name": "@subiza/db",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "dependencies": {
         "@subiza/shared": "workspace:*",
         "drizzle-orm": "^0.45.4",
@@ -322,7 +322,7 @@
     },
     "packages/env": {
       "name": "@subiza/env",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "dependencies": {
         "@t3-oss/env-core": "0.13.11",
         "zod": "^4.6.7",
@@ -334,7 +334,7 @@
     },
     "packages/kb": {
       "name": "@subiza/kb",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "dependencies": {
         "@shikijs/rehype": "^4.6.0",
         "@subiza/auth": "workspace:*",
@@ -360,7 +360,7 @@
     },
     "packages/sdk-angular": {
       "name": "@subiza/angular",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "dependencies": {
         "@subiza/core": "workspace:*",
         "tslib": "^2.8.1",
@@ -379,7 +379,7 @@
     },
     "packages/sdk-core": {
       "name": "@subiza/core",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "devDependencies": {
         "@types/bun": "^1.4.5",
         "typescript": "^7.0.2",
@@ -387,7 +387,7 @@
     },
     "packages/sdk-react": {
       "name": "@subiza/react",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "dependencies": {
         "@subiza/core": "workspace:*",
       },
@@ -406,7 +406,7 @@
     },
     "packages/sdk-react-native": {
       "name": "@subiza/react-native",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "dependencies": {
         "@subiza/core": "workspace:*",
       },
@@ -426,7 +426,7 @@
     },
     "packages/sdk-solid": {
       "name": "@subiza/solid",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "dependencies": {
         "@subiza/core": "workspace:*",
       },
@@ -443,7 +443,7 @@
     },
     "packages/sdk-svelte": {
       "name": "@subiza/svelte",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "dependencies": {
         "@subiza/core": "workspace:*",
       },
@@ -462,7 +462,7 @@
     },
     "packages/sdk-vue": {
       "name": "@subiza/vue",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "dependencies": {
         "@subiza/core": "workspace:*",
       },
@@ -479,7 +479,7 @@
     },
     "packages/shared": {
       "name": "@subiza/shared",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "dependencies": {
         "zod": "^4.6.7",
       },
@@ -490,7 +490,7 @@
     },
     "packages/workflows": {
       "name": "@subiza/workflows",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "dependencies": {
         "@subiza/shared": "workspace:*",
         "yaml": "^2.9.1",

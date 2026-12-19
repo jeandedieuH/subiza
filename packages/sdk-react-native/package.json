@@ -1,6 +1,6 @@
 {
   "name": "@subiza/react-native",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "React Native / Expo SDK for the Subiza support chat platform",
   "license": "Apache-2.0",
   "type": "module",
