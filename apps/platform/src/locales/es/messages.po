@@ -151,10 +151,20 @@ msgstr "{0} — copia este secreto ahora, no se volverá a mostrar:"
 msgid "{0} AI resolutions"
 msgstr "{0} resoluciones de IA"
 
+#. placeholder {0}: data.usage.overQuotaConversations
+#: src/components/settings/billing-settings-page.tsx
+msgid "{0} conversation(s) are paused because your monthly conversation limit was reached. Upgrade your plan to unlock them immediately."
+msgstr ""
+
 #. placeholder {0}: intent.creditPack
 #: src/components/settings/billing-settings-page.tsx
 msgid "{0} credits"
 msgstr "{0} créditos"
+
+#. placeholder {0}: article.helpfulCount ?? 0
+#: src/components/knowledge/articles-card.tsx
+msgid "{0} helpful"
+msgstr ""
 
 #. placeholder {0}: data.workspace.name
 #: src/components/setup/setup-wizard.tsx
@@ -166,6 +176,11 @@ msgstr "{0} inicializado"
 #: src/components/settings/analytics-dashboard.tsx
 msgid "{0} resolved · {1} reopened"
 msgstr "{0} resueltas · {1} reabiertas"
+
+#. placeholder {0}: res.templates?.length ?? 0
+#: src/components/settings/whatsapp-channels-panel.tsx
+msgid "{0} templates loaded."
+msgstr ""
 
 #. Abbreviated token count in AI trace summary
 #. placeholder {0}: totalTokens.toLocaleString()
@@ -184,6 +199,11 @@ msgstr "{0} tokens"
 msgid "{0} typing..."
 msgstr "{0} escribiendo..."
 
+#. placeholder {0}: article.unhelpfulCount ?? 0
+#: src/components/knowledge/articles-card.tsx
+msgid "{0} unhelpful"
+msgstr ""
+
 #. Tooltip showing unread conversation count for an inbox view
 #. placeholder {0}: unreadByView?.[item.id] ?? 0
 #: src/components/layout/secondary-sidebar.tsx
@@ -195,6 +215,11 @@ msgstr "{0} sin leer"
 #: src/components/inbox/timeline-pane.tsx
 msgid "{0} viewing"
 msgstr "{0} viendo"
+
+#. placeholder {0}: article.viewCount ?? 0
+#: src/components/knowledge/articles-card.tsx
+msgid "{0} views"
+msgstr ""
 
 #. Embedding reindex job progress showing processed chunks
 #. placeholder {0}: job.processedChunks
@@ -261,6 +286,10 @@ msgstr "{pct}% transcurrido"
 #: src/components/settings/privacy-panel.tsx
 msgid "{retentionDays} days"
 msgstr "{retentionDays} días"
+
+#: src/components/settings/members-invitations-panel.tsx
+msgid "{seatsOccupied} / {seatLimit} seats"
+msgstr ""
 
 #. Toast description after an approved MCP tool runs
 #: src/components/inbox/ai-timeline-items.tsx
@@ -362,6 +391,10 @@ msgstr "500 créditos de IA"
 msgid "Access token"
 msgstr "Token de acceso"
 
+#: src/components/settings/omnichannel-channels-panel.tsx
+msgid "Access Token"
+msgstr ""
+
 #. Onboarding progress step label
 #. Onboarding progress step label
 #. Signup onboarding progress step label
@@ -391,6 +424,10 @@ msgstr "Seguridad e idioma"
 #: src/components/settings/security-settings-page.tsx
 msgid "Account Security & Preferences"
 msgstr "Seguridad y preferencias de la cuenta"
+
+#: src/components/settings/omnichannel-channels-panel.tsx
+msgid "Account SID"
+msgstr ""
 
 #: src/components/layout/navigation-config.ts
 msgid "Accounts & domain linking"
@@ -684,6 +721,10 @@ msgstr "Edición con IA"
 msgid "AI Engine"
 msgstr "Motor IA"
 
+#: src/components/settings/ai-settings-panel.tsx
+msgid "AI Engine requires Starter or higher"
+msgstr ""
+
 #. Workflow trigger option label
 #: src/components/workflows/workflow-builder.tsx
 msgid "AI escalated"
@@ -769,6 +810,10 @@ msgstr "Todos los hilos"
 msgid "All workspace data will be permanently erased and cannot be recovered."
 msgstr "Todos los datos del espacio de trabajo se borrarán permanentemente y no se podrán recuperar."
 
+#: src/components/knowledge/portals-card.tsx
+msgid "Allow known workspace contacts to sign in"
+msgstr ""
+
 #: src/components/notifications/notifications-page.tsx
 msgid "Allow notifications in your browser settings."
 msgstr "Permite las notificaciones en la configuración de tu navegador."
@@ -776,6 +821,10 @@ msgstr "Permite las notificaciones en la configuración de tu navegador."
 #: src/components/settings/roles-settings-page.tsx
 msgid "Allowed Channels (leave empty for all)"
 msgstr "Canales permitidos (vacío para todos)"
+
+#: src/components/knowledge/portals-card.tsx
+msgid "Allowed email domains (comma-separated)"
+msgstr ""
 
 #: src/components/auth/signup-form.tsx
 msgid "Already have an account? <0>Sign in</0>"
@@ -837,6 +886,7 @@ msgstr "Cualquier agente"
 
 #: src/components/inbox/filter-builder-dialog.tsx
 #: src/components/settings/ai/assistants-tab.tsx
+#: src/components/settings/automation/assignment-policies-tab.tsx
 msgid "Any channel"
 msgstr "Cualquier canal"
 
@@ -896,6 +946,10 @@ msgstr "Claves API, webhooks y tarjetas en vivo"
 #: src/components/settings/whatsapp-channels-panel.tsx
 msgid "App secret"
 msgstr "Secreto de la aplicación"
+
+#: src/components/settings/omnichannel-channels-panel.tsx
+msgid "App Secret"
+msgstr ""
 
 #: src/components/sidebar/contact-inspector.tsx
 msgid "Applied AI triage suggestions"
@@ -957,6 +1011,10 @@ msgstr "¿Seguro que quieres realizar esta acción?"
 #: src/components/settings/mcp-settings-panel.tsx
 msgid "Argument guardrails JSON"
 msgstr "JSON de restricciones de argumentos"
+
+#: src/components/knowledge/articles-card.tsx
+msgid "Article deleted"
+msgstr ""
 
 #: src/components/knowledge/articles-card.tsx
 msgid "Article published"
@@ -1129,6 +1187,10 @@ msgstr "Registro de auditoría"
 msgid "Auth headers JSON"
 msgstr "JSON de encabezados de autenticación"
 
+#: src/components/settings/omnichannel-channels-panel.tsx
+msgid "Auth Token"
+msgstr ""
+
 #: src/components/settings/security-settings-page.tsx
 msgid "Authenticator App (TOTP)"
 msgstr "Aplicación de autenticación (TOTP)"
@@ -1153,6 +1215,10 @@ msgstr "Responder automáticamente cuando la confianza fundamentada alcance tu u
 #: src/components/settings/privacy-panel.tsx
 msgid "Automated Retention"
 msgstr "Retención automatizada"
+
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "Automated team routing requires Scale or higher"
+msgstr ""
 
 #: src/components/layout/navigation-config.ts
 msgid "Automation"
@@ -1321,6 +1387,10 @@ msgstr "Negrita"
 msgid "Boolean (yes/no)"
 msgstr "Booleano (sí/no)"
 
+#: src/components/settings/omnichannel-channels-panel.tsx
+msgid "Bot Token"
+msgstr ""
+
 #. Button that adds a conditional branch to the workflow
 #. Placeholder for Git branch name
 #: src/components/knowledge/sources-card.tsx
@@ -1337,13 +1407,17 @@ msgstr "Acción de rama"
 msgid "Branches"
 msgstr "Ramas"
 
+#: src/components/knowledge/portals-card.tsx
+msgid "Brand color (hex)"
+msgstr ""
+
 #: src/components/settings/workspace/workspace-branding-card.tsx
 msgid "Brand color must be a valid 3- or 6-digit hex color"
 msgstr "El color de marca debe ser un color hexadecimal válido de 3 o 6 dígitos"
 
 #: src/components/knowledge/portals-card.tsx
-msgid "Brand, locale, and custom-domain entry points for public knowledge."
-msgstr "Marca, idioma y puntos de entrada de dominio personalizado para la base de conocimientos pública."
+msgid "Brand, locale, custom-domain, and private access settings for Help Centers."
+msgstr ""
 
 #: src/components/settings/workspace/workspace-branding-card.tsx
 msgid "Branding & Localization"
@@ -1365,6 +1439,10 @@ msgstr "Incorpora agentes de soporte y administradores a <0>{0}</0>."
 #: src/components/notifications/notifications-page.tsx
 msgid "Browser notifications active while workspace is open."
 msgstr "Notificaciones del navegador activas mientras el espacio de trabajo esté abierto."
+
+#: src/components/settings/workflows-panel.tsx
+msgid "Build trigger-to-action YAML workflows, branching rules, and SLA escalations on Growth, Scale, or Enterprise."
+msgstr ""
 
 #: src/components/settings/workflows-panel.tsx
 msgid "Build your first trigger-to-action workflow on the left."
@@ -1512,9 +1590,12 @@ msgstr "Solo puede acceder a conversaciones asignadas y contactos en solo lectur
 #: src/components/inbox/filter-builder-dialog.tsx
 #: src/components/inbox/issue-link-popover.tsx
 #: src/components/inbox/timeline-pane.tsx
+#: src/components/knowledge/portals-card.tsx
 #: src/components/onboarding/create-workspace-form.tsx
 #: src/components/settings/automation/sla-policy-modal.tsx
 #: src/components/settings/custom-attributes-panel.tsx
+#: src/components/settings/roles-settings-page.tsx
+#: src/components/settings/sso-settings-page.tsx
 #: src/components/settings/workspace/workspace-danger-zone-card.tsx
 #: src/components/sidebar/contact-inspector-crm.tsx
 msgid "Cancel"
@@ -1544,6 +1625,7 @@ msgstr "Nombre de la tarjeta"
 #. Summary card label for conversation channel
 #: src/components/analytics/sla-breaches-tab.tsx
 #: src/components/inbox/filter-builder-dialog.tsx
+#: src/components/settings/automation/assignment-policies-tab.tsx
 #: src/components/sidebar/contact-inspector.tsx
 msgid "Channel"
 msgstr "Canal"
@@ -1552,6 +1634,14 @@ msgstr "Canal"
 msgid "Channel & Audience Bindings"
 msgstr "Vinculaciones de canal y audiencia"
 
+#: src/components/settings/omnichannel-channels-panel.tsx
+msgid "Channel connected"
+msgstr ""
+
+#: src/components/settings/omnichannel-channels-panel.tsx
+msgid "Channel removed"
+msgstr ""
+
 #: src/components/settings/ai/assistants-tab.tsx
 msgid "Channel: <0>{channelLabel}</0>"
 msgstr "Canal: <0>{channelLabel}</0>"
@@ -1559,6 +1649,7 @@ msgstr "Canal: <0>{channelLabel}</0>"
 #: src/components/layout/navigation-config.ts
 #: src/components/settings/analytics-dashboard.tsx
 #: src/components/settings/channels-page.tsx
+#: src/components/settings/roles-settings-page.tsx
 msgid "Channels"
 msgstr "Canales"
 
@@ -1748,10 +1839,18 @@ msgstr "Recopila los datos de contacto del visitante antes o durante los chats f
 msgid "Collection created"
 msgstr "Colección creada"
 
+#: src/components/knowledge/collections-card.tsx
+msgid "Collection deleted"
+msgstr ""
+
 #. Dropdown option to inherit portal from the collection
 #: src/components/knowledge/articles-card.tsx
 msgid "Collection portal"
 msgstr "Portal de la colección"
+
+#: src/components/knowledge/collections-card.tsx
+msgid "Collection updated"
+msgstr ""
 
 #: src/components/knowledge/collections-card.tsx
 msgid "Collection visibility"
@@ -1838,6 +1937,10 @@ msgid "Company updated"
 msgstr "Empresa actualizada"
 
 #: src/components/settings/billing-settings-page.tsx
+msgid "Complete checkout below to activate your selected <0>{selectedPlanHint}</0> plan."
+msgstr ""
+
+#: src/components/settings/billing-settings-page.tsx
 msgid "Complimentary"
 msgstr "De cortesía"
 
@@ -1856,6 +1959,10 @@ msgstr "Control deslizante de umbral de confianza"
 #: src/components/settings/integrations-panel.tsx
 msgid "Configuration JSON"
 msgstr "JSON de configuración"
+
+#: src/components/settings/integrations-panel.tsx
+msgid "Configuration must be valid JSON"
+msgstr ""
 
 #: src/components/settings/privacy-panel.tsx
 msgid "Configure automated lifecycle retention and perform one-click GDPR export or cryptographic erasure."
@@ -1945,9 +2052,17 @@ msgstr "Conecta un repositorio de GitHub o un rastreador de URL arriba para impo
 msgid "Connect any standard mailbox server directly"
 msgstr "Conecta directamente cualquier servidor de correo estándar"
 
+#: src/components/settings/omnichannel-channels-panel.tsx
+msgid "Connect Channel"
+msgstr ""
+
 #: src/components/settings/channels-page.tsx
 msgid "Connect Email, WhatsApp Cloud API, and the Shadow DOM embeddable web widget."
 msgstr "Conecta correo electrónico, WhatsApp Cloud API y el widget web incrustable Shadow DOM."
+
+#: src/components/settings/mcp-settings-panel.tsx
+msgid "Connect external Streamable HTTP or HTTP+SSE tool servers with approval policies on Starter, Growth, Scale, or Enterprise."
+msgstr ""
 
 #: src/components/settings/integrations-panel.tsx
 msgid "Connect GitHub Issues, Linear, Slack Connect, and Discord with two-way thread sync."
@@ -1964,6 +2079,22 @@ msgstr "Conecta GitHub, Linear, Slack o Discord a la izquierda."
 #: src/components/settings/email-channels-panel.tsx
 msgid "Connect Gmail"
 msgstr "Conectar Gmail"
+
+#: src/components/settings/channels-page.tsx
+msgid "Connect Gmail, Microsoft 365, IMAP/SMTP, or webhook providers on Starter, Growth, Scale, or Enterprise."
+msgstr ""
+
+#: src/components/settings/omnichannel-channels-panel.tsx
+msgid "Connect Instagram DMs, Facebook Messenger, Telegram bots, Twilio SMS, or a custom webhook API channel."
+msgstr ""
+
+#: src/components/settings/channels-page.tsx
+msgid "Connect Instagram DMs, Facebook Messenger, Telegram bots, Twilio SMS, or custom API channels on Growth, Scale, or Enterprise."
+msgstr ""
+
+#: src/components/settings/omnichannel-channels-panel.tsx
+msgid "Connect Instagram, Messenger, Telegram, Twilio SMS, or a custom API channel above."
+msgstr ""
 
 #: src/components/settings/integrations-panel.tsx
 msgid "Connect Linear with OAuth"
@@ -1989,6 +2120,10 @@ msgstr "Conecta Webhooks de Resend, Postmark, Mailgun, SES, Emailit o IMAP/SMTP 
 msgid "Connect Slack with OAuth"
 msgstr "Conectar Slack con OAuth"
 
+#: src/components/settings/omnichannel-channels-panel.tsx
+msgid "Connect Social, SMS & API Channel"
+msgstr ""
+
 #: src/components/settings/whatsapp-channels-panel.tsx
 msgid "Connect WhatsApp"
 msgstr "Conectar WhatsApp"
@@ -1996,6 +2131,10 @@ msgstr "Conectar WhatsApp"
 #: src/components/settings/mcp-settings-panel.tsx
 msgid "Connect your first MCP server above to expose safe, policy-gated tools to the AI agent."
 msgstr "Conecta tu primer servidor MCP arriba para exponer herramientas seguras y reguladas por políticas al agente de IA."
+
+#: src/components/settings/omnichannel-channels-panel.tsx
+msgid "Connected Omnichannel Bridges"
+msgstr ""
 
 #: src/components/settings/whatsapp-channels-panel.tsx
 msgid "Connected WhatsApp Numbers"
@@ -2028,8 +2167,18 @@ msgstr "Conexión fallida"
 
 #: src/components/settings/email-channels-panel.tsx
 #: src/components/settings/integrations-panel.tsx
+#: src/components/settings/omnichannel-channels-panel.tsx
 msgid "Connection Name"
 msgstr "Nombre de la conexión"
+
+#: src/components/settings/email-channels-panel.tsx
+#: src/components/settings/omnichannel-channels-panel.tsx
+msgid "Connection test failed"
+msgstr ""
+
+#: src/components/settings/omnichannel-channels-panel.tsx
+msgid "Connection verified"
+msgstr ""
 
 #. Fallback noun in checkbox aria-label when contact has no name
 #: src/components/crm/contacts-page.tsx
@@ -2103,6 +2252,8 @@ msgid "Contact PII was cryptographically erased. Aggregate analytics were preser
 msgstr "La PII del contacto se borró criptográficamente. Se conservaron las analíticas agregadas."
 
 #: src/components/settings/billing-settings-page.tsx
+#: src/components/settings/roles-settings-page.tsx
+#: src/components/settings/sso-settings-page.tsx
 msgid "Contact sales"
 msgstr "Contactar con ventas"
 
@@ -2181,6 +2332,10 @@ msgstr "Continuar con Google"
 msgid "Continue with SSO"
 msgstr "Continuar con SSO"
 
+#: src/components/settings/roles-settings-page.tsx
+msgid "Control conversation visibility, channel access, and module-level permissions across your support organization."
+msgstr ""
+
 #: src/components/settings/automation/business-hours-tab.tsx
 msgid "Control off-hours automatic replies (when autonomous AI is off) and idle conversation auto-resolution."
 msgstr "Controla las respuestas automáticas fuera de horario (cuando la IA autónoma está desactivada) y la resolución automática de conversaciones inactivas."
@@ -2255,6 +2410,7 @@ msgstr "Convierte el video a MP4 e inténtalo de nuevo."
 #. Label shown after copying the workspace ID
 #: src/components/settings/developer-panel.tsx
 #: src/components/settings/email-channels-panel.tsx
+#: src/components/settings/omnichannel-channels-panel.tsx
 #: src/components/settings/whatsapp-channels-panel.tsx
 #: src/components/settings/workspace/workspace-identity-card.tsx
 #: src/components/settings/workspace/workspace-security-card.tsx
@@ -2268,6 +2424,10 @@ msgstr "Fragmento copiado"
 #: src/components/settings/channels-page.tsx
 msgid "Copied Snippet"
 msgstr "Fragmento copiado"
+
+#: src/components/settings/omnichannel-channels-panel.tsx
+msgid "Copied to clipboard"
+msgstr ""
 
 #. Composer button to generate AI Copilot reply draft
 #. Label for the AI copilot drafting model card
@@ -2306,14 +2466,15 @@ msgstr "Protección de solo Copilot"
 #. Button that copies the HMAC secret
 #. Button that copies the workspace ID
 #: src/components/settings/email-channels-panel.tsx
+#: src/components/settings/omnichannel-channels-panel.tsx
 #: src/components/settings/workspace/workspace-identity-card.tsx
 #: src/components/settings/workspace/workspace-security-card.tsx
 msgid "Copy"
 msgstr "Copiar"
 
 #: src/components/settings/sso-settings-page.tsx
-msgid "Copy ACS / Redirect URL"
-msgstr "Copiar URL ACS / de redirección"
+msgid "Copy ACS"
+msgstr ""
 
 #: src/components/settings/security-settings-page.tsx
 msgid "Copy all"
@@ -2353,6 +2514,7 @@ msgstr "Copiar secreto"
 msgid "Copy setup key"
 msgstr "Copiar clave de configuración"
 
+#: src/components/settings/omnichannel-channels-panel.tsx
 #: src/components/settings/whatsapp-channels-panel.tsx
 msgid "Copy webhook"
 msgstr "Copiar Webhook"
@@ -2378,10 +2540,6 @@ msgstr "No se pudo asignar al asistente de IA"
 #: src/components/onboarding/accept-invite-page.tsx
 msgid "Could not create account"
 msgstr "No se pudo crear la cuenta"
-
-#: src/components/settings/roles-settings-page.tsx
-msgid "Could not create custom role"
-msgstr "No se pudo crear el rol personalizado"
 
 #: src/components/settings/workspace/workspace-labels-card.tsx
 msgid "Could not create label"
@@ -2439,6 +2597,10 @@ msgstr "No se pudo reenviar el correo de verificación"
 #: src/components/auth/verify-email-notice.tsx
 msgid "Could not resend verification email."
 msgstr "No se pudo reenviar el correo de verificación."
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Could not save custom role"
+msgstr ""
 
 #: src/components/settings/engineering-connection-controls.tsx
 msgid "Could not save settings"
@@ -2619,6 +2781,10 @@ msgstr "Crear propietario y espacio de trabajo"
 msgid "Create portal"
 msgstr "Crear portal"
 
+#: src/components/knowledge/knowledge-panel.tsx
+msgid "Create public help-center collections, ingest external docs, and power hybrid RAG answers on Starter, Growth, Scale, or Enterprise."
+msgstr ""
+
 #: src/components/settings/roles-settings-page.tsx
 msgid "Create Role"
 msgstr "Crear rol"
@@ -2761,6 +2927,10 @@ msgstr "Estado actual: {0}"
 msgid "Currently active in inbox"
 msgstr "Activas actualmente en la bandeja"
 
+#: src/components/settings/email-channels-panel.tsx
+msgid "Custom API Base URL (optional)"
+msgstr ""
+
 #: src/components/crm/companies-page.tsx
 #: src/components/crm/contact-form-dialog.tsx
 msgid "Custom attributes"
@@ -2818,6 +2988,10 @@ msgstr "Rol personalizado creado"
 msgid "Custom role deleted"
 msgstr "Rol personalizado eliminado"
 
+#: src/components/settings/roles-settings-page.tsx
+msgid "Custom role updated"
+msgstr ""
+
 #: src/components/layout/navigation-config.ts
 msgid "Custom Roles"
 msgstr "Roles personalizados"
@@ -2825,6 +2999,10 @@ msgstr "Roles personalizados"
 #: src/components/settings/roles-settings-page.tsx
 msgid "Custom Roles & RBAC"
 msgstr "Roles personalizados y RBAC"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Custom Roles & RBAC require the Enterprise plan"
+msgstr ""
 
 #: src/components/analytics/csat-responses-tab.tsx
 msgid "Customer"
@@ -2961,14 +3139,21 @@ msgstr "¿Eliminar \"{0}\"?"
 #. Aria label for button that deletes an AI assistant
 #. Aria label for button that deletes an email connection
 #. placeholder {0}: agent.name
+#. placeholder {0}: article.title
 #. placeholder {0}: attribute.displayName
-#. placeholder {0}: conn.name
 #: src/components/crm/segments-sidebar.tsx
+#: src/components/knowledge/articles-card.tsx
+#: src/components/knowledge/collections-card.tsx
+#: src/components/knowledge/portals-card.tsx
 #: src/components/settings/ai/assistants-tab.tsx
 #: src/components/settings/ai/monitors-tab.tsx
 #: src/components/settings/custom-attributes-panel.tsx
 #: src/components/settings/email-channels-panel.tsx
+#: src/components/settings/integrations-panel.tsx
+#: src/components/settings/omnichannel-channels-panel.tsx
 #: src/components/settings/teams/team-row.tsx
+#: src/components/settings/whatsapp-channels-panel.tsx
+#: src/components/settings/workflows-panel.tsx
 msgid "Delete {0}"
 msgstr "Eliminar {0}"
 
@@ -3165,6 +3350,10 @@ msgstr "Desactivar 2FA"
 msgid "Disabled"
 msgstr "Deshabilitado"
 
+#: src/components/inbox/conversation-list.tsx
+msgid "Discord"
+msgstr ""
+
 #: src/components/settings/integrations-panel.tsx
 msgid "Discord interactions are signature-verified; normal channel messages are ingested by the secure bot poller across channelIds (or defaultChannelId). Agent replies are posted back to the channel."
 msgstr "Las interacciones de Discord se verifican mediante firma; los mensajes normales del canal se ingieren mediante el bot seguro en channelIds (o defaultChannelId). Las respuestas de los agentes se publican en el canal."
@@ -3178,6 +3367,7 @@ msgstr "URL de metadatos de descubrimiento (opcional)"
 #: src/components/knowledge/editor/kb-block-editor.tsx
 #: src/components/knowledge/kb-suggestions-card.tsx
 #: src/components/layout/app-shell.tsx
+#: src/components/settings/omnichannel-channels-panel.tsx
 msgid "Dismiss"
 msgstr "Descartar"
 
@@ -3196,6 +3386,28 @@ msgstr "Nombre visible"
 #: src/components/settings/automation/assignment-policies-tab.tsx
 msgid "Distribution Mode"
 msgstr "Modo de distribución"
+
+#: src/components/knowledge/domain-card.tsx
+#: src/components/knowledge/portals-card.tsx
+msgid "DNS not verified yet"
+msgstr ""
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "DNS TXT record not found yet"
+msgstr ""
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "DNS Unverified"
+msgstr ""
+
+#: src/components/knowledge/domain-card.tsx
+#: src/components/knowledge/portals-card.tsx
+msgid "DNS verification failed"
+msgstr ""
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "DNS Verified"
+msgstr ""
 
 #: src/components/settings/slack-connection-controls.tsx
 msgid "Do not mirror every agent reply into Slack."
@@ -3224,6 +3436,16 @@ msgstr "no existe"
 #: src/components/crm/companies-page.tsx
 msgid "Domain"
 msgstr "Dominio"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Domain verification failed"
+msgstr ""
+
+#: src/components/knowledge/domain-card.tsx
+#: src/components/knowledge/portals-card.tsx
+#: src/components/settings/sso-settings-page.tsx
+msgid "Domain verified"
+msgstr ""
 
 #. Button closing the finished CSV import dialog
 #: src/components/crm/csv-import-dialog.tsx
@@ -3306,9 +3528,11 @@ msgstr "Editar"
 #. Card title when editing an existing AI assistant
 #. placeholder {0}: article.title
 #. placeholder {0}: attribute.displayName
-#. placeholder {0}: form.name
+#. placeholder {0}: collection.title
 #: src/components/crm/segments-sidebar.tsx
 #: src/components/knowledge/articles-card.tsx
+#: src/components/knowledge/collections-card.tsx
+#: src/components/knowledge/portals-card.tsx
 #: src/components/settings/ai/assistants-tab.tsx
 #: src/components/settings/custom-attributes-panel.tsx
 #: src/components/settings/teams/team-row.tsx
@@ -3332,9 +3556,25 @@ msgstr "Editar empresa"
 msgid "Edit contact"
 msgstr "Editar contacto"
 
+#: src/components/settings/roles-settings-page.tsx
+msgid "Edit Custom Role"
+msgstr ""
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Edit Identity Provider"
+msgstr ""
+
 #: src/components/inbox/ai-timeline-items.tsx
 msgid "Edit MCP tool arguments"
 msgstr "Editar argumentos de herramienta MCP"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Edit provider"
+msgstr ""
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Edit role"
+msgstr ""
 
 #: src/components/settings/teams/team-row.tsx
 msgid "Edit routing mode"
@@ -3404,6 +3644,14 @@ msgstr "Envía por correo una transcripción con formato de esta conversación."
 msgid "Email alert mode"
 msgstr "Modo de alertas por correo"
 
+#: src/components/settings/channels-page.tsx
+msgid "Email channel requires Starter or higher"
+msgstr ""
+
+#: src/components/settings/email-channels-panel.tsx
+msgid "Email connection failed"
+msgstr ""
+
 #: src/components/settings/email-channels-panel.tsx
 msgid "Email connection removed"
 msgstr "Conexión de correo eliminada"
@@ -3412,9 +3660,21 @@ msgstr "Conexión de correo eliminada"
 msgid "Email connection saved"
 msgstr "Conexión de correo guardada"
 
+#: src/components/settings/email-channels-panel.tsx
+msgid "Email connection test failed"
+msgstr ""
+
+#: src/components/settings/email-channels-panel.tsx
+msgid "Email connection verified"
+msgstr ""
+
 #: src/components/settings/sso-settings-page.tsx
 msgid "Email Domain"
 msgstr "Dominio de correo"
+
+#: src/components/settings/email-channels-panel.tsx
+msgid "Email OAuth failed"
+msgstr ""
 
 #: src/components/composer/email-composer-fields.tsx
 msgid "Email subject..."
@@ -3475,6 +3735,10 @@ msgstr "Activar notificaciones push del navegador"
 #: src/components/knowledge/kb-suggestions-card.tsx
 msgid "Enable FAQ Gap Mining on an assistant or click Mine Gaps Now to scan resolved threads."
 msgstr "Activa la detección de brechas de preguntas frecuentes en un asistente o haz clic en Detectar brechas ahora para analizar hilos resueltos."
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Enable SAML 2.0, OIDC with PKCE, DNS domain verification, and JIT provisioning for your organization."
+msgstr ""
 
 #: src/components/settings/security-settings-page.tsx
 msgid "Enable Two-Factor Authentication"
@@ -3577,9 +3841,10 @@ msgstr "Introduce tu contraseña actual para regenerar los códigos de respaldo.
 msgid "Enter your work email to discover your organization's SAML or OIDC provider."
 msgstr "Introduce tu correo laboral para detectar el proveedor SAML u OIDC de tu organización."
 
-#: src/components/settings/ai-settings-panel.tsx
-msgid "Enterprise BYOK Opt-in"
-msgstr "Activación de BYOK Enterprise"
+#: src/components/settings/roles-settings-page.tsx
+#: src/components/settings/sso-settings-page.tsx
+msgid "Enterprise"
+msgstr ""
 
 #: src/components/settings/roles-settings-page.tsx
 #: src/components/settings/sso-settings-page.tsx
@@ -3597,6 +3862,10 @@ msgstr "SSO Empresarial (SAML 2.0 y OIDC)"
 #: src/components/auth/login-form.tsx
 msgid "Enterprise SSO is not enabled on this server."
 msgstr "El SSO empresarial no está habilitado en este servidor."
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Enterprise SSO requires the Enterprise plan"
+msgstr ""
 
 #: src/components/workflows/workflow-builder.tsx
 msgid "Entry condition"
@@ -3739,6 +4008,10 @@ msgstr "Error al añadir la nota"
 msgid "Failed to add team member"
 msgstr "Error al añadir miembro al equipo"
 
+#: src/components/settings/omnichannel-channels-panel.tsx
+msgid "Failed to connect channel"
+msgstr ""
+
 #: src/components/settings/workspace/workspace-security-card.tsx
 msgid "Failed to copy HMAC secret"
 msgstr "Error al copiar el secreto HMAC"
@@ -3746,14 +4019,6 @@ msgstr "Error al copiar el secreto HMAC"
 #: src/components/knowledge/collections-card.tsx
 msgid "Failed to create collection"
 msgstr "Error al crear la colección"
-
-#: src/components/knowledge/portals-card.tsx
-msgid "Failed to create portal"
-msgstr "Error al crear el portal"
-
-#: src/components/settings/roles-settings-page.tsx
-msgid "Failed to create role"
-msgstr "Error al crear el rol"
 
 #: src/components/inbox/teams-panel.tsx
 msgid "Failed to create team"
@@ -3763,6 +4028,10 @@ msgstr "Error al crear el equipo"
 msgid "Failed to create trigger"
 msgstr "Error al crear el disparador"
 
+#: src/components/knowledge/articles-card.tsx
+msgid "Failed to delete article"
+msgstr ""
+
 #: src/components/settings/ai/assistants-tab.tsx
 msgid "Failed to delete assistant"
 msgstr "Error al eliminar el asistente"
@@ -3770,6 +4039,10 @@ msgstr "Error al eliminar el asistente"
 #: src/components/settings/custom-attributes-panel.tsx
 msgid "Failed to delete attribute"
 msgstr "Error al eliminar el atributo"
+
+#: src/components/knowledge/collections-card.tsx
+msgid "Failed to delete collection"
+msgstr ""
 
 #: src/components/crm/companies-page.tsx
 msgid "Failed to delete company"
@@ -3783,6 +4056,10 @@ msgstr "Error al eliminar el contacto"
 msgid "Failed to delete note"
 msgstr "Error al eliminar la nota"
 
+#: src/components/knowledge/portals-card.tsx
+msgid "Failed to delete portal"
+msgstr ""
+
 #: src/components/crm/segments-sidebar.tsx
 msgid "Failed to delete segment"
 msgstr "Error al eliminar el segmento"
@@ -3790,6 +4067,10 @@ msgstr "Error al eliminar el segmento"
 #: src/components/settings/teams/team-row.tsx
 msgid "Failed to delete team"
 msgstr "Error al eliminar el equipo"
+
+#: src/components/settings/workflows-panel.tsx
+msgid "Failed to delete workflow"
+msgstr ""
 
 #: src/components/settings/integrations-panel.tsx
 msgid "Failed to link issue"
@@ -3814,6 +4095,15 @@ msgstr "Error al cargar proveedores SSO ({status})"
 #: src/components/crm/merge-contacts-dialog.tsx
 msgid "Failed to merge contacts"
 msgstr "Error al fusionar contactos"
+
+#: src/components/settings/omnichannel-channels-panel.tsx
+#: src/components/settings/whatsapp-channels-panel.tsx
+msgid "Failed to remove channel"
+msgstr ""
+
+#: src/components/settings/integrations-panel.tsx
+msgid "Failed to remove integration"
+msgstr ""
 
 #: src/components/settings/members-invitations-panel.tsx
 msgid "Failed to remove member"
@@ -3880,6 +4170,10 @@ msgstr "Error al guardar la configuración de embeddings"
 msgid "Failed to save policy"
 msgstr "Error al guardar la política"
 
+#: src/components/knowledge/portals-card.tsx
+msgid "Failed to save portal"
+msgstr ""
+
 #: src/components/settings/workspace/workspace-prechat-card.tsx
 msgid "Failed to save pre-chat form"
 msgstr "Error al guardar el formulario previo al chat"
@@ -3887,6 +4181,10 @@ msgstr "Error al guardar el formulario previo al chat"
 #: src/components/settings/ai-settings-panel.tsx
 msgid "Failed to save providers"
 msgstr "Error al guardar los proveedores"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Failed to save role"
+msgstr ""
 
 #: src/components/crm/segments-sidebar.tsx
 msgid "Failed to save segment"
@@ -3900,6 +4198,10 @@ msgstr "Error al guardar la configuración"
 msgid "Failed to save SSO provider"
 msgstr "Error al guardar el proveedor SSO"
 
+#: src/components/workflows/workflow-builder.tsx
+msgid "Failed to save workflow"
+msgstr ""
+
 #: src/components/composer/tiptap-composer.tsx
 msgid "Failed to send message"
 msgstr "Error al enviar el mensaje"
@@ -3912,9 +4214,17 @@ msgstr "Error al enviar la transcripción"
 msgid "Failed to start import"
 msgstr "Error al iniciar la importación"
 
+#: src/components/settings/whatsapp-channels-panel.tsx
+msgid "Failed to sync templates"
+msgstr ""
+
 #: src/components/sidebar/contact-inspector-crm.tsx
 msgid "Failed to update block state"
 msgstr "Error al actualizar el estado de bloqueo"
+
+#: src/components/knowledge/collections-card.tsx
+msgid "Failed to update collection"
+msgstr ""
 
 #: src/components/knowledge/domain-card.tsx
 msgid "Failed to update domain"
@@ -3948,6 +4258,10 @@ msgstr "Ventana de asignación equitativa (min)"
 #: src/components/settings/ai/assistants-tab.tsx
 msgid "FAQ Gap Mining"
 msgstr "Detección de brechas en preguntas frecuentes"
+
+#: src/components/knowledge/portals-card.tsx
+msgid "Favicon URL"
+msgstr ""
 
 #: src/components/onboarding/accept-invite-page.tsx
 msgid "Fetching workspace details..."
@@ -4076,6 +4390,10 @@ msgstr "Tono cercano"
 msgid "From Email"
 msgstr "Correo del remitente"
 
+#: src/components/settings/omnichannel-channels-panel.tsx
+msgid "From Number (E.164)"
+msgstr ""
+
 #. placeholder {0}: conn.fromName
 #. placeholder {1}: conn.fromEmail
 #. placeholder {2}: conn.replyDomain
@@ -4102,6 +4420,10 @@ msgstr "General"
 #: src/components/settings/security-settings-page.tsx
 msgid "Generated 10 fresh backup codes"
 msgstr "Se generaron 10 nuevos códigos de respaldo"
+
+#: src/components/settings/omnichannel-channels-panel.tsx
+msgid "Generated signing secrets are only shown once after creation."
+msgstr ""
 
 #: src/components/settings/workspace/workspace-security-card.tsx
 msgid "Generating a new secret immediately invalidates all existing widget userHash signatures until your backend deploys the new secret."
@@ -4192,6 +4514,12 @@ msgstr "Mensaje de bienvenida"
 msgid "Growth plan"
 msgstr "Plan Growth"
 
+#: src/components/settings/channels-page.tsx
+#: src/components/settings/integrations-panel.tsx
+#: src/components/settings/workflows-panel.tsx
+msgid "Growth+"
+msgstr ""
+
 #: src/components/settings/mcp-settings-panel.tsx
 msgid "Guardrails are compiled into Zod schemas on the server and re-validated after approval edits."
 msgstr "Las restricciones se compilan en esquemas Zod en el servidor y se vuelven a validar tras editar una aprobación."
@@ -4203,6 +4531,10 @@ msgstr "Las restricciones deben ser un JSON válido"
 #: src/components/analytics/ai-handoff-tab.tsx
 msgid "Handed Off"
 msgstr "Escaladas"
+
+#: src/components/settings/channels-page.tsx
+msgid "Handle WhatsApp conversations, media sync, and approved template messaging on Growth, Scale, or Enterprise."
+msgstr ""
 
 #: src/components/analytics/ai-handoff-tab.tsx
 msgid "Handled"
@@ -4261,9 +4593,17 @@ msgstr "Oculto cuando está en línea"
 msgid "Hide"
 msgstr "Ocultar"
 
+#: src/components/settings/workspace/workspace-branding-card.tsx
+msgid "Hide “Powered by Subiza” branding"
+msgstr ""
+
 #: src/components/auth/password-input.tsx
 msgid "Hide password"
 msgstr "Ocultar contraseña"
+
+#: src/components/settings/workspace/workspace-branding-card.tsx
+msgid "Hide Powered by Subiza branding"
+msgstr ""
 
 #. SLA conversation priority tier
 #: src/components/analytics/sla-breaches-tab.tsx
@@ -4301,6 +4641,14 @@ msgstr "Entorno de prueba de búsqueda híbrida"
 #: src/components/crm/contact-detail-panel.tsx
 msgid "Identities"
 msgstr "Identidades"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "IdP SSO URL (Redirect binding)"
+msgstr ""
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "IdP X.509 Certificate (PEM)"
+msgstr ""
 
 #: src/components/settings/ai/monitors-tab.tsx
 msgid "Ignore declined card or CVV errors"
@@ -4462,6 +4810,10 @@ msgstr "Insertar variable"
 msgid "Inserted into reply composer"
 msgstr "Insertado en el editor de respuesta"
 
+#: src/components/inbox/conversation-list.tsx
+msgid "Instagram"
+msgstr ""
+
 #: src/components/settings/ai/assistants-tab.tsx
 msgid "Instructions for this assistant..."
 msgstr "Instrucciones para este asistente..."
@@ -4470,9 +4822,21 @@ msgstr "Instrucciones para este asistente..."
 msgid "Integration connected"
 msgstr "Integración conectada"
 
+#: src/components/settings/integrations-panel.tsx
+msgid "Integration connected via OAuth"
+msgstr ""
+
+#: src/components/settings/integrations-panel.tsx
+msgid "Integration removed"
+msgstr ""
+
 #: src/components/layout/navigation-config.ts
 msgid "Integrations"
 msgstr "Integraciones"
+
+#: src/components/settings/integrations-panel.tsx
+msgid "Integrations require Growth or higher"
+msgstr ""
 
 #. Workflow trigger option label
 #: src/components/workflows/workflow-builder.tsx
@@ -4511,6 +4875,10 @@ msgstr "Inválido"
 #: src/components/auth/login-form.tsx
 msgid "Invalid credentials"
 msgstr "Credenciales inválidas"
+
+#: src/components/settings/integrations-panel.tsx
+msgid "Invalid JSON"
+msgstr ""
 
 #: src/components/settings/workspace/workspace-prechat-card.tsx
 msgid "Invalid pre-chat configuration"
@@ -4649,8 +5017,8 @@ msgid "Issue workspace-scoped bearer tokens for server-to-server integrations an
 msgstr "Emite tokens portadores con alcance de espacio de trabajo para integraciones servidor a servidor y automatización CLI."
 
 #: src/components/settings/sso-settings-page.tsx
-msgid "Issuer / IdP URL"
-msgstr "URL del emisor / IdP"
+msgid "Issuer / IdP Entity ID"
+msgstr ""
 
 #: src/components/settings/integrations-panel.tsx
 msgid "Issues and engineering threads bound to inbox tickets."
@@ -4753,6 +5121,10 @@ msgstr "Kinyarwanda (rw)"
 msgid "Knowledge Base"
 msgstr "Base de conocimiento"
 
+#: src/components/knowledge/knowledge-panel.tsx
+msgid "Knowledge Base requires Starter or higher"
+msgstr ""
+
 #. Language option in default locale select
 #: src/components/settings/workspace/workspace-branding-card.tsx
 msgid "Korean (ko)"
@@ -4816,6 +5188,10 @@ msgstr "Última telemetría de proveedor, modelo, tokens, costo y latencia para 
 #: src/components/settings/workspace/workspace-branding-card.tsx
 msgid "Launcher Text"
 msgstr "Texto del lanzador"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Leave blank to keep existing"
+msgstr ""
 
 #: src/components/knowledge/embedding-card.tsx
 msgid "Leave blank to keep existing key"
@@ -4939,6 +5315,10 @@ msgstr "Tarjetas de cliente en vivo"
 msgid "Live View"
 msgstr "Vista en vivo"
 
+#: src/components/workflows/workflow-builder.tsx
+msgid "Load balanced (Scale+)"
+msgstr ""
+
 #. Pagination button to load more companies
 #. Pagination button to load more contacts
 #: src/components/crm/companies-page.tsx
@@ -5020,6 +5400,11 @@ msgstr "Idioma: {0}"
 msgid "Location"
 msgstr "Ubicación"
 
+#: src/components/knowledge/portals-card.tsx
+#: src/components/settings/workspace/workspace-branding-card.tsx
+msgid "Logo URL"
+msgstr ""
+
 #. Pre-chat field type option for multi-line textarea
 #: src/components/settings/workspace/prechat/prechat-field-editor.tsx
 msgid "Long text"
@@ -5047,6 +5432,18 @@ msgstr "Macro ejecutada"
 msgid "Macro failed"
 msgstr "La macro falló"
 
+#: src/components/settings/email-channels-panel.tsx
+msgid "Mailbox connected via OAuth"
+msgstr ""
+
+#: src/components/settings/email-channels-panel.tsx
+msgid "Mailgun Domain"
+msgstr ""
+
+#: src/components/settings/omnichannel-channels-panel.tsx
+msgid "Main channel"
+msgstr ""
+
 #: src/components/settings/members-invitations-panel.tsx
 msgid "Manage people, roles, chat concurrency limits, and role-scoped email invitations."
 msgstr "Gestiona personas, roles, límites de chats simultáneos e invitaciones por correo según rol."
@@ -5062,6 +5459,10 @@ msgstr "Gestiona tu plan, pagos con tarjeta, pagos con dinero móvil africano, c
 #: src/components/settings/workspace/workspace-profile-card.tsx
 msgid "Manage your workspace display name, URL slug, and custom Help Center hostname."
 msgstr "Gestiona el nombre visible de tu espacio de trabajo, el slug de la URL y el dominio personalizado del centro de ayuda."
+
+#: src/components/settings/ai-settings-panel.tsx
+msgid "Managed AI + BYOK"
+msgstr ""
 
 #: src/components/settings/ai-settings-panel.tsx
 msgid "Managed by Subiza Cloud"
@@ -5083,6 +5484,10 @@ msgstr "Etiquetas gestionadas"
 #: src/components/workflows/workflow-builder.tsx
 msgid "Manual macro"
 msgstr "Macro manual"
+
+#: src/components/workflows/workflow-builder.tsx
+msgid "Manual queue"
+msgstr ""
 
 #: src/components/crm/csv-import-dialog.tsx
 msgid "Map your CSV columns to contact fields. Unmapped columns are ignored — use columns headed <0>attributes.<key></0> (e.g. attributes.plan) import into custom attributes automatically."
@@ -5135,6 +5540,10 @@ msgstr "Servidor MCP registrado"
 #: src/components/settings/mcp-settings-panel.tsx
 msgid "MCP Tool Runner"
 msgstr "Ejecutor de herramientas MCP"
+
+#: src/components/settings/mcp-settings-panel.tsx
+msgid "MCP Tool Runner requires Starter or higher"
+msgstr ""
 
 #: src/components/command-palette/command-palette.tsx
 #: src/components/layout/navigation-config.ts
@@ -5234,6 +5643,14 @@ msgstr "Mensaje"
 #: src/components/composer/tiptap-composer.tsx
 msgid "Message composer"
 msgstr "Editor de mensajes"
+
+#: src/components/inbox/conversation-list.tsx
+msgid "Messenger"
+msgstr ""
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "Metadata URL or XML (optional)"
+msgstr ""
 
 #: src/components/settings/analytics-dashboard.tsx
 msgid "Metrics are served from hourly and daily dimensional rollup tables rather than raw timeline scans, keeping dashboard queries bounded as volume scales."
@@ -5689,6 +6106,10 @@ msgstr "Aún no hay notas"
 msgid "No notifications yet"
 msgstr "Aún no hay notificaciones"
 
+#: src/components/settings/omnichannel-channels-panel.tsx
+msgid "No omnichannel connections yet"
+msgstr ""
+
 #: src/components/crm/merge-contacts-dialog.tsx
 msgid "No other contacts available. Search the directory first if you expected more."
 msgstr "No hay otros contactos disponibles. Busca primero en el directorio si esperabas ver más."
@@ -5834,9 +6255,17 @@ msgstr "Número"
 msgid "Numbered list"
 msgstr "Lista numerada"
 
+#: src/components/settings/integrations-panel.tsx
+msgid "OAuth authorization failed"
+msgstr ""
+
 #: src/components/settings/engineering-connection-controls.tsx
 msgid "OAuth authorizes the account; these settings choose the workspace target used by issue creation."
 msgstr "OAuth autoriza la cuenta; estos ajustes definen el destino del espacio de trabajo usado al crear incidencias."
+
+#: src/components/settings/integrations-panel.tsx
+msgid "OAuth failed"
+msgstr ""
 
 #: src/components/settings/integrations-panel.tsx
 msgid "OAuth stores encrypted tokens on the server and avoids copying bot tokens manually."
@@ -6073,6 +6502,10 @@ msgstr "Mensaje original no disponible"
 msgid "Out-of-Office Auto-Responder"
 msgstr "Respuesta automática de fuera de oficina"
 
+#: src/components/settings/omnichannel-channels-panel.tsx
+msgid "Outbound Callback URL"
+msgstr ""
+
 #. Conversation status badge: workspace message quota exceeded
 #: src/components/inbox/timeline-pane.tsx
 msgid "Over quota"
@@ -6095,6 +6528,10 @@ msgstr "Cuenta de propietario"
 #: src/components/setup/setup-wizard.tsx
 msgid "Owner account ready. Opening your workspace..."
 msgstr "Cuenta de propietario lista. Abriendo tu espacio de trabajo..."
+
+#: src/components/settings/omnichannel-channels-panel.tsx
+msgid "Page / IG Account ID"
+msgstr ""
 
 #: src/components/inbox/conversation-list.tsx
 #: src/components/layout/navigation-config.ts
@@ -6140,6 +6577,10 @@ msgstr "Pagar con tarjeta"
 #: src/components/settings/billing-settings-page.tsx
 msgid "Pay with mobile money"
 msgstr "Pagar con dinero móvil"
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Payment received"
+msgstr ""
 
 #: src/components/settings/billing-settings-page.tsx
 msgid "Payment status checked"
@@ -6264,6 +6705,7 @@ msgstr "Reproducir un sonido sutil al recibir una nueva alerta"
 
 #: src/components/composer/tiptap-composer.tsx
 #: src/components/inbox/issue-link-popover.tsx
+#: src/components/settings/email-channels-panel.tsx
 msgid "Please try again."
 msgstr "Por favor, inténtalo de nuevo."
 
@@ -6296,12 +6738,24 @@ msgid "Portal created"
 msgstr "Portal creado"
 
 #: src/components/knowledge/portals-card.tsx
+msgid "Portal deleted"
+msgstr ""
+
+#: src/components/knowledge/portals-card.tsx
 msgid "Portal name"
 msgstr "Nombre del portal"
 
 #: src/components/settings/billing-settings-page.tsx
 msgid "Portal unavailable"
 msgstr "Portal no disponible"
+
+#: src/components/knowledge/portals-card.tsx
+msgid "Portal updated"
+msgstr ""
+
+#: src/components/knowledge/portals-card.tsx
+msgid "Portal visibility"
+msgstr ""
 
 #. Language option in default locale select
 #: src/components/settings/workspace/workspace-branding-card.tsx
@@ -6397,8 +6851,13 @@ msgstr "URL de la política de privacidad (opcional)"
 
 #. Collection visibility option for private
 #: src/components/knowledge/collections-card.tsx
+#: src/components/knowledge/portals-card.tsx
 msgid "Private"
 msgstr "Privado"
+
+#: src/components/knowledge/portals-card.tsx
+msgid "Private (magic-link or agent login required)"
+msgstr ""
 
 #: src/components/crm/contact-notes-panel.tsx
 msgid "Private team notes about this contact appear here."
@@ -6447,6 +6906,7 @@ msgstr "Protocolo"
 #. Select label for the email webhook provider
 #: src/components/knowledge/embedding-card.tsx
 #: src/components/settings/email-channels-panel.tsx
+#: src/components/settings/omnichannel-channels-panel.tsx
 msgid "Provider"
 msgstr "Proveedor"
 
@@ -6462,6 +6922,10 @@ msgstr "Aprovisionando espacio de trabajo..."
 #: src/components/knowledge/collections-card.tsx
 msgid "Public"
 msgstr "Público"
+
+#: src/components/knowledge/portals-card.tsx
+msgid "Public (anyone can view)"
+msgstr ""
 
 #: src/components/knowledge/knowledge-panel.tsx
 msgid "Public & internal sections"
@@ -6627,6 +7091,10 @@ msgstr "Actualizar"
 msgid "Refresh live cards"
 msgstr "Actualizar tarjetas en vivo"
 
+#: src/components/settings/billing-settings-page.tsx
+msgid "Refreshing your workspace subscription and AI credit balance."
+msgstr ""
+
 #: src/components/settings/security-settings-page.tsx
 msgid "Regenerate 10 Backup Codes"
 msgstr "Regenerar 10 códigos de respaldo"
@@ -6714,6 +7182,10 @@ msgstr "Quitar filtro"
 msgid "Remove member"
 msgstr "Eliminar miembro"
 
+#: src/components/settings/workspace/workspace-branding-card.tsx
+msgid "Remove Subiza attribution from the widget, Help Center, outbound emails, and AI fallback names."
+msgstr ""
+
 #: src/components/settings/developer-panel.tsx
 msgid "Render real-time billing, subscription, or order data inside the Inbox Contact Inspector."
 msgstr "Muestra datos en tiempo real de facturación, suscripciones o pedidos dentro del inspector de contactos de la bandeja de entrada."
@@ -6768,8 +7240,8 @@ msgid "Replying to {0}"
 msgstr "Respondiendo a {0}"
 
 #: src/components/settings/roles-settings-page.tsx
-msgid "Reports & Analytics access"
-msgstr "Acceso a informes y analítica"
+msgid "Reports & Analytics"
+msgstr ""
 
 #. Input label for the GitHub repository name
 #. Placeholder for GitHub repository name
@@ -7019,6 +7491,10 @@ msgstr "Rotar secreto"
 msgid "Rotate widget HMAC secret?"
 msgstr "¿Rotar el secreto HMAC del widget?"
 
+#: src/components/workflows/workflow-builder.tsx
+msgid "Round robin (Scale+)"
+msgstr ""
+
 #. Label for the AI routing model card
 #: src/components/settings/ai-settings-panel.tsx
 msgid "Router"
@@ -7104,10 +7580,6 @@ msgstr "Identidad SAML 2.0 y OIDC"
 msgid "SAML 2.0 and OIDC SSO are part of Subiza Enterprise (/ee). Set SUBIZA_LICENSE_KEY to enable this module."
 msgstr "SAML 2.0 y OIDC SSO forman parte de Subiza Enterprise (/ee). Configura SUBIZA_LICENSE_KEY para habilitar este módulo."
 
-#: src/components/settings/sso-settings-page.tsx
-msgid "SAML SSO URL / Metadata"
-msgstr "URL SSO SAML / Metadatos"
-
 #. Day of week in business hours schedule
 #: src/components/settings/automation/business-hours-tab.tsx
 msgid "Saturday"
@@ -7154,6 +7626,10 @@ msgstr "Guardar horario laboral y fuera de oficina"
 msgid "Save changes"
 msgstr "Guardar cambios"
 
+#: src/components/settings/roles-settings-page.tsx
+msgid "Save Changes"
+msgstr ""
+
 #: src/components/settings/integrations-panel.tsx
 msgid "Save connection"
 msgstr "Guardar conexión"
@@ -7178,6 +7654,10 @@ msgstr "Guardar políticas"
 #: src/components/settings/privacy-panel.tsx
 msgid "Save Policy"
 msgstr "Guardar política"
+
+#: src/components/knowledge/portals-card.tsx
+msgid "Save portal"
+msgstr ""
 
 #: src/components/settings/workspace/workspace-prechat-card.tsx
 msgid "Save Pre-chat Form"
@@ -7206,6 +7686,10 @@ msgstr "Guardar proveedor SSO"
 #: src/components/settings/engineering-connection-controls.tsx
 msgid "Save target settings"
 msgstr "Guardar configuración de destino"
+
+#: src/components/settings/omnichannel-channels-panel.tsx
+msgid "Save these webhook credentials now"
+msgstr ""
 
 #: src/components/inbox/filter-builder-dialog.tsx
 msgid "Save View"
@@ -7282,6 +7766,10 @@ msgstr "Guardando…"
 msgid "Scale plan"
 msgstr "Plan Scale"
 
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "Scale+"
+msgstr ""
+
 #: src/components/knowledge/kb-suggestions-card.tsx
 msgid "Scanned {scannedLabel}, created {createdLabel}"
 msgstr "Analizados: {scannedLabel}, creados: {createdLabel}"
@@ -7357,6 +7845,10 @@ msgstr "Buscar por nombre, correo o teléfono…"
 #: src/components/knowledge/knowledge-panel.tsx
 msgid "Search Playground"
 msgstr "Entorno de prueba de búsqueda"
+
+#: src/components/settings/members-invitations-panel.tsx
+msgid "Seat limit reached ({seatsOccupied} / {seatLimit}). Revoke a pending invite or upgrade your plan to add more members."
+msgstr ""
 
 #: src/components/settings/developer-panel.tsx
 msgid "Secret copied to clipboard"
@@ -7717,6 +8209,10 @@ msgstr "Advertencia de SLA"
 msgid "SLA Warning"
 msgstr "Advertencia de SLA"
 
+#: src/components/inbox/conversation-list.tsx
+msgid "Slack"
+msgstr ""
+
 #: src/components/settings/slack-connection-controls.tsx
 msgid "Slack channel"
 msgstr "Canal de Slack"
@@ -7729,6 +8225,10 @@ msgstr "Configuración de Slack guardada"
 #: src/components/setup/setup-wizard.tsx
 msgid "Slug"
 msgstr "Slug"
+
+#: src/components/inbox/conversation-list.tsx
+msgid "SMS"
+msgstr ""
 
 #: src/components/settings/email-channels-panel.tsx
 msgid "SMTP Host"
@@ -7779,6 +8279,10 @@ msgstr "Posponer hilo"
 msgid "Snoozed"
 msgstr "Pospuestas"
 
+#: src/components/settings/channels-page.tsx
+msgid "Social & SMS"
+msgstr ""
+
 #: src/components/crm/contact-detail-panel.tsx
 msgid "Social profiles"
 msgstr "Perfiles sociales"
@@ -7786,6 +8290,10 @@ msgstr "Perfiles sociales"
 #: src/components/auth/social-login-buttons.tsx
 msgid "Social sign-in failed"
 msgstr "Error al iniciar sesión con cuenta social"
+
+#: src/components/settings/channels-page.tsx
+msgid "Social, SMS & API channels require Growth or higher"
+msgstr ""
 
 #. Label for sort field selector
 #: src/components/inbox/filter-builder-dialog.tsx
@@ -7809,6 +8317,14 @@ msgstr "Tipo de fuente"
 msgid "Sources"
 msgstr "Fuentes"
 
+#: src/components/settings/sso-settings-page.tsx
+msgid "SP Metadata"
+msgstr ""
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "SP metadata URL copied"
+msgstr ""
+
 #. Language option in default locale select
 #: src/components/settings/workspace/workspace-branding-card.tsx
 msgid "Spanish (es)"
@@ -7825,6 +8341,10 @@ msgstr "Proveedor SSO configurado"
 #: src/components/settings/sso-settings-page.tsx
 msgid "SSO provider removed"
 msgstr "Proveedor SSO eliminado"
+
+#: src/components/settings/sso-settings-page.tsx
+msgid "SSO provider updated"
+msgstr ""
 
 #: src/components/settings/mcp-settings-panel.tsx
 msgid "SSRF Guarded"
@@ -7849,12 +8369,23 @@ msgid "Start new Copilot thread"
 msgstr "Iniciar nuevo hilo de Copilot"
 
 #: src/components/auth/signup-form.tsx
+msgid "Start your Subiza {selectedPlan} workspace in seconds."
+msgstr ""
+
+#: src/components/auth/signup-form.tsx
 msgid "Start your Subiza support workspace in seconds."
 msgstr "Inicia tu espacio de trabajo de soporte Subiza en segundos."
 
 #: src/components/settings/billing-settings-page.tsx
 msgid "Starter plan"
 msgstr "Plan Starter"
+
+#: src/components/knowledge/knowledge-panel.tsx
+#: src/components/settings/ai-settings-panel.tsx
+#: src/components/settings/channels-page.tsx
+#: src/components/settings/mcp-settings-panel.tsx
+msgid "Starter+"
+msgstr ""
 
 #: src/components/crm/csv-import-dialog.tsx
 msgid "Starting import…"
@@ -7999,6 +8530,10 @@ msgstr "Cambiar espacio de trabajo"
 msgid "Sync {0}"
 msgstr "Sincronizar {0}"
 
+#: src/components/settings/integrations-panel.tsx
+msgid "Sync customer conversations with GitHub Issues, Linear, Slack Connect, and Discord on Growth, Scale, or Enterprise."
+msgstr ""
+
 #: src/components/knowledge/sources-card.tsx
 #: src/components/settings/mcp-settings-panel.tsx
 msgid "Sync failed"
@@ -8007,6 +8542,10 @@ msgstr "Error de sincronización"
 #: src/components/knowledge/sources-card.tsx
 msgid "Sync GitHub Markdown repositories, crawl public documentation URLs, or upload PDFs."
 msgstr "Sincroniza repositorios Markdown de GitHub, rastrea URL de documentación pública o sube archivos PDF."
+
+#: src/components/settings/whatsapp-channels-panel.tsx
+msgid "Sync templates"
+msgstr ""
 
 #: src/components/settings/mcp-settings-panel.tsx
 msgid "Sync the server to discover tools before assigning execution policies."
@@ -8020,6 +8559,10 @@ msgstr "Sincronizar herramientas"
 #: src/components/settings/mcp-settings-panel.tsx
 msgid "synced {0}"
 msgstr "sincronizado {0}"
+
+#: src/components/settings/whatsapp-channels-panel.tsx
+msgid "Synced templates:"
+msgstr ""
 
 #: src/components/layout/primary-rail.tsx
 msgid "Syncing"
@@ -8113,6 +8656,19 @@ msgstr "Equipos"
 #: src/components/layout/navigation-config.ts
 msgid "Teams & Members"
 msgstr "Equipos y miembros"
+
+#: src/components/inbox/conversation-list.tsx
+msgid "Telegram"
+msgstr ""
+
+#: src/components/settings/whatsapp-channels-panel.tsx
+msgid "Templates synced"
+msgstr ""
+
+#: src/components/settings/email-channels-panel.tsx
+#: src/components/settings/omnichannel-channels-panel.tsx
+msgid "Test"
+msgstr ""
 
 #: src/components/notifications/notifications-page.tsx
 msgid "Test chime"
@@ -8595,6 +9151,14 @@ msgstr "Colección desconocida"
 msgid "unknown tool"
 msgstr "herramienta desconocida"
 
+#: src/components/settings/ai-settings-panel.tsx
+msgid "Unlock autonomous support agents, agent copilot drafting, semantic monitors, and BYOK provider keys on Starter, Growth, Scale, or Enterprise."
+msgstr ""
+
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "Unlock round-robin, load-balanced, and fair-assignment policies respecting agent presence and concurrency caps on Scale or Enterprise."
+msgstr ""
+
 #. Fallback label for a contact without a name
 #. Fallback label for a contact without a name
 #. Fallback label for a contact without a name
@@ -8636,6 +9200,10 @@ msgstr "Hasta 20 MB. La primera fila debe ser la fila de encabezados."
 msgid "Update Assistant"
 msgstr "Actualizar asistente"
 
+#: src/components/settings/sso-settings-page.tsx
+msgid "Update SSO Provider"
+msgstr ""
+
 #: src/components/settings/workspace/workspace-security-card.tsx
 msgid "Update your backend signing key immediately."
 msgstr "Actualiza inmediatamente la clave de firma de tu backend."
@@ -8644,6 +9212,31 @@ msgstr "Actualiza inmediatamente la clave de firma de tu backend."
 #: src/components/crm/csv-import-dialog.tsx
 msgid "Updated"
 msgstr "Actualizado"
+
+#: src/components/settings/members-invitations-panel.tsx
+#: src/components/ui/plan-gate-card.tsx
+msgid "Upgrade plan"
+msgstr ""
+
+#: src/components/settings/integrations-panel.tsx
+msgid "Upgrade to Growth or higher to connect GitHub, Linear, Slack, and Discord."
+msgstr ""
+
+#: src/components/settings/billing-settings-page.tsx
+msgid "Upgrade to Starter or higher before purchasing AI credit top-ups."
+msgstr ""
+
+#: src/components/settings/mcp-settings-panel.tsx
+msgid "Upgrade to Starter or higher to connect MCP servers for AI agent actions."
+msgstr ""
+
+#: src/components/settings/ai-settings-panel.tsx
+msgid "Upgrade to Starter or higher to enable Managed Cloud AI and bring-your-own provider keys (BYOK)."
+msgstr ""
+
+#: src/components/knowledge/knowledge-panel.tsx
+msgid "Upgrade to Starter or higher to publish a Help Center and train AI retrieval."
+msgstr ""
 
 #: src/components/knowledge/editor/kb-block-editor.tsx
 msgid "Upload an image"
@@ -8773,8 +9366,8 @@ msgid "Used in <0>/help/{0}</0> URLs."
 msgstr "Usado en las URLs <0>/help/{0}</0>."
 
 #: src/components/settings/sso-settings-page.tsx
-msgid "Users signing in with a matching email domain are routed to your IdP and provisioned automatically."
-msgstr "Los usuarios con un dominio coincidente se redirigen a tu IdP y se aprovisionan automáticamente."
+msgid "Users signing in with a verified email domain are routed to your IdP and provisioned automatically."
+msgstr ""
 
 #. Workflow validation status badge
 #: src/components/workflows/workflow-builder.tsx
@@ -8835,6 +9428,12 @@ msgstr "Verificar y activar"
 #: src/components/auth/login-form.tsx
 msgid "Verify & Sign in"
 msgstr "Verificar e iniciar sesión"
+
+#: src/components/knowledge/domain-card.tsx
+#: src/components/knowledge/portals-card.tsx
+#: src/components/settings/sso-settings-page.tsx
+msgid "Verify DNS"
+msgstr ""
 
 #: src/components/auth/signup-form.tsx
 #: src/components/auth/verify-email-notice.tsx
@@ -9012,6 +9611,10 @@ msgstr "URL de Webhook copiada"
 msgid "Webhook verify token"
 msgstr "Token de verificación de Webhook"
 
+#: src/components/settings/omnichannel-channels-panel.tsx
+msgid "Webhook Verify Token"
+msgstr ""
+
 #: src/components/settings/developer-panel.tsx
 msgid "Webhooks & DLQ"
 msgstr "Webhooks y DLQ"
@@ -9049,6 +9652,14 @@ msgstr "WhatsApp"
 #: src/components/settings/whatsapp-channels-panel.tsx
 msgid "WhatsApp channel connected"
 msgstr "Canal de WhatsApp conectado"
+
+#: src/components/settings/whatsapp-channels-panel.tsx
+msgid "WhatsApp channel removed"
+msgstr ""
+
+#: src/components/settings/channels-page.tsx
+msgid "WhatsApp Cloud API requires Growth or higher"
+msgstr ""
 
 #: src/components/settings/whatsapp-channels-panel.tsx
 msgid "WhatsApp setup failed"
@@ -9105,8 +9716,16 @@ msgid "Work Email"
 msgstr "Correo electrónico laboral"
 
 #: src/components/settings/workflows-panel.tsx
+msgid "Workflow automation requires Growth or higher"
+msgstr ""
+
+#: src/components/settings/workflows-panel.tsx
 msgid "Workflow Builder"
 msgstr "Constructor de flujos de trabajo"
+
+#: src/components/settings/workflows-panel.tsx
+msgid "Workflow deleted"
+msgstr ""
 
 #: src/components/workflows/workflow-builder.tsx
 msgid "Workflow enabled"
@@ -9127,6 +9746,10 @@ msgstr "Flujo de trabajo actualizado"
 #: src/components/workflows/workflow-builder.tsx
 msgid "Workflow validation failed"
 msgstr "Error al validar el flujo de trabajo"
+
+#: src/components/settings/roles-settings-page.tsx
+msgid "Workflows"
+msgstr ""
 
 #: src/components/command-palette/command-palette.tsx
 #: src/components/layout/navigation-config.ts
@@ -9219,6 +9842,7 @@ msgstr "Seguridad y registro administrativo"
 
 #: src/components/command-palette/command-palette.tsx
 #: src/components/layout/primary-rail.tsx
+#: src/components/settings/roles-settings-page.tsx
 #: src/components/settings/workspace/workspace-settings-page.tsx
 msgid "Workspace Settings"
 msgstr "Ajustes del espacio"
