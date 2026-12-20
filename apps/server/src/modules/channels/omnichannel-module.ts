@@ -1,6 +1,8 @@
+import { timingSafeEqual } from 'node:crypto'
 import type { KeyRingConfig } from '@subiza/auth'
 import {
   type ApiChannelConnectionConfig,
+  createTelegramClient,
   type MetaConnectionConfig,
   normalizeApiChannelInboundMessage,
   parseFormEncodedBody,
@@ -27,12 +29,51 @@ import { requireWorkspaceAccess } from '../workspaces/service'
 import {
   createOmnichannelConnection,
   decryptChannelConnectionConfig,
+  deleteOmnichannelConnection,
   findOmnichannelConnection,
   ingestOmnichannelMessage,
   listOmnichannelConnections,
   OMNICHANNEL_PROVIDERS,
+  testOmnichannelConnection,
   updateOmnichannelDeliveryStatus
 } from './omnichannel-service'
+
+const metaConfigSchema = z.object({
+  accessToken: z.string().trim().min(1),
+  appSecret: z.string().trim().min(1),
+  webhookVerifyToken: z.string().trim().min(1),
+  pageId: z.string().trim().min(1).optional(),
+  instagramAccountId: z.string().trim().min(1).optional(),
+  apiVersion: z.string().trim().min(1).optional()
+})
+
+const telegramConfigSchema = z.object({
+  botToken: z.string().trim().min(1),
+  webhookSecretToken: z.string().trim().min(8).optional(),
+  autoRegisterWebhook: z.boolean().optional()
+})
+
+const twilioConfigSchema = z.object({
+  accountSid: z.string().trim().min(1),
+  authToken: z.string().trim().min(1),
+  fromNumber: z.string().trim().min(4),
+  messagingServiceSid: z.string().trim().min(1).optional()
+})
+
+const apiChannelConfigSchema = z.object({
+  callbackUrl: z.string().trim().url(),
+  signingSecret: z.string().trim().min(8).optional(),
+  inboundSecret: z.string().trim().min(8).optional()
+})
+
+function validateProviderConfig(provider: string, config: Record<string, unknown>) {
+  if (provider === 'instagram' || provider === 'facebook_messenger') {
+    return metaConfigSchema.safeParse(config)
+  }
+  if (provider === 'telegram') return telegramConfigSchema.safeParse(config)
+  if (provider === 'twilio_sms') return twilioConfigSchema.safeParse(config)
+  return apiChannelConfigSchema.safeParse(config)
+}
 
 const errorModel = z.object({ error: z.string() })
 const connectionSummaryModel = z.object({
@@ -60,7 +101,11 @@ const model = {
     name: z.string().trim().min(1).max(120),
     config: z.record(z.string(), z.unknown())
   }),
-  createResponse: z.object({ connection: connectionSummaryModel }),
+  createResponse: z.object({
+    connection: connectionSummaryModel.extend({
+      createdSecrets: z.record(z.string(), z.string()).optional()
+    })
+  }),
   ack: z.object({ ok: z.boolean(), deduplicated: z.boolean().optional() }),
   error: errorModel
 }
@@ -117,7 +162,9 @@ export function createOmnichannelModule({
           db: dbClients.appDb,
           workspaceId: params.workspaceId,
           userId: user.id,
-          requiredRole: 'admin'
+          requiredRole: 'admin',
+          resource: 'channels',
+          env
         })
         if (!access) return status(403, { error: 'Admin role required' })
         return {
@@ -147,7 +194,9 @@ export function createOmnichannelModule({
           db: dbClients.appDb,
           workspaceId: params.workspaceId,
           userId: user.id,
-          requiredRole: 'admin'
+          requiredRole: 'admin',
+          resource: 'channels',
+          env
         })
         if (!access) return status(403, { error: 'Admin role required' })
         if (
@@ -160,16 +209,98 @@ export function createOmnichannelModule({
         ) {
           return status(403, { error: featureError('integrations') })
         }
+        const validated = validateProviderConfig(body.provider, body.config)
+        if (!validated.success) {
+          return status(422, {
+            error: `Invalid ${body.provider} configuration: ${validated.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join(', ')}`
+          })
+        }
         const connection = await createOmnichannelConnection({
           dbClients,
           keyConfig,
           workspaceId: params.workspaceId,
           provider: body.provider,
           name: body.name,
-          config: body.config
+          config: validated.data as Record<string, unknown>
         })
         if (!connection) return status(422, { error: 'Could not create channel connection' })
+
+        // Best-effort Telegram webhook auto-registration when APP_URL is HTTPS.
+        if (
+          body.provider === 'telegram' &&
+          (validated.data as { autoRegisterWebhook?: boolean }).autoRegisterWebhook !== false &&
+          env.APP_URL.startsWith('https://') &&
+          connection.webhookUrl &&
+          'createdSecrets' in connection &&
+          connection.createdSecrets?.webhookSecretToken
+        ) {
+          try {
+            const client = createTelegramClient({
+              config: {
+                provider: 'telegram',
+                botToken: String((validated.data as { botToken: string }).botToken),
+                webhookSecretToken: connection.createdSecrets.webhookSecretToken
+              }
+            })
+            await client.setWebhook({
+              url: connection.webhookUrl,
+              secretToken: connection.createdSecrets.webhookSecretToken
+            })
+          } catch {
+            // Leave connection active; user still receives webhookUrl + secret to register manually.
+          }
+        }
         return status(201, { connection })
+      }
+    )
+    .post(
+      '/:connectionId/test',
+      {
+        requireAuth: true,
+        params: model.connectionParams
+      },
+      async ({ params, user, status }) => {
+        const access = await requireWorkspaceAccess({
+          db: dbClients.appDb,
+          workspaceId: params.workspaceId,
+          userId: user.id,
+          requiredRole: 'admin',
+          resource: 'channels',
+          env
+        })
+        if (!access) return status(403, { error: 'Admin role required' })
+        return testOmnichannelConnection({
+          dbClients,
+          keyConfig,
+          workspaceId: params.workspaceId,
+          connectionId: params.connectionId,
+          allowlist: env.SUBIZA_SSRF_ALLOWLIST
+        })
+      }
+    )
+    .delete(
+      '/:connectionId',
+      {
+        requireAuth: true,
+        params: model.connectionParams
+      },
+      async ({ params, user, status }) => {
+        const access = await requireWorkspaceAccess({
+          db: dbClients.appDb,
+          workspaceId: params.workspaceId,
+          userId: user.id,
+          requiredRole: 'admin',
+          resource: 'channels',
+          env
+        })
+        if (!access) return status(403, { error: 'Admin role required' })
+        const ok = await deleteOmnichannelConnection({
+          dbClients,
+          workspaceId: params.workspaceId,
+          connectionId: params.connectionId
+        })
+        if (!ok) return status(404, { error: 'Connection not found' })
+        return { deleted: true }
       }
     )
 
@@ -199,9 +330,13 @@ export function createOmnichannelModule({
           provider: 'facebook_messenger'
         }))
       ]
-      const matches = candidates.some(
-        ({ config }) => config.webhookVerifyToken === verifyToken && verifyToken.length > 0
-      )
+      const verifyBuf = Buffer.from(verifyToken, 'utf8')
+      const matches =
+        verifyToken.length > 0 &&
+        candidates.some(({ config }) => {
+          const expected = Buffer.from(String(config.webhookVerifyToken ?? ''), 'utf8')
+          return expected.length === verifyBuf.length && timingSafeEqual(expected, verifyBuf)
+        })
       if (!matches || !challenge) return status(403, { error: 'Meta webhook verification failed' })
       return new Response(challenge, { headers: { 'content-type': 'text/plain' } })
     })
@@ -314,6 +449,31 @@ export function createOmnichannelModule({
       }
       let deduplicated = false
       for (const message of parseTelegramWebhookPayload(payload)) {
+        // Resolve Telegram attachment download URLs best-effort so inbound media is visible to agents.
+        const resolvedAttachments: Array<{
+          filename: string
+          mimeType: string
+          sizeBytes: number
+          url: string
+        }> = []
+        if (message.attachments.length > 0) {
+          const tgClient = createTelegramClient({ config })
+          for (const att of message.attachments) {
+            try {
+              const filePath = await tgClient.getFilePath(att.fileId)
+              if (filePath) {
+                resolvedAttachments.push({
+                  filename: att.filename ?? filePath.split('/').pop() ?? `${att.type}.bin`,
+                  mimeType: att.mimeType ?? 'application/octet-stream',
+                  sizeBytes: att.fileSize ?? 0,
+                  url: tgClient.getFileDownloadUrl(filePath)
+                })
+              }
+            } catch {
+              // Best-effort attachment resolution; never drop the inbound message.
+            }
+          }
+        }
         const result = await ingestOmnichannelMessage({
           dbClients,
           env,
@@ -326,7 +486,7 @@ export function createOmnichannelModule({
           externalConversationId: message.chatId,
           contactName: message.senderName ?? message.username,
           text: message.text ?? '',
-          attachments: [],
+          attachments: resolvedAttachments,
           replyToExternalMessageId: message.replyToExternalMessageId,
           occurredAt: message.timestamp,
           metadata: {
@@ -347,7 +507,7 @@ export function createOmnichannelModule({
       const rawBody = await request.text()
       const form = parseFormEncodedBody(rawBody)
       const url = new URL(request.url)
-      const signedUrl = `${env.APP_URL.replace(/\/+$/, '')}${url.pathname}`
+      const signedUrl = `${env.APP_URL.replace(/\/+$/, '')}${url.pathname}${url.search}`
       if (
         !verifyTwilioSignature({
           authToken: config.authToken,

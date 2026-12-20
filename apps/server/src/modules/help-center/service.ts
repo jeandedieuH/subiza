@@ -25,6 +25,7 @@ import { renderToString } from 'react-dom/server'
 import { workspaceHasFeature } from '../../libs/entitlements'
 import { requireWorkspaceAccess } from '../workspaces/service'
 import { chooseLocalizedRows, sortCollectionsByLocale } from './locale'
+import { renderPortalLoginPage, verifyPortalSessionCookie } from './portal-auth'
 
 interface CacheEntry {
   body: string
@@ -100,7 +101,10 @@ function shell({
   homeHref = '.',
   noindex = false,
   logoUrl,
-  brandColor
+  faviconUrl,
+  brandColor,
+  hidePoweredBy = false,
+  searchQuery
 }: {
   title: string
   description?: string
@@ -110,10 +114,14 @@ function shell({
   children: React.ReactNode
   noindex?: boolean
   logoUrl?: string | null
+  faviconUrl?: string | null
   brandColor?: string | null
+  hidePoweredBy?: boolean
+  searchQuery?: string
 }) {
   const baseLang = (lang || 'en').split('-')[0]?.toLowerCase() ?? 'en'
   const dir = RTL_LOCALES.has(baseLang) ? 'rtl' : 'ltr'
+  const accent = brandColor && /^#[0-9a-f]{3,8}$/i.test(brandColor) ? brandColor : '#155eef'
   return React.createElement(
     'html',
     { lang: lang || 'en', dir },
@@ -126,6 +134,7 @@ function shell({
         content: 'width=device-width,initial-scale=1'
       }),
       React.createElement('title', null, title),
+      faviconUrl ? React.createElement('link', { rel: 'icon', href: faviconUrl }) : null,
       description
         ? React.createElement('meta', { name: 'description', content: description })
         : null,
@@ -139,7 +148,7 @@ function shell({
       React.createElement(
         'style',
         null,
-        'body{font-family:Inter,system-ui,sans-serif;margin:0;color:#17202a;background:#fff}main{max-width:920px;margin:auto;padding:48px 24px}a{color:#155eef;text-decoration:none}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}.card{border:1px solid #e5e7eb;border-radius:12px;padding:18px}.muted{color:#667085}.article{line-height:1.7}.article pre{overflow:auto;padding:16px;border-radius:10px;background:#101828;color:#f9fafb}.article img{max-width:100%}header{border-bottom:1px solid #e5e7eb;padding:16px 24px;font-weight:700}'
+        `body{font-family:Inter,system-ui,sans-serif;margin:0;color:#17202a;background:#fff;min-height:100vh;display:flex;flex-direction:column}main{max-width:920px;width:100%;margin:0 auto;padding:48px 24px;flex:1;box-sizing:border-box}a{color:${accent};text-decoration:none}.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:16px}.card{border:1px solid #e5e7eb;border-radius:12px;padding:18px}.muted{color:#667085}.article{line-height:1.7}.article pre{overflow:auto;padding:16px;border-radius:10px;background:#101828;color:#f9fafb}.article img{max-width:100%}header{border-bottom:1px solid #e5e7eb;padding:16px 24px;display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}header a{font-weight:700}.search-form{display:flex;gap:8px;max-width:520px;margin:16px 0 28px}.search-form input{flex:1;padding:10px 14px;border:1px solid #d0d5dd;border-radius:10px;font-size:14px}.search-form button{padding:10px 16px;border:0;border-radius:10px;background:${accent};color:#fff;font-weight:600;cursor:pointer}footer{border-top:1px solid #e5e7eb;padding:16px 24px;text-align:center;font-size:12px;color:#667085}`
       )
     ),
     React.createElement(
@@ -159,14 +168,64 @@ function shell({
               })
             : null,
           title
+        ),
+        React.createElement(
+          'form',
+          { method: 'get', action: homeHref, style: { display: 'flex', gap: 6 } },
+          React.createElement('input', {
+            type: 'search',
+            name: 'q',
+            defaultValue: searchQuery ?? '',
+            placeholder: 'Search articles…',
+            'aria-label': 'Search help articles',
+            style: {
+              padding: '6px 10px',
+              border: '1px solid #d0d5dd',
+              borderRadius: 8,
+              fontSize: 13
+            }
+          }),
+          React.createElement(
+            'button',
+            {
+              type: 'submit',
+              style: {
+                padding: '6px 12px',
+                border: 0,
+                borderRadius: 8,
+                background: accent,
+                color: '#fff',
+                fontSize: 13,
+                fontWeight: 600,
+                cursor: 'pointer'
+              }
+            },
+            'Search'
+          )
         )
       ),
-      React.createElement('main', null, children)
+      React.createElement('main', null, children),
+      hidePoweredBy
+        ? null
+        : React.createElement(
+            'footer',
+            null,
+            'Powered by ',
+            React.createElement(
+              'a',
+              { href: 'https://subiza.xyz', target: '_blank', rel: 'noreferrer' },
+              'Subiza'
+            )
+          )
     )
   )
 }
 
-async function resolvePortalContext(dbClients: DbClients, slugOrDomain: string, byDomain: boolean) {
+export async function resolvePortalContext(
+  dbClients: DbClients,
+  slugOrDomain: string,
+  byDomain: boolean
+) {
   if (byDomain) {
     const [portal] = await dbClients.adminDb
       .select()
@@ -221,17 +280,39 @@ async function resolvePortalContext(dbClients: DbClients, slugOrDomain: string, 
   return { workspace, portal: portal ?? null }
 }
 
-async function canReadPrivate({
+export async function canReadPrivate({
   auth,
   dbClients,
   request,
-  workspaceId
+  workspaceId,
+  portalId,
+  env
 }: {
   auth: SubizaAuth
   dbClients: DbClients
   request: Request
   workspaceId: string
+  portalId?: string | null
+  env?: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'ADMIN_ALLOWLIST_EMAILS'> | undefined
 }) {
+  if (
+    env &&
+    !(await workspaceHasFeature({
+      dbClients,
+      workspaceId,
+      env,
+      feature: 'privatePortals'
+    }))
+  ) {
+    return false
+  }
+  const portalSession = await verifyPortalSessionCookie({
+    dbClients,
+    request,
+    workspaceId,
+    portalId: portalId ?? null
+  })
+  if (portalSession) return true
   const session = await auth.api.getSession({ headers: request.headers }).catch(() => null)
   if (!session) return false
   return Boolean(
@@ -239,7 +320,8 @@ async function canReadPrivate({
       db: dbClients.appDb,
       workspaceId,
       userId: session.user.id,
-      requiredRole: 'viewer'
+      requiredRole: 'viewer',
+      env
     })
   )
 }
@@ -331,24 +413,67 @@ export async function renderHelpCenter({
   ) {
     return { status: 403, body: '<h1>Help Center is not available on this plan</h1>' }
   }
+  if (
+    byDomain &&
+    !(await workspaceHasFeature({
+      dbClients,
+      workspaceId: workspace.id,
+      env,
+      feature: 'customHelpCenterDomain'
+    }))
+  ) {
+    return { status: 403, body: '<h1>Custom Help Center domain is not available on this plan</h1>' }
+  }
+
+  const allowWhiteLabel = await workspaceHasFeature({
+    dbClients,
+    workspaceId: workspace.id,
+    env,
+    feature: 'whiteLabel'
+  })
+  const hidePoweredBy = Boolean(workspace.whiteLabelHidePoweredBy && allowWhiteLabel)
 
   const includePrivate = await canReadPrivate({
     auth,
     dbClients,
     request,
-    workspaceId: workspace.id
+    workspaceId: workspace.id,
+    portalId: portal?.id ?? null,
+    env
   })
   const url = new URL(request.url)
+  const searchQuery = url.searchParams.get('q')?.trim() ?? ''
   const requestedLocale = url.searchParams.get('locale') ?? portal?.defaultLocale ?? undefined
   const parts = url.pathname.split('/').filter(Boolean)
   const relevant = byDomain ? parts : parts.slice(2)
-  const homeHref = byDomain ? '/' : `/help/${portal?.slug ?? workspace.slug}`
-  const cacheControl = includePrivate
-    ? 'private, no-store'
-    : 'public, max-age=5, stale-while-revalidate=30'
-  const vary = includePrivate ? 'Cookie' : undefined
-  const cacheKey = `${workspace.id}:${portal?.id ?? 'legacy'}:${byDomain ? 'domain' : 'slug'}:${relevant.join('/')}:${requestedLocale}:${includePrivate}`
-  const cached = !includePrivate ? getCachedPage(cacheKey) : null
+  const portalSlug = portal?.slug ?? workspace.slug
+  const basePath = byDomain ? '' : `/help/${portalSlug}`
+  const homeHref = byDomain ? '/' : `/help/${portalSlug}`
+  const isPortalPrivate = portal?.visibility === 'private'
+
+  if (isPortalPrivate && !includePrivate) {
+    return {
+      status: 401,
+      body: renderPortalLoginPage({
+        title: portal?.name ?? `${workspace.name} Help Center`,
+        homeHref,
+        basePath,
+        logoUrl: portal?.logoUrl ?? workspace.logoUrl,
+        brandColor: portal?.brandColor ?? workspace.settingsJson?.brandColor ?? null
+      }),
+      cacheControl: 'private, no-store',
+      vary: 'Cookie'
+    }
+  }
+
+  const cacheControl =
+    includePrivate || isPortalPrivate || searchQuery
+      ? 'private, no-store'
+      : 'public, max-age=5, stale-while-revalidate=30'
+  const vary = includePrivate || isPortalPrivate ? 'Cookie' : undefined
+  const cacheKey = `${workspace.id}:${portal?.id ?? 'legacy'}:${byDomain ? 'domain' : 'slug'}:${relevant.join('/')}:${requestedLocale}:${includePrivate}:${hidePoweredBy}`
+  const cached =
+    !includePrivate && !isPortalPrivate && !searchQuery ? getCachedPage(cacheKey) : null
   if (cached) {
     if (request.headers.get('if-none-match') === cached.etag) {
       return { status: 304, body: '', etag: cached.etag, cacheControl }
@@ -378,7 +503,7 @@ export async function renderHelpCenter({
   if (first === 'robots.txt') {
     const body = `User-agent: *
 Allow: /
-Sitemap: ${url.protocol}//${url.host}${byDomain ? '' : `/help/${workspace.slug}`}/sitemap.xml
+Sitemap: ${url.protocol}//${url.host}${basePath}/sitemap.xml
 `
     return {
       status: 200,
@@ -403,7 +528,7 @@ Sitemap: ${url.protocol}//${url.host}${byDomain ? '' : `/help/${workspace.slug}`
 
   if (first === 'sitemap.xml') {
     const origin = `${url.protocol}//${url.host}`
-    const base = byDomain ? origin : `${origin}/help/${workspace.slug}`
+    const base = `${origin}${basePath}`
     const body = `<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">${articles.map((article) => `<url><loc>${escapeHtml(`${base}/articles/${article.slug}`)}</loc><lastmod>${article.updatedAt.toISOString()}</lastmod></url>`).join('')}</urlset>`
     return {
       status: 200,
@@ -423,7 +548,13 @@ Sitemap: ${url.protocol}//${url.host}${byDomain ? '' : `/help/${workspace.slug}`
     if (!collection)
       return {
         status: 401,
-        body: '<h1>Sign in required</h1>',
+        body: renderPortalLoginPage({
+          title: portal?.name ?? `${workspace.name} Help Center`,
+          homeHref,
+          basePath,
+          logoUrl: portal?.logoUrl ?? workspace.logoUrl,
+          brandColor: portal?.brandColor ?? workspace.settingsJson?.brandColor ?? null
+        }),
         cacheControl: 'private, no-store',
         vary: 'Cookie'
       }
@@ -451,9 +582,12 @@ Sitemap: ${url.protocol}//${url.host}${byDomain ? '' : `/help/${workspace.slug}`
         lang: article.locale || collection.locale || portal?.defaultLocale || 'en',
         noindex: Boolean(portal?.noindex || article.noindex),
         logoUrl: portal?.logoUrl ?? workspace.logoUrl,
+        faviconUrl: portal?.faviconUrl ?? null,
         brandColor: portal?.brandColor ?? workspace.settingsJson?.brandColor ?? null,
+        hidePoweredBy,
         ogUrl: url.toString(),
         homeHref,
+        searchQuery,
         children: React.createElement(
           'article',
           { className: 'article' },
@@ -465,7 +599,7 @@ Sitemap: ${url.protocol}//${url.host}${byDomain ? '' : `/help/${workspace.slug}`
             'form',
             {
               method: 'post',
-              action: `${homeHref}/articles/${article.slug}/feedback`,
+              action: `${basePath}/articles/${article.slug}/feedback`,
               className: 'card'
             },
             React.createElement('strong', null, 'Was this article helpful?'),
@@ -487,20 +621,98 @@ Sitemap: ${url.protocol}//${url.host}${byDomain ? '' : `/help/${workspace.slug}`
     return { status: 200, body, etag, cacheControl, ...(vary ? { vary } : {}) }
   }
 
+  if (searchQuery) {
+    const qLower = searchQuery.toLowerCase()
+    const matches = articles.filter(
+      (item) =>
+        item.title.toLowerCase().includes(qLower) ||
+        item.contentMarkdown.toLowerCase().includes(qLower)
+    )
+    const body = `<!doctype html>${renderToString(
+      shell({
+        title: `Search: ${searchQuery} | ${portal?.name ?? workspace.name}`,
+        description: `Search results for ${searchQuery}`,
+        lang: requestedLocale ?? portal?.defaultLocale ?? 'en',
+        noindex: true,
+        logoUrl: portal?.logoUrl ?? workspace.logoUrl,
+        faviconUrl: portal?.faviconUrl ?? null,
+        brandColor: portal?.brandColor ?? workspace.settingsJson?.brandColor ?? null,
+        hidePoweredBy,
+        ogUrl: url.toString(),
+        homeHref,
+        searchQuery,
+        children: React.createElement(
+          React.Fragment,
+          null,
+          React.createElement('h1', null, `Search results for "${searchQuery}"`),
+          React.createElement(
+            'p',
+            { className: 'muted' },
+            `${matches.length} ${matches.length === 1 ? 'article' : 'articles'} found`
+          ),
+          matches.length === 0
+            ? React.createElement(
+                'p',
+                { className: 'card muted' },
+                'No matching articles found. Try a different keyword.'
+              )
+            : React.createElement(
+                'div',
+                { className: 'grid' },
+                matches.map((item) =>
+                  React.createElement(
+                    'a',
+                    {
+                      key: item.id,
+                      href: `${basePath}/articles/${item.slug}`,
+                      className: 'card'
+                    },
+                    React.createElement('strong', null, item.title),
+                    React.createElement(
+                      'p',
+                      { className: 'muted', style: { fontSize: 13, marginBottom: 0 } },
+                      stripMarkdownExcerpt(item.contentMarkdown)
+                    )
+                  )
+                )
+              )
+        )
+      })
+    )}`
+    return { status: 200, body, cacheControl: 'private, no-store', ...(vary ? { vary } : {}) }
+  }
+
   const grouped = collections.map((collection) => ({
     collection,
     articles: articles.filter((article) => article.collectionId === collection.id).slice(0, 20)
   }))
-  if (grouped.length === 0) {
-    return {
-      status: includePrivate ? 404 : 401,
-      body: '<h1>Sign in required</h1>',
-      cacheControl: 'private, no-store',
-      vary: 'Cookie'
+
+  // Check if there are private collections hidden from an unauthenticated visitor before returning 401.
+  if (grouped.length === 0 && !includePrivate) {
+    const [anyPrivate] = await dbClients.adminDb
+      .select({ id: kbCollections.id })
+      .from(kbCollections)
+      .where(
+        and(eq(kbCollections.workspaceId, workspace.id), eq(kbCollections.visibility, 'private'))
+      )
+      .limit(1)
+    if (anyPrivate) {
+      return {
+        status: 401,
+        body: renderPortalLoginPage({
+          title: portal?.name ?? `${workspace.name} Help Center`,
+          homeHref,
+          basePath,
+          logoUrl: portal?.logoUrl ?? workspace.logoUrl,
+          brandColor: portal?.brandColor ?? workspace.settingsJson?.brandColor ?? null
+        }),
+        cacheControl: 'private, no-store',
+        vary: 'Cookie'
+      }
     }
   }
 
-  const indexLang = collections[0]?.locale || 'en'
+  const indexLang = collections[0]?.locale || portal?.defaultLocale || 'en'
   const body = `<!doctype html>${renderToString(
     shell({
       title: portal?.name ?? `${workspace.name} Help Center`,
@@ -508,44 +720,53 @@ Sitemap: ${url.protocol}//${url.host}${byDomain ? '' : `/help/${workspace.slug}`
       lang: requestedLocale ?? indexLang,
       noindex: Boolean(portal?.noindex),
       logoUrl: portal?.logoUrl ?? workspace.logoUrl,
+      faviconUrl: portal?.faviconUrl ?? null,
       brandColor: portal?.brandColor ?? workspace.settingsJson?.brandColor ?? null,
+      hidePoweredBy,
       ogUrl: url.toString(),
       homeHref,
+      searchQuery,
       children: React.createElement(
         React.Fragment,
         null,
         React.createElement('h1', null, 'How can we help?'),
-        React.createElement(
-          'div',
-          { className: 'grid' },
-          grouped.map(({ collection, articles: items }) =>
-            React.createElement(
-              'section',
-              { className: 'card', key: collection.id },
-              React.createElement('h2', null, collection.title),
-              collection.description
-                ? React.createElement('p', { className: 'muted' }, collection.description)
-                : null,
-              React.createElement(
-                'ul',
-                null,
-                items.map((article) =>
+        grouped.length === 0
+          ? React.createElement(
+              'p',
+              { className: 'card muted' },
+              'No articles published yet. Check back soon!'
+            )
+          : React.createElement(
+              'div',
+              { className: 'grid' },
+              grouped.map(({ collection, articles: items }) =>
+                React.createElement(
+                  'section',
+                  { className: 'card', key: collection.id },
+                  React.createElement('h2', null, collection.title),
+                  collection.description
+                    ? React.createElement('p', { className: 'muted' }, collection.description)
+                    : null,
                   React.createElement(
-                    'li',
-                    { key: article.id },
-                    React.createElement(
-                      'a',
-                      {
-                        href: `${homeHref}/articles/${article.slug}`
-                      },
-                      article.title
+                    'ul',
+                    null,
+                    items.map((article) =>
+                      React.createElement(
+                        'li',
+                        { key: article.id },
+                        React.createElement(
+                          'a',
+                          {
+                            href: `${basePath}/articles/${article.slug}`
+                          },
+                          article.title
+                        )
+                      )
                     )
                   )
                 )
               )
             )
-          )
-        )
       )
     })
   )}`
@@ -558,7 +779,10 @@ Sitemap: ${url.protocol}//${url.host}${byDomain ? '' : `/help/${workspace.slug}`
 export async function submitPublicArticleFeedback({
   dbClients,
   env,
+  auth,
+  request,
   workspaceSlug,
+  byDomain = false,
   articleSlug,
   helpful,
   comment,
@@ -566,13 +790,16 @@ export async function submitPublicArticleFeedback({
 }: {
   dbClients: DbClients
   env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'ADMIN_ALLOWLIST_EMAILS'>
+  auth?: SubizaAuth | undefined
+  request?: Request | undefined
   workspaceSlug: string
+  byDomain?: boolean | undefined
   articleSlug: string
   helpful: boolean
   comment?: string | undefined
   visitorHash?: string | undefined
 }): Promise<boolean> {
-  const context = await resolvePortalContext(dbClients, workspaceSlug, false)
+  const context = await resolvePortalContext(dbClients, workspaceSlug, byDomain)
   if (!context) return false
   const { workspace, portal } = context
   if (
@@ -585,9 +812,13 @@ export async function submitPublicArticleFeedback({
   ) {
     return false
   }
-  const [article] = await dbClients.adminDb
-    .select()
+  const [row] = await dbClients.adminDb
+    .select({
+      article: kbArticles,
+      collectionVisibility: kbCollections.visibility
+    })
     .from(kbArticles)
+    .innerJoin(kbCollections, eq(kbArticles.collectionId, kbCollections.id))
     .where(
       and(
         eq(kbArticles.workspaceId, workspace.id),
@@ -596,8 +827,25 @@ export async function submitPublicArticleFeedback({
       )
     )
     .limit(1)
-  if (!article || (portal && article.portalId !== portal.id && article.portalId != null))
-    return false
+  if (!row) return false
+  const { article, collectionVisibility } = row
+  if (portal && article.portalId !== portal.id && article.portalId != null) return false
+
+  // Prevent unauthenticated slug enumeration or vote injection on private portals/collections.
+  const requiresPrivateAccess =
+    portal?.visibility === 'private' || collectionVisibility === 'private'
+  if (requiresPrivateAccess) {
+    if (!auth || !request) return false
+    const allowed = await canReadPrivate({
+      auth,
+      dbClients,
+      request,
+      workspaceId: workspace.id,
+      portalId: portal?.id ?? null,
+      env
+    })
+    if (!allowed) return false
+  }
   await dbClients.adminDb.transaction(async (tx) => {
     await tx.insert(kbArticleFeedback).values({
       workspaceId: workspace.id,

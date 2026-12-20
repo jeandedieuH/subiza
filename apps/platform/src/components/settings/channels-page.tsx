@@ -1,17 +1,24 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { Check, Code2, Copy, Globe, Mail, MessageCircle } from 'lucide-react'
+import { Check, Code2, Copy, Globe, Mail, MessageCircle, Radio } from 'lucide-react'
 import { useState } from 'react'
 import { EmailChannelsPanel } from '@/components/settings/email-channels-panel'
+import { OmnichannelChannelsPanel } from '@/components/settings/omnichannel-channels-panel'
 import { WhatsappChannelsPanel } from '@/components/settings/whatsapp-channels-panel'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { PageContent, PageHeader, PageShell } from '@/components/ui/page-shell'
+import { PlanGateCard } from '@/components/ui/plan-gate-card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
+import { useWorkspaceEntitlements } from '@/lib/use-entitlements'
 import { toast } from '@/stores/toast-store'
 
 export function ChannelsPage({ workspaceId }: { workspaceId: string | null }) {
   const { t } = useLingui()
+  const { entitlements, hasFeature, isCloud } = useWorkspaceEntitlements(workspaceId)
+  const canEmail = hasFeature('emailChannel')
+  const canWhatsapp = hasFeature('whatsapp')
+  const canOmnichannel = hasFeature('integrations')
   const [copiedWidget, setCopiedWidget] = useState(false)
   const origin = typeof window !== 'undefined' ? window.location.origin : ''
   const widgetSnippet = `<script type="module" src="${origin}/widget/loader.js" data-workspace-id="${workspaceId ?? ''}" data-api-url="${origin}"></script>`
@@ -44,17 +51,48 @@ export function ChannelsPage({ workspaceId }: { workspaceId: string | null }) {
             <TabsTrigger value="whatsapp" icon={<MessageCircle className="h-3.5 w-3.5" />}>
               WhatsApp
             </TabsTrigger>
+            <TabsTrigger value="omnichannel" icon={<Radio className="h-3.5 w-3.5" />}>
+              <Trans>Social &amp; SMS</Trans>
+            </TabsTrigger>
             <TabsTrigger value="widget" icon={<Globe className="h-3.5 w-3.5" />}>
               <Trans>Web Widget</Trans>
             </TabsTrigger>
           </TabsList>
 
           <TabsContent value="email">
-            <EmailChannelsPanel workspaceId={workspaceId} />
+            {entitlements && isCloud && !canEmail ? (
+              <PlanGateCard
+                title={t`Email channel requires Starter or higher`}
+                description={t`Connect Gmail, Microsoft 365, IMAP/SMTP, or webhook providers on Starter, Growth, Scale, or Enterprise.`}
+                requiredPlan={t`Starter+`}
+              />
+            ) : (
+              <EmailChannelsPanel workspaceId={workspaceId} />
+            )}
           </TabsContent>
 
           <TabsContent value="whatsapp">
-            <WhatsappChannelsPanel workspaceId={workspaceId} />
+            {entitlements && isCloud && !canWhatsapp ? (
+              <PlanGateCard
+                title={t`WhatsApp Cloud API requires Growth or higher`}
+                description={t`Handle WhatsApp conversations, media sync, and approved template messaging on Growth, Scale, or Enterprise.`}
+                requiredPlan={t`Growth+`}
+              />
+            ) : (
+              <WhatsappChannelsPanel workspaceId={workspaceId} />
+            )}
+          </TabsContent>
+
+          <TabsContent value="omnichannel">
+            {entitlements && isCloud && !canOmnichannel ? (
+              <PlanGateCard
+                title={t`Social, SMS & API channels require Growth or higher`}
+                description={t`Connect Instagram DMs, Facebook Messenger, Telegram bots, Twilio SMS, or custom API channels on Growth, Scale, or Enterprise.`}
+                requiredPlan={t`Growth+`}
+              />
+            ) : (
+              <OmnichannelChannelsPanel workspaceId={workspaceId} />
+            )}
           </TabsContent>
 
           <TabsContent value="widget">

@@ -142,7 +142,7 @@ export async function listAdminWorkspaces({
         mtdAiSpendUsd: usage.spend,
         mtdTokens: usage.tokens,
         monthlyBudgetUsd,
-        allowByokOverride: policy.allowByokOverride,
+        allowByokOverride: policy.allowByokOverride ?? ws.planTier !== 'free',
         aiPaused: policy.aiPaused,
         createdAt: ws.createdAt.toISOString()
       }
@@ -246,7 +246,7 @@ export async function getAdminWorkspaceDetail({
       mtdAiSpendUsd: Number(usageRows[0]?.spend ?? 0),
       mtdTokens: Number(usageRows[0]?.tokens ?? 0),
       monthlyBudgetUsd,
-      allowByokOverride: policy.allowByokOverride,
+      allowByokOverride: policy.allowByokOverride ?? ws.planTier !== 'free',
       aiPaused: policy.aiPaused,
       createdAt: ws.createdAt.toISOString(),
       customDomain: ws.customDomain ?? null,

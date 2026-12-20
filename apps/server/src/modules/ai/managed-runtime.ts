@@ -9,7 +9,9 @@ import {
   and,
   consumeAiCredits,
   type DbClients,
+  ensureMonthlyAiCreditGrant,
   eq,
+  expireDueAiCreditLots,
   gte,
   platformAiModels,
   platformAiProviders,
@@ -29,6 +31,8 @@ import {
   type EmbeddingConfig,
   type ManagedAiStatusDto,
   type PlatformAiRoutingProfileDto,
+  planHasFeature,
+  resolveCloudPlanTier,
   type WorkspaceAiConfig,
   type WorkspaceAiPolicy,
   workspaceAiConfigSchema,
@@ -466,8 +470,10 @@ export async function resolveEffectiveWorkspaceAi({
     monthlyUsage.totalTokens >= monthlyTokenLimit
 
   let subscriptionCreditDepleted = false
-  if (!isPlatformAdminExempt) {
+  if (!isPlatformAdminExempt && planTier !== 'free') {
     try {
+      await expireDueAiCreditLots({ dbClients, workspaceId })
+      await ensureMonthlyAiCreditGrant({ dbClients, workspaceId })
       const [sub] = await dbClients.adminDb
         .select({
           aiCreditBalance: workspaceSubscriptions.aiCreditBalance,
@@ -488,9 +494,10 @@ export async function resolveEffectiveWorkspaceAi({
     !isPlatformAdminExempt && (budgetExceeded || tokensExceeded || subscriptionCreditDepleted)
 
   const planAllowsAi = planTier !== 'free'
-  const usingByok = Boolean(
-    planAllowsAi && aiPolicy.allowByokOverride && hasAnyEnabledProvider(byokConfig)
-  )
+  const effectiveAllowByok =
+    aiPolicy.allowByokOverride ??
+    (isPlatformAdminExempt || planHasFeature(resolveCloudPlanTier(planTier), 'aiByok'))
+  const usingByok = Boolean(planAllowsAi && effectiveAllowByok && hasAnyEnabledProvider(byokConfig))
 
   let effectiveAutonomyMode = configuredAutonomyMode
   let blockedReason: string | null = null
@@ -511,6 +518,11 @@ export async function resolveEffectiveWorkspaceAi({
   if (!planAllowsAi && blockedReason === null) {
     effectiveAutonomyMode = 'off'
     blockedReason = 'AI is not included in the Free plan'
+  } else if (!usingByok && subscriptionCreditDepleted && blockedReason === null) {
+    // Hard-block managed AI when credit balance hits 0 regardless of overBudgetAction.
+    effectiveAutonomyMode = 'off'
+    blockedReason =
+      'Managed AI credits exhausted. Buy a credit top-up, upgrade your plan, or configure your own AI provider key (BYOK).'
   } else if (!usingByok && quotaExceeded && blockedReason === null) {
     if (overBudgetAction === 'pause_ai') {
       effectiveAutonomyMode = 'off'
@@ -585,7 +597,7 @@ export async function resolveEffectiveWorkspaceAi({
   return {
     managed: {
       enabled: true,
-      allowByokOverride: aiPolicy.allowByokOverride,
+      allowByokOverride: effectiveAllowByok,
       usingByok: false,
       planTier,
       killSwitchMode: state.killSwitch.mode,
@@ -688,14 +700,21 @@ export async function resolveEffectiveEmbeddingConfig({
   const byokEmbedding = (decryptedPayload.knowledgeEmbedding as EmbeddingConfig | undefined) ?? null
   const aiPolicy = workspaceAiPolicySchema.parse(workspaceRow?.aiPolicyJson ?? {})
 
-  if (!isCloud || (aiPolicy.allowByokOverride && byokEmbedding)) {
+  const effectivePlanTier = isPlatformAdminExempt
+    ? 'enterprise'
+    : (workspaceRow?.planTier ?? (isCloud ? 'free' : 'oss'))
+  if (isCloud && effectivePlanTier === 'free') {
+    return { config: null, managed: true }
+  }
+  const effectiveAllowByok =
+    aiPolicy.allowByokOverride ??
+    (isPlatformAdminExempt || planHasFeature(resolveCloudPlanTier(effectivePlanTier), 'aiByok'))
+
+  if (!isCloud || (effectiveAllowByok && byokEmbedding)) {
     return { config: byokEmbedding, managed: false }
   }
 
   const state = await loadPlatformAiState({ dbClients, keyConfig, env })
-  const effectivePlanTier = isPlatformAdminExempt
-    ? 'enterprise'
-    : (workspaceRow?.planTier ?? 'free')
   const profile = resolveRoutingProfileForWorkspace({
     state,
     workspaceId,

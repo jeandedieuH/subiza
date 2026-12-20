@@ -14,7 +14,8 @@ import { platformAnnouncementSchema } from './onboarding'
 import { isHttpUrl } from './url'
 
 export const workspaceAiPolicySchema = z.object({
-  allowByokOverride: z.boolean().default(false),
+  // Undefined lets workspace plans with `aiByok` allow BYOK by default; explicit true/false overrides.
+  allowByokOverride: z.boolean().optional(),
   aiPaused: z.boolean().default(false),
   monthlyBudgetUsdOverride: z.number().nonnegative().nullable().optional(),
   monthlyTokenLimitOverride: z.number().int().nonnegative().nullable().optional(),

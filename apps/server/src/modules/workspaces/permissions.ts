@@ -12,13 +12,17 @@ import {
   workspaceMembers,
   workspaces
 } from '@subiza/db'
+import type { AppEnv } from '@subiza/env/server'
 import {
   type ConversationScope,
   hasMinimumRole,
   isValidUuid,
+  planHasFeature,
+  resolveCloudPlanTier,
   safeParsePublicId,
   type WorkspaceRole
 } from '@subiza/shared'
+import { isUserRetainedInWorkspaceTx } from '../../libs/entitlements'
 
 export interface ResolvedMemberPermissions {
   role: WorkspaceRole
@@ -82,18 +86,27 @@ export async function resolveMemberPermissionsInTx({
   tx,
   workspaceId,
   userId,
-  requiredRole
+  requiredRole,
+  env
 }: {
   tx: DbTransaction
   workspaceId: string
   userId: string
   requiredRole: WorkspaceRole
+  env?: Partial<
+    Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'ADMIN_ALLOWLIST_EMAILS' | 'SUBIZA_LICENSE_KEY'>
+  >
 }): Promise<ResolvedMemberPermissions | null> {
+  const deploymentMode = env?.SUBIZA_DEPLOYMENT_MODE ?? process.env.SUBIZA_DEPLOYMENT_MODE
+  const adminAllowlistRaw = env?.ADMIN_ALLOWLIST_EMAILS ?? process.env.ADMIN_ALLOWLIST_EMAILS
+  const eeEnabled = Boolean(env?.SUBIZA_LICENSE_KEY ?? process.env.SUBIZA_LICENSE_KEY)
+
   const [membership] = await tx
     .select({
       role: workspaceMembers.role,
       customRoleId: workspaceMembers.customRoleId,
-      status: workspaces.status
+      status: workspaces.status,
+      planTier: workspaces.planTier
     })
     .from(workspaceMembers)
     .innerJoin(workspaces, eq(workspaceMembers.workspaceId, workspaces.id))
@@ -102,9 +115,17 @@ export async function resolveMemberPermissionsInTx({
 
   if (membership?.status !== 'active') return null
 
-  const role = membership.role as WorkspaceRole
-  if (!hasMinimumRole({ role, required: requiredRole })) return null
+  const retained = await isUserRetainedInWorkspaceTx({
+    tx,
+    workspaceId,
+    userId,
+    planTier: membership.planTier,
+    deploymentMode,
+    adminAllowlistRaw
+  })
+  if (!retained) return null
 
+  const role = membership.role as WorkspaceRole
   const memberTeams = await tx
     .select({ teamId: teamMembers.teamId })
     .from(teamMembers)
@@ -113,7 +134,14 @@ export async function resolveMemberPermissionsInTx({
   const teamIds = memberTeams.map((row) => row.teamId)
   const base = defaultPermissionsForRole(role)
 
-  if (!membership.customRoleId || role === 'owner') {
+  // Custom roles apply only on licensed self-hosted instances or Cloud Enterprise workspaces.
+  const customRolesAllowed =
+    deploymentMode === 'cloud'
+      ? planHasFeature(resolveCloudPlanTier(membership.planTier), 'customRoles')
+      : eeEnabled
+
+  if (!membership.customRoleId || role === 'owner' || !customRolesAllowed) {
+    if (!hasMinimumRole({ role, required: requiredRole })) return null
     return {
       role,
       customRoleId: null,
@@ -137,6 +165,7 @@ export async function resolveMemberPermissionsInTx({
     .limit(1)
 
   if (!customRole) {
+    if (!hasMinimumRole({ role, required: requiredRole })) return null
     return {
       role,
       customRoleId: null,
@@ -148,7 +177,7 @@ export async function resolveMemberPermissionsInTx({
   }
 
   const pj = customRole.permissionsJson
-  return {
+  const resolved: ResolvedMemberPermissions = {
     role,
     customRoleId: customRole.id,
     customRoleName: customRole.name,
@@ -163,22 +192,68 @@ export async function resolveMemberPermissionsInTx({
     channelsAccess: pj.channelsAccess ?? base.channelsAccess,
     settingsAccess: pj.settingsAccess ?? base.settingsAccess
   }
+
+  // Owners are checked before this branch; for custom-role members, still block viewer escalation to owner.
+  if (requiredRole === 'owner') return null
+  return resolved
 }
 
 export async function resolveMemberPermissions({
   db,
   workspaceId,
   userId,
-  requiredRole
+  requiredRole,
+  env
 }: {
   db: DbClient
   workspaceId: string
   userId: string
   requiredRole: WorkspaceRole
+  env?:
+    | Partial<
+        Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'ADMIN_ALLOWLIST_EMAILS' | 'SUBIZA_LICENSE_KEY'>
+      >
+    | undefined
 }): Promise<ResolvedMemberPermissions | null> {
   return withWorkspace({ db, workspaceId }, (tx) =>
-    resolveMemberPermissionsInTx({ tx, workspaceId, userId, requiredRole })
+    resolveMemberPermissionsInTx({
+      tx,
+      workspaceId,
+      userId,
+      requiredRole,
+      ...(env ? { env } : {})
+    })
   )
+}
+
+export function hasContactsAccess(
+  perms: ResolvedMemberPermissions,
+  level: 'read' | 'write'
+): boolean {
+  if (perms.role === 'owner') return true
+  if (level === 'read') return perms.contactsAccess === 'read' || perms.contactsAccess === 'write'
+  return perms.contactsAccess === 'write'
+}
+
+export function hasKbAccess(perms: ResolvedMemberPermissions, level: 'read' | 'write'): boolean {
+  if (perms.role === 'owner') return true
+  if (level === 'read') return perms.kbAccess === 'read' || perms.kbAccess === 'write'
+  return perms.kbAccess === 'write'
+}
+
+export function hasWorkflowsAccess(perms: ResolvedMemberPermissions): boolean {
+  if (perms.role === 'owner') return true
+  return Boolean(perms.workflowsAccess)
+}
+
+export function hasChannelsAccess(perms: ResolvedMemberPermissions): boolean {
+  if (perms.role === 'owner') return true
+  return Boolean(perms.channelsAccess)
+}
+
+export function hasSettingsAccess(perms: ResolvedMemberPermissions): boolean {
+  if (perms.role === 'owner') return true
+  return Boolean(perms.settingsAccess)
 }
 
 /**

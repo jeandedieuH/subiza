@@ -31,6 +31,7 @@ export const instanceInfoSchema = z.object({
   emailVerificationRequired: z.boolean(),
   socialProviders: z.array(z.enum(SOCIAL_PROVIDER_VALUES)),
   aiManaged: z.boolean().optional(),
+  ssoEnabled: z.boolean().optional(),
   maintenanceMode: z.boolean().optional(),
   announcement: platformAnnouncementSchema.nullable().optional()
 })

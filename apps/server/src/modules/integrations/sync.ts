@@ -255,10 +255,12 @@ export async function ingestExternalMessage({
 
     let conversationId = link?.conversationId ?? null
     const createdConversation = !conversationId
+    let conversationIsOverQuota = false
     if (!conversationId) {
       const quota = entitlement
         ? await reserveConversationQuota({ tx, entitlement, workspaceId })
         : { allowed: true }
+      conversationIsOverQuota = !quota.allowed
       conversationId = generateUuidV7()
       await tx.insert(conversations).values({
         id: conversationId,
@@ -279,6 +281,15 @@ export async function ingestExternalMessage({
         status: 'open',
         metaJson: { connectionId, channelId, threadId: threadId ?? null }
       })
+    } else {
+      const [existingStatus] = await tx
+        .select({ status: conversations.status })
+        .from(conversations)
+        .where(
+          and(eq(conversations.workspaceId, workspaceId), eq(conversations.id, conversationId))
+        )
+        .limit(1)
+      conversationIsOverQuota = existingStatus?.status === 'over_quota'
     }
 
     // Webhook providers retry aggressively. A bounded scan of recent events gives us idempotent ingestion
@@ -327,7 +338,7 @@ export async function ingestExternalMessage({
     await tx
       .update(conversations)
       .set({
-        status: 'open',
+        status: conversationIsOverQuota ? 'over_quota' : 'open',
         resolvedAt: null,
         lastEventId: eventId,
         lastEventAt: now,
@@ -414,6 +425,7 @@ function markdownToSimpleHtml(markdown: string): string {
  */
 export async function maybeSendWidgetEmailContinuity({
   dbClients,
+  keyConfig,
   realtimeHub,
   workspaceId,
   conversationId,
@@ -423,6 +435,7 @@ export async function maybeSendWidgetEmailContinuity({
   logger
 }: {
   dbClients: DbClients
+  keyConfig?: KeyRingConfig | undefined
   realtimeHub: RealtimeHub | undefined
   workspaceId: string
   conversationId: string
@@ -443,6 +456,7 @@ export async function maybeSendWidgetEmailContinuity({
         contactId: contacts.id,
         contactLastSeenAt: contacts.lastSeenAt,
         workspaceName: workspaces.name,
+        hmacSecretEncrypted: workspaces.hmacSecretEncrypted,
         eventActorName: timelineEvents.actorName,
         continuitySent: timelineEvents.channelMetaJson
       })
@@ -485,11 +499,19 @@ export async function maybeSendWidgetEmailContinuity({
     actorName: context.eventActorName ?? 'Support',
     bodyMarkdown
   })
+  const replySecret =
+    keyConfig && context.hmacSecretEncrypted
+      ? decryptSecret({
+          ciphertext: context.hmacSecretEncrypted,
+          workspaceId,
+          keyConfig
+        })
+      : env.BETTER_AUTH_SECRET
   const replyTo = generateReplyToAddress({
     workspaceId,
     conversationId,
     replyDomain,
-    secret: env.BETTER_AUTH_SECRET
+    secret: replySecret
   })
 
   await sendSystemEmail({
@@ -554,24 +576,15 @@ export async function echoAgentMessageToExternalProviders({
   )
     return
 
-  if (
-    env &&
-    !(await workspaceHasFeature({ dbClients, workspaceId, env, feature: 'integrations' }))
-  ) {
-    return
-  }
-
-  const links = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) =>
-    tx
-      .select()
-      .from(externalThreadLinks)
-      .where(
-        and(
-          eq(externalThreadLinks.workspaceId, workspaceId),
-          eq(externalThreadLinks.conversationId, conversationId)
-        )
-      )
-  )
+  const allowIntegrations = env
+    ? await workspaceHasFeature({ dbClients, workspaceId, env, feature: 'integrations' })
+    : true
+  const allowWhatsapp = env
+    ? await workspaceHasFeature({ dbClients, workspaceId, env, feature: 'whatsapp' })
+    : true
+  const allowEmailChannel = env
+    ? await workspaceHasFeature({ dbClients, workspaceId, env, feature: 'emailChannel' })
+    : true
 
   try {
     await sendMobilePushNotifications({ dbClients, workspaceId, conversationId, bodyMarkdown })
@@ -581,23 +594,40 @@ export async function echoAgentMessageToExternalProviders({
 
   // WhatsApp conversations use phone-number identities rather than thread links. The same
   // outbound hook enforces Meta's 24-hour customer-service window before sending.
-  try {
-    await dispatchOutboundWhatsappMessage({
-      dbClients,
-      keyConfig,
-      workspaceId,
-      conversationId,
-      bodyMarkdown
-    })
-  } catch {
-    // Provider delivery failures are isolated so other channel echoes still run.
+  if (allowWhatsapp) {
+    try {
+      await dispatchOutboundWhatsappMessage({
+        dbClients,
+        keyConfig,
+        env,
+        workspaceId,
+        conversationId,
+        timelineEventId,
+        bodyMarkdown
+      })
+    } catch {
+      if (timelineEventId) {
+        await withWorkspace({ db: dbClients.appDb, workspaceId }, (tx) =>
+          tx
+            .update(timelineEvents)
+            .set({ deliveryStatus: 'failed' })
+            .where(
+              and(
+                eq(timelineEvents.workspaceId, workspaceId),
+                eq(timelineEvents.id, timelineEventId)
+              )
+            )
+        ).catch(() => undefined)
+      }
+    }
   }
 
-  if (timelineEventId && realtimeHub) {
+  if (allowIntegrations && timelineEventId && realtimeHub) {
     try {
       await dispatchOutboundOmnichannelMessage({
         dbClients,
         keyConfig,
+        env,
         realtimeHub,
         workspaceId,
         conversationId,
@@ -609,10 +639,11 @@ export async function echoAgentMessageToExternalProviders({
     }
   }
 
-  if (timelineEventId && env && logger) {
+  if (allowEmailChannel && timelineEventId && env && logger) {
     try {
       await maybeSendWidgetEmailContinuity({
         dbClients,
+        keyConfig,
         realtimeHub,
         workspaceId,
         conversationId,
@@ -628,6 +659,20 @@ export async function echoAgentMessageToExternalProviders({
       )
     }
   }
+
+  if (!allowIntegrations) return
+
+  const links = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) =>
+    tx
+      .select()
+      .from(externalThreadLinks)
+      .where(
+        and(
+          eq(externalThreadLinks.workspaceId, workspaceId),
+          eq(externalThreadLinks.conversationId, conversationId)
+        )
+      )
+  )
 
   for (const link of links) {
     if (link.provider !== 'slack' && link.provider !== 'discord') continue
@@ -654,25 +699,39 @@ export async function echoAgentMessageToExternalProviders({
     if (!connection) continue
 
     if (link.provider === 'slack') {
-      const config = decryptConnectionConfig<{ botToken: string; alertsOnly?: boolean }>(
-        connection,
-        keyConfig
-      )
-      // Alerts-only Slack connections are intentionally not used as full conversation mirrors.
-      if (config.alertsOnly) continue
-      await postSlackMessage({
-        token: config.botToken,
-        channel: meta.channelId,
-        threadTs: meta.threadId,
-        text: bodyMarkdown
-      })
+      try {
+        const config = decryptConnectionConfig<{ botToken: string; alertsOnly?: boolean }>(
+          connection,
+          keyConfig
+        )
+        // Alerts-only Slack connections are intentionally not used as full conversation mirrors.
+        if (config.alertsOnly) continue
+        await postSlackMessage({
+          token: config.botToken,
+          channel: meta.channelId,
+          threadTs: meta.threadId,
+          text: bodyMarkdown
+        })
+      } catch (error) {
+        logger?.warn(
+          { err: error instanceof Error ? error.message : String(error), conversationId },
+          'Slack outbound echo failed'
+        )
+      }
     } else {
-      const config = decryptConnectionConfig<{ botToken: string }>(connection, keyConfig)
-      await postDiscordMessage({
-        token: config.botToken,
-        channelId: meta.channelId,
-        text: bodyMarkdown
-      })
+      try {
+        const config = decryptConnectionConfig<{ botToken: string }>(connection, keyConfig)
+        await postDiscordMessage({
+          token: config.botToken,
+          channelId: meta.channelId,
+          text: bodyMarkdown
+        })
+      } catch (error) {
+        logger?.warn(
+          { err: error instanceof Error ? error.message : String(error), conversationId },
+          'Discord outbound echo failed'
+        )
+      }
     }
   }
 }

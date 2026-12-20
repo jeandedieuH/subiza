@@ -16,9 +16,16 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { EmptyState } from '@/components/ui/empty-state'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { PlanGateCard } from '@/components/ui/plan-gate-card'
 import { Select } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
-import { deleteAssignmentPolicy, fetchAssignmentPolicies, upsertAssignmentPolicy } from '@/lib/api'
+import {
+  buildApiUrl,
+  deleteAssignmentPolicy,
+  fetchAssignmentPolicies,
+  upsertAssignmentPolicy
+} from '@/lib/api'
+import { useWorkspaceEntitlements } from '@/lib/use-entitlements'
 import { useWorkspace } from '@/lib/workspace-context'
 import { toast } from '@/stores/toast-store'
 
@@ -26,6 +33,8 @@ export function AssignmentPoliciesTab({ workspaceId }: { workspaceId: string }) 
   const { t } = useLingui()
   const queryClient = useQueryClient()
   const { teams } = useWorkspace()
+  const { entitlements, hasFeature, isCloud } = useWorkspaceEntitlements(workspaceId)
+  const canTeamRouting = hasFeature('teamRouting')
 
   const [name, setName] = useState('Default Team Round-Robin')
   const [targetType, setTargetType] = useState<AssignmentTargetType>('workspace')
@@ -41,7 +50,23 @@ export function AssignmentPoliciesTab({ workspaceId }: { workspaceId: string }) 
   const policiesQuery = useQuery({
     queryKey: ['assignment-policies', workspaceId],
     queryFn: () => fetchAssignmentPolicies(workspaceId),
-    enabled: Boolean(workspaceId)
+    enabled: Boolean(workspaceId && canTeamRouting)
+  })
+
+  const channelsQuery = useQuery({
+    queryKey: ['omnichannel-connections', workspaceId],
+    enabled: Boolean(workspaceId && canTeamRouting && targetType === 'channel'),
+    queryFn: async () => {
+      const res = await fetch(
+        buildApiUrl(`/api/v1/workspaces/${workspaceId}/channels/omnichannel`),
+        { credentials: 'include' }
+      )
+      if (!res.ok)
+        return { connections: [] as Array<{ id: string; name: string; provider: string }> }
+      return (await res.json()) as {
+        connections: Array<{ id: string; name: string; provider: string }>
+      }
+    }
   })
 
   const createMutation = useMutation({
@@ -49,7 +74,7 @@ export function AssignmentPoliciesTab({ workspaceId }: { workspaceId: string }) 
       upsertAssignmentPolicy(workspaceId, {
         name: name.trim(),
         targetType,
-        targetId: targetType === 'team' ? targetId || null : null,
+        targetId: targetType === 'team' || targetType === 'channel' ? targetId || null : null,
         distributionMode,
         queuePriority,
         respectPresence,
@@ -84,6 +109,16 @@ export function AssignmentPoliciesTab({ workspaceId }: { workspaceId: string }) 
   })
 
   const policies = policiesQuery.data?.policies ?? []
+
+  if (entitlements && isCloud && !canTeamRouting) {
+    return (
+      <PlanGateCard
+        title={t`Automated team routing requires Scale or higher`}
+        description={t`Unlock round-robin, load-balanced, and fair-assignment policies respecting agent presence and concurrency caps on Scale or Enterprise.`}
+        requiredPlan={t`Scale+`}
+      />
+    )
+  }
 
   return (
     <div className="grid gap-5 lg:grid-cols-2">
@@ -143,6 +178,20 @@ export function AssignmentPoliciesTab({ workspaceId }: { workspaceId: string }) 
                     {teams.map((team) => (
                       <option key={team.id} value={team.id}>
                         {team.name}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+              ) : targetType === 'channel' ? (
+                <div className="space-y-1">
+                  <Label>
+                    <Trans>Channel</Trans>
+                  </Label>
+                  <Select value={targetId} onChange={(e) => setTargetId(e.target.value)}>
+                    <option value="">{t`Any channel`}</option>
+                    {(channelsQuery.data?.connections ?? []).map((conn) => (
+                      <option key={conn.id} value={conn.id}>
+                        {conn.name} ({conn.provider})
                       </option>
                     ))}
                   </Select>

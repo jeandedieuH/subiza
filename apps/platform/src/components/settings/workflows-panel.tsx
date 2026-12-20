@@ -8,6 +8,7 @@ import {
   MessageSquare,
   Plus,
   ShieldCheck,
+  Trash2,
   Users,
   Workflow
 } from 'lucide-react'
@@ -21,10 +22,13 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { EmptyState } from '@/components/ui/empty-state'
 import { PageContent, PageHeader, PageShell } from '@/components/ui/page-shell'
+import { PlanGateCard } from '@/components/ui/plan-gate-card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { WorkflowBuilder } from '@/components/workflows/workflow-builder'
 import { useAsyncData } from '@/hooks/use-async-data'
-import { fetchAutomationData } from '@/lib/api'
+import { deleteWorkflow, fetchAutomationData } from '@/lib/api'
+import { useWorkspaceEntitlements } from '@/lib/use-entitlements'
+import { toast } from '@/stores/toast-store'
 
 interface PanelProps {
   workspaceId: string
@@ -32,6 +36,8 @@ interface PanelProps {
 
 export function WorkflowsPanel({ workspaceId }: PanelProps) {
   const { t } = useLingui()
+  const { entitlements, hasFeature, isCloud } = useWorkspaceEntitlements(workspaceId)
+  const canWorkflows = hasFeature('workflows')
   const { data, error, reload } = useAsyncData(
     () => fetchAutomationData(workspaceId),
     [workspaceId]
@@ -81,67 +87,98 @@ export function WorkflowsPanel({ workspaceId }: PanelProps) {
           </TabsList>
 
           <TabsContent value="builder">
-            <div className="grid gap-5 xl:grid-cols-[1.35fr_0.65fr]">
-              <Card>
-                <CardHeader>
-                  <CardTitle>
-                    <Trans>Workflow Builder</Trans>
-                  </CardTitle>
-                  <CardDescription>
-                    <Trans>
-                      Visual nodes stay authoritative in memory with exact YAML round-trip editing.
-                    </Trans>
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <WorkflowBuilder
-                    workspaceId={workspaceId}
-                    workflows={data?.workflows ?? []}
-                    onSaved={() => void reload()}
-                  />
-                </CardContent>
-              </Card>
-
-              <Card className="h-fit">
-                <CardHeader>
-                  <CardTitle>
-                    <Trans>Saved Workflows</Trans>
-                  </CardTitle>
-                  <CardDescription>
-                    <Trans>Active and draft automation definitions.</Trans>
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  {data?.workflows.length ? (
-                    <div className="space-y-2.5">
-                      {data.workflows.map((workflow: any) => (
-                        <div
-                          key={workflow.id}
-                          className="rounded-xl border border-border/80 bg-background/60 p-3 text-xs"
-                        >
-                          <div className="flex items-center justify-between gap-2">
-                            <span className="font-semibold text-foreground">{workflow.name}</span>
-                            <Badge dot pill tone={workflow.enabled ? 'success' : 'neutral'}>
-                              {workflow.triggerType}
-                            </Badge>
-                          </div>
-                          <pre className="mt-2 max-h-24 overflow-auto rounded-lg border border-border/60 bg-card p-2 font-mono text-[10px] text-subtle-foreground">
-                            {workflow.yamlSource}
-                          </pre>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <EmptyState
-                      icon={<Workflow className="h-4 w-4" />}
-                      title={t`No workflows saved`}
-                      description={t`Build your first trigger-to-action workflow on the left.`}
-                      className="py-6"
+            {entitlements && isCloud && !canWorkflows ? (
+              <PlanGateCard
+                title={t`Workflow automation requires Growth or higher`}
+                description={t`Build trigger-to-action YAML workflows, branching rules, and SLA escalations on Growth, Scale, or Enterprise.`}
+                requiredPlan={t`Growth+`}
+              />
+            ) : (
+              <div className="grid gap-5 xl:grid-cols-[1.35fr_0.65fr]">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>
+                      <Trans>Workflow Builder</Trans>
+                    </CardTitle>
+                    <CardDescription>
+                      <Trans>
+                        Visual nodes stay authoritative in memory with exact YAML round-trip
+                        editing.
+                      </Trans>
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <WorkflowBuilder
+                      workspaceId={workspaceId}
+                      workflows={data?.workflows ?? []}
+                      onSaved={() => void reload()}
                     />
-                  )}
-                </CardContent>
-              </Card>
-            </div>
+                  </CardContent>
+                </Card>
+
+                <Card className="h-fit">
+                  <CardHeader>
+                    <CardTitle>
+                      <Trans>Saved Workflows</Trans>
+                    </CardTitle>
+                    <CardDescription>
+                      <Trans>Active and draft automation definitions.</Trans>
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    {data?.workflows.length ? (
+                      <div className="space-y-2.5">
+                        {data.workflows.map((workflow: any) => (
+                          <div
+                            key={workflow.id}
+                            className="rounded-xl border border-border/80 bg-background/60 p-3 text-xs"
+                          >
+                            <div className="flex items-center justify-between gap-2">
+                              <span className="font-semibold text-foreground">{workflow.name}</span>
+                              <div className="flex items-center gap-1.5">
+                                <Badge dot pill tone={workflow.enabled ? 'success' : 'neutral'}>
+                                  {workflow.triggerType}
+                                </Badge>
+                                <button
+                                  type="button"
+                                  aria-label={t`Delete ${workflow.name}`}
+                                  className="inline-flex h-6 w-6 items-center justify-center rounded text-subtle-foreground hover:bg-destructive/10 hover:text-destructive"
+                                  onClick={() => {
+                                    void deleteWorkflow(workspaceId, workflow.id)
+                                      .then(() => {
+                                        toast.info(t`Workflow deleted`)
+                                        void reload()
+                                      })
+                                      .catch((err) =>
+                                        toast.error(
+                                          t`Failed to delete workflow`,
+                                          err instanceof Error ? err.message : String(err)
+                                        )
+                                      )
+                                  }}
+                                >
+                                  <Trash2 className="h-3.5 w-3.5" />
+                                </button>
+                              </div>
+                            </div>
+                            <pre className="mt-2 max-h-24 overflow-auto rounded-lg border border-border/60 bg-card p-2 font-mono text-[10px] text-subtle-foreground">
+                              {workflow.yamlSource}
+                            </pre>
+                          </div>
+                        ))}
+                      </div>
+                    ) : (
+                      <EmptyState
+                        icon={<Workflow className="h-4 w-4" />}
+                        title={t`No workflows saved`}
+                        description={t`Build your first trigger-to-action workflow on the left.`}
+                        className="py-6"
+                      />
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
+            )}
           </TabsContent>
 
           <TabsContent value="macros">

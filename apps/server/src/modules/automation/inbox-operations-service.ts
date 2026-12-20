@@ -14,6 +14,7 @@ import {
   savedViews,
   sql,
   teamMembers,
+  teams,
   timelineEvents,
   users,
   withWorkspace,
@@ -38,6 +39,7 @@ import {
   type WorkspaceLabelDto
 } from '@subiza/shared'
 import { isWithinBusinessHours, selectNextAssignee } from '@subiza/workflows'
+import { featureError, workspaceHasFeature } from '../../libs/entitlements'
 import type { AppLogger } from '../../libs/logger'
 import type { RealtimeHub } from '../../libs/realtime-hub'
 import { allocateWorkspaceSeq } from '../conversations/sequence'
@@ -126,10 +128,12 @@ function mapSavedViewRow(row: typeof savedViews.$inferSelect): SavedViewDto {
 
 export async function listAssignmentPolicies({
   dbClients,
+  env,
   workspaceId,
   userId
 }: {
   dbClients: DbClients
+  env?: AppEnv | undefined
   workspaceId: string
   userId: string
 }) {
@@ -137,9 +141,16 @@ export async function listAssignmentPolicies({
     db: dbClients.appDb,
     workspaceId,
     userId,
-    requiredRole: 'agent'
+    requiredRole: 'agent',
+    env
   })
   if (!access) return { ok: false as const, statusCode: 403 as const, error: 'Forbidden' }
+  if (
+    env &&
+    !(await workspaceHasFeature({ dbClients, workspaceId, env, feature: 'teamRouting' }))
+  ) {
+    return { ok: false as const, statusCode: 403 as const, error: featureError('teamRouting') }
+  }
 
   const rows = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) =>
     tx
@@ -153,12 +164,14 @@ export async function listAssignmentPolicies({
 
 export async function upsertAssignmentPolicy({
   dbClients,
+  env,
   workspaceId,
   userId,
   policyId,
   input
 }: {
   dbClients: DbClients
+  env?: AppEnv | undefined
   workspaceId: string
   userId: string
   policyId?: string
@@ -168,9 +181,16 @@ export async function upsertAssignmentPolicy({
     db: dbClients.appDb,
     workspaceId,
     userId,
-    requiredRole: 'admin'
+    requiredRole: 'admin',
+    env
   })
   if (!access) return { ok: false as const, statusCode: 403 as const, error: 'Forbidden' }
+  if (
+    env &&
+    !(await workspaceHasFeature({ dbClients, workspaceId, env, feature: 'teamRouting' }))
+  ) {
+    return { ok: false as const, statusCode: 403 as const, error: featureError('teamRouting') }
+  }
 
   const normalizedTargetId = normalizeTargetId(input.targetType, input.targetId)
   const now = new Date()
@@ -212,11 +232,13 @@ export async function upsertAssignmentPolicy({
 
 export async function deleteAssignmentPolicy({
   dbClients,
+  env,
   workspaceId,
   userId,
   policyId
 }: {
   dbClients: DbClients
+  env?: AppEnv | undefined
   workspaceId: string
   userId: string
   policyId: string
@@ -225,9 +247,16 @@ export async function deleteAssignmentPolicy({
     db: dbClients.appDb,
     workspaceId,
     userId,
-    requiredRole: 'admin'
+    requiredRole: 'admin',
+    env
   })
   if (!access) return { ok: false as const, statusCode: 403 as const, error: 'Forbidden' }
+  if (
+    env &&
+    !(await workspaceHasFeature({ dbClients, workspaceId, env, feature: 'teamRouting' }))
+  ) {
+    return { ok: false as const, statusCode: 403 as const, error: featureError('teamRouting') }
+  }
 
   const rows = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) =>
     tx
@@ -256,7 +285,8 @@ export async function assignConversationByPolicy({
   workspaceId,
   conversationId,
   targetType,
-  targetId
+  targetId,
+  overrideDistributionMode
 }: {
   dbClients: DbClients
   realtimeHub: RealtimeHub | null
@@ -266,7 +296,14 @@ export async function assignConversationByPolicy({
   conversationId: string
   targetType: AssignmentTargetType
   targetId?: string | null
+  overrideDistributionMode?: AssignmentDistributionMode | null | undefined
 }): Promise<{ assignedUserId: string | null; policyId: string | null }> {
+  if (
+    env &&
+    !(await workspaceHasFeature({ dbClients, workspaceId, env, feature: 'teamRouting' }))
+  ) {
+    return { assignedUserId: null, policyId: null }
+  }
   const txResult = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
     const [conv] = await tx
       .select()
@@ -295,14 +332,61 @@ export async function assignConversationByPolicy({
       )
       .orderBy(asc(assignmentPolicies.createdAt))
 
-    const policy =
+    const candidatePolicy =
       targetPolicies.find(
         (p) => p.targetType === targetType && p.targetId === (targetId ?? null)
       ) ??
       targetPolicies.find((p) => p.targetType === targetType) ??
       targetPolicies[0]
 
-    if (!policy) return null
+    // Lock either the selected assignment policy row or the team fallback row FOR UPDATE
+    // before reading lastAssignedUserId so concurrent bursts alternate strictly.
+    let policy: typeof assignmentPolicies.$inferSelect | null = null
+    let teamFallback: typeof teams.$inferSelect | null = null
+    if (candidatePolicy) {
+      const [lockedPolicy] = await tx
+        .select()
+        .from(assignmentPolicies)
+        .where(eq(assignmentPolicies.id, candidatePolicy.id))
+        .for('update')
+        .limit(1)
+      policy = lockedPolicy ?? candidatePolicy
+    } else if (targetType === 'team' && targetId) {
+      const [lockedTeam] = await tx
+        .select()
+        .from(teams)
+        .where(and(eq(teams.workspaceId, workspaceId), eq(teams.id, targetId)))
+        .for('update')
+        .limit(1)
+      if (
+        lockedTeam &&
+        (lockedTeam.routingMode === 'round_robin' ||
+          lockedTeam.routingMode === 'load_balanced' ||
+          overrideDistributionMode === 'round_robin' ||
+          overrideDistributionMode === 'balanced')
+      ) {
+        teamFallback = lockedTeam
+      }
+    }
+
+    if (!policy && !teamFallback) return null
+
+    const effectivePolicyId = policy?.id ?? null
+    const effectiveName = policy
+      ? `policy "${policy.name}"`
+      : `team "${teamFallback?.name ?? 'Team'}"`
+    const effectiveMode = (overrideDistributionMode ??
+      policy?.distributionMode ??
+      (teamFallback?.routingMode === 'load_balanced'
+        ? 'balanced'
+        : 'round_robin')) as AssignmentDistributionMode
+    const effectiveRespectPresence = policy ? policy.respectPresence : true
+    const effectiveRespectCapacity = policy ? policy.respectCapacity : true
+    const effectiveFairCap = policy?.fairAssignCap ?? null
+    const effectiveFairWindow = policy?.fairAssignWindowMinutes ?? null
+    const effectiveLastAssignedUserId = policy
+      ? policy.lastAssignedUserId
+      : (teamFallback?.lastAssignedUserId ?? null)
 
     let candidateUserIds: string[] | null = null
     if (targetType === 'team' && targetId) {
@@ -311,7 +395,8 @@ export async function assignConversationByPolicy({
         .from(teamMembers)
         .where(and(eq(teamMembers.workspaceId, workspaceId), eq(teamMembers.teamId, targetId)))
       candidateUserIds = teamMemberRows.map((m) => m.userId)
-      if (candidateUserIds.length === 0) return { assignedUserId: null, policyId: policy.id }
+      if (candidateUserIds.length === 0)
+        return { assignedUserId: null, policyId: effectivePolicyId }
     }
 
     // Lock candidate workspace_members rows in deterministic userId order before reading loads.
@@ -334,7 +419,7 @@ export async function assignConversationByPolicy({
       .orderBy(asc(workspaceMembers.userId))
       .for('update')
 
-    if (lockedMembers.length === 0) return { assignedUserId: null, policyId: policy.id }
+    if (lockedMembers.length === 0) return { assignedUserId: null, policyId: effectivePolicyId }
 
     const memberIds = lockedMembers.map((m) => m.userId)
     const activeRows = await tx
@@ -358,8 +443,8 @@ export async function assignConversationByPolicy({
     }
 
     const recentByUser = new Map<string, number>()
-    if (policy.fairAssignCap && policy.fairAssignWindowMinutes) {
-      const cutoff = new Date(Date.now() - policy.fairAssignWindowMinutes * 60_000)
+    if (effectiveFairCap && effectiveFairWindow) {
+      const cutoff = new Date(Date.now() - effectiveFairWindow * 60_000)
       const recentRows = await tx
         .select({
           assigneeId: sql<string>`(${timelineEvents.channelMetaJson}->>'assigneeUuid')`,
@@ -388,14 +473,14 @@ export async function assignConversationByPolicy({
         activeOpenCount: openCountByUser.get(m.userId) ?? 0,
         recentAssignmentsCount: recentByUser.get(m.userId) ?? 0
       })),
-      distributionMode: policy.distributionMode as AssignmentDistributionMode,
-      respectPresence: policy.respectPresence,
-      respectCapacity: policy.respectCapacity,
-      fairAssignCap: policy.fairAssignCap,
-      lastAssignedUserId: policy.lastAssignedUserId
+      distributionMode: effectiveMode,
+      respectPresence: effectiveRespectPresence,
+      respectCapacity: effectiveRespectCapacity,
+      fairAssignCap: effectiveFairCap,
+      lastAssignedUserId: effectiveLastAssignedUserId
     })
 
-    if (!selected) return { assignedUserId: null, policyId: policy.id }
+    if (!selected) return { assignedUserId: null, policyId: effectivePolicyId }
 
     const now = new Date()
     const [assigneeUser] = await tx
@@ -420,11 +505,12 @@ export async function assignConversationByPolicy({
         actorName: 'Subiza Routing',
         eventType: 'assignment',
         visibility: 'internal',
-        bodyMarkdown: `Auto-assigned conversation to ${assigneeLabel} via policy "${policy.name}".`,
+        bodyMarkdown: `Auto-assigned conversation to ${assigneeLabel} via ${effectiveName}.`,
         channelMetaJson: {
           assigneeId: toPublicId('user', selected.userId),
           assigneeUuid: selected.userId,
-          policyId: toPublicId('assignmentPolicy', policy.id)
+          ...(policy ? { policyId: toPublicId('assignmentPolicy', policy.id) } : {}),
+          ...(teamFallback ? { teamId: toPublicId('team', teamFallback.id) } : {})
         },
         createdAt: now
       })
@@ -440,16 +526,23 @@ export async function assignConversationByPolicy({
       })
       .where(and(eq(conversations.workspaceId, workspaceId), eq(conversations.id, conversationId)))
 
-    await tx
-      .update(assignmentPolicies)
-      .set({ lastAssignedUserId: selected.userId, updatedAt: now })
-      .where(eq(assignmentPolicies.id, policy.id))
+    if (policy) {
+      await tx
+        .update(assignmentPolicies)
+        .set({ lastAssignedUserId: selected.userId, updatedAt: now })
+        .where(eq(assignmentPolicies.id, policy.id))
+    } else if (teamFallback) {
+      await tx
+        .update(teams)
+        .set({ lastAssignedUserId: selected.userId, updatedAt: now })
+        .where(eq(teams.id, teamFallback.id))
+    }
 
     const summary = await loadConversationSummary({ tx, workspaceId, conversationId })
     return {
       assignedUserId: selected.userId,
-      policyId: policy.id,
-      policyName: policy.name,
+      policyId: effectivePolicyId,
+      policyName: policy?.name ?? teamFallback?.name ?? 'routing policy',
       eventRow,
       summary,
       subject: conv.subject

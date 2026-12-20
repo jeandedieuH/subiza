@@ -24,10 +24,12 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { PageContent, PageHeader, PageShell } from '@/components/ui/page-shell'
+import { PlanGateCard } from '@/components/ui/plan-gate-card'
 import { Switch } from '@/components/ui/switch'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Textarea } from '@/components/ui/textarea'
 import { fetchAiConfig, fetchAiUsage, saveAiAgent, saveAiProviderConfig } from '@/lib/api'
+import { useWorkspaceEntitlements } from '@/lib/use-entitlements'
 import { cn } from '@/lib/utils'
 import { toast } from '@/stores/toast-store'
 
@@ -91,6 +93,7 @@ const EMPTY_PROVIDER_STATE: Record<AiProvider, ProviderFormState> = {
 export function AiSettingsPanel({ workspaceId }: { workspaceId: string | null }) {
   const { t } = useLingui()
   const queryClient = useQueryClient()
+  const { entitlements, hasAiAccess, isCloud } = useWorkspaceEntitlements(workspaceId)
   const [providers, setProviders] = useState(EMPTY_PROVIDER_STATE)
   const [agentForm, setAgentForm] = useState<UpsertAiAgentInput>({
     name: 'Subiza AI',
@@ -114,12 +117,12 @@ export function AiSettingsPanel({ workspaceId }: { workspaceId: string | null })
   const configQuery = useQuery({
     queryKey: ['ai-config', workspaceId],
     queryFn: () => fetchAiConfig(workspaceId ?? ''),
-    enabled: Boolean(workspaceId)
+    enabled: Boolean(workspaceId && hasAiAccess)
   })
   const usageQuery = useQuery({
     queryKey: ['ai-usage', workspaceId],
     queryFn: () => fetchAiUsage({ workspaceId: workspaceId ?? '' }),
-    enabled: Boolean(workspaceId)
+    enabled: Boolean(workspaceId && hasAiAccess)
   })
 
   useEffect(() => {
@@ -215,6 +218,24 @@ export function AiSettingsPanel({ workspaceId }: { workspaceId: string | null })
 
   if (!workspaceId) return null
 
+  if (entitlements && isCloud && !hasAiAccess) {
+    return (
+      <PageShell>
+        <PageHeader
+          title={t`AI Engine`}
+          description={t`Upgrade to Starter or higher to enable Managed Cloud AI and bring-your-own provider keys (BYOK).`}
+        />
+        <PageContent maxWidth="lg">
+          <PlanGateCard
+            title={t`AI Engine requires Starter or higher`}
+            description={t`Unlock autonomous support agents, agent copilot drafting, semantic monitors, and BYOK provider keys on Starter, Growth, Scale, or Enterprise.`}
+            requiredPlan={t`Starter+`}
+          />
+        </PageContent>
+      </PageShell>
+    )
+  }
+
   return (
     <PageShell>
       <PageHeader
@@ -229,7 +250,7 @@ export function AiSettingsPanel({ workspaceId }: { workspaceId: string | null })
             {isManagedLocked ? (
               'Subiza Cloud AI'
             ) : managed?.enabled ? (
-              <Trans>Enterprise BYOK Opt-in</Trans>
+              <Trans>Managed AI + BYOK</Trans>
             ) : (
               <Trans>$0 BYOK Markup</Trans>
             )}

@@ -30,6 +30,17 @@ export const kbSlugSchema = z
 
 const localeTagSchema = z.string().trim().min(2).max(20)
 
+const customDomainSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .min(3)
+  .max(253)
+  .regex(
+    /^(?!-)(?:[a-z0-9-]{1,63}\.)+[a-z]{2,63}$/,
+    'Enter a valid domain hostname (e.g. help.acme.com)'
+  )
+
 export const kbPortalSchema = z.object({
   id: z.string(),
   workspaceId: z.string(),
@@ -43,7 +54,10 @@ export const kbPortalSchema = z.object({
   supportedLocales: z.array(z.string()),
   draftLocales: z.array(z.string()),
   noindex: z.boolean(),
-  sslStatus: z.enum(['pending', 'verified', 'active', 'error']),
+  visibility: z.enum(KB_VISIBILITY_VALUES).default('public'),
+  allowedEmailDomains: z.array(z.string()).default([]),
+  allowKnownContacts: z.boolean().default(true),
+  sslStatus: z.enum(['none', 'pending', 'verified', 'active', 'error']),
   dnsVerifiedAt: z.string().nullable(),
   createdAt: z.string(),
   updatedAt: z.string()
@@ -64,14 +78,26 @@ export const kbMediaAssetSchema = z.object({
 export const createKbPortalInputSchema = z.object({
   name: z.string().trim().min(2).max(160),
   slug: kbSlugSchema.optional(),
-  customDomain: z.string().trim().toLowerCase().max(253).nullable().optional(),
-  logoUrl: z.string().url().nullable().optional(),
-  faviconUrl: z.string().url().nullable().optional(),
+  customDomain: customDomainSchema.nullable().optional(),
+  logoUrl: httpUrlSchema.nullable().optional(),
+  faviconUrl: httpUrlSchema.nullable().optional(),
   brandColor: z.string().trim().max(32).nullable().optional(),
   defaultLocale: localeTagSchema.default('en'),
   supportedLocales: z.array(localeTagSchema).min(1).max(32).default(['en']),
   draftLocales: z.array(localeTagSchema).max(32).default([]),
-  noindex: z.boolean().default(false)
+  noindex: z.boolean().default(false),
+  visibility: z.enum(KB_VISIBILITY_VALUES).default('public'),
+  allowedEmailDomains: z
+    .array(
+      z
+        .string()
+        .trim()
+        .toLowerCase()
+        .regex(/^[a-z0-9.-]+\.[a-z]{2,}$/, 'Enter a valid email domain (e.g. acme.com)')
+    )
+    .max(50)
+    .default([]),
+  allowKnownContacts: z.boolean().default(true)
 })
 
 export const updateKbPortalInputSchema = createKbPortalInputSchema.partial()

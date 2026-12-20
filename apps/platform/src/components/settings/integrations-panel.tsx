@@ -3,8 +3,8 @@ import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import { safeHref } from '@subiza/shared'
-import { GitBranch, Link2, Plus } from 'lucide-react'
-import { useState } from 'react'
+import { GitBranch, Link2, Plus, Trash2 } from 'lucide-react'
+import { useEffect, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -12,14 +12,17 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { PageContent, PageHeader, PageShell } from '@/components/ui/page-shell'
+import { PlanGateCard } from '@/components/ui/plan-gate-card'
 import { Textarea } from '@/components/ui/textarea'
 import { useAsyncData } from '@/hooks/use-async-data'
 import {
+  buildApiUrl,
   createIntegration,
   createIssue,
   fetchIntegrations,
   integrationOAuthStartUrl
 } from '@/lib/api'
+import { useWorkspaceEntitlements } from '@/lib/use-entitlements'
 import { cn } from '@/lib/utils'
 import { toast } from '@/stores/toast-store'
 import { EngineeringConnectionControls } from './engineering-connection-controls'
@@ -31,13 +34,52 @@ interface PanelProps {
 
 export function IntegrationsPanel({ workspaceId }: PanelProps) {
   const { t } = useLingui()
-  const { data, error, reload } = useAsyncData(() => fetchIntegrations(workspaceId), [workspaceId])
+  const { entitlements, hasFeature, isCloud } = useWorkspaceEntitlements(workspaceId)
+  const canIntegrations = hasFeature('integrations')
+  const { data, error, reload } = useAsyncData(
+    () => (canIntegrations ? fetchIntegrations(workspaceId) : Promise.resolve(null)),
+    [workspaceId, canIntegrations]
+  )
   const [provider, setProvider] = useState<keyof typeof providerConfigExamples>('github')
+  const [issueProvider, setIssueProvider] = useState<'github' | 'linear'>('github')
   const [name, setName] = useState('Engineering')
   const [config, setConfig] = useState('{"token":"…","owner":"acme","repo":"app"}')
   const [conversationId, setConversationId] = useState('')
   const [title, setTitle] = useState('Customer-reported issue')
   const [notice, setNotice] = useState<string | null>(null)
+
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const oauth = params.get('oauth')
+    if (oauth === 'connected') {
+      const msgText = t`Integration connected via OAuth`
+      setNotice(msgText)
+      toast.success(msgText)
+      void reload()
+    } else if (oauth === 'error') {
+      const reason = params.get('reason') ?? t`OAuth authorization failed`
+      setNotice(reason)
+      toast.error(t`OAuth failed`, reason)
+    }
+  }, [reload, t])
+
+  if (entitlements && isCloud && !canIntegrations) {
+    return (
+      <PageShell>
+        <PageHeader
+          title={t`Engineering Integrations`}
+          description={t`Upgrade to Growth or higher to connect GitHub, Linear, Slack, and Discord.`}
+        />
+        <PageContent maxWidth="xl">
+          <PlanGateCard
+            title={t`Integrations require Growth or higher`}
+            description={t`Sync customer conversations with GitHub Issues, Linear, Slack Connect, and Discord on Growth, Scale, or Enterprise.`}
+            requiredPlan={t`Growth+`}
+          />
+        </PageContent>
+      </PageShell>
+    )
+  }
 
   return (
     <PageShell>
@@ -136,10 +178,19 @@ export function IntegrationsPanel({ workspaceId }: PanelProps) {
                 className="space-y-3"
                 onSubmit={(e) => {
                   e.preventDefault()
+                  let parsedConfig: unknown
+                  try {
+                    parsedConfig = JSON.parse(config)
+                  } catch {
+                    const message = t`Configuration must be valid JSON`
+                    setNotice(message)
+                    toast.error(t`Invalid JSON`, message)
+                    return
+                  }
                   void createIntegration(workspaceId, {
                     provider,
                     name,
-                    config: JSON.parse(config)
+                    config: parsedConfig as Record<string, string>
                   })
                     .then(() => {
                       setNotice(t`Connection created`)
@@ -200,9 +251,33 @@ export function IntegrationsPanel({ workspaceId }: PanelProps) {
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-semibold text-foreground">{connection.name}</span>
-                        <Badge pill tone="accent">
-                          {connection.provider}
-                        </Badge>
+                        <div className="flex items-center gap-1.5">
+                          <Badge pill tone="accent">
+                            {connection.provider}
+                          </Badge>
+                          <button
+                            type="button"
+                            aria-label={t`Delete ${connection.name}`}
+                            className="inline-flex h-6 w-6 items-center justify-center rounded text-subtle-foreground hover:bg-destructive/10 hover:text-destructive"
+                            onClick={() => {
+                              void fetch(
+                                buildApiUrl(
+                                  `/api/v1/workspaces/${workspaceId}/integrations/${connection.id}`
+                                ),
+                                { method: 'DELETE', credentials: 'include' }
+                              ).then((res) => {
+                                if (res.ok) {
+                                  toast.info(t`Integration removed`)
+                                  void reload()
+                                } else {
+                                  toast.error(t`Failed to remove integration`)
+                                }
+                              })
+                            }}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </button>
+                        </div>
                       </div>
                       <p className="type-caption text-muted-foreground">
                         {Object.entries(connection.details)
@@ -256,7 +331,7 @@ export function IntegrationsPanel({ workspaceId }: PanelProps) {
                 onSubmit={(e) => {
                   e.preventDefault()
                   void createIssue(workspaceId, {
-                    provider: provider === 'linear' ? 'linear' : 'github',
+                    provider: issueProvider,
                     conversationId,
                     title,
                     body: 'Created from Subiza conversation'
@@ -277,6 +352,19 @@ export function IntegrationsPanel({ workspaceId }: PanelProps) {
                     })
                 }}
               >
+                <div className="flex gap-2">
+                  {(['github', 'linear'] as const).map((p) => (
+                    <Button
+                      key={p}
+                      type="button"
+                      size="xs"
+                      variant={issueProvider === p ? 'primary' : 'outline'}
+                      onClick={() => setIssueProvider(p)}
+                    >
+                      {p === 'github' ? 'GitHub' : 'Linear'}
+                    </Button>
+                  ))}
+                </div>
                 <div>
                   <Label>
                     <Trans>Conversation ID</Trans>

@@ -63,6 +63,14 @@ export const ssoProviders = pgTable(
     domain: text('domain').notNull(),
     issuer: text('issuer').notNull(),
     metadataXmlOrUrl: text('metadata_xml_or_url'),
+    idpCertificatePem: text('idp_certificate_pem'),
+    ssoUrl: text('sso_url'),
+    oidcAuthorizationEndpoint: text('oidc_authorization_endpoint'),
+    oidcTokenEndpoint: text('oidc_token_endpoint'),
+    oidcUserinfoEndpoint: text('oidc_userinfo_endpoint'),
+    oidcJwksUri: text('oidc_jwks_uri'),
+    domainVerificationToken: text('domain_verification_token'),
+    domainVerifiedAt: timestamp('domain_verified_at', { withTimezone: true }),
     clientId: text('client_id'),
     clientSecretEncrypted: text('client_secret_encrypted'),
     defaultRole: text('default_role').notNull().default('agent'),
@@ -73,6 +81,27 @@ export const ssoProviders = pgTable(
   (table) => [
     uniqueIndex('sso_providers_workspace_domain_uidx').on(table.workspaceId, table.domain)
   ]
+)
+
+export const ssoAuthStates = pgTable(
+  'sso_auth_states',
+  {
+    stateId: text('state_id').primaryKey(),
+    providerId: uuid('provider_id')
+      .notNull()
+      .references(() => ssoProviders.id, { onDelete: 'cascade' }),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    kind: text('kind').notNull().default('auth_state'),
+    codeVerifier: text('code_verifier'),
+    nonce: text('nonce'),
+    requestId: text('request_id'),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    consumedAt: timestamp('consumed_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (table) => [index('sso_auth_states_expires_idx').on(table.expiresAt)]
 )
 
 export const workspaceSubscriptions = pgTable(

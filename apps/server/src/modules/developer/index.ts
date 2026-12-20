@@ -1,9 +1,10 @@
 import type { KeyRingConfig } from '@subiza/auth'
 import type { DbClients } from '@subiza/db'
 import type { AppEnv } from '@subiza/env/server'
-import { flexibleIdSchema } from '@subiza/shared'
+import { flexibleIdSchema, safeParsePublicId } from '@subiza/shared'
 import { Elysia } from 'elysia'
 import { z } from 'zod'
+import { featureError, workspaceHasFeature } from '../../libs/entitlements'
 import type { JobQueue } from '../../libs/job-queue'
 import type { createAuthPlugin } from '../../plugins/auth'
 import { DeveloperModel as M } from './model'
@@ -38,6 +39,10 @@ export function createDeveloperModule({
   env
 }: CreateDeveloperModuleInput) {
   const allowlist = env.SUBIZA_SSRF_ALLOWLIST
+  const requireIntegrations = async (workspaceIdRaw: string) => {
+    const wsId = safeParsePublicId('workspace', workspaceIdRaw) ?? workspaceIdRaw
+    return workspaceHasFeature({ dbClients, workspaceId: wsId, env, feature: 'integrations' })
+  }
 
   return new Elysia({ name: 'module:developer', prefix: '/api/v1/workspaces' })
     .use(authPlugin)
@@ -127,6 +132,9 @@ export function createDeveloperModule({
         }
       },
       async ({ params, body, user, status }) => {
+        if (!(await requireIntegrations(params.workspaceId))) {
+          return status(403, { error: featureError('integrations') })
+        }
         const result = await upsertWebhookEndpoint({
           dbClients,
           keyConfig,
@@ -155,6 +163,9 @@ export function createDeveloperModule({
         }
       },
       async ({ params, body, user, status }) => {
+        if (!(await requireIntegrations(params.workspaceId))) {
+          return status(403, { error: featureError('integrations') })
+        }
         const result = await upsertWebhookEndpoint({
           dbClients,
           keyConfig,
@@ -174,6 +185,9 @@ export function createDeveloperModule({
       '/:workspaceId/developer/webhooks/:webhookId',
       { requireAuth: true, params: M.webhookParams },
       async ({ params, user, status }) => {
+        if (!(await requireIntegrations(params.workspaceId))) {
+          return status(403, { error: featureError('integrations') })
+        }
         const result = await deleteWebhookEndpoint({
           dbClients,
           workspaceId: params.workspaceId,
@@ -262,6 +276,9 @@ export function createDeveloperModule({
         }
       },
       async ({ params, body, user, status }) => {
+        if (!(await requireIntegrations(params.workspaceId))) {
+          return status(403, { error: featureError('integrations') })
+        }
         const result = await upsertLiveCardEndpoint({
           dbClients,
           keyConfig,
@@ -290,6 +307,9 @@ export function createDeveloperModule({
         }
       },
       async ({ params, body, user, status }) => {
+        if (!(await requireIntegrations(params.workspaceId))) {
+          return status(403, { error: featureError('integrations') })
+        }
         const result = await upsertLiveCardEndpoint({
           dbClients,
           keyConfig,

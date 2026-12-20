@@ -201,5 +201,26 @@ services:
         limits:
           memory: 256M
 
+  help-center-proxy:
+    image: caddy:2-alpine
+    profiles: ["custom-domains"]
+    restart: unless-stopped
+    depends_on:
+      subiza-app:
+        condition: service_healthy
+    ports:
+      - "${HELP_CENTER_HTTP_PORT:-8080}:80"
+      - "${HELP_CENTER_HTTPS_PORT:-8443}:443"
+    volumes:
+      - ../Caddyfile.cloud:/etc/caddy/Caddyfile:ro
+      - subiza_caddy_data:/data
+      - subiza_caddy_config:/config
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+
 volumes:
   subiza_pgdata:
+  subiza_caddy_data:
+  subiza_caddy_config:

@@ -38,7 +38,9 @@ export const PLAN_FEATURE_KEYS = [
   'whatsapp',
   'whiteLabel',
   'privatePortals',
-  'customHelpCenterDomain'
+  'customHelpCenterDomain',
+  'sso',
+  'customRoles'
 ] as const
 export type PlanFeatureKey = (typeof PLAN_FEATURE_KEYS)[number]
 
@@ -70,6 +72,8 @@ const features = (
   whiteLabel: false,
   privatePortals: false,
   customHelpCenterDomain: false,
+  sso: false,
+  customRoles: false,
   ...overrides
 })
 
@@ -163,7 +167,9 @@ export const CLOUD_PLAN_CATALOG: Record<CloudBillingPlanTier, CloudPlanSpec> = {
       whatsapp: true,
       whiteLabel: true,
       privatePortals: true,
-      customHelpCenterDomain: true
+      customHelpCenterDomain: true,
+      sso: true,
+      customRoles: true
     })
   }
 }

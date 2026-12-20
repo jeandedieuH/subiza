@@ -202,15 +202,15 @@ async function insertPaymentIntent({
 async function fulfillPaymentIntent({
   ctx,
   intentId,
-  polarCustomerId = null,
-  polarSubscriptionId = null,
+  polarCustomerId,
+  polarSubscriptionId,
   currentPeriodEnd = null
 }: {
   ctx: EnterprisePluginContext
   intentId: string
-  polarCustomerId?: string | null
-  polarSubscriptionId?: string | null
-  currentPeriodEnd?: Date | null
+  polarCustomerId?: string | null | undefined
+  polarSubscriptionId?: string | null | undefined
+  currentPeriodEnd?: Date | null | undefined
 }): Promise<boolean> {
   const { eq, paymentIntents } = ctx.deps.db
   const [intent] = await ctx.dbClients.adminDb
@@ -231,12 +231,21 @@ async function fulfillPaymentIntent({
       planTier: intent.planTier,
       billingProvider: intent.provider === 'polar' ? 'polar' : 'flutterwave',
       billingInterval: interval,
-      polarCustomerId,
-      polarSubscriptionId,
+      polarCustomerId: polarCustomerId ?? undefined,
+      polarSubscriptionId: polarSubscriptionId ?? undefined,
       currentPeriodEnd: currentPeriodEnd ?? addDays(now, periodDays),
       gracePeriodEndsAt: intent.provider === 'flutterwave' ? addDays(now, periodDays + 3) : null,
       metadata: { paymentIntentId: intent.id, txRef: intent.txRef }
     })
+    // Release quarantined over_quota conversations immediately upon plan upgrade.
+    await ctx.deps
+      .releaseOverQuotaConversations({
+        dbClients: ctx.dbClients,
+        workspaceId: intent.workspaceId,
+        env: ctx.env,
+        now
+      })
+      .catch(() => undefined)
   } else if (intent.kind === 'ai_credit_topup') {
     const granted = await ctx.deps.db.fulfillCreditTopupIntent({
       dbClients: ctx.dbClients,
@@ -278,7 +287,12 @@ async function reconcileFlutterwaveIntent({
     ) {
       await ctx.dbClients.adminDb
         .update(paymentIntents)
-        .set({ status: 'expired', failureCode: 'expired_before_charge', updatedAt: now })
+        .set({
+          status: 'expired',
+          failureCode: 'expired_before_charge',
+          nextVerifyAt: null,
+          updatedAt: now
+        })
         .where(eq(paymentIntents.id, intent.id))
     }
     return intent
@@ -336,6 +350,7 @@ async function reconcileFlutterwaveIntent({
         failureCode: 'verification_expired',
         failureMessage: 'Payment was not completed before the verification window expired',
         lastVerifiedAt: now,
+        nextVerifyAt: null,
         verificationAttempts: intent.verificationAttempts + 1,
         updatedAt: now
       })
@@ -540,7 +555,7 @@ export function createEnterpriseBillingModule(ctx: EnterprisePluginContext) {
       ?.send(
         billingJobNames.flutterwaveVerify,
         { paymentIntentId: intent.id },
-        { singletonKey: `flw-verify:${intent.id}`, startAfter: 20_000 }
+        { singletonKey: `flw-verify:${intent.id}`, startAfter: 20 }
       )
       .catch(() => undefined)
     return {
@@ -724,23 +739,47 @@ export function createEnterpriseBillingModule(ctx: EnterprisePluginContext) {
 
         if (sub.polarSubscriptionId && sub.billingProvider === 'polar') {
           const currentRank = isPaidPlanTier(sub.planTier) ? PAID_PLAN_TIER_RANK[sub.planTier] : -1
-          const upgrading = PAID_PLAN_TIER_RANK[body.planTier as PaidSelfServeTier] > currentRank
+          const nextRank = PAID_PLAN_TIER_RANK[body.planTier as PaidSelfServeTier]
+          const isSameTierIntervalSwitch =
+            sub.planTier === body.planTier && sub.billingInterval !== body.interval
+          const upgrading = nextRank > currentRank || isSameTierIntervalSwitch
           await updatePolarSubscription({
             env,
             subscriptionId: sub.polarSubscriptionId,
             productId,
             prorationBehavior: upgrading ? 'invoice' : 'next_period'
           })
-          if (!upgrading) {
-            await dbClients.adminDb
-              .update(workspaceSubscriptions)
-              .set({ pendingPlanTier: body.planTier, updatedAt: new Date() })
-              .where(eq(workspaceSubscriptions.workspaceId, workspaceId))
-          }
+          await dbClients.adminDb
+            .update(workspaceSubscriptions)
+            .set({
+              pendingPlanTier: body.planTier,
+              updatedAt: new Date()
+            })
+            .where(eq(workspaceSubscriptions.workspaceId, workspaceId))
           await dbClients.adminDb
             .update(paymentIntents)
             .set({ status: upgrading ? 'requires_payment' : 'scheduled', updatedAt: new Date() })
             .where(eq(paymentIntents.id, intent.id))
+          if (upgrading) {
+            await ctx.deps.db.applyWorkspacePlanTransition({
+              dbClients,
+              workspaceId,
+              planTier: body.planTier,
+              billingProvider: 'polar',
+              billingInterval: body.interval,
+              polarCustomerId: sub.polarCustomerId,
+              polarSubscriptionId: sub.polarSubscriptionId,
+              currentPeriodEnd: sub.currentPeriodEnd,
+              metadata: { paymentIntentId: intent.id, reason: 'polar_plan_switch' }
+            })
+            await ctx.deps
+              .releaseOverQuotaConversations({
+                dbClients,
+                workspaceId,
+                env: ctx.env
+              })
+              .catch(() => undefined)
+          }
           return {
             mode: 'polar' as const,
             checkoutUrl: null,
@@ -787,6 +826,12 @@ export function createEnterpriseBillingModule(ctx: EnterprisePluginContext) {
         }
         if (await isWorkspacePlatformAdminExempt(workspaceId)) {
           return status(403, { error: 'This workspace is complimentary and does not use billing' })
+        }
+        const currentSub = await ensureCloudSubscription(ctx, workspaceId)
+        if (currentSub.planTier === 'free') {
+          return status(403, {
+            error: 'Upgrade to Starter or higher to purchase and use Managed AI credits.'
+          })
         }
         if (!assertCheckoutRate(workspaceId, user.id))
           return status(429, { error: 'Too many checkout attempts' })
@@ -881,6 +926,12 @@ export function createEnterpriseBillingModule(ctx: EnterprisePluginContext) {
         }
         if (await isWorkspacePlatformAdminExempt(workspaceId)) {
           return status(403, { error: 'This workspace is complimentary and does not use billing' })
+        }
+        const currentSub = await ensureCloudSubscription(ctx, workspaceId)
+        if (currentSub.planTier === 'free') {
+          return status(403, {
+            error: 'Upgrade to Starter or higher to purchase and use Managed AI credits.'
+          })
         }
         if (!assertCheckoutRate(workspaceId, user.id))
           return status(429, { error: 'Too many checkout attempts' })
@@ -1038,19 +1089,46 @@ export function createEnterpriseBillingModule(ctx: EnterprisePluginContext) {
         findStringDeep(data, ['current_period_end', 'currentPeriodEnd', 'ends_at', 'endsAt'])
       )
 
+      const subscriptionState = findStringDeep(data, ['status'])
       if (
         (eventType === 'order.paid' ||
           eventType === 'subscription.active' ||
-          eventType === 'customer.state_changed') &&
+          (eventType === 'customer.state_changed' &&
+            (subscriptionState === 'active' || subscriptionState === 'paid'))) &&
         intent
       ) {
-        await fulfillPaymentIntent({
-          ctx,
-          intentId: intent.id,
-          polarCustomerId,
-          polarSubscriptionId,
-          currentPeriodEnd: polarPeriodEnd
-        })
+        if (eventType === 'order.paid' && intent.status === 'succeeded') {
+          // Polar can reuse checkout metadata on renewal orders; create a renewal intent so periodEnd updates.
+          const interval = intent.billingInterval === 'annual' ? 'annual' : 'monthly'
+          const [existingSub] = await dbClients.adminDb
+            .select()
+            .from(subsTable)
+            .where(eq(subsTable.workspaceId, intent.workspaceId))
+            .limit(1)
+          const renewalEnd = polarPeriodEnd ?? addDays(new Date(), interval === 'annual' ? 365 : 30)
+          if (intent.kind === 'plan_subscription' && isPaidPlanTier(intent.planTier)) {
+            await deps.db.applyWorkspacePlanTransition({
+              dbClients,
+              workspaceId: intent.workspaceId,
+              planTier: intent.planTier,
+              billingProvider: 'polar',
+              billingInterval: interval,
+              polarCustomerId: polarCustomerId ?? existingSub?.polarCustomerId ?? undefined,
+              polarSubscriptionId:
+                polarSubscriptionId ?? existingSub?.polarSubscriptionId ?? undefined,
+              currentPeriodEnd: renewalEnd,
+              metadata: { reason: 'polar_order_renewal', externalEventId: eventId }
+            })
+          }
+        } else {
+          await fulfillPaymentIntent({
+            ctx,
+            intentId: intent.id,
+            polarCustomerId,
+            polarSubscriptionId,
+            currentPeriodEnd: polarPeriodEnd
+          })
+        }
       }
 
       if (eventType === 'subscription.updated' && polarSubscriptionId && productId) {
@@ -1060,22 +1138,35 @@ export function createEnterpriseBillingModule(ctx: EnterprisePluginContext) {
           .where(eq(subsTable.polarSubscriptionId, polarSubscriptionId))
           .limit(1)
         const description = describePolarProduct({ env, productId })
-        if (
-          sub?.pendingPlanTier &&
-          description?.kind === 'plan' &&
-          description.planTier === sub.pendingPlanTier
-        ) {
-          await deps.db.applyWorkspacePlanTransition({
-            dbClients,
-            workspaceId: sub.workspaceId,
-            planTier: description.planTier,
-            billingProvider: 'polar',
-            billingInterval: description.interval,
-            polarCustomerId: polarCustomerId ?? sub.polarCustomerId,
-            polarSubscriptionId,
-            currentPeriodEnd: polarPeriodEnd,
-            metadata: { reason: 'polar_scheduled_downgrade_applied' }
-          })
+        if (sub && description?.kind === 'plan') {
+          const isScheduledDowngrade =
+            Boolean(sub.pendingPlanTier) && description.planTier === sub.pendingPlanTier
+          const isUpgradeOrIntervalChange =
+            description.planTier !== sub.planTier || description.interval !== sub.billingInterval
+          if (isScheduledDowngrade || isUpgradeOrIntervalChange) {
+            await deps.db.applyWorkspacePlanTransition({
+              dbClients,
+              workspaceId: sub.workspaceId,
+              planTier: description.planTier,
+              billingProvider: 'polar',
+              billingInterval: description.interval,
+              polarCustomerId: polarCustomerId ?? sub.polarCustomerId,
+              polarSubscriptionId,
+              currentPeriodEnd: polarPeriodEnd ?? sub.currentPeriodEnd,
+              metadata: {
+                reason: isScheduledDowngrade
+                  ? 'polar_scheduled_downgrade_applied'
+                  : 'polar_subscription_updated'
+              }
+            })
+            await ctx.deps
+              .releaseOverQuotaConversations({
+                dbClients,
+                workspaceId: sub.workspaceId,
+                env: ctx.env
+              })
+              .catch(() => undefined)
+          }
         }
       }
 
@@ -1088,16 +1179,32 @@ export function createEnterpriseBillingModule(ctx: EnterprisePluginContext) {
             .where(eq(subsTable.polarSubscriptionId, subscriptionId))
             .limit(1)
           if (sub) {
-            await deps.db.applyWorkspacePlanTransition({
-              dbClients,
-              workspaceId: sub.workspaceId,
-              planTier: 'free',
-              billingProvider: 'none',
-              polarCustomerId: sub.polarCustomerId,
-              polarSubscriptionId: null,
-              status: 'canceled',
-              metadata: { reason: eventType }
-            })
+            const periodStillActive =
+              eventType === 'subscription.canceled' &&
+              sub.currentPeriodEnd !== null &&
+              sub.currentPeriodEnd.getTime() > Date.now()
+            if (periodStillActive) {
+              await dbClients.adminDb
+                .update(subsTable)
+                .set({
+                  status: 'canceled',
+                  pendingPlanTier: 'free',
+                  currentPeriodEnd: polarPeriodEnd ?? sub.currentPeriodEnd,
+                  updatedAt: new Date()
+                })
+                .where(eq(subsTable.workspaceId, sub.workspaceId))
+            } else {
+              await deps.db.applyWorkspacePlanTransition({
+                dbClients,
+                workspaceId: sub.workspaceId,
+                planTier: 'free',
+                billingProvider: 'none',
+                polarCustomerId: sub.polarCustomerId,
+                polarSubscriptionId: null,
+                status: 'canceled',
+                metadata: { reason: eventType }
+              })
+            }
           }
         }
       }
@@ -1119,6 +1226,11 @@ export function createEnterpriseBillingModule(ctx: EnterprisePluginContext) {
           })
           await fulfillPaymentIntent({ ctx, intentId: synthetic.id })
         } else if (workspaceId && description?.kind === 'plan') {
+          const [existingSub] = await dbClients.adminDb
+            .select()
+            .from(subsTable)
+            .where(eq(subsTable.workspaceId, workspaceId))
+            .limit(1)
           const synthetic = await insertPaymentIntent({
             ctx,
             workspaceId,
@@ -1129,7 +1241,14 @@ export function createEnterpriseBillingModule(ctx: EnterprisePluginContext) {
             amount: 0,
             currency: 'USD'
           })
-          await fulfillPaymentIntent({ ctx, intentId: synthetic.id })
+          await fulfillPaymentIntent({
+            ctx,
+            intentId: synthetic.id,
+            polarCustomerId: polarCustomerId ?? existingSub?.polarCustomerId ?? undefined,
+            polarSubscriptionId:
+              polarSubscriptionId ?? existingSub?.polarSubscriptionId ?? undefined,
+            currentPeriodEnd: polarPeriodEnd ?? undefined
+          })
         }
       }
 
@@ -1147,128 +1266,202 @@ export function createEnterpriseBillingModule(ctx: EnterprisePluginContext) {
 
   if (ctx.registerWorkers && ctx.jobQueue) {
     const jobQueue = ctx.jobQueue
-    void jobQueue
-      .send(billingJobNames.flutterwaveSweep, {}, { singletonKey: 'flw-sweep:bootstrap' })
-      .catch(() => undefined)
-    void jobQueue
-      .send(billingJobNames.renewalSweep, {}, { singletonKey: 'renewal-sweep:bootstrap' })
-      .catch(() => undefined)
 
-    void jobQueue.work(billingJobNames.flutterwaveVerify, async (data) => {
-      const job = data as { paymentIntentId?: string }
-      if (!job.paymentIntentId) return
-      const [intent] = await dbClients.adminDb
-        .select()
-        .from(paymentIntents)
-        .where(eq(paymentIntents.id, job.paymentIntentId))
-        .limit(1)
-      if (intent?.provider === 'flutterwave') await reconcileFlutterwaveIntent({ ctx, intent })
-    })
-
-    void jobQueue.work(billingJobNames.flutterwaveSweep, async () => {
-      const now = new Date()
-      const due = await dbClients.adminDb
-        .select()
-        .from(paymentIntents)
-        .where(
-          sql`${paymentIntents.provider} = 'flutterwave'
-            AND ${paymentIntents.status} IN ('pending', 'requires_action', 'expired')
-            AND (${paymentIntents.nextVerifyAt} IS NULL OR ${paymentIntents.nextVerifyAt} <= ${now})`
-        )
-        .limit(50)
-      for (const intent of due) await reconcileFlutterwaveIntent({ ctx, intent })
-      await jobQueue.send(
-        billingJobNames.flutterwaveSweep,
-        {},
-        { singletonKey: 'flw-sweep:periodic', startAfter: 60_000 }
-      )
-    })
-
-    void jobQueue.work(billingJobNames.renewalSweep, async () => {
-      const now = new Date()
-      const soon = addDays(now, 7)
-      const graceExpired = await dbClients.adminDb
-        .select()
-        .from(workspaceSubscriptions)
-        .where(
-          sql`${workspaceSubscriptions.billingProvider} = 'flutterwave'
-            AND ${workspaceSubscriptions.planTier} IN ('starter', 'growth', 'scale')
-            AND ${workspaceSubscriptions.gracePeriodEndsAt} IS NOT NULL
-            AND ${workspaceSubscriptions.gracePeriodEndsAt} < ${now}`
-        )
-        .limit(100)
-      for (const sub of graceExpired) {
-        await deps.db.applyWorkspacePlanTransition({
-          dbClients,
-          workspaceId: sub.workspaceId,
-          planTier: 'free',
-          billingProvider: 'none',
-          status: 'expired',
-          metadata: { reason: 'flutterwave_renewal_grace_expired' }
-        })
-      }
-
-      // Subscription metadata records reminder keys, making email notification idempotent
-      // across pg-boss retries and overlapping worker replicas.
-      const renewing = await dbClients.adminDb
-        .select()
-        .from(workspaceSubscriptions)
-        .where(
-          sql`${workspaceSubscriptions.billingProvider} = 'flutterwave'
-            AND ${workspaceSubscriptions.planTier} IN ('starter', 'growth', 'scale')
-            AND ${workspaceSubscriptions.currentPeriodEnd} IS NOT NULL
-            AND ${workspaceSubscriptions.currentPeriodEnd} > ${now}
-            AND ${workspaceSubscriptions.currentPeriodEnd} <= ${soon}`
-        )
-        .limit(100)
-      for (const sub of renewing) {
-        if (!sub.currentPeriodEnd) continue
-        const daysLeft = Math.ceil((sub.currentPeriodEnd.getTime() - now.getTime()) / 86_400_000)
-        const threshold = daysLeft <= 1 ? 1 : daysLeft <= 3 ? 3 : 7
-        const raw = sub.metadataJson.renewalReminderSent
-        const sent =
-          raw && typeof raw === 'object' && !Array.isArray(raw)
-            ? (raw as Record<string, unknown>)
-            : {}
-        const reminderKey = `${sub.currentPeriodEnd.toISOString()}:${threshold}`
-        if (sent[reminderKey]) continue
-        const [owner] = await dbClients.adminDb
-          .select({ email: users.email })
-          .from(workspaceMembers)
-          .innerJoin(users, eq(workspaceMembers.userId, users.id))
-          .where(
-            sql`${workspaceMembers.workspaceId} = ${sub.workspaceId} AND ${workspaceMembers.role} = 'owner'`
-          )
+    void (async () => {
+      // Register workers BEFORE bootstrapping periodic jobs so pg-boss creates queues first.
+      await jobQueue.work(billingJobNames.flutterwaveVerify, async (data) => {
+        const job = data as { paymentIntentId?: string }
+        if (!job.paymentIntentId) return
+        const [intent] = await dbClients.adminDb
+          .select()
+          .from(paymentIntents)
+          .where(eq(paymentIntents.id, job.paymentIntentId))
           .limit(1)
-        if (owner?.email) {
-          const planName =
-            sub.planTier === 'starter' ? 'Starter' : sub.planTier === 'scale' ? 'Scale' : 'Growth'
-          const plural = daysLeft === 1 ? '' : 's'
-          await deps.sendSystemEmail({
-            env,
-            logger: ctx.logger,
-            to: owner.email,
-            subject: `Your Subiza ${planName} subscription renews in ${daysLeft} day${plural}`,
-            html: `<p>Your Subiza ${planName} subscription ends in ${daysLeft} day${plural}.</p><p>Renew it from Settings &gt; Billing to avoid interruption. Mobile-money subscriptions do not renew automatically.</p>`,
-            text: `Your Subiza ${planName} subscription ends in ${daysLeft} day${plural}. Renew it from Settings > Billing to avoid interruption.`,
-            devLogContext: { workspaceId: sub.workspaceId, daysLeft, planTier: sub.planTier }
-          })
+        if (intent?.provider === 'flutterwave') await reconcileFlutterwaveIntent({ ctx, intent })
+      })
+
+      await jobQueue.work(billingJobNames.flutterwaveSweep, async () => {
+        try {
+          const now = new Date()
+          const due = await dbClients.adminDb
+            .select()
+            .from(paymentIntents)
+            .where(
+              sql`${paymentIntents.provider} = 'flutterwave'
+                AND ${paymentIntents.status} IN ('pending', 'requires_action')
+                AND (${paymentIntents.nextVerifyAt} IS NULL OR ${paymentIntents.nextVerifyAt} <= ${now})`
+            )
+            .limit(50)
+          for (const intent of due) await reconcileFlutterwaveIntent({ ctx, intent })
+        } finally {
+          // pg-boss startAfter is in seconds (not milliseconds).
+          await jobQueue
+            .send(
+              billingJobNames.flutterwaveSweep,
+              {},
+              { singletonKey: `flw-sweep:${Math.floor(Date.now() / 60_000)}`, startAfter: 60 }
+            )
+            .catch(() => undefined)
         }
-        await dbClients.adminDb
-          .update(workspaceSubscriptions)
-          .set({
-            metadataJson: {
-              ...sub.metadataJson,
-              renewalReminderSent: { ...sent, [reminderKey]: now.toISOString() }
-            },
-            updatedAt: now
-          })
-          .where(eq(workspaceSubscriptions.id, sub.id))
-      }
-      await jobQueue.send(
-        billingJobNames.renewalSweep,
-        {},
-        { singletonKey: 'renewal-sweep:periodic', startAfter: 60 * 60 * 1000 }
+      })
+
+      await jobQueue.work(billingJobNames.renewalSweep, async () => {
+        try {
+          const now = new Date()
+          const soon = addDays(now, 7)
+
+          // Monthly grant + expiry sweep for all active paid subscriptions (including annual plans).
+          const activePaid = await dbClients.adminDb
+            .select({ workspaceId: workspaceSubscriptions.workspaceId })
+            .from(workspaceSubscriptions)
+            .where(
+              sql`${workspaceSubscriptions.planTier} IN ('starter', 'growth', 'scale')
+                AND ${workspaceSubscriptions.status} IN ('active', 'canceled')`
+            )
+            .limit(500)
+          for (const sub of activePaid) {
+            await deps.db
+              .ensureMonthlyAiCreditGrant({ dbClients, workspaceId: sub.workspaceId, now })
+              .catch(() => undefined)
+            await deps.db
+              .expireDueAiCreditLots({ dbClients, workspaceId: sub.workspaceId, now })
+              .catch(() => undefined)
+          }
+
+          // Downgrade canceled Polar subscriptions once their paid period has elapsed.
+          const canceledExpired = await dbClients.adminDb
+            .select()
+            .from(workspaceSubscriptions)
+            .where(
+              sql`${workspaceSubscriptions.billingProvider} = 'polar'
+                AND ${workspaceSubscriptions.status} = 'canceled'
+                AND ${workspaceSubscriptions.planTier} IN ('starter', 'growth', 'scale')
+                AND ${workspaceSubscriptions.currentPeriodEnd} IS NOT NULL
+                AND ${workspaceSubscriptions.currentPeriodEnd} < ${now}`
+            )
+            .limit(100)
+          for (const sub of canceledExpired) {
+            await deps.db.applyWorkspacePlanTransition({
+              dbClients,
+              workspaceId: sub.workspaceId,
+              planTier: 'free',
+              billingProvider: 'none',
+              polarCustomerId: sub.polarCustomerId,
+              polarSubscriptionId: null,
+              status: 'canceled',
+              metadata: { reason: 'polar_canceled_period_expired' }
+            })
+          }
+
+          const graceExpired = await dbClients.adminDb
+            .select()
+            .from(workspaceSubscriptions)
+            .where(
+              sql`${workspaceSubscriptions.billingProvider} = 'flutterwave'
+                AND ${workspaceSubscriptions.planTier} IN ('starter', 'growth', 'scale')
+                AND ${workspaceSubscriptions.gracePeriodEndsAt} IS NOT NULL
+                AND ${workspaceSubscriptions.gracePeriodEndsAt} < ${now}`
+            )
+            .limit(100)
+          for (const sub of graceExpired) {
+            await deps.db.applyWorkspacePlanTransition({
+              dbClients,
+              workspaceId: sub.workspaceId,
+              planTier: 'free',
+              billingProvider: 'none',
+              status: 'expired',
+              metadata: { reason: 'flutterwave_renewal_grace_expired' }
+            })
+          }
+
+          // Subscription metadata records reminder keys, making email notification idempotent
+          // across pg-boss retries and overlapping worker replicas.
+          const renewing = await dbClients.adminDb
+            .select()
+            .from(workspaceSubscriptions)
+            .where(
+              sql`${workspaceSubscriptions.billingProvider} = 'flutterwave'
+                AND ${workspaceSubscriptions.planTier} IN ('starter', 'growth', 'scale')
+                AND ${workspaceSubscriptions.currentPeriodEnd} IS NOT NULL
+                AND ${workspaceSubscriptions.currentPeriodEnd} > ${now}
+                AND ${workspaceSubscriptions.currentPeriodEnd} <= ${soon}`
+            )
+            .limit(100)
+          for (const sub of renewing) {
+            if (!sub.currentPeriodEnd) continue
+            const daysLeft = Math.ceil(
+              (sub.currentPeriodEnd.getTime() - now.getTime()) / 86_400_000
+            )
+            const threshold = daysLeft <= 1 ? 1 : daysLeft <= 3 ? 3 : 7
+            const raw = sub.metadataJson.renewalReminderSent
+            const sent =
+              raw && typeof raw === 'object' && !Array.isArray(raw)
+                ? (raw as Record<string, unknown>)
+                : {}
+            const reminderKey = `${sub.currentPeriodEnd.toISOString()}:${threshold}`
+            if (sent[reminderKey]) continue
+            const [owner] = await dbClients.adminDb
+              .select({ email: users.email })
+              .from(workspaceMembers)
+              .innerJoin(users, eq(workspaceMembers.userId, users.id))
+              .where(
+                sql`${workspaceMembers.workspaceId} = ${sub.workspaceId} AND ${workspaceMembers.role} = 'owner'`
+              )
+              .limit(1)
+            if (owner?.email) {
+              const planName =
+                sub.planTier === 'starter'
+                  ? 'Starter'
+                  : sub.planTier === 'scale'
+                    ? 'Scale'
+                    : 'Growth'
+              const plural = daysLeft === 1 ? '' : 's'
+              await deps.sendSystemEmail({
+                env,
+                logger: ctx.logger,
+                to: owner.email,
+                subject: `Your Subiza ${planName} subscription renews in ${daysLeft} day${plural}`,
+                html: `<p>Your Subiza ${planName} subscription ends in ${daysLeft} day${plural}.</p><p>Renew it from Settings &gt; Billing to avoid interruption. Mobile-money subscriptions do not renew automatically.</p>`,
+                text: `Your Subiza ${planName} subscription ends in ${daysLeft} day${plural}. Renew it from Settings > Billing to avoid interruption.`,
+                devLogContext: { workspaceId: sub.workspaceId, daysLeft, planTier: sub.planTier }
+              })
+            }
+            await dbClients.adminDb
+              .update(workspaceSubscriptions)
+              .set({
+                metadataJson: {
+                  ...sub.metadataJson,
+                  renewalReminderSent: { ...sent, [reminderKey]: now.toISOString() }
+                },
+                updatedAt: now
+              })
+              .where(eq(workspaceSubscriptions.id, sub.id))
+          }
+        } finally {
+          // pg-boss startAfter is in seconds (3600 = 1 hour).
+          await jobQueue
+            .send(
+              billingJobNames.renewalSweep,
+              {},
+              {
+                singletonKey: `renewal-sweep:${Math.floor(Date.now() / 3_600_000)}`,
+                startAfter: 3600
+              }
+            )
+            .catch(() => undefined)
+        }
+      })
+
+      await jobQueue
+        .send(billingJobNames.flutterwaveSweep, {}, { singletonKey: 'flw-sweep:bootstrap' })
+        .catch(() => undefined)
+      await jobQueue
+        .send(billingJobNames.renewalSweep, {}, { singletonKey: 'renewal-sweep:bootstrap' })
+        .catch(() => undefined)
+    })().catch((error) => {
+      ctx.logger.warn(
+        { err: error instanceof Error ? error.message : String(error) },
+        'Failed to register billing workers'
       )
     })
   }

@@ -12,7 +12,7 @@ import {
 } from '@subiza/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Coins, CreditCard, ExternalLink, Lock, Smartphone, Sparkles, Users } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -112,12 +112,33 @@ export function BillingSettingsPage() {
   const [mobilePurchase, setMobilePurchase] = useState<PaidSelfServeTier | '500' | '1000' | '2500'>(
     'growth'
   )
+  const [selectedPlanHint, setSelectedPlanHint] = useState<string | null>(null)
 
   const query = useQuery({
     queryKey: ['ee-billing', workspaceId],
     queryFn: () => fetchBilling(workspaceId ?? ''),
     enabled: Boolean(workspaceId)
   })
+
+  // Handle Polar checkout return and ?selectedPlan= hints forwarded from marketing/signup.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const selectedPlan = params.get('selectedPlan')
+    const checkoutId = params.get('polar_checkout_id')
+    const paymentIntentId = params.get('payment_intent')
+    if (selectedPlan && isPaidSelfServeTier(selectedPlan)) {
+      setSelectedPlanHint(selectedPlan)
+      setMobilePurchase(selectedPlan)
+    }
+    if (checkoutId || paymentIntentId) {
+      toast.success(
+        t`Payment received`,
+        t`Refreshing your workspace subscription and AI credit balance.`
+      )
+      void queryClient.invalidateQueries({ queryKey: ['ee-billing', workspaceId] })
+      void queryClient.invalidateQueries({ queryKey: ['workspace-entitlements', workspaceId] })
+    }
+  }, [queryClient, workspaceId, t])
 
   const invalidate = async () => {
     await queryClient.invalidateQueries({ queryKey: ['ee-billing', workspaceId] })
@@ -304,6 +325,29 @@ export function BillingSettingsPage() {
               />
             </div>
 
+            {data.usage.overQuotaConversations > 0 ? (
+              <Card className="border-destructive/50 bg-destructive/5">
+                <CardContent className="py-4 text-sm text-foreground">
+                  <Trans>
+                    {data.usage.overQuotaConversations} conversation(s) are paused because your
+                    monthly conversation limit was reached. Upgrade your plan to unlock them
+                    immediately.
+                  </Trans>
+                </CardContent>
+              </Card>
+            ) : null}
+
+            {selectedPlanHint && data.subscription.planTier !== selectedPlanHint ? (
+              <Card className="border-primary/40 bg-primary/5">
+                <CardContent className="py-3 text-sm text-foreground">
+                  <Trans>
+                    Complete checkout below to activate your selected{' '}
+                    <span className="font-semibold capitalize">{selectedPlanHint}</span> plan.
+                  </Trans>
+                </CardContent>
+              </Card>
+            ) : null}
+
             {data.subscription.billingProvider === 'flutterwave' &&
             data.subscription.currentPeriodEnd ? (
               <Card className="border-warning/50 bg-warning/5">
@@ -365,13 +409,24 @@ export function BillingSettingsPage() {
                     </div>
                     <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-5">
                       {data.plans.map((plan) => {
-                        const isCurrent = data.subscription.planTier === plan.tier
+                        const isCurrent =
+                          data.subscription.planTier === plan.tier &&
+                          (plan.tier === 'free' ||
+                            plan.tier === 'enterprise' ||
+                            data.subscription.billingInterval === interval)
+                        const isHighlighted = selectedPlanHint === plan.tier && !isCurrent
                         const price = interval === 'annual' ? plan.annualUsd : plan.monthlyUsd
                         const payableTier = isPaidSelfServeTier(plan.tier) ? plan.tier : null
                         return (
                           <Card
                             key={plan.tier}
-                            className={isCurrent ? 'border-primary/60' : undefined}
+                            className={
+                              isCurrent
+                                ? 'border-primary/60'
+                                : isHighlighted
+                                  ? 'ring-2 ring-primary'
+                                  : undefined
+                            }
                           >
                             <CardHeader>
                               <div className="flex items-center justify-between">
@@ -513,9 +568,13 @@ export function BillingSettingsPage() {
                           <option value="starter">{t`Starter plan`}</option>
                           <option value="growth">{t`Growth plan`}</option>
                           <option value="scale">{t`Scale plan`}</option>
-                          <option value="500">{t`500 AI credits`}</option>
-                          <option value="1000">{t`1,000 AI credits`}</option>
-                          <option value="2500">{t`2,500 AI credits`}</option>
+                          {data.subscription.planTier !== 'free' ? (
+                            <>
+                              <option value="500">{t`500 AI credits`}</option>
+                              <option value="1000">{t`1,000 AI credits`}</option>
+                              <option value="2500">{t`2,500 AI credits`}</option>
+                            </>
+                          ) : null}
                         </Select>
                       </div>
                       <Button
@@ -547,25 +606,36 @@ export function BillingSettingsPage() {
                         </Trans>
                       </CardDescription>
                     </CardHeader>
-                    <CardContent className="grid gap-3 sm:grid-cols-3">
-                      {data.topupPacks.map((pack) => (
-                        <div key={pack.credits} className="rounded-lg border p-3 text-center">
-                          <div className="font-semibold">{pack.credits.toLocaleString()}</div>
-                          <div className="text-xs text-muted-foreground">${pack.priceUsd}</div>
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="secondary"
-                            className="mt-3 w-full"
-                            disabled={
-                              !data.providers.polarConfigured || polarTopupMutation.isPending
-                            }
-                            onClick={() => polarTopupMutation.mutate(pack.credits)}
-                          >
-                            <Trans>Buy by card</Trans>
-                          </Button>
-                        </div>
-                      ))}
+                    <CardContent className="space-y-3">
+                      {data.subscription.planTier === 'free' ? (
+                        <p className="text-xs text-muted-foreground">
+                          <Trans>
+                            Upgrade to Starter or higher before purchasing AI credit top-ups.
+                          </Trans>
+                        </p>
+                      ) : null}
+                      <div className="grid gap-3 sm:grid-cols-3">
+                        {data.topupPacks.map((pack) => (
+                          <div key={pack.credits} className="rounded-lg border p-3 text-center">
+                            <div className="font-semibold">{pack.credits.toLocaleString()}</div>
+                            <div className="text-xs text-muted-foreground">${pack.priceUsd}</div>
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="secondary"
+                              className="mt-3 w-full"
+                              disabled={
+                                data.subscription.planTier === 'free' ||
+                                !data.providers.polarConfigured ||
+                                polarTopupMutation.isPending
+                              }
+                              onClick={() => polarTopupMutation.mutate(pack.credits)}
+                            >
+                              <Trans>Buy by card</Trans>
+                            </Button>
+                          </div>
+                        ))}
+                      </div>
                     </CardContent>
                   </Card>
                 </div>

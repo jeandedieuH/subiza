@@ -25,9 +25,23 @@ const queryClient = new QueryClient({
   }
 })
 
+const PENDING_PLAN_KEY = 'subiza_pending_plan'
+const VALID_SIGNUP_PLANS = new Set(['free', 'starter', 'growth', 'scale'])
+
 function extractInviteToken(pathname: string): string | null {
   const match = /^\/invite\/([^/]+)\/?$/.exec(pathname)
   return match?.[1] ? decodeURIComponent(match[1]) : null
+}
+
+function capturePlanQueryParam(): string | null {
+  if (typeof window === 'undefined') return null
+  const plan = new URLSearchParams(window.location.search).get('plan')?.toLowerCase() ?? null
+  if (plan && VALID_SIGNUP_PLANS.has(plan)) {
+    window.sessionStorage.setItem(PENDING_PLAN_KEY, plan)
+    return plan
+  }
+  const stored = window.sessionStorage.getItem(PENDING_PLAN_KEY)
+  return stored && VALID_SIGNUP_PLANS.has(stored) ? stored : null
 }
 
 function SubizaRoot() {
@@ -36,6 +50,10 @@ function SubizaRoot() {
   const [pathname, setPathname] = useState(() => window.location.pathname)
   // Remember an invite path across login so invited users return to accept immediately.
   const [postLoginPath, setPostLoginPath] = useState<string | null>(null)
+
+  useEffect(() => {
+    capturePlanQueryParam()
+  }, [])
 
   useEffect(() => {
     const root = document.documentElement

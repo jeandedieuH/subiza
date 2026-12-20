@@ -11,11 +11,7 @@ interface BrandMarkProps {
 export function BrandLogo({ className = 'h-6 w-auto' }: BrandMarkProps) {
   return (
     <span className="inline-flex items-center">
-      <img
-        src="/images/logo.png"
-        alt="Subiza"
-        className={cn(className, 'block dark:hidden')}
-      />
+      <img src="/images/logo.png" alt="Subiza" className={cn(className, 'block dark:hidden')} />
       <img
         src="/images/logo-white.png"
         alt="Subiza"

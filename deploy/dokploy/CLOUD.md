@@ -133,11 +133,21 @@ Free tier is the launch state; workspaces without a subscription row get
   (or use the source-checkout CLI: `bun apps/cli/src/index.ts db restore --file <dump> --yes`).
   Test this once before you need it.
 
-## Deferred by design (revisit post-launch)
+## Custom Help Center Domains (on-demand TLS)
 
-- **Customer help-center custom domains** — needs on-demand TLS for arbitrary hostnames;
-  Traefik only auto-certifies domains configured in Dokploy. The self-host Caddyfile
-  (`deploy/Caddyfile`) shows the working pattern if a second proxy tier is ever added.
+Customer Help Center custom domains (Growth, Scale, Enterprise) use the `help-center-proxy`
+Caddy sidecar included in `deploy/dokploy/docker-compose.cloud.yml` under the `custom-domains`
+profile (`deploy/Caddyfile.cloud`). It queries
+`http://subiza-app:3000/api/v1/internal/help-center-domain/ask` before issuing Let's Encrypt
+certificates, verifying the hostname belongs to a workspace entitled to `customHelpCenterDomain`.
+
+To enable on a dedicated IP or ingress VM without colliding with Dokploy's Traefik:
+
+1. Run `docker compose -f deploy/dokploy/docker-compose.cloud.yml --profile custom-domains up -d help-center-proxy` (setting `HELP_CENTER_HTTP_PORT=80` and `HELP_CENTER_HTTPS_PORT=443` on the dedicated ingress host).
+2. Instruct customers to point a CNAME for `help.customer.com` at that ingress hostname (or add `subiza-verify=<workspaceId>` TXT), then click **Verify DNS** in Knowledge Base → Portals.
+
+## Other post-launch notes
+
 - **Docs links** — hidden in marketing (nav, footer, developer spotlight) until real docs
   exist; search for the NOTE in `apps/marketing/src/content/navigation.ts` to re-add.
 - **Scale-out** — `deploy/docker-compose.scale.yml` documents the web/worker split with

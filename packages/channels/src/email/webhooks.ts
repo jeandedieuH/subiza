@@ -13,8 +13,7 @@ export interface VerifyInboundWebhookInput {
 }
 
 export type VerifyInboundWebhookResult =
-  | { ok: true; email: NormalizedInboundEmail }
-  | { ok: false; statusCode: 400 | 401; error: string }
+  { ok: true; email: NormalizedInboundEmail } | { ok: false; statusCode: 400 | 401; error: string }
 
 function lowerCaseHeaders(headers: Record<string, string | undefined>): Record<string, string> {
   const out: Record<string, string> = {}

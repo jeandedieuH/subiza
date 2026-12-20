@@ -723,6 +723,16 @@ export function createDeveloperExpandedPublicApiModule({
       },
       async ({ params, body, request, status }) =>
         scoped(request, params.workspaceId, 'webhooks:manage', status, async () => {
+          if (
+            !(await workspaceHasFeature({
+              dbClients,
+              workspaceId: params.workspaceId,
+              env,
+              feature: 'integrations'
+            }))
+          ) {
+            return status(403, { error: featureError('integrations') })
+          }
           const signingSecret = `whsec_${randomBytes(32).toString('base64url')}`
           const [row] = await withWorkspace(
             { db: dbClients.appDb, workspaceId: params.workspaceId },
@@ -758,6 +768,16 @@ export function createDeveloperExpandedPublicApiModule({
       },
       async ({ params, body, request, status }) =>
         scoped(request, params.workspaceId, 'webhooks:manage', status, async () => {
+          if (
+            !(await workspaceHasFeature({
+              dbClients,
+              workspaceId: params.workspaceId,
+              env,
+              feature: 'integrations'
+            }))
+          ) {
+            return status(403, { error: featureError('integrations') })
+          }
           const signingSecret = body.rotateSecret
             ? `whsec_${randomBytes(32).toString('base64url')}`
             : null
@@ -798,6 +818,16 @@ export function createDeveloperExpandedPublicApiModule({
       { params: idParamsSchema },
       async ({ params, request, status }) =>
         scoped(request, params.workspaceId, 'webhooks:manage', status, async () => {
+          if (
+            !(await workspaceHasFeature({
+              dbClients,
+              workspaceId: params.workspaceId,
+              env,
+              feature: 'integrations'
+            }))
+          ) {
+            return status(403, { error: featureError('integrations') })
+          }
           const rows = await withWorkspace(
             { db: dbClients.appDb, workspaceId: params.workspaceId },
             (tx) =>
@@ -843,6 +873,22 @@ export function createDeveloperExpandedPublicApiModule({
           if (!parsed.valid || !parsed.definition)
             return status(422, { error: parsed.errors.join('; ') || 'Invalid workflow definition' })
           const definition = parsed.definition
+          const usesTeamRouting = definition.actions.some(
+            (action) =>
+              action.type === 'assign_team' &&
+              (action.strategy === 'round_robin' || action.strategy === 'load_balanced')
+          )
+          if (
+            usesTeamRouting &&
+            !(await workspaceHasFeature({
+              dbClients,
+              workspaceId: params.workspaceId,
+              env,
+              feature: 'teamRouting'
+            }))
+          ) {
+            return status(403, { error: featureError('teamRouting') })
+          }
           const [row] = await withWorkspace(
             { db: dbClients.appDb, workspaceId: params.workspaceId },
             (tx) =>
@@ -872,6 +918,22 @@ export function createDeveloperExpandedPublicApiModule({
           if (!parsed.valid || !parsed.definition)
             return status(422, { error: parsed.errors.join('; ') || 'Invalid workflow definition' })
           const definition = parsed.definition
+          const usesTeamRouting = definition.actions.some(
+            (action) =>
+              action.type === 'assign_team' &&
+              (action.strategy === 'round_robin' || action.strategy === 'load_balanced')
+          )
+          if (
+            usesTeamRouting &&
+            !(await workspaceHasFeature({
+              dbClients,
+              workspaceId: params.workspaceId,
+              env,
+              feature: 'teamRouting'
+            }))
+          ) {
+            return status(403, { error: featureError('teamRouting') })
+          }
           const [row] = await withWorkspace(
             { db: dbClients.appDb, workspaceId: params.workspaceId },
             async (tx) => {

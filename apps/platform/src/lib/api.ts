@@ -536,7 +536,7 @@ export async function previewEmailReply(input: {
 
 export async function fetchKbPortals(workspaceId: string): Promise<{ portals: KbPortalDto[] }> {
   const res = await server.workspaces({ workspaceId }).kb.portals.get()
-  return unwrapEden(res)
+  return unwrapEden(res) as { portals: KbPortalDto[] }
 }
 
 export async function createKbPortal(input: {
@@ -552,7 +552,7 @@ export async function createKbPortal(input: {
     noindex: false,
     ...data
   })
-  return unwrapEden(res)
+  return unwrapEden(res) as { portal: KbPortalDto }
 }
 
 export async function fetchKbCollections(
@@ -979,18 +979,36 @@ export async function performLiveCardAction(
 
 export async function fetchAutomationData(workspaceId: string) {
   const ws = automationApi.workspaces({ workspaceId })
-  const [workflows, runs, macros, sla] = await Promise.all([
+  const [workflowsRes, runsRes, macrosRes, slaRes] = await Promise.allSettled([
     ws.workflows.get(),
     ws['workflow-runs'].get(),
     ws.macros.get(),
     ws['sla-policies'].get()
   ])
-  return {
-    workflows: unwrapAny(workflows).workflows,
-    runs: unwrapAny(runs).runs,
-    macros: unwrapAny(macros).macros,
-    slaPolicies: unwrapAny(sla).policies
+  const safeList = <T>(res: PromiseSettledResult<any>, key: string): T[] => {
+    if (res.status !== 'fulfilled') return []
+    try {
+      const value = unwrapAny(res.value)
+      return Array.isArray(value?.[key]) ? (value[key] as T[]) : []
+    } catch {
+      return []
+    }
   }
+  const workflowsBlocked =
+    workflowsRes.status === 'fulfilled' && workflowsRes.value?.error?.status === 403
+  return {
+    workflows: safeList<any>(workflowsRes, 'workflows'),
+    runs: safeList<any>(runsRes, 'runs'),
+    macros: safeList<any>(macrosRes, 'macros'),
+    slaPolicies: safeList<any>(slaRes, 'policies'),
+    workflowsBlocked
+  }
+}
+
+export async function deleteWorkflow(workspaceId: string, workflowId: string) {
+  return unwrapAny(
+    await automationApi.workspaces({ workspaceId }).workflows({ workflowId }).delete()
+  )
 }
 
 export async function validateWorkflow(workspaceId: string, yamlSource: string) {

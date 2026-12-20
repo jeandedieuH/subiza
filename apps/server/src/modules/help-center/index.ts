@@ -5,10 +5,17 @@ import { widgetHelpArticleFeedbackSchema } from '@subiza/shared'
 import { Elysia } from 'elysia'
 import { z } from 'zod'
 import {
+  consumePortalMagicLink,
+  renderPortalLoginPage,
+  requestPortalMagicLink,
+  revokePortalSession
+} from './portal-auth'
+import {
   getPublicHelpArticle,
   hasHelpCenterCustomDomain,
   listPublicHelpArticles,
   renderHelpCenter,
+  resolvePortalContext,
   searchPublicHelpCenter,
   submitPublicArticleFeedback
 } from './service'
@@ -68,7 +75,7 @@ export function createHelpCenterModule({
 }: {
   dbClients: DbClients
   auth: SubizaAuth
-  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'ADMIN_ALLOWLIST_EMAILS'>
+  env: AppEnv
 }) {
   return new Elysia({ name: 'module:help-center' })
     .get(
@@ -180,6 +187,8 @@ export function createHelpCenterModule({
       const ok = await submitPublicArticleFeedback({
         dbClients,
         env,
+        auth,
+        request,
         workspaceSlug: params.workspaceSlug,
         articleSlug: params.articleSlug,
         helpful,
@@ -188,6 +197,78 @@ export function createHelpCenterModule({
       return new Response(null, {
         status: ok ? 303 : 404,
         headers: { location: `/help/${params.workspaceSlug}/articles/${params.articleSlug}` }
+      })
+    })
+    .post('/help/:workspaceSlug/portal-auth/request', async ({ params, request }) => {
+      const context = await resolvePortalContext(dbClients, params.workspaceSlug, false)
+      if (!context) return new Response('Portal not found', { status: 404 })
+      const form = await request.formData().catch(() => null)
+      const email = typeof form?.get('email') === 'string' ? String(form.get('email')) : ''
+      const nextPath = typeof form?.get('next') === 'string' ? String(form.get('next')) : null
+      const url = new URL(request.url)
+      const basePath = `/help/${params.workspaceSlug}`
+      await requestPortalMagicLink({
+        dbClients,
+        env,
+        workspaceId: context.workspace.id,
+        portalId: context.portal?.id ?? null,
+        email,
+        originUrl: `${url.protocol}//${url.host}`,
+        basePath,
+        nextPath
+      })
+      return new Response(
+        renderPortalLoginPage({
+          title: context.portal?.name ?? `${context.workspace.name} Help Center`,
+          homeHref: basePath,
+          basePath,
+          logoUrl: context.portal?.logoUrl ?? context.workspace.logoUrl,
+          brandColor:
+            context.portal?.brandColor ?? context.workspace.settingsJson?.brandColor ?? null,
+          message:
+            'If your email has access to this portal, we sent a one-time sign-in link. Check your inbox.'
+        }),
+        { status: 200, headers: { 'content-type': 'text/html; charset=utf-8' } }
+      )
+    })
+    .get('/help/:workspaceSlug/portal-auth/verify', async ({ params, request }) => {
+      const context = await resolvePortalContext(dbClients, params.workspaceSlug, false)
+      if (!context) return new Response('Portal not found', { status: 404 })
+      const url = new URL(request.url)
+      const token = url.searchParams.get('token') ?? ''
+      const basePath = `/help/${params.workspaceSlug}`
+      const consumed = await consumePortalMagicLink({
+        dbClients,
+        token,
+        workspaceId: context.workspace.id,
+        portalId: context.portal?.id ?? null,
+        isSecure: url.protocol === 'https:',
+        fallbackPath: basePath
+      })
+      if (!consumed.ok) {
+        return new Response(
+          renderPortalLoginPage({
+            title: context.portal?.name ?? `${context.workspace.name} Help Center`,
+            homeHref: basePath,
+            basePath,
+            error: consumed.error
+          }),
+          { status: 401, headers: { 'content-type': 'text/html; charset=utf-8' } }
+        )
+      }
+      return new Response(null, {
+        status: 302,
+        headers: { Location: consumed.redirectTo, 'Set-Cookie': consumed.setCookie }
+      })
+    })
+    .post('/help/:workspaceSlug/portal-auth/logout', async ({ params, request }) => {
+      const clearCookie = await revokePortalSession({ dbClients, request })
+      return new Response(null, {
+        status: 303,
+        headers: {
+          Location: `/help/${params.workspaceSlug}`,
+          'Set-Cookie': clearCookie
+        }
       })
     })
     .get('/help/:workspaceSlug/*', async ({ params, request }) =>

@@ -1,9 +1,7 @@
 import { create } from 'zustand'
 
 export type EnterpriseInterest =
-  | 'Subiza Cloud Enterprise'
-  | 'Self-Hosted /ee License'
-  | 'Migration from Intercom/Zendesk'
+  'Subiza Cloud Enterprise' | 'Self-Hosted /ee License' | 'Migration from Intercom/Zendesk'
 
 interface ModalState {
   isOpen: boolean

@@ -2,7 +2,7 @@ import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import type { WhatsappConnectionSummaryDto } from '@subiza/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Copy, MessageCircle, Plus } from 'lucide-react'
+import { Check, Copy, MessageCircle, Plus, RefreshCw, Trash2 } from 'lucide-react'
 import { type FormEvent, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -16,11 +16,12 @@ import { toast } from '@/stores/toast-store'
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(buildApiUrl(path), { credentials: 'include', ...init })
+  const body = (await response.json().catch(() => ({}))) as T & { error?: string }
   if (!response.ok) {
     const status = response.status
-    throw new Error(i18n._(msg`Request failed (${status})`))
+    throw new Error(body.error ?? i18n._(msg`Request failed (${status})`))
   }
-  return (await response.json()) as T
+  return body
 }
 
 export function WhatsappChannelsPanel({ workspaceId }: { workspaceId: string | null }) {
@@ -34,6 +35,9 @@ export function WhatsappChannelsPanel({ workspaceId }: { workspaceId: string | n
   const [verifyToken, setVerifyToken] = useState('')
   const [defaultTemplate, setDefaultTemplate] = useState('')
   const [copiedId, setCopiedId] = useState<string | null>(null)
+  const [templatesByConn, setTemplatesByConn] = useState<
+    Record<string, Array<{ name: string; status: string; language: string }>>
+  >({})
 
   const connectionsQuery = useQuery({
     queryKey: ['whatsapp-connections', workspaceId],
@@ -72,6 +76,31 @@ export function WhatsappChannelsPanel({ workspaceId }: { workspaceId: string | n
       await queryClient.invalidateQueries({ queryKey: ['whatsapp-connections', workspaceId] })
     },
     onError: (err) => toast.error(t`WhatsApp setup failed`, err.message)
+  })
+
+  const syncTemplatesMutation = useMutation({
+    mutationFn: (connectionId: string) =>
+      api<{ templates: Array<{ name: string; status: string; language: string }> }>(
+        `/api/v1/workspaces/${workspaceId}/channels/whatsapp/${connectionId}/sync-templates`,
+        { method: 'POST' }
+      ),
+    onSuccess: (res, connectionId) => {
+      setTemplatesByConn((prev) => ({ ...prev, [connectionId]: res.templates ?? [] }))
+      toast.success(t`Templates synced`, t`${res.templates?.length ?? 0} templates loaded.`)
+    },
+    onError: (err) => toast.error(t`Failed to sync templates`, err.message)
+  })
+
+  const deleteMutation = useMutation({
+    mutationFn: (connectionId: string) =>
+      api(`/api/v1/workspaces/${workspaceId}/channels/whatsapp/${connectionId}`, {
+        method: 'DELETE'
+      }),
+    onSuccess: async () => {
+      toast.info(t`WhatsApp channel removed`)
+      await queryClient.invalidateQueries({ queryKey: ['whatsapp-connections', workspaceId] })
+    },
+    onError: (err) => toast.error(t`Failed to remove channel`, err.message)
   })
 
   function submit(event: FormEvent) {
@@ -225,28 +254,61 @@ export function WhatsappChannelsPanel({ workspaceId }: { workspaceId: string | n
                       {connection.webhookUrl}
                     </p>
                   </div>
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="xs"
-                    onClick={() => {
-                      void navigator.clipboard.writeText(connection.webhookUrl)
-                      setCopiedId(connection.id)
-                      toast.success(t`WhatsApp webhook URL copied`)
-                      window.setTimeout(() => setCopiedId(null), 1600)
-                    }}
-                  >
-                    {copiedId === connection.id ? (
-                      <Check className="h-3.5 w-3.5 text-success" />
-                    ) : (
-                      <Copy className="h-3.5 w-3.5" />
-                    )}
-                    {copiedId === connection.id ? (
-                      <Trans comment="Label shown after copying WhatsApp webhook URL">Copied</Trans>
-                    ) : (
-                      <Trans>Copy webhook</Trans>
-                    )}
-                  </Button>
+                  <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      disabled={syncTemplatesMutation.isPending}
+                      onClick={() => syncTemplatesMutation.mutate(connection.id)}
+                    >
+                      <RefreshCw className="h-3 w-3" />
+                      <Trans>Sync templates</Trans>
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      size="xs"
+                      onClick={() => {
+                        void navigator.clipboard.writeText(connection.webhookUrl)
+                        setCopiedId(connection.id)
+                        toast.success(t`WhatsApp webhook URL copied`)
+                        window.setTimeout(() => setCopiedId(null), 1600)
+                      }}
+                    >
+                      {copiedId === connection.id ? (
+                        <Check className="h-3.5 w-3.5 text-success" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5" />
+                      )}
+                      {copiedId === connection.id ? (
+                        <Trans comment="Label shown after copying WhatsApp webhook URL">
+                          Copied
+                        </Trans>
+                      ) : (
+                        <Trans>Copy webhook</Trans>
+                      )}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="h-7 w-7 text-subtle-foreground hover:text-destructive"
+                      disabled={deleteMutation.isPending}
+                      onClick={() => deleteMutation.mutate(connection.id)}
+                      aria-label={t`Delete ${connection.name}`}
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                    </Button>
+                  </div>
+                  {(templatesByConn[connection.id]?.length ?? 0) > 0 ? (
+                    <div className="w-full pt-1 text-xs text-muted-foreground">
+                      <Trans>Synced templates:</Trans>{' '}
+                      {(templatesByConn[connection.id] ?? [])
+                        .map((tpl) => `${tpl.name} (${tpl.language}, ${tpl.status})`)
+                        .join(' · ')}
+                    </div>
+                  ) : null}
                 </div>
               ))}
             </div>

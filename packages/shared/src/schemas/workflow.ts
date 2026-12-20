@@ -77,6 +77,7 @@ export const workflowActionSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('set_status'),
     status: z.enum(CONVERSATION_STATUS_VALUES),
+    snoozeMinutes: z.number().int().min(1).max(43_200).optional(),
     when: actionWhenSchema
   }),
   z.object({

@@ -17,14 +17,19 @@ export interface AgentNotificationEmailProps {
   title: string
   bodyPreview: string
   actionUrl: string
+  brandColor?: string | null | undefined
+  hidePoweredBy?: boolean | undefined
 }
 
 export function AgentNotificationEmail({
   workspaceName,
   title,
   bodyPreview,
-  actionUrl
+  actionUrl,
+  brandColor,
+  hidePoweredBy
 }: AgentNotificationEmailProps) {
+  const accent = brandColor && /^#[0-9a-f]{3,8}$/i.test(brandColor) ? brandColor : undefined
   return (
     <Html>
       <Head />
@@ -45,8 +50,9 @@ export function AgentNotificationEmail({
               <Button
                 href={actionUrl}
                 className="rounded-md bg-brand px-4 py-2 text-sm font-medium text-white no-underline"
+                style={accent ? { backgroundColor: accent } : undefined}
               >
-                Open in Subiza
+                {hidePoweredBy ? `Open in ${workspaceName}` : 'Open in Subiza'}
               </Button>
             </Section>
           </Container>

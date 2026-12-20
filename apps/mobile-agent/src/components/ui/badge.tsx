@@ -2,13 +2,7 @@ import { Text, View } from 'react-native'
 import { cn } from '../../lib/cn'
 
 export type BadgeTone =
-  | 'default'
-  | 'primary'
-  | 'success'
-  | 'warning'
-  | 'destructive'
-  | 'info'
-  | 'muted'
+  'default' | 'primary' | 'success' | 'warning' | 'destructive' | 'info' | 'muted'
 
 export interface BadgeProps {
   label: string

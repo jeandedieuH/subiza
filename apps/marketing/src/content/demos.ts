@@ -170,8 +170,8 @@ export const HERO_DEMO_THREADS: ReadonlyArray<HeroDemoThread> = [
     snippet: 'Nia needed the right invitation steps for a small support team.',
     relativeTime: '24m',
     customerCard: {
-      plan: 'Growth trial',
-      mrr: 'Trial',
+      plan: 'Growth',
+      mrr: '$40/mo',
       region: 'United Kingdom',
       lastDeploy: 'Joined this week'
     },

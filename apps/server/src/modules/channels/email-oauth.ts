@@ -10,6 +10,7 @@ import type { AppEnv } from '@subiza/env/server'
 import { flexibleIdSchema } from '@subiza/shared'
 import { Elysia } from 'elysia'
 import { z } from 'zod'
+import { featureError, workspaceHasFeature } from '../../libs/entitlements'
 import type { createAuthPlugin } from '../../plugins/auth'
 import { requireWorkspaceAccess } from '../workspaces/service'
 
@@ -72,7 +73,7 @@ function platformUrl(
   status: 'connected' | 'error',
   detail?: string
 ) {
-  const url = new URL('/settings/channels', env.PLATFORM_URL)
+  const url = new URL('/channels', env.PLATFORM_URL)
   url.searchParams.set('emailOauth', status)
   url.searchParams.set('provider', provider)
   if (detail) url.searchParams.set('detail', detail.slice(0, 160))
@@ -123,9 +124,21 @@ export function createEmailOAuthModule({
           db: dbClients.appDb,
           workspaceId: params.workspaceId,
           userId: user.id,
-          requiredRole: 'admin'
+          requiredRole: 'admin',
+          resource: 'channels',
+          env
         })
         if (!access) return status(403, { error: 'Admin role required' })
+        if (
+          !(await workspaceHasFeature({
+            dbClients,
+            workspaceId: params.workspaceId,
+            env,
+            feature: 'emailChannel'
+          }))
+        ) {
+          return status(403, { error: featureError('emailChannel') })
+        }
         const client = oauthClient(env, params.provider)
         if (!client) return status(422, { error: `${params.provider} OAuth is not configured` })
         const state = signEmailOAuthState(env.BETTER_AUTH_SECRET, {
@@ -171,9 +184,21 @@ export function createEmailOAuthModule({
         db: dbClients.appDb,
         workspaceId: state.workspaceId,
         userId: state.userId,
-        requiredRole: 'admin'
+        requiredRole: 'admin',
+        resource: 'channels',
+        env
       })
       if (!access) return fail('Admin workspace access is required')
+      if (
+        !(await workspaceHasFeature({
+          dbClients,
+          workspaceId: state.workspaceId,
+          env,
+          feature: 'emailChannel'
+        }))
+      ) {
+        return fail(featureError('emailChannel'))
+      }
       const client = oauthClient(env, params.provider)
       if (!client) return fail(`${params.provider} OAuth is not configured`)
       try {

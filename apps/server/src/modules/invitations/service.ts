@@ -25,7 +25,7 @@ import {
   toPublicId
 } from '@subiza/shared'
 import { renderWorkspaceInvitationEmail } from '../../emails/render'
-import { canAddWorkspaceMember } from '../../libs/entitlements'
+import { canAddWorkspaceMember, workspaceHasFeature } from '../../libs/entitlements'
 import type { AppLogger } from '../../libs/logger'
 import { runWithTrustedSignup } from '../../libs/signup-context'
 import { sendSystemEmail } from '../../libs/system-email'
@@ -97,8 +97,7 @@ async function findInvitationByToken({
 }
 
 export type ListInvitationsResult =
-  | { ok: true; data: InvitationListDto }
-  | { ok: false; statusCode: 403; error: string }
+  { ok: true; data: InvitationListDto } | { ok: false; statusCode: 403; error: string }
 
 export async function listWorkspaceInvitations({
   dbClients,
@@ -134,6 +133,7 @@ export async function listWorkspaceInvitations({
 }
 
 async function dispatchInvitationEmail({
+  dbClients,
   env,
   logger,
   workspaceId,
@@ -143,6 +143,7 @@ async function dispatchInvitationEmail({
   email,
   rawToken
 }: {
+  dbClients: DbClients
   env: AppEnv
   logger: AppLogger
   workspaceId: string
@@ -152,6 +153,15 @@ async function dispatchInvitationEmail({
   email: string
   rawToken: string
 }) {
+  const [ws] = await dbClients.adminDb
+    .select({ whiteLabelHidePoweredBy: workspaces.whiteLabelHidePoweredBy })
+    .from(workspaces)
+    .where(eq(workspaces.id, workspaceId))
+    .limit(1)
+  const isWhiteLabeled = Boolean(
+    ws?.whiteLabelHidePoweredBy &&
+      (await workspaceHasFeature({ dbClients, workspaceId, env, feature: 'whiteLabel' }))
+  )
   const inviteUrl = `${env.PLATFORM_URL.replace(/\/$/, '')}/invite/${rawToken}`
   const { html, text } = await renderWorkspaceInvitationEmail({
     url: inviteUrl,
@@ -159,14 +169,16 @@ async function dispatchInvitationEmail({
     inviterName: actorName,
     role,
     recipientEmail: email,
-    appName: 'Subiza'
+    appName: isWhiteLabeled ? workspaceName : 'Subiza'
   })
 
   await sendSystemEmail({
     env,
     logger,
     to: email,
-    subject: `You're invited to ${workspaceName} on Subiza`,
+    subject: isWhiteLabeled
+      ? `You're invited to ${workspaceName}`
+      : `You're invited to ${workspaceName} on Subiza`,
     html,
     text,
     devLogContext: {
@@ -207,7 +219,12 @@ export async function createWorkspaceInvitation({
   })
   if (!access) return { ok: false, statusCode: 403, error: 'Admin role required' }
 
-  const seatCheck = await canAddWorkspaceMember({ dbClients, workspaceId, env })
+  const seatCheck = await canAddWorkspaceMember({
+    dbClients,
+    workspaceId,
+    env,
+    includePendingInvitations: true
+  })
   if (!seatCheck.allowed) {
     return {
       ok: false,
@@ -322,6 +339,7 @@ export async function createWorkspaceInvitation({
   }
 
   await dispatchInvitationEmail({
+    dbClients,
     env,
     logger,
     workspaceId,
@@ -341,8 +359,7 @@ export async function createWorkspaceInvitation({
 }
 
 export type ResendInvitationResult =
-  | { ok: true; data: CreateInvitationDto }
-  | { ok: false; statusCode: 403 | 404; error: string }
+  { ok: true; data: CreateInvitationDto } | { ok: false; statusCode: 403 | 404; error: string }
 
 export async function resendWorkspaceInvitation({
   dbClients,
@@ -414,6 +431,7 @@ export async function resendWorkspaceInvitation({
   }
 
   await dispatchInvitationEmail({
+    dbClients,
     env,
     logger,
     workspaceId,
@@ -433,8 +451,7 @@ export async function resendWorkspaceInvitation({
 }
 
 export type RevokeInvitationResult =
-  | { ok: true }
-  | { ok: false; statusCode: 403 | 404; error: string }
+  { ok: true } | { ok: false; statusCode: 403 | 404; error: string }
 
 export async function revokeWorkspaceInvitation({
   dbClients,
@@ -492,8 +509,7 @@ export async function revokeWorkspaceInvitation({
 }
 
 export type GetInvitationPreviewResult =
-  | { ok: true; data: InvitationPreviewDto }
-  | { ok: false; statusCode: 404; error: string }
+  { ok: true; data: InvitationPreviewDto } | { ok: false; statusCode: 404; error: string }
 
 export async function getInvitationPreview({
   dbClients,
@@ -557,13 +573,28 @@ function validatePendingInvite(
 async function applyInvitationAcceptance({
   dbClients,
   invite,
-  userId
+  userId,
+  env
 }: {
   dbClients: DbClients
   invite: FoundInvitationRow
   userId: string
-}): Promise<boolean> {
+  env?: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'ADMIN_ALLOWLIST_EMAILS'> | undefined
+}): Promise<'accepted' | 'inactive' | 'seat_limit'> {
   return withWorkspace({ db: dbClients.appDb, workspaceId: invite.workspace_id }, async (tx) => {
+    // Lock the workspace row so concurrent invite acceptances/signups cannot oversell seats.
+    await tx.execute(sql`SELECT id FROM workspaces WHERE id = ${invite.workspace_id} FOR UPDATE`)
+
+    if (env) {
+      const seatCheck = await canAddWorkspaceMember({
+        dbClients,
+        tx,
+        workspaceId: invite.workspace_id,
+        env
+      })
+      if (!seatCheck.allowed) return 'seat_limit'
+    }
+
     const [acceptedRow] = await tx
       .update(workspaceInvitations)
       .set({
@@ -580,7 +611,7 @@ async function applyInvitationAcceptance({
       )
       .returning({ id: workspaceInvitations.id })
 
-    if (!acceptedRow) return false
+    if (!acceptedRow) return 'inactive'
 
     await tx
       .insert(workspaceMembers)
@@ -605,7 +636,7 @@ async function applyInvitationAcceptance({
       metadataJson: { email: invite.email.toLowerCase(), role: invite.role }
     })
 
-    return true
+    return 'accepted'
   })
 }
 
@@ -648,23 +679,15 @@ export async function acceptWorkspaceInvitation({
     }
   }
 
-  if (env) {
-    const seatCheck = await canAddWorkspaceMember({
-      dbClients,
-      workspaceId: invite.workspace_id,
-      env
-    })
-    if (!seatCheck.allowed) {
-      return {
-        ok: false,
-        statusCode: 403,
-        error: seatCheck.error ?? 'Workspace member limit reached'
-      }
+  const applied = await applyInvitationAcceptance({ dbClients, invite, userId, env })
+  if (applied === 'seat_limit') {
+    return {
+      ok: false,
+      statusCode: 403,
+      error: 'Workspace member limit reached. Ask an owner to upgrade the plan.'
     }
   }
-
-  const applied = await applyInvitationAcceptance({ dbClients, invite, userId })
-  if (!applied) {
+  if (applied !== 'accepted') {
     return { ok: false, statusCode: 410, error: 'This invitation is no longer active' }
   }
 
@@ -683,11 +706,12 @@ export async function acceptWorkspaceInvitation({
 
 export type InvitationSignupResult =
   | { ok: true; data: InvitationSignupDto; setCookies: string[] }
-  | { ok: false; statusCode: 400 | 404 | 409 | 410 | 500; error: string }
+  | { ok: false; statusCode: 400 | 403 | 404 | 409 | 410 | 500; error: string }
 
 export async function signupWithWorkspaceInvitation({
   dbClients,
   auth,
+  env,
   logger,
   token,
   input,
@@ -695,6 +719,7 @@ export async function signupWithWorkspaceInvitation({
 }: {
   dbClients: DbClients
   auth: SubizaAuth
+  env?: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'ADMIN_ALLOWLIST_EMAILS'> | undefined
   logger: AppLogger
   token: string
   input: InvitationSignupBody
@@ -706,6 +731,21 @@ export async function signupWithWorkspaceInvitation({
 
   const invite = check.invite
   const normalizedEmail = invite.email.trim().toLowerCase()
+
+  if (env) {
+    const preCheck = await canAddWorkspaceMember({
+      dbClients,
+      workspaceId: invite.workspace_id,
+      env
+    })
+    if (!preCheck.allowed) {
+      return {
+        ok: false,
+        statusCode: 403,
+        error: preCheck.error ?? 'Workspace member limit reached'
+      }
+    }
+  }
 
   const [existingUser] = await dbClients.appDb
     .select({ id: users.id })
@@ -777,10 +817,23 @@ export async function signupWithWorkspaceInvitation({
     const applied = await applyInvitationAcceptance({
       dbClients,
       invite,
-      userId: signUpData.user.id
+      userId: signUpData.user.id,
+      env
     })
 
-    if (!applied) {
+    if (applied === 'seat_limit') {
+      await dbClients.appDb
+        .delete(users)
+        .where(eq(users.id, signUpData.user.id))
+        .catch(() => {})
+      return {
+        ok: false,
+        statusCode: 403,
+        error: 'Workspace member limit reached. Ask an owner to upgrade the plan.'
+      }
+    }
+
+    if (applied !== 'accepted') {
       await dbClients.appDb
         .delete(users)
         .where(eq(users.id, signUpData.user.id))

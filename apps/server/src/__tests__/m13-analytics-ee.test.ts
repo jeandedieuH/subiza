@@ -12,7 +12,12 @@ import {
   workspaceMembers,
   workspaces
 } from '@subiza/db'
-import { type BusinessHoursConfig, generateUuidV7, toPublicId } from '@subiza/shared'
+import {
+  type BusinessHoursConfig,
+  generateUuidV7,
+  planHasFeature,
+  toPublicId
+} from '@subiza/shared'
 import { calculateBusinessDurationMs } from '@subiza/workflows'
 import { createInMemoryPubSub } from '../libs/pubsub'
 import { RealtimeHub } from '../libs/realtime-hub'
@@ -353,7 +358,82 @@ describe('M13 dimensional analytics, RBAC visibility & /ee unit tests', () => {
     expect(statusRes.status).toBe(200)
     const statusJson = (await statusRes.json()) as { enabled: boolean; features: string[] }
     expect(statusJson.enabled).toBe(true)
-    expect(statusJson.features).toEqual(['custom_roles', 'sso', 'billing'])
+    // Self-hosted EE enables SSO and custom roles; Cloud billing mounts only in cloud mode.
+    expect(statusJson.features).toEqual(['custom_roles', 'sso'])
+
+    const cloudEeApp = new Elysia()
+    await loadEnterprisePlugins({
+      app: cloudEeApp,
+      dbClients: {} as never,
+      auth: {} as never,
+      authPlugin: new Elysia() as never,
+      keyConfig: { currentKeyHex: '0'.repeat(64), currentVersion: 'v1' } as never,
+      env: {
+        APP_URL: 'http://localhost:3001',
+        PLATFORM_URL: 'http://localhost:3000',
+        BETTER_AUTH_SECRET: '0'.repeat(32),
+        SUBIZA_DEPLOYMENT_MODE: 'cloud',
+        NODE_ENV: 'test'
+      } as never,
+      licenseKey: 'subiza-ee-test-key',
+      logger: {
+        info: () => undefined,
+        warn: () => undefined,
+        error: () => undefined,
+        debug: () => undefined
+      } as never
+    })
+    const cloudStatusRes = await cloudEeApp.handle(new Request('http://localhost/api/v1/ee/status'))
+    expect(cloudStatusRes.status).toBe(200)
+    const cloudStatusJson = (await cloudStatusRes.json()) as {
+      enabled: boolean
+      features: string[]
+    }
+    expect(cloudStatusJson.features).toEqual(['custom_roles', 'sso', 'billing'])
+  })
+
+  test('verifySamlResponse rejects DTD/XXE and unsigned assertions', async () => {
+    const { verifySamlResponse } = await import('../../../../ee/src/sso/saml')
+    const dtdXml =
+      '<!DOCTYPE foo [<!ENTITY xxe SYSTEM "file:///etc/passwd">]><samlp:Response xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol"/>'
+    const dtdResult = verifySamlResponse({
+      samlResponseBase64: Buffer.from(dtdXml, 'utf8').toString('base64'),
+      idpCertificatePem: '-----BEGIN CERTIFICATE-----\nINVALID\n-----END CERTIFICATE-----',
+      expectedIssuer: 'https://idp.example.com',
+      expectedAudience: 'https://app.example.com',
+      expectedInResponseTo: null,
+      expectedDomain: 'example.com'
+    })
+    expect(dtdResult.ok).toBe(false)
+
+    const unsignedXml =
+      '<samlp:Response xmlns:samlp="urn:oasis:names:tc:SAML:2.0:protocol" xmlns:saml="urn:oasis:names:tc:SAML:2.0:assertion"><samlp:Status><samlp:StatusCode Value="urn:oasis:names:tc:SAML:2.0:status:Success"/></samlp:Status><saml:Assertion><saml:Issuer>https://idp.example.com</saml:Issuer></saml:Assertion></samlp:Response>'
+    const unsignedResult = verifySamlResponse({
+      samlResponseBase64: Buffer.from(unsignedXml, 'utf8').toString('base64'),
+      idpCertificatePem: '-----BEGIN CERTIFICATE-----\nINVALID\n-----END CERTIFICATE-----',
+      expectedIssuer: 'https://idp.example.com',
+      expectedAudience: 'https://app.example.com',
+      expectedInResponseTo: null,
+      expectedDomain: 'example.com'
+    })
+    expect(unsignedResult.ok).toBe(false)
+  })
+
+  test('Cloud plan feature matrix matches pricing claims', () => {
+    expect(planHasFeature('free', 'aiByok')).toBe(false)
+    expect(planHasFeature('free', 'helpCenter')).toBe(false)
+    expect(planHasFeature('starter', 'aiByok')).toBe(true)
+    expect(planHasFeature('starter', 'aiManaged')).toBe(true)
+    expect(planHasFeature('starter', 'workflows')).toBe(false)
+    expect(planHasFeature('growth', 'workflows')).toBe(true)
+    expect(planHasFeature('growth', 'teamRouting')).toBe(false)
+    expect(planHasFeature('scale', 'teamRouting')).toBe(true)
+    expect(planHasFeature('scale', 'privatePortals')).toBe(true)
+    expect(planHasFeature('scale', 'whiteLabel')).toBe(true)
+    expect(planHasFeature('scale', 'sso')).toBe(false)
+    expect(planHasFeature('scale', 'customRoles')).toBe(false)
+    expect(planHasFeature('enterprise', 'sso')).toBe(true)
+    expect(planHasFeature('enterprise', 'customRoles')).toBe(true)
   })
 })
 

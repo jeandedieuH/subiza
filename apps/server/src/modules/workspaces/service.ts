@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto'
+import { resolveCname, resolveTxt } from 'node:dns/promises'
 import { decryptSecret, encryptSecret, type KeyRingConfig } from '@subiza/auth'
 import {
   and,
@@ -17,13 +18,17 @@ import {
   withUser,
   withWorkspace,
   workspaceMembers,
-  workspaces
+  workspaceSubscriptions,
+  workspaces,
+  workspaceUsageMonthly
 } from '@subiza/db'
 import type { AppEnv } from '@subiza/env/server'
 import {
   DEFAULT_BRAND_COLOR,
   generateUuidV7,
   hasMinimumRole,
+  PLAN_FEATURE_KEYS,
+  type PlanFeatureKey,
   type PresenceStatus,
   type SlugAvailabilityResponse,
   type TeamRoutingMode,
@@ -36,8 +41,12 @@ import {
   workspaceSlugSchema
 } from '@subiza/shared'
 import {
+  countWorkspaceMembers,
+  currentUtcMonth,
+  entitlementHasFeature,
   featureError,
-  parsePlatformAdminAllowlist,
+  isUserRetainedInWorkspaceTx,
+  resolveWorkspaceEntitlement,
   workspaceHasFeature
 } from '../../libs/entitlements'
 import type { StorageDriver } from '../../libs/storage'
@@ -57,6 +66,14 @@ import type {
   WorkspaceMembersDto,
   WorkspaceTeamsDto
 } from './model'
+import {
+  hasChannelsAccess,
+  hasContactsAccess,
+  hasKbAccess,
+  hasSettingsAccess,
+  hasWorkflowsAccess,
+  resolveMemberPermissionsInTx
+} from './permissions'
 import {
   isPgUniqueViolation,
   isWorkspaceSlugAvailable,
@@ -99,22 +116,59 @@ function toSlug(name: string): string {
     .slice(0, 48)
 }
 
+export type WorkspacePermissionResource = 'contacts' | 'kb' | 'workflows' | 'channels' | 'settings'
+
 export async function requireWorkspaceAccess({
   db,
   workspaceId,
   userId,
   requiredRole,
-  env
+  env,
+  resource,
+  accessLevel = 'write'
 }: {
   db: DbClient
   workspaceId: string
   userId: string
   requiredRole: WorkspaceRole
-  env?: Partial<Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'ADMIN_ALLOWLIST_EMAILS'>> | undefined
+  env?:
+    | Partial<
+        Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'ADMIN_ALLOWLIST_EMAILS' | 'SUBIZA_LICENSE_KEY'>
+      >
+    | undefined
+  resource?: WorkspacePermissionResource | undefined
+  accessLevel?: 'read' | 'write' | undefined
 }): Promise<{ role: WorkspaceRole } | null> {
   const deploymentMode = env?.SUBIZA_DEPLOYMENT_MODE ?? process.env.SUBIZA_DEPLOYMENT_MODE
   const adminAllowlist = env?.ADMIN_ALLOWLIST_EMAILS ?? process.env.ADMIN_ALLOWLIST_EMAILS
   return withWorkspace({ db, workspaceId }, async (tx) => {
+    if (resource) {
+      const perms = await resolveMemberPermissionsInTx({
+        tx,
+        workspaceId,
+        userId,
+        requiredRole,
+        ...(env ? { env } : {})
+      })
+      if (!perms) return null
+      const allowed =
+        resource === 'contacts'
+          ? hasContactsAccess(perms, accessLevel)
+          : resource === 'kb'
+            ? hasKbAccess(perms, accessLevel)
+            : resource === 'workflows'
+              ? hasWorkflowsAccess(perms)
+              : resource === 'channels'
+                ? hasChannelsAccess(perms)
+                : hasSettingsAccess(perms)
+      if (!allowed) return null
+      // When no custom role is attached, preserve the minimum built-in role requirement.
+      if (!perms.customRoleId && !hasMinimumRole({ role: perms.role, required: requiredRole })) {
+        return null
+      }
+      return { role: perms.role }
+    }
+
     const [membership] = await tx
       .select({
         role: workspaceMembers.role,
@@ -130,38 +184,18 @@ export async function requireWorkspaceAccess({
 
     if (membership?.status !== 'active') return null
 
-    // Cloud Free keeps the owner plus the two earliest members active after a downgrade.
-    // Everyone else remains in workspace_members (no data loss) but cannot use the workspace
-    // until the workspace is upgraded again.
-    if (deploymentMode === 'cloud' && membership.planTier === 'free') {
-      // This request-scoped helper only receives the RLS transaction, so repeat the small
-      // owner/allowlist lookup here instead of using the admin-db entitlement helper.
-      const allowlist = parsePlatformAdminAllowlist(adminAllowlist)
-      const owners = allowlist.size
-        ? await tx
-            .select({ email: users.email, emailVerified: users.emailVerified })
-            .from(workspaceMembers)
-            .innerJoin(users, eq(workspaceMembers.userId, users.id))
-            .where(
-              and(eq(workspaceMembers.workspaceId, workspaceId), eq(workspaceMembers.role, 'owner'))
-            )
-            .limit(20)
-        : []
-      const isPlatformAdminExempt = owners.some(
-        (owner) => owner.emailVerified && allowlist.has(owner.email.trim().toLowerCase())
-      )
-
-      if (!isPlatformAdminExempt) {
-        const earliest = await tx
-          .select({ userId: workspaceMembers.userId })
-          .from(workspaceMembers)
-          .where(eq(workspaceMembers.workspaceId, workspaceId))
-          .orderBy(workspaceMembers.createdAt)
-          .limit(2)
-        const isRetainedMember = earliest.some((row) => row.userId === userId)
-        if (!isRetainedMember && membership.role !== 'owner') return null
-      }
-    }
+    // Cloud plans with finite seat limits (Free = 2, Starter = 5) retain owner-first
+    // earliest members active after a downgrade. Everyone else remains in workspace_members
+    // (no data loss) but cannot use the workspace until upgraded again.
+    const retained = await isUserRetainedInWorkspaceTx({
+      tx,
+      workspaceId,
+      userId,
+      planTier: membership.planTier,
+      deploymentMode,
+      adminAllowlistRaw: adminAllowlist
+    })
+    if (!retained) return null
 
     const role = membership.role as WorkspaceRole
     if (!hasMinimumRole({ role, required: requiredRole })) return null
@@ -554,7 +588,8 @@ export async function updateWorkspaceSettings({
     db: dbClients.appDb,
     workspaceId,
     userId,
-    requiredRole: 'admin'
+    requiredRole: 'admin',
+    resource: 'settings'
   })
   if (!access) return { ok: false, statusCode: 403, error: 'Admin role required' }
 
@@ -712,6 +747,82 @@ export async function updateWorkspaceSettings({
 export type DeleteWorkspaceResult =
   { ok: true } | { ok: false; statusCode: 403 | 404 | 409; error: string }
 
+export async function verifyWorkspaceCustomDomain({
+  dbClients,
+  env,
+  workspaceId,
+  userId
+}: {
+  dbClients: DbClients
+  env: AppEnv
+  workspaceId: string
+  userId: string
+}): Promise<
+  | { ok: true; data: { verified: true; domain: string } }
+  | { ok: false; statusCode: 403 | 404 | 422; error: string }
+> {
+  const access = await requireWorkspaceAccess({
+    db: dbClients.appDb,
+    workspaceId,
+    userId,
+    requiredRole: 'admin',
+    resource: 'settings',
+    env
+  })
+  if (!access) return { ok: false, statusCode: 403, error: 'Admin role required' }
+  if (
+    !(await workspaceHasFeature({
+      dbClients,
+      workspaceId,
+      env,
+      feature: 'customHelpCenterDomain'
+    }))
+  ) {
+    return { ok: false, statusCode: 403, error: featureError('customHelpCenterDomain') }
+  }
+  const [ws] = await withWorkspace({ db: dbClients.appDb, workspaceId }, (tx) =>
+    tx
+      .select({ customDomain: workspaces.customDomain })
+      .from(workspaces)
+      .where(eq(workspaces.id, workspaceId))
+      .limit(1)
+  )
+  if (!ws) return { ok: false, statusCode: 404, error: 'Workspace not found' }
+  if (!ws.customDomain) {
+    return { ok: false, statusCode: 422, error: 'Configure a custom domain before verifying DNS' }
+  }
+  const domain = ws.customDomain.toLowerCase()
+  const expectedTarget = new URL(env.APP_URL).hostname.toLowerCase()
+  const expectedTxt = `subiza-verify=${workspaceId}`
+  let verified = false
+  try {
+    const cnames = await resolveCname(domain)
+    if (cnames.some((target) => target.replace(/\.$/, '').toLowerCase() === expectedTarget)) {
+      verified = true
+    }
+  } catch {
+    // Fall back to TXT record verification.
+  }
+  if (!verified) {
+    try {
+      const txts = await resolveTxt(domain)
+      if (txts.some((chunks) => chunks.join('').trim() === expectedTxt)) {
+        verified = true
+      }
+    } catch {
+      verified = false
+    }
+  }
+  if (!verified) {
+    return {
+      ok: false,
+      statusCode: 422,
+      error: `DNS record not verified yet. Point a CNAME from ${domain} to ${expectedTarget}, or add a TXT record "${expectedTxt}".`
+    }
+  }
+  return { ok: true, data: { verified: true, domain } }
+}
+
 export async function deleteWorkspace({
   dbClients,
   env,
@@ -802,7 +913,8 @@ export async function getWorkspaceHmacSecret({
     db: dbClients.appDb,
     workspaceId,
     userId,
-    requiredRole: 'admin'
+    requiredRole: 'admin',
+    resource: 'settings'
   })
   if (!access) return { ok: false, statusCode: 403, error: 'Admin role required' }
 
@@ -841,7 +953,8 @@ export async function rotateWorkspaceHmacSecret({
     db: dbClients.appDb,
     workspaceId,
     userId,
-    requiredRole: 'admin'
+    requiredRole: 'admin',
+    resource: 'settings'
   })
   if (!access) return { ok: false, statusCode: 403, error: 'Admin role required' }
 
@@ -971,7 +1084,8 @@ export async function createWorkspaceTeam({
     db: dbClients.appDb,
     workspaceId,
     userId,
-    requiredRole: 'admin'
+    requiredRole: 'admin',
+    resource: 'settings'
   })
   if (!access) return { ok: false, statusCode: 403, error: 'Admin role required to create teams' }
 
@@ -1069,7 +1183,8 @@ export async function updateWorkspaceTeam({
     db: dbClients.appDb,
     workspaceId,
     userId,
-    requiredRole: 'admin'
+    requiredRole: 'admin',
+    resource: 'settings'
   })
   if (!access) return { ok: false, statusCode: 403, error: 'Admin role required to update teams' }
 
@@ -1125,7 +1240,8 @@ export async function deleteWorkspaceTeam({
     db: dbClients.appDb,
     workspaceId,
     userId,
-    requiredRole: 'admin'
+    requiredRole: 'admin',
+    resource: 'settings'
   })
   if (!access) return { ok: false, statusCode: 403, error: 'Admin role required to delete teams' }
 
@@ -1326,6 +1442,7 @@ export async function listWorkspaceMembers({
         name: users.name,
         email: users.email,
         role: workspaceMembers.role,
+        customRoleId: workspaceMembers.customRoleId,
         presenceStatus: workspaceMembers.presenceStatus,
         maxConcurrentChats: workspaceMembers.maxConcurrentChats,
         createdAt: workspaceMembers.createdAt
@@ -1344,10 +1461,98 @@ export async function listWorkspaceMembers({
         name: row.name,
         email: row.email,
         role: row.role as WorkspaceRole,
+        customRoleId: row.customRoleId,
         presenceStatus: row.presenceStatus as PresenceStatus,
         maxConcurrentChats: row.maxConcurrentChats,
         createdAt: row.createdAt.toISOString()
       }))
+    }
+  }
+}
+
+export interface WorkspaceEntitlementsDto {
+  deploymentMode: 'cloud' | 'self-hosted'
+  planTier: string
+  status: string
+  seatLimit: number | null
+  seatsUsed: number
+  monthlyConversationLimit: number | null
+  conversationsStarted: number
+  overQuotaConversations: number
+  monthlyAiCredits: number
+  aiCreditBalance: number
+  isPlatformAdminExempt: boolean
+  eeEnabled: boolean
+  features: Record<PlanFeatureKey, boolean>
+}
+
+export async function getWorkspaceEntitlements({
+  dbClients,
+  env,
+  workspaceId,
+  userId
+}: {
+  dbClients: DbClients
+  env: AppEnv
+  workspaceId: string
+  userId: string
+}): Promise<
+  { ok: true; data: WorkspaceEntitlementsDto } | { ok: false; statusCode: 403; error: string }
+> {
+  const access = await requireWorkspaceAccess({
+    db: dbClients.appDb,
+    workspaceId,
+    userId,
+    requiredRole: 'viewer',
+    env
+  })
+  if (!access) return { ok: false, statusCode: 403, error: 'Forbidden' }
+
+  const entitlement = await resolveWorkspaceEntitlement({ dbClients, workspaceId, env })
+  const month = currentUtcMonth()
+
+  const [seatsUsed, usageRow, subRow] = await Promise.all([
+    countWorkspaceMembers({ db: dbClients.adminDb, workspaceId }),
+    dbClients.adminDb
+      .select({
+        conversationsStarted: workspaceUsageMonthly.conversationsStarted,
+        overQuotaConversations: workspaceUsageMonthly.overQuotaConversations
+      })
+      .from(workspaceUsageMonthly)
+      .where(
+        and(
+          eq(workspaceUsageMonthly.workspaceId, workspaceId),
+          eq(workspaceUsageMonthly.month, month)
+        )
+      )
+      .limit(1),
+    dbClients.adminDb
+      .select({ aiCreditBalance: workspaceSubscriptions.aiCreditBalance })
+      .from(workspaceSubscriptions)
+      .where(eq(workspaceSubscriptions.workspaceId, workspaceId))
+      .limit(1)
+  ])
+
+  const features = Object.fromEntries(
+    PLAN_FEATURE_KEYS.map((key) => [key, entitlementHasFeature(entitlement, key)])
+  ) as Record<PlanFeatureKey, boolean>
+
+  return {
+    ok: true,
+    data: {
+      deploymentMode: entitlement.deploymentMode,
+      planTier: entitlement.planTier,
+      status: entitlement.status,
+      seatLimit: entitlement.seatLimit,
+      seatsUsed,
+      monthlyConversationLimit: entitlement.monthlyConversationLimit,
+      conversationsStarted: usageRow[0]?.conversationsStarted ?? 0,
+      overQuotaConversations: usageRow[0]?.overQuotaConversations ?? 0,
+      monthlyAiCredits: entitlement.monthlyAiCredits,
+      aiCreditBalance: subRow[0]?.aiCreditBalance ?? 0,
+      isPlatformAdminExempt: entitlement.isPlatformAdminExempt,
+      eeEnabled: entitlement.eeEnabled,
+      features
     }
   }
 }
@@ -1588,7 +1793,8 @@ export async function listWorkspaceAuditLogs({
     db: dbClients.appDb,
     workspaceId,
     userId,
-    requiredRole: 'admin'
+    requiredRole: 'admin',
+    resource: 'settings'
   })
   if (!access) return { ok: false, statusCode: 403, error: 'Admin role required' }
 

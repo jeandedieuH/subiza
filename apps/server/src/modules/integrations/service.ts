@@ -28,7 +28,8 @@ async function hasAccess(input: AccessInput, role: 'agent' | 'admin') {
       db: input.dbClients.appDb,
       workspaceId: input.workspaceId,
       userId: input.userId,
-      requiredRole: role
+      requiredRole: role,
+      resource: 'channels'
     })
   )
 }

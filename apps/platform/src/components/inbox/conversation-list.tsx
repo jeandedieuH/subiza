@@ -51,7 +51,13 @@ const CHANNEL_FILTERS: ReadonlyArray<{ id: ChannelFilter; label: MessageDescript
   { id: 'all', label: msg`All` },
   { id: 'widget', label: msg`Widget` },
   { id: 'email', label: msg`Email` },
-  { id: 'whatsapp', label: msg`WhatsApp` }
+  { id: 'whatsapp', label: msg`WhatsApp` },
+  { id: 'instagram', label: msg`Instagram` },
+  { id: 'facebook_messenger', label: msg`Messenger` },
+  { id: 'telegram', label: msg`Telegram` },
+  { id: 'twilio_sms', label: msg`SMS` },
+  { id: 'slack', label: msg`Slack` },
+  { id: 'discord', label: msg`Discord` }
 ]
 
 const VIEW_LABELS: Record<InboxView, MessageDescriptor> = {
@@ -85,6 +91,13 @@ function priorityDotClass(priority: ConversationSummaryDto['priority']): string 
 function ChannelMiniIcon({ channel }: { channel: ConversationChannel }) {
   if (channel === 'email') return <Mail className="h-2.5 w-2.5 text-info" />
   if (channel === 'whatsapp') return <MessageCircle className="h-2.5 w-2.5 text-success" />
+  if (channel === 'instagram' || channel === 'facebook_messenger' || channel === 'telegram') {
+    return <MessageCircle className="h-2.5 w-2.5 text-primary-text" />
+  }
+  if (channel === 'twilio_sms') return <MessageCircle className="h-2.5 w-2.5 text-warning" />
+  if (channel === 'slack' || channel === 'discord') {
+    return <Bot className="h-2.5 w-2.5 text-info" />
+  }
   return <Globe className="h-2.5 w-2.5 text-primary-text" />
 }
 

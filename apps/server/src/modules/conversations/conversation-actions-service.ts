@@ -24,10 +24,11 @@ import {
   toPublicId
 } from '@subiza/shared'
 import { renderConversationTranscriptEmail } from '../../emails/render'
+import { workspaceHasFeature } from '../../libs/entitlements'
 import type { AppLogger } from '../../libs/logger'
 import type { RealtimeHub } from '../../libs/realtime-hub'
 import { sendSystemEmail } from '../../libs/system-email'
-import { requireWorkspaceAccess } from '../workspaces/service'
+import { canViewConversation, resolveMemberPermissions } from '../workspaces/permissions'
 
 function normalizeFlexibleId(
   entity: 'user' | 'team' | 'conversation',
@@ -53,13 +54,13 @@ export async function bulkUpdateConversations({
   userId: string
   input: BulkUpdateConversationsInput
 }) {
-  const access = await requireWorkspaceAccess({
+  const perms = await resolveMemberPermissions({
     db: dbClients.appDb,
     workspaceId,
     userId,
     requiredRole: 'agent'
   })
-  if (!access) return { ok: false as const, statusCode: 403 as const, error: 'Agent role required' }
+  if (!perms) return { ok: false as const, statusCode: 403 as const, error: 'Agent role required' }
 
   const convUuids = Array.from(
     new Set(
@@ -111,11 +112,18 @@ export async function bulkUpdateConversations({
       if (!member) return { kind: 'invalid_assignee' as const }
     }
 
-    const existingRows = await tx
-      .select({ id: conversations.id, tagsText: conversations.tagsText })
+    const rawExistingRows = await tx
+      .select({
+        id: conversations.id,
+        tagsText: conversations.tagsText,
+        assigneeId: conversations.assigneeId,
+        teamId: conversations.teamId,
+        channel: conversations.channel
+      })
       .from(conversations)
       .where(and(eq(conversations.workspaceId, workspaceId), inArray(conversations.id, convUuids)))
 
+    const existingRows = rawExistingRows.filter((row) => canViewConversation(perms, row))
     if (existingRows.length === 0) return { kind: 'ok' as const, summaries: [] }
 
     const targetIds = existingRows.map((r) => r.id)
@@ -248,26 +256,38 @@ export async function sendConversationTranscript({
   userId: string
   input: SendTranscriptInput
 }) {
-  const access = await requireWorkspaceAccess({
+  const perms = await resolveMemberPermissions({
     db: dbClients.appDb,
     workspaceId,
     userId,
     requiredRole: 'agent'
   })
-  if (!access) return { ok: false as const, statusCode: 403 as const, error: 'Agent role required' }
+  if (!perms) return { ok: false as const, statusCode: 403 as const, error: 'Agent role required' }
 
   const loaded = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
     const [ws] = await tx
-      .select({ name: workspaces.name })
+      .select({
+        name: workspaces.name,
+        logoUrl: workspaces.logoUrl,
+        whiteLabelHidePoweredBy: workspaces.whiteLabelHidePoweredBy,
+        settingsJson: workspaces.settingsJson
+      })
       .from(workspaces)
       .where(eq(workspaces.id, workspaceId))
       .limit(1)
     const [conv] = await tx
-      .select({ id: conversations.id, subject: conversations.subject })
+      .select({
+        id: conversations.id,
+        subject: conversations.subject,
+        assigneeId: conversations.assigneeId,
+        teamId: conversations.teamId,
+        channel: conversations.channel
+      })
       .from(conversations)
       .where(and(eq(conversations.workspaceId, workspaceId), eq(conversations.id, conversationId)))
       .limit(1)
     if (!conv || !ws) return null
+    if (!canViewConversation(perms, conv)) return null
 
     const eventRows = await tx
       .select()
@@ -281,18 +301,28 @@ export async function sendConversationTranscript({
       )
       .orderBy(asc(timelineEvents.seqNum))
 
-    return { wsName: ws.name, conv, eventRows }
+    return { ws, conv, eventRows }
   })
 
   if (!loaded)
     return { ok: false as const, statusCode: 404 as const, error: 'Conversation not found' }
 
+  const allowWhiteLabel = await workspaceHasFeature({
+    dbClients,
+    workspaceId,
+    env,
+    feature: 'whiteLabel'
+  })
+  const hidePoweredBy = Boolean(loaded.ws.whiteLabelHidePoweredBy && allowWhiteLabel)
   const publicConvId = toPublicId('conversation', loaded.conv.id)
   const subject = loaded.conv.subject ?? `Conversation ${publicConvId}`
   const rendered = await renderConversationTranscriptEmail({
-    workspaceName: loaded.wsName,
+    workspaceName: loaded.ws.name,
     conversationSubject: subject,
     conversationId: publicConvId,
+    brandColor: loaded.ws.settingsJson?.brandColor ?? null,
+    logoUrl: loaded.ws.logoUrl,
+    hidePoweredBy,
     entries: loaded.eventRows.map((evt) => ({
       actorName: evt.actorName ?? evt.actorType,
       actorType: evt.actorType,
@@ -306,7 +336,7 @@ export async function sendConversationTranscript({
       env,
       logger,
       to: input.recipientEmail,
-      subject: `[${loaded.wsName}] Transcript: ${subject}`,
+      subject: `[${loaded.ws.name}] Transcript: ${subject}`,
       html: rendered.html,
       text: rendered.text,
       devLogContext: { conversationId: publicConvId, recipientEmail: input.recipientEmail }

@@ -1,5 +1,5 @@
-import type { KeyRingConfig } from '@subiza/auth'
-import type { DbClients } from '@subiza/db'
+import type { KeyRingConfig, SubizaAuth } from '@subiza/auth'
+import { type DbClients, eq, kbPortals } from '@subiza/db'
 import type { AppEnv } from '@subiza/env/server'
 import { isValidUuid, safeParsePublicId } from '@subiza/shared'
 import { Elysia } from 'elysia'
@@ -10,6 +10,7 @@ import type { RealtimeHub } from '../../libs/realtime-hub'
 import type { StorageDriver } from '../../libs/storage'
 import type { createAuthPlugin } from '../../plugins/auth'
 import { translateMessageOrText } from '../ai/copilot'
+import { canReadPrivate } from '../help-center/service'
 import { fetchPublicKbMediaAsset, uploadKbMediaAsset } from './media'
 import { KnowledgeModel } from './model'
 import {
@@ -19,6 +20,7 @@ import {
   createKbPortal,
   createKbSource,
   deleteKbArticle,
+  deleteKbCollection,
   deleteKbPortal,
   getKbArticle,
   getKbEmbeddingConfig,
@@ -34,11 +36,13 @@ import {
   updateKbCollection,
   updateKbPortal,
   uploadKbPdf,
-  verifyGithubWebhookAndQueueSync
+  verifyGithubWebhookAndQueueSync,
+  verifyKbPortalDomain
 } from './service'
 
 export function createKnowledgeModule({
   dbClients,
+  auth,
   authPlugin,
   jobQueue,
   env,
@@ -47,6 +51,7 @@ export function createKnowledgeModule({
   storageDriver
 }: {
   dbClients: DbClients
+  auth?: SubizaAuth | undefined
   authPlugin: ReturnType<typeof createAuthPlugin>
   jobQueue: JobQueue | null
   env: AppEnv
@@ -107,10 +112,44 @@ export function createKnowledgeModule({
           mediaId: params.mediaId
         })
         if (!result.ok) return status(result.statusCode, { error: result.error })
+        const { workspaceId, portalId } = result.data
+        if (
+          !(await workspaceHasFeature({
+            dbClients,
+            workspaceId,
+            env,
+            feature: 'helpCenter'
+          }))
+        ) {
+          return status(403, { error: featureError('helpCenter') })
+        }
+
+        let isPrivate = false
+        if (portalId) {
+          const [portal] = await dbClients.adminDb
+            .select({ visibility: kbPortals.visibility })
+            .from(kbPortals)
+            .where(eq(kbPortals.id, portalId))
+            .limit(1)
+          isPrivate = portal?.visibility === 'private'
+        }
+        if (isPrivate) {
+          if (!auth) return status(401, { error: 'Sign in required' })
+          const allowed = await canReadPrivate({
+            auth,
+            dbClients,
+            request,
+            workspaceId,
+            portalId,
+            env
+          })
+          if (!allowed) return status(401, { error: 'Sign in required' })
+        }
+
         return buildDownloadResponse({
           ...result.data,
           request,
-          cacheControl: 'public, max-age=31536000, immutable'
+          cacheControl: isPrivate ? 'private, no-store' : 'public, max-age=31536000, immutable'
         })
       }
     )
@@ -146,7 +185,8 @@ export function createKnowledgeModule({
           201: KnowledgeModel.portalResponse,
           401: KnowledgeModel.errorResponse,
           403: KnowledgeModel.errorResponse,
-          409: KnowledgeModel.errorResponse
+          409: KnowledgeModel.errorResponse,
+          422: KnowledgeModel.errorResponse
         }
       },
       async ({ params, body, user, status }) => {
@@ -172,7 +212,9 @@ export function createKnowledgeModule({
           200: KnowledgeModel.portalResponse,
           401: KnowledgeModel.errorResponse,
           403: KnowledgeModel.errorResponse,
-          404: KnowledgeModel.errorResponse
+          404: KnowledgeModel.errorResponse,
+          409: KnowledgeModel.errorResponse,
+          422: KnowledgeModel.errorResponse
         }
       },
       async ({ params, body, user, status }) => {
@@ -209,6 +251,25 @@ export function createKnowledgeModule({
           portalId: params.portalId
         })
         return result.ok ? { ok: true } : status(result.statusCode, { error: result.error })
+      }
+    )
+    .post(
+      '/api/v1/workspaces/:workspaceId/kb/portals/:portalId/verify-domain',
+      {
+        requireAuth: true,
+        params: KnowledgeModel.portalParams
+      },
+      async ({ params, user, status }) => {
+        const result = await verifyKbPortalDomain({
+          dbClients,
+          workspaceId: params.workspaceId,
+          userId: user.id,
+          portalId: params.portalId,
+          env
+        })
+        return result.ok
+          ? { verified: result.verified, portal: result.portal }
+          : status(result.statusCode, { error: result.error })
       }
     )
     .get(
@@ -283,6 +344,28 @@ export function createKnowledgeModule({
         return result.ok
           ? { collection: result.collection }
           : status(result.statusCode, { error: result.error })
+      }
+    )
+    .delete(
+      '/api/v1/workspaces/:workspaceId/kb/collections/:collectionId',
+      {
+        requireAuth: true,
+        params: KnowledgeModel.collectionParams,
+        response: {
+          200: KnowledgeModel.acceptedResponse,
+          401: KnowledgeModel.errorResponse,
+          403: KnowledgeModel.errorResponse,
+          404: KnowledgeModel.errorResponse
+        }
+      },
+      async ({ params, user, status }) => {
+        const result = await deleteKbCollection({
+          dbClients,
+          workspaceId: params.workspaceId,
+          userId: user.id,
+          collectionId: params.collectionId
+        })
+        return result.ok ? { ok: true } : status(result.statusCode, { error: result.error })
       }
     )
     .get(
@@ -590,10 +673,21 @@ export function createKnowledgeModule({
         params: KnowledgeModel.sourceParams,
         response: {
           202: KnowledgeModel.acceptedResponse,
-          401: KnowledgeModel.errorResponse
+          401: KnowledgeModel.errorResponse,
+          403: KnowledgeModel.errorResponse
         }
       },
       async ({ params, request, status }) => {
+        if (
+          !(await workspaceHasFeature({
+            dbClients,
+            workspaceId: params.workspaceId,
+            env,
+            feature: 'helpCenter'
+          }))
+        ) {
+          return status(403, { error: featureError('helpCenter') })
+        }
         const payload = await request.text()
         const ok = await verifyGithubWebhookAndQueueSync({
           dbClients,

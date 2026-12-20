@@ -199,6 +199,7 @@ export function createPublicInvitationsModule({
         response: {
           201: InvitationModel.signupResponse,
           400: InvitationModel.errorResponse,
+          403: InvitationModel.errorResponse,
           404: InvitationModel.errorResponse,
           409: InvitationModel.errorResponse,
           410: InvitationModel.errorResponse,
@@ -209,6 +210,7 @@ export function createPublicInvitationsModule({
         const result = await signupWithWorkspaceInvitation({
           dbClients,
           auth,
+          env,
           logger,
           token: params.token,
           input: body,

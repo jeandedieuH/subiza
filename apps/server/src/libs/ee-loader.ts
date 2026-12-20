@@ -1,12 +1,18 @@
 import { existsSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { encryptSecret, type KeyRingConfig, type SubizaAuth } from '@subiza/auth'
+import { decryptSecret, encryptSecret, type KeyRingConfig, type SubizaAuth } from '@subiza/auth'
 import * as dbModule from '@subiza/db'
 import type { AppEnv } from '@subiza/env/server'
 import * as sharedModule from '@subiza/shared'
 import { type AnyElysia, Elysia } from 'elysia'
 import { z } from 'zod'
 import type { createAuthPlugin } from '../plugins/auth'
+import {
+  canAddWorkspaceMember,
+  releaseOverQuotaConversations,
+  resolveWorkspaceEntitlement,
+  userCanAccessWorkspaceOnCurrentPlan
+} from './entitlements'
 import type { JobQueue } from './job-queue'
 import type { AppLogger } from './logger'
 import { sendSystemEmail } from './system-email'
@@ -15,9 +21,14 @@ export interface EnterpriseDeps {
   Elysia: typeof Elysia
   z: typeof z
   encryptSecret: typeof encryptSecret
+  decryptSecret: typeof decryptSecret
   db: typeof dbModule
   shared: typeof sharedModule
   sendSystemEmail: typeof sendSystemEmail
+  resolveWorkspaceEntitlement: typeof resolveWorkspaceEntitlement
+  canAddWorkspaceMember: typeof canAddWorkspaceMember
+  releaseOverQuotaConversations: typeof releaseOverQuotaConversations
+  userCanAccessWorkspaceOnCurrentPlan: typeof userCanAccessWorkspaceOnCurrentPlan
 }
 
 export interface LoadEnterprisePluginsInput {
@@ -103,9 +114,14 @@ export async function loadEnterprisePlugins({
           Elysia,
           z,
           encryptSecret,
+          decryptSecret,
           db: dbModule,
           shared: sharedModule,
-          sendSystemEmail
+          sendSystemEmail,
+          resolveWorkspaceEntitlement,
+          canAddWorkspaceMember,
+          releaseOverQuotaConversations,
+          userCanAccessWorkspaceOnCurrentPlan
         }
       },
       licenseKey

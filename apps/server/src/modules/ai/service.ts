@@ -237,8 +237,7 @@ export async function findAgentById({
 }
 
 export type AiServiceResult<T, S extends number = 400 | 403 | 404 | 409 | 422> =
-  | { ok: true; data: T }
-  | { ok: false; statusCode: S; error: string }
+  { ok: true; data: T } | { ok: false; statusCode: S; error: string }
 
 export async function getAiConfiguration({
   dbClients,
@@ -332,6 +331,13 @@ export async function upsertWorkspaceAiConfiguration({
       copilotModel: 'gateway:anthropic/claude-sonnet-4.5'
     }
   })
+  if (resolved.planTier === 'free' && !resolved.isPlatformAdminExempt) {
+    return {
+      ok: false,
+      statusCode: 403,
+      error: 'AI is not included in the Free plan. Upgrade to Starter or higher.'
+    }
+  }
   if (resolved.managed.enabled && !resolved.managed.allowByokOverride) {
     return {
       ok: false,
@@ -596,13 +602,28 @@ export async function loadRuntime({
 
   if (!agentRow && !resolved.managed.enabled) return null
 
+  let fallbackAiName = 'Subiza AI'
+  try {
+    const [ws] = await dbClients.adminDb
+      .select({
+        name: workspaces.name,
+        whiteLabelHidePoweredBy: workspaces.whiteLabelHidePoweredBy
+      })
+      .from(workspaces)
+      .where(eq(workspaces.id, workspaceId))
+      .limit(1)
+    if (ws?.whiteLabelHidePoweredBy) fallbackAiName = `${ws.name} AI`
+  } catch {
+    // Graceful fallback in unit-test fakeDb environments.
+  }
+
   return {
     agentRow,
     resolved,
     workspaceAiConfig: resolved.workspaceAiConfig,
     agent: {
       id: agentRow?.id,
-      name: agentRow?.name ?? 'Subiza AI',
+      name: agentRow?.name ?? fallbackAiName,
       autonomyMode: resolved.effectiveAutonomyMode,
       routerModel: resolved.managed.effectiveModels.router,
       agentModel: resolved.managed.effectiveModels.supportAgent,
@@ -1049,6 +1070,15 @@ async function continuationContext({
   )
 }
 
+function fallbackAiNameForEmail(context: {
+  workspaceName?: string | null
+  whiteLabelHidePoweredBy?: boolean | null
+}): string {
+  return context.whiteLabelHidePoweredBy && context.workspaceName
+    ? `${context.workspaceName} AI`
+    : 'Subiza AI'
+}
+
 async function dispatchAiEmailIfNeeded({
   dbClients,
   keyConfig,
@@ -1073,10 +1103,13 @@ async function dispatchAiEmailIfNeeded({
         channel: conversations.channel,
         subject: conversations.subject,
         contactEmail: contacts.primaryEmail,
-        contactName: contacts.name
+        contactName: contacts.name,
+        workspaceName: workspaces.name,
+        whiteLabelHidePoweredBy: workspaces.whiteLabelHidePoweredBy
       })
       .from(conversations)
       .innerJoin(contacts, eq(conversations.contactId, contacts.id))
+      .innerJoin(workspaces, eq(conversations.workspaceId, workspaces.id))
       .where(and(eq(conversations.workspaceId, workspaceId), eq(conversations.id, conversationId)))
       .limit(1)
     return row ?? null
@@ -1091,7 +1124,7 @@ async function dispatchAiEmailIfNeeded({
     conversationId,
     contactEmail: context.contactEmail,
     contactName: context.contactName,
-    agentName: 'Subiza AI',
+    agentName: fallbackAiNameForEmail(context),
     subject: context.subject ?? 'Support Reply',
     bodyMarkdown,
     attachmentRows: []
@@ -1505,7 +1538,7 @@ export async function createCopilotDraft({
     workspaceId,
     conversationId,
     actorType: 'system',
-    actorName: 'Subiza AI',
+    actorName: runtime.agent.name || 'Subiza AI',
     eventType: 'ai_trace',
     visibility: 'internal',
     bodyMarkdown: 'Copilot draft trace',

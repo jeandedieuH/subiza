@@ -22,6 +22,7 @@ import { Input } from '@/components/ui/input'
 import { PageContent, PageHeader, PageShell } from '@/components/ui/page-shell'
 import { Select } from '@/components/ui/select'
 import { createTeam, fetchWorkspaceMembers } from '@/lib/api'
+import { useWorkspaceEntitlements } from '@/lib/use-entitlements'
 import { toast } from '@/stores/toast-store'
 
 const teamFormSchema = z.object({
@@ -42,6 +43,8 @@ export function TeamsPanel({
 }) {
   const { t } = useLingui()
   const queryClient = useQueryClient()
+  const { hasFeature } = useWorkspaceEntitlements(workspaceId)
+  const canTeamRouting = hasFeature('teamRouting')
   const isAdmin = currentRole ? hasMinimumRole({ role: currentRole, required: 'admin' }) : false
   const schema = useMemo(
     () =>
@@ -114,11 +117,14 @@ export function TeamsPanel({
                 />
                 <div className="w-36">
                   <Select aria-label={t`Routing mode`} {...teamForm.register('routingMode')}>
-                    {TEAM_ROUTING_MODE_VALUES.map((mode) => (
-                      <option key={mode} value={mode}>
-                        {mode}
-                      </option>
-                    ))}
+                    {TEAM_ROUTING_MODE_VALUES.map((mode) => {
+                      const locked = !canTeamRouting && mode !== 'manual'
+                      return (
+                        <option key={mode} value={mode} disabled={locked}>
+                          {locked ? `${mode} (Scale+)` : mode}
+                        </option>
+                      )
+                    })}
                   </Select>
                 </div>
                 <Button

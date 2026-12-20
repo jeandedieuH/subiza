@@ -146,15 +146,58 @@ export async function ensureMonthlyAiCreditGrant({
     const credits = CLOUD_PLAN_CATALOG[tier].monthlyAiCredits
     if (credits <= 0) return
     const month = utcMonthKey(now)
-    await grantAiCreditLot({
-      db: tx,
-      workspaceId,
-      credits,
-      sourceType: 'monthly_grant',
-      grantMonth: month,
-      expiresAt: nextUtcMonthStart(now),
-      metadata: { planTier: tier, month }
-    })
+
+    const existingRows = await tx.execute<{
+      id: string
+      credits_total: number
+      credits_remaining: number
+    }>(sql`
+      SELECT id, credits_total, credits_remaining
+      FROM ai_credit_lots
+      WHERE workspace_id = ${workspaceId}
+        AND source_type = 'monthly_grant'
+        AND grant_month = ${month}
+      FOR UPDATE
+    `)
+    const existing = existingRows.rows[0]
+    if (!existing) {
+      await grantAiCreditLot({
+        db: tx,
+        workspaceId,
+        credits,
+        sourceType: 'monthly_grant',
+        grantMonth: month,
+        expiresAt: nextUtcMonthStart(now),
+        metadata: { planTier: tier, month }
+      })
+      return
+    }
+
+    // Mid-month plan upgrade: top up the existing monthly lot by the plan allowance delta.
+    const existingTotal = Number(existing.credits_total)
+    if (credits > existingTotal) {
+      const delta = credits - existingTotal
+      const nextRemaining = Number(existing.credits_remaining) + delta
+      await tx
+        .update(aiCreditLots)
+        .set({
+          creditsTotal: credits,
+          creditsRemaining: nextRemaining,
+          exhaustedAt: null,
+          metadataJson: { planTier: tier, month, upgradedAt: now.toISOString() },
+          updatedAt: now
+        })
+        .where(eq(aiCreditLots.id, existing.id))
+      await tx.insert(aiCreditLedger).values({
+        id: generateUuidV7(),
+        workspaceId,
+        creditLotId: existing.id,
+        delta,
+        reason: 'monthly_grant',
+        metadataJson: { planTier: tier, month, upgradeDelta: true, previousTotal: existingTotal }
+      })
+      await adjustCachedCreditBalance({ db: tx, workspaceId, delta })
+    }
   })
 }
 
@@ -216,6 +259,7 @@ export async function consumeAiCredits({
   metadata?: Record<string, unknown>
 }): Promise<boolean> {
   if (!Number.isInteger(credits) || credits <= 0) return true
+  await ensureMonthlyAiCreditGrant({ dbClients, workspaceId })
   await expireDueAiCreditLots({ dbClients, workspaceId })
 
   return dbClients.adminDb.transaction(async (tx) => {
@@ -274,11 +318,12 @@ export async function applyWorkspacePlanTransition({
   workspaceId,
   planTier,
   billingProvider,
-  billingInterval = null,
-  polarCustomerId = null,
-  polarSubscriptionId = null,
-  currentPeriodEnd = null,
-  gracePeriodEndsAt = null,
+  billingInterval,
+  polarCustomerId,
+  polarSubscriptionId,
+  currentPeriodEnd,
+  gracePeriodEndsAt,
+  pendingPlanTier = null,
   status = 'active',
   metadata = {}
 }: {
@@ -286,33 +331,36 @@ export async function applyWorkspacePlanTransition({
   workspaceId: string
   planTier: CloudBillingPlanTier
   billingProvider: 'none' | 'polar' | 'flutterwave' | 'manual'
-  billingInterval?: 'monthly' | 'annual' | null
-  polarCustomerId?: string | null
-  polarSubscriptionId?: string | null
-  currentPeriodEnd?: Date | null
-  gracePeriodEndsAt?: Date | null
+  billingInterval?: 'monthly' | 'annual' | null | undefined
+  polarCustomerId?: string | null | undefined
+  polarSubscriptionId?: string | null | undefined
+  currentPeriodEnd?: Date | null | undefined
+  gracePeriodEndsAt?: Date | null | undefined
+  pendingPlanTier?: string | null | undefined
   status?: string
   metadata?: Record<string, unknown>
 }) {
   const spec = CLOUD_PLAN_CATALOG[planTier]
   await dbClients.adminDb.transaction(async (tx) => {
     await ensureWorkspaceSubscription({ db: tx, workspaceId })
+    const updateValues: Partial<typeof workspaceSubscriptions.$inferInsert> = {
+      planTier,
+      pendingPlanTier,
+      seatLimit: spec.seatLimit,
+      billingProvider,
+      status,
+      metadataJson: metadata,
+      updatedAt: new Date()
+    }
+    if (billingInterval !== undefined) updateValues.billingInterval = billingInterval
+    if (polarCustomerId !== undefined) updateValues.polarCustomerId = polarCustomerId
+    if (polarSubscriptionId !== undefined) updateValues.polarSubscriptionId = polarSubscriptionId
+    if (currentPeriodEnd !== undefined) updateValues.currentPeriodEnd = currentPeriodEnd
+    if (gracePeriodEndsAt !== undefined) updateValues.gracePeriodEndsAt = gracePeriodEndsAt
+
     await tx
       .update(workspaceSubscriptions)
-      .set({
-        planTier,
-        pendingPlanTier: null,
-        seatLimit: spec.seatLimit,
-        billingProvider,
-        billingInterval,
-        polarCustomerId,
-        polarSubscriptionId,
-        currentPeriodEnd,
-        gracePeriodEndsAt,
-        status,
-        metadataJson: metadata,
-        updatedAt: new Date()
-      })
+      .set(updateValues)
       .where(eq(workspaceSubscriptions.workspaceId, workspaceId))
 
     await tx

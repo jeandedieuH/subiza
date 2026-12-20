@@ -32,6 +32,8 @@ import {
   updateWorkspaceMember
 } from '@/lib/api'
 import { useAppAuth } from '@/lib/app-auth-context'
+import { useWorkspaceEntitlements } from '@/lib/use-entitlements'
+import { router } from '@/router'
 import { toast } from '@/stores/toast-store'
 
 const CONCURRENT_CHAT_OPTIONS = [1, 3, 5, 10, 15, 25, 50]
@@ -48,6 +50,7 @@ export function MembersInvitationsPanel({
   const { t } = useLingui()
   const queryClient = useQueryClient()
   const { userId: currentUserId } = useAppAuth()
+  const { entitlements } = useWorkspaceEntitlements(workspaceId)
   const isAdmin = currentRole ? hasMinimumRole({ role: currentRole, required: 'admin' }) : false
   const isOwner = currentRole === 'owner'
   const [removeTarget, setRemoveTarget] = useState<{
@@ -151,6 +154,11 @@ export function MembersInvitationsPanel({
   const invitations = invitationsQuery.data?.invitations ?? []
   const ownerCount = members.filter((m) => m.role === 'owner').length
   const normalizedCurrentUserId = currentUserId.toLowerCase()
+  const seatLimit = entitlements?.seatLimit ?? null
+  const seatsOccupied = entitlements
+    ? entitlements.seatsUsed + entitlements.pendingInvitations
+    : members.length + invitations.length
+  const isAtSeatLimit = Boolean(seatLimit !== null && seatsOccupied >= seatLimit)
 
   return (
     <Card>
@@ -166,17 +174,41 @@ export function MembersInvitationsPanel({
               </Trans>
             </CardDescription>
           </div>
-          <Badge pill>
-            <Plural
-              value={members.length}
-              one="# Member"
-              other="# Members"
-              comment="Badge showing the number of workspace members"
-            />
+          <Badge pill tone={isAtSeatLimit ? 'warning' : 'neutral'}>
+            {seatLimit !== null ? (
+              t`${seatsOccupied} / ${seatLimit} seats`
+            ) : (
+              <Plural
+                value={members.length}
+                one="# Member"
+                other="# Members"
+                comment="Badge showing the number of workspace members"
+              />
+            )}
           </Badge>
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
+        {isAdmin && isAtSeatLimit ? (
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning/40 bg-warning/10 px-3 py-2 text-xs">
+            <span className="text-foreground">
+              <Trans>
+                Seat limit reached ({seatsOccupied} / {seatLimit}). Revoke a pending invite or
+                upgrade your plan to add more members.
+              </Trans>
+            </span>
+            <Button
+              type="button"
+              size="xs"
+              variant="secondary"
+              onClick={() => {
+                void router.navigate({ to: '/settings/billing' as never })
+              }}
+            >
+              <Trans>Upgrade plan</Trans>
+            </Button>
+          </div>
+        ) : null}
         {isAdmin && (
           <form
             onSubmit={inviteForm.handleSubmit((values) => createMutation.mutate(values))}
@@ -184,12 +216,17 @@ export function MembersInvitationsPanel({
           >
             <Input
               type="email"
+              disabled={isAtSeatLimit}
               placeholder={t`Invite teammate by email (e.g. grace@acme.dev)`}
               className="min-w-52 flex-1"
               {...inviteForm.register('email')}
             />
             <div className="w-28">
-              <Select aria-label={t`Invite role`} {...inviteForm.register('role')}>
+              <Select
+                aria-label={t`Invite role`}
+                disabled={isAtSeatLimit}
+                {...inviteForm.register('role')}
+              >
                 {INVITABLE_ROLE_VALUES.map((role) => (
                   <option key={role} value={role}>
                     {role}
@@ -197,7 +234,11 @@ export function MembersInvitationsPanel({
                 ))}
               </Select>
             </div>
-            <Button type="submit" size="md" disabled={!workspaceId || createMutation.isPending}>
+            <Button
+              type="submit"
+              size="md"
+              disabled={!workspaceId || createMutation.isPending || isAtSeatLimit}
+            >
               <MailPlus className="h-3.5 w-3.5" />
               {createMutation.isPending ? (
                 <Trans comment="Submit button loading state while sending workspace invitation">

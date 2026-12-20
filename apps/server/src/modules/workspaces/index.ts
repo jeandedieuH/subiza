@@ -14,6 +14,7 @@ import {
   deleteWorkspaceTeam,
   getWorkspaceCreationEligibility,
   getWorkspaceDetail,
+  getWorkspaceEntitlements,
   getWorkspaceHmacSecret,
   listUserWorkspaces,
   listWorkspaceAuditLogs,
@@ -24,7 +25,8 @@ import {
   rotateWorkspaceHmacSecret,
   updateWorkspaceMember,
   updateWorkspaceSettings,
-  updateWorkspaceTeam
+  updateWorkspaceTeam,
+  verifyWorkspaceCustomDomain
 } from './service'
 
 export interface CreateWorkspacesModuleInput {
@@ -131,6 +133,27 @@ export function createWorkspacesModule({
         return result.data
       }
     )
+    .get(
+      '/:workspaceId/entitlements',
+      {
+        requireAuth: true,
+        params: WorkspaceModel.workspaceParams,
+        response: {
+          401: WorkspaceModel.errorResponse,
+          403: WorkspaceModel.errorResponse
+        }
+      },
+      async ({ params, user, status }) => {
+        const result = await getWorkspaceEntitlements({
+          dbClients,
+          env,
+          workspaceId: params.workspaceId,
+          userId: user.id
+        })
+        if (!result.ok) return status(result.statusCode, { error: result.error })
+        return result.data
+      }
+    )
     .patch(
       '/:workspaceId',
       {
@@ -152,6 +175,23 @@ export function createWorkspacesModule({
           workspaceId: params.workspaceId,
           userId: user.id,
           input: body
+        })
+        if (!result.ok) return status(result.statusCode, { error: result.error })
+        return result.data
+      }
+    )
+    .post(
+      '/:workspaceId/custom-domain/verify',
+      {
+        requireAuth: true,
+        params: WorkspaceModel.workspaceParams
+      },
+      async ({ params, user, status }) => {
+        const result = await verifyWorkspaceCustomDomain({
+          dbClients,
+          env,
+          workspaceId: params.workspaceId,
+          userId: user.id
         })
         if (!result.ok) return status(result.statusCode, { error: result.error })
         return result.data

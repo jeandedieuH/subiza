@@ -8,6 +8,7 @@ import type { KeyRingConfig } from '@subiza/auth'
 import {
   and,
   asc,
+  conversations,
   copilotMessages,
   copilotThreads,
   type DbClients,
@@ -36,6 +37,7 @@ import {
 import type { RealtimeHub } from '../../libs/realtime-hub'
 import { mapTimelineEventRow } from '../conversations/service'
 import { searchKnowledgeBase } from '../knowledge/service'
+import { canViewConversation, resolveMemberPermissions } from '../workspaces/permissions'
 import { requireWorkspaceAccess } from '../workspaces/service'
 import { type AiServiceResult, loadConversationMessages, loadRuntime, recordUsage } from './service'
 
@@ -79,19 +81,36 @@ export async function listCopilotThreads({
   userId: string
   conversationId?: string | undefined
 }): Promise<AiServiceResult<{ threads: CopilotThreadDto[] }, 403>> {
-  if (
-    !(await requireWorkspaceAccess({
-      db: dbClients.appDb,
-      workspaceId,
-      userId,
-      requiredRole: 'agent'
-    }))
-  )
-    return { ok: false, statusCode: 403, error: 'Agent role required' }
+  const perms = await resolveMemberPermissions({
+    db: dbClients.appDb,
+    workspaceId,
+    userId,
+    requiredRole: 'agent'
+  })
+  if (!perms) return { ok: false, statusCode: 403, error: 'Agent role required' }
 
   const normalizedConvId = conversationId
     ? (safeParsePublicId('conversation', conversationId) ?? conversationId)
     : undefined
+
+  if (normalizedConvId) {
+    const [conv] = await withWorkspace({ db: dbClients.appDb, workspaceId }, (tx) =>
+      tx
+        .select({
+          assigneeId: conversations.assigneeId,
+          teamId: conversations.teamId,
+          channel: conversations.channel
+        })
+        .from(conversations)
+        .where(
+          and(eq(conversations.workspaceId, workspaceId), eq(conversations.id, normalizedConvId))
+        )
+        .limit(1)
+    )
+    if (conv && !canViewConversation(perms, conv)) {
+      return { ok: false, statusCode: 403, error: 'Conversation access denied' }
+    }
+  }
 
   const rows = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) =>
     tx
@@ -122,19 +141,33 @@ export async function createCopilotThread({
   userId: string
   input: CreateCopilotThreadInput
 }): Promise<AiServiceResult<{ thread: CopilotThreadDto }, 403>> {
-  if (
-    !(await requireWorkspaceAccess({
-      db: dbClients.appDb,
-      workspaceId,
-      userId,
-      requiredRole: 'agent'
-    }))
-  )
-    return { ok: false, statusCode: 403, error: 'Agent role required' }
+  const perms = await resolveMemberPermissions({
+    db: dbClients.appDb,
+    workspaceId,
+    userId,
+    requiredRole: 'agent'
+  })
+  if (!perms) return { ok: false, statusCode: 403, error: 'Agent role required' }
 
   const convId = input.conversationId
     ? (safeParsePublicId('conversation', input.conversationId) ?? input.conversationId)
     : null
+  if (convId) {
+    const [conv] = await withWorkspace({ db: dbClients.appDb, workspaceId }, (tx) =>
+      tx
+        .select({
+          assigneeId: conversations.assigneeId,
+          teamId: conversations.teamId,
+          channel: conversations.channel
+        })
+        .from(conversations)
+        .where(and(eq(conversations.workspaceId, workspaceId), eq(conversations.id, convId)))
+        .limit(1)
+    )
+    if (conv && !canViewConversation(perms, conv)) {
+      return { ok: false, statusCode: 403, error: 'Conversation access denied' }
+    }
+  }
   const agentId = input.aiAgentId
     ? (safeParsePublicId('aiAgent', input.aiAgentId) ?? input.aiAgentId)
     : null

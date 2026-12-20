@@ -1,7 +1,7 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import type { KbCollectionDto } from '@subiza/shared'
 import { useMutation } from '@tanstack/react-query'
-import { BookOpen, Plus } from 'lucide-react'
+import { BookOpen, Check, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -11,7 +11,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
-import { createKbCollection } from '@/lib/api'
+import { buildApiUrl, createKbCollection } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { toast } from '@/stores/toast-store'
 
@@ -37,6 +37,9 @@ export function CollectionsCard({
   const { t } = useLingui()
   const [title, setTitle] = useState('')
   const [visibility, setVisibility] = useState<'public' | 'private'>('public')
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editTitle, setEditTitle] = useState('')
+  const [editVisibility, setEditVisibility] = useState<'public' | 'private'>('public')
 
   const createMutation = useMutation({
     mutationFn: () =>
@@ -54,6 +57,48 @@ export function CollectionsCard({
     onError: (err) => {
       toast.error(t`Failed to create collection`, err.message)
     }
+  })
+
+  const updateMutation = useMutation({
+    mutationFn: async (collectionId: string) => {
+      const res = await fetch(
+        buildApiUrl(`/api/v1/workspaces/${workspaceId}/kb/collections/${collectionId}`),
+        {
+          method: 'PATCH',
+          credentials: 'include',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ title: editTitle.trim(), visibility: editVisibility })
+        }
+      )
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as { error?: string }
+        throw new Error(body.error ?? t`Failed to update collection`)
+      }
+    },
+    onSuccess: async () => {
+      toast.success(t`Collection updated`)
+      setEditingId(null)
+      await onChanged()
+    },
+    onError: (err) => toast.error(t`Failed to update collection`, err.message)
+  })
+
+  const deleteMutation = useMutation({
+    mutationFn: async (collectionId: string) => {
+      const res = await fetch(
+        buildApiUrl(`/api/v1/workspaces/${workspaceId}/kb/collections/${collectionId}`),
+        { method: 'DELETE', credentials: 'include' }
+      )
+      if (!res.ok) {
+        const body = (await res.json().catch(() => ({}))) as { error?: string }
+        throw new Error(body.error ?? t`Failed to delete collection`)
+      }
+    },
+    onSuccess: async () => {
+      toast.success(t`Collection deleted`)
+      await onChanged()
+    },
+    onError: (err) => toast.error(t`Failed to delete collection`, err.message)
   })
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
@@ -139,19 +184,62 @@ export function CollectionsCard({
           ) : (
             collections.map((collection) => {
               const isSelected = selectedCollectionId === collection.id
+              const isEditing = editingId === collection.id
+              if (isEditing) {
+                return (
+                  <div
+                    key={collection.id}
+                    className="space-y-2 rounded-lg border border-primary/40 bg-accent/40 p-2.5"
+                  >
+                    <Input
+                      value={editTitle}
+                      onChange={(e) => setEditTitle(e.target.value)}
+                      className="h-8 text-xs"
+                    />
+                    <div className="flex items-center gap-1.5">
+                      <Select
+                        value={editVisibility}
+                        onChange={(e) => setEditVisibility(e.target.value as 'public' | 'private')}
+                        className="h-8 flex-1 text-xs"
+                      >
+                        <option value="public">{t`Public`}</option>
+                        <option value="private">{t`Private`}</option>
+                      </Select>
+                      <Button
+                        type="button"
+                        size="xs"
+                        disabled={!editTitle.trim() || updateMutation.isPending}
+                        onClick={() => updateMutation.mutate(collection.id)}
+                      >
+                        <Check className="h-3.5 w-3.5" />
+                      </Button>
+                      <Button
+                        type="button"
+                        size="xs"
+                        variant="ghost"
+                        onClick={() => setEditingId(null)}
+                      >
+                        <X className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
+                  </div>
+                )
+              }
               return (
-                <button
+                <div
                   key={collection.id}
-                  type="button"
-                  onClick={() => onSelectCollection(collection.id)}
                   className={cn(
-                    'flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg border px-3 py-2.5 text-left text-xs transition-colors',
+                    'flex w-full items-center justify-between gap-2 rounded-lg border px-3 py-2 text-left text-xs transition-colors',
                     isSelected
                       ? 'border-primary/40 bg-accent font-medium text-foreground'
                       : 'border-border/70 bg-background/60 text-muted-foreground hover:bg-accent/50 hover:text-foreground'
                   )}
                 >
-                  <span className="flex min-w-0 items-center gap-2 truncate">
+                  <button
+                    type="button"
+                    onClick={() => onSelectCollection(collection.id)}
+                    className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 truncate text-left"
+                  >
                     <BookOpen
                       className={cn(
                         'h-3.5 w-3.5 shrink-0',
@@ -159,11 +247,34 @@ export function CollectionsCard({
                       )}
                     />
                     <span className="truncate">{collection.title}</span>
-                  </span>
-                  <Badge pill tone={collection.visibility === 'public' ? 'success' : 'warning'}>
-                    {collection.visibility}
-                  </Badge>
-                </button>
+                  </button>
+                  <div className="flex shrink-0 items-center gap-1">
+                    <Badge pill tone={collection.visibility === 'public' ? 'success' : 'warning'}>
+                      {collection.visibility}
+                    </Badge>
+                    <button
+                      type="button"
+                      aria-label={t`Edit ${collection.title}`}
+                      className="inline-flex h-6 w-6 items-center justify-center rounded text-subtle-foreground hover:bg-accent hover:text-foreground"
+                      onClick={() => {
+                        setEditingId(collection.id)
+                        setEditTitle(collection.title)
+                        setEditVisibility(collection.visibility)
+                      }}
+                    >
+                      <Pencil className="h-3 w-3" />
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={t`Delete ${collection.title}`}
+                      disabled={deleteMutation.isPending}
+                      className="inline-flex h-6 w-6 items-center justify-center rounded text-subtle-foreground hover:bg-destructive/10 hover:text-destructive"
+                      onClick={() => deleteMutation.mutate(collection.id)}
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </button>
+                  </div>
+                </div>
               )
             })
           )}

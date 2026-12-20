@@ -4,6 +4,7 @@ import { Building2, LogOut, MailWarning } from 'lucide-react'
 import { useState } from 'react'
 import { AuthShell } from '@/components/auth/auth-shell'
 import { Button } from '@/components/ui/button'
+import { router } from '@/router'
 import { CreateWorkspaceForm } from './create-workspace-form'
 import { InviteTeammatesStep } from './invite-teammates-step'
 
@@ -65,6 +66,19 @@ export function WorkspaceOnboardingFlow({
     )
   }
 
+  function handleOnboardingDone() {
+    onComplete()
+    const pendingPlan = window.sessionStorage.getItem('subiza_pending_plan')
+    if (pendingPlan) {
+      window.sessionStorage.removeItem('subiza_pending_plan')
+      if (['starter', 'growth', 'scale'].includes(pendingPlan)) {
+        void router.navigate({
+          to: `/settings/billing?selectedPlan=${encodeURIComponent(pendingPlan)}` as never
+        })
+      }
+    }
+  }
+
   if (createdWorkspace) {
     return (
       <AuthShell
@@ -93,7 +107,7 @@ export function WorkspaceOnboardingFlow({
         <InviteTeammatesStep
           workspaceId={createdWorkspace.id}
           workspaceName={createdWorkspace.name}
-          onDone={onComplete}
+          onDone={handleOnboardingDone}
         />
       </AuthShell>
     )

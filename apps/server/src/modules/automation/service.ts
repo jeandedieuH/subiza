@@ -3,17 +3,15 @@ import { generateWithFallback } from '@subiza/ai'
 import { decryptSecret, type KeyRingConfig, safeOutboundFetch } from '@subiza/auth'
 import {
   and,
-  asc,
   contacts,
   conversations,
   type DbClients,
   desc,
   eq,
-  inArray,
+  externalThreadLinks,
   macros,
   slaPolicies,
   sql,
-  teamMembers,
   teams,
   timelineEvents,
   users,
@@ -46,8 +44,10 @@ import { z } from 'zod'
 import { featureError, workspaceHasFeature } from '../../libs/entitlements'
 import type { JobQueue } from '../../libs/job-queue'
 import type { RealtimeHub } from '../../libs/realtime-hub'
+import type { StorageDriver } from '../../libs/storage'
 import { aiJobNames } from '../ai/jobs'
 import { loadRuntime } from '../ai/service'
+import { dispatchOutboundEmailReply } from '../channels/service'
 import { allocateWorkspaceSeq } from '../conversations/sequence'
 import { loadConversationSummary, mapTimelineEventRow } from '../conversations/service'
 import { createEngineeringIssue, sendSlackAlert } from '../integrations/service'
@@ -67,7 +67,8 @@ async function hasAccess(input: AccessInput, role: 'agent' | 'admin') {
       db: input.dbClients.appDb,
       workspaceId: input.workspaceId,
       userId: input.userId,
-      requiredRole: role
+      requiredRole: role,
+      resource: 'workflows'
     })
   )
 }
@@ -390,7 +391,8 @@ async function insertSystemTimelineEvent({
   bodyMarkdown,
   visibility = 'internal',
   channelMeta = {},
-  depth = 0
+  depth = 0,
+  workflowOrigin = true
 }: {
   dbClients: DbClients
   realtimeHub: RealtimeHub | null
@@ -401,6 +403,7 @@ async function insertSystemTimelineEvent({
   visibility?: 'public' | 'internal'
   channelMeta?: Record<string, unknown>
   depth?: number
+  workflowOrigin?: boolean
 }) {
   const result = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
     const seqNum = await allocateWorkspaceSeq({ tx, workspaceId })
@@ -421,7 +424,7 @@ async function insertSystemTimelineEvent({
         bodyMarkdown,
         channelMetaJson: {
           ...channelMeta,
-          workflowOrigin: true,
+          workflowOrigin,
           workflowDepth: depth + 1
         },
         createdAt: now
@@ -459,6 +462,8 @@ async function executeWorkflowAction({
   realtimeHub,
   jobQueue,
   keyConfig,
+  env,
+  storageDriver,
   allowlist,
   workspaceId,
   conversationId,
@@ -470,6 +475,8 @@ async function executeWorkflowAction({
   realtimeHub: RealtimeHub | null
   jobQueue: JobQueue
   keyConfig: KeyRingConfig
+  env?: AppEnv | undefined
+  storageDriver?: StorageDriver | undefined
   allowlist?: string | undefined
   workspaceId: string
   conversationId: string | null
@@ -481,6 +488,7 @@ async function executeWorkflowAction({
     case 'set_priority':
     case 'set_status': {
       if (!conversationId) throw new Error('Action requires a conversation')
+      const now = new Date()
       await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
         await tx
           .update(conversations)
@@ -489,9 +497,12 @@ async function executeWorkflowAction({
               ? { priority: action.priority }
               : { status: action.status }),
             ...(action.type === 'set_status' && action.status === 'resolved'
-              ? { resolvedAt: new Date() }
+              ? { resolvedAt: now }
               : {}),
-            updatedAt: new Date()
+            ...(action.type === 'set_status' && action.status === 'snoozed'
+              ? { snoozedUntil: new Date(now.getTime() + (action.snoozeMinutes ?? 60) * 60_000) }
+              : {}),
+            updatedAt: now
           })
           .where(
             and(eq(conversations.workspaceId, workspaceId), eq(conversations.id, conversationId))
@@ -589,79 +600,32 @@ async function executeWorkflowAction({
       })
       if (!routed) throw new Error('Team not found')
 
-      // Prefer Assignment Policy v2 when configured; fall back to legacy team strategy if none.
+      const canAutoRoute = env
+        ? await workspaceHasFeature({ dbClients, workspaceId, env, feature: 'teamRouting' })
+        : true
+      if (!canAutoRoute) {
+        return `Assigned team ${routed.teamName} (manual queue)`
+      }
+
+      // Unified Assignment Policy v2 + team.routingMode fallback with FOR UPDATE row locking.
+      const overrideMode =
+        action.strategy === 'round_robin'
+          ? 'round_robin'
+          : action.strategy === 'load_balanced'
+            ? 'balanced'
+            : undefined
       const policyResult = await assignConversationByPolicy({
         dbClients,
         realtimeHub,
+        env,
         workspaceId,
         conversationId,
         targetType: 'team',
-        targetId: routed.teamId
+        targetId: routed.teamId,
+        ...(overrideMode ? { overrideDistributionMode: overrideMode } : {})
       })
       if (policyResult.assignedUserId) {
-        return `Assigned team ${routed.teamName} (routed via policy)`
-      }
-
-      const strategy = action.strategy ?? routed.routingMode
-      if (strategy === 'round_robin' || strategy === 'load_balanced') {
-        await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
-          const members = await tx
-            .select({ userId: teamMembers.userId })
-            .from(teamMembers)
-            .where(
-              and(eq(teamMembers.workspaceId, workspaceId), eq(teamMembers.teamId, routed.teamId))
-            )
-            .orderBy(asc(teamMembers.createdAt))
-          if (members.length === 0) return
-          const memberIds = members.map((m) => m.userId)
-          const activeCounts = await tx
-            .select({
-              assigneeId: conversations.assigneeId,
-              openCount: sql<number>`count(*)::int`,
-              latestAssignedAt: sql<Date | null>`max(${conversations.updatedAt})`
-            })
-            .from(conversations)
-            .where(
-              and(
-                eq(conversations.workspaceId, workspaceId),
-                inArray(conversations.assigneeId, memberIds),
-                sql`${conversations.status} IN ('open', 'snoozed', 'pending_ai')`
-              )
-            )
-            .groupBy(conversations.assigneeId)
-
-          const statsByMember = new Map(
-            activeCounts
-              .filter((row): row is typeof row & { assigneeId: string } => Boolean(row.assigneeId))
-              .map((row) => [
-                row.assigneeId,
-                {
-                  openCount: Number(row.openCount ?? 0),
-                  latestMs: row.latestAssignedAt ? new Date(row.latestAssignedAt).getTime() : 0
-                }
-              ])
-          )
-          const sorted = [...memberIds].sort((a, b) => {
-            const statA = statsByMember.get(a) ?? { openCount: 0, latestMs: 0 }
-            const statB = statsByMember.get(b) ?? { openCount: 0, latestMs: 0 }
-            if (strategy === 'load_balanced') {
-              return statA.openCount - statB.openCount || statA.latestMs - statB.latestMs
-            }
-            return statA.latestMs - statB.latestMs || statA.openCount - statB.openCount
-          })
-          const selectedAssigneeId = sorted[0] ?? null
-          if (selectedAssigneeId) {
-            await tx
-              .update(conversations)
-              .set({ assigneeId: selectedAssigneeId, updatedAt: new Date() })
-              .where(
-                and(
-                  eq(conversations.workspaceId, workspaceId),
-                  eq(conversations.id, conversationId)
-                )
-              )
-          }
-        })
+        return `Assigned team ${routed.teamName} (auto-routed)`
       }
       return `Assigned team ${routed.teamName}`
     }
@@ -678,6 +642,47 @@ async function executeWorkflowAction({
         visibility: action.visibility,
         depth
       })
+      if (action.visibility === 'public' && storageDriver) {
+        try {
+          const emailCtx = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+            const [row] = await tx
+              .select({
+                channel: conversations.channel,
+                subject: conversations.subject,
+                contactEmail: contacts.primaryEmail,
+                contactName: contacts.name
+              })
+              .from(conversations)
+              .innerJoin(contacts, eq(conversations.contactId, contacts.id))
+              .where(
+                and(
+                  eq(conversations.workspaceId, workspaceId),
+                  eq(conversations.id, conversationId)
+                )
+              )
+              .limit(1)
+            return row ?? null
+          })
+          if (emailCtx?.channel === 'email') {
+            await dispatchOutboundEmailReply({
+              dbClients,
+              keyConfig,
+              storageDriver,
+              env,
+              workspaceId,
+              conversationId,
+              contactEmail: emailCtx.contactEmail,
+              contactName: emailCtx.contactName,
+              agentName: 'Subiza Automation',
+              subject: emailCtx.subject ?? 'Support Reply',
+              bodyMarkdown: renderedBody,
+              attachmentRows: []
+            })
+          }
+        } catch {
+          // Best-effort outbound email delivery inside workflow reply_template.
+        }
+      }
       return 'Inserted templated reply'
     }
     case 'trigger_ai_agent': {
@@ -802,12 +807,83 @@ async function executeWorkflowAction({
   }
 }
 
+async function maybeAutoRouteNewConversation({
+  dbClients,
+  realtimeHub,
+  env,
+  workspaceId,
+  conversationId
+}: {
+  dbClients: DbClients
+  realtimeHub: RealtimeHub | null
+  env?: AppEnv | undefined
+  workspaceId: string
+  conversationId: string
+}) {
+  if (
+    env &&
+    !(await workspaceHasFeature({ dbClients, workspaceId, env, feature: 'teamRouting' }))
+  ) {
+    return
+  }
+  const convInfo = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+    const [conv] = await tx
+      .select({
+        id: conversations.id,
+        status: conversations.status,
+        assigneeId: conversations.assigneeId,
+        teamId: conversations.teamId,
+        metadataJson: conversations.metadataJson
+      })
+      .from(conversations)
+      .where(and(eq(conversations.workspaceId, workspaceId), eq(conversations.id, conversationId)))
+      .limit(1)
+    if (!conv || conv.status !== 'open' || conv.assigneeId) return null
+    if (conv.teamId) return { targetType: 'team' as const, targetId: conv.teamId }
+
+    const metaConnId =
+      typeof (conv.metadataJson as { channelConnectionId?: unknown } | null)
+        ?.channelConnectionId === 'string'
+        ? (conv.metadataJson as { channelConnectionId: string }).channelConnectionId
+        : null
+    if (metaConnId) return { targetType: 'channel' as const, targetId: metaConnId }
+
+    const [link] = await tx
+      .select({ metaJson: externalThreadLinks.metaJson })
+      .from(externalThreadLinks)
+      .where(
+        and(
+          eq(externalThreadLinks.workspaceId, workspaceId),
+          eq(externalThreadLinks.conversationId, conversationId)
+        )
+      )
+      .orderBy(desc(externalThreadLinks.createdAt))
+      .limit(1)
+    const rawLinkConnId = (link?.metaJson as { connectionId?: unknown } | null | undefined)
+      ?.connectionId
+    const linkConnId = typeof rawLinkConnId === 'string' ? rawLinkConnId : null
+    if (linkConnId) return { targetType: 'channel' as const, targetId: linkConnId }
+    return { targetType: 'workspace' as const, targetId: workspaceId }
+  })
+  if (!convInfo) return
+  await assignConversationByPolicy({
+    dbClients,
+    realtimeHub,
+    env,
+    workspaceId,
+    conversationId,
+    targetType: convInfo.targetType,
+    targetId: convInfo.targetId
+  })
+}
+
 export async function executeWorkflowsForEvent({
   dbClients,
   realtimeHub,
   jobQueue,
   keyConfig,
   env,
+  storageDriver,
   allowlist,
   workspaceId,
   triggerType,
@@ -819,15 +895,8 @@ export async function executeWorkflowsForEvent({
   realtimeHub: RealtimeHub | null
   jobQueue: JobQueue
   keyConfig: KeyRingConfig
-  env?:
-    | Pick<
-        AppEnv,
-        | 'SUBIZA_DEPLOYMENT_MODE'
-        | 'AI_GATEWAY_API_KEY'
-        | 'SUBIZA_SSRF_ALLOWLIST'
-        | 'ADMIN_ALLOWLIST_EMAILS'
-      >
-    | undefined
+  env?: AppEnv | undefined
+  storageDriver?: StorageDriver | undefined
   allowlist?: string | undefined
   workspaceId: string
   triggerType: WorkflowTrigger
@@ -835,29 +904,42 @@ export async function executeWorkflowsForEvent({
   timelineEventId?: string | null | undefined
   manualMacro?: string | undefined
 }) {
-  if (env && !(await workspaceHasFeature({ dbClients, workspaceId, env, feature: 'workflows' }))) {
-    return
-  }
-
-  const workflows = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) =>
-    tx
-      .select()
-      .from(workflowDefinitions)
-      .where(
-        and(
-          eq(workflowDefinitions.workspaceId, workspaceId),
-          eq(workflowDefinitions.triggerType, triggerType),
-          eq(workflowDefinitions.enabled, true)
-        )
-      )
-  )
-
-  // Always apply matching SLA policies on new conversations even if no workflows are configured.
+  // Always apply matching SLA policies on new conversations even if workflows are disabled/missing.
   if (triggerType === 'conversation.created' && conversationId) {
     await applyMatchingSlaPolicy({ dbClients, workspaceId, conversationId })
   }
 
-  if (!workflows.length) return
+  const canWorkflows = env
+    ? await workspaceHasFeature({ dbClients, workspaceId, env, feature: 'workflows' })
+    : true
+
+  const workflows = canWorkflows
+    ? await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) =>
+        tx
+          .select()
+          .from(workflowDefinitions)
+          .where(
+            and(
+              eq(workflowDefinitions.workspaceId, workspaceId),
+              eq(workflowDefinitions.triggerType, triggerType),
+              eq(workflowDefinitions.enabled, true)
+            )
+          )
+      )
+    : []
+
+  if (!workflows.length) {
+    if (triggerType === 'conversation.created' && conversationId) {
+      await maybeAutoRouteNewConversation({
+        dbClients,
+        realtimeHub,
+        env,
+        workspaceId,
+        conversationId
+      })
+    }
+    return
+  }
 
   const { conversation, event, contact } = await withWorkspace(
     { db: dbClients.appDb, workspaceId },
@@ -1035,6 +1117,8 @@ export async function executeWorkflowsForEvent({
             realtimeHub,
             jobQueue,
             keyConfig,
+            env,
+            storageDriver,
             allowlist,
             workspaceId,
             conversationId: conversation?.id ?? null,
@@ -1076,6 +1160,16 @@ export async function executeWorkflowsForEvent({
         error: terminalError,
         completedAt: new Date()
       })
+    })
+  }
+
+  if (triggerType === 'conversation.created' && conversation?.id) {
+    await maybeAutoRouteNewConversation({
+      dbClients,
+      realtimeHub,
+      env,
+      workspaceId,
+      conversationId: conversation.id
     })
   }
 
@@ -1228,7 +1322,8 @@ export async function scanSlaViolations({
           ? `SLA breached for policy ${policy.name}`
           : `SLA warning for policy ${policy.name}`,
         visibility: 'internal',
-        channelMeta: { slaPolicyId: policy.id, warningThreshold: warningRatio }
+        channelMeta: { slaPolicyId: policy.id, warningThreshold: warningRatio },
+        workflowOrigin: false
       })
       await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
         await tx
@@ -1415,6 +1510,8 @@ export async function runMacro({
   realtimeHub,
   jobQueue,
   keyConfig,
+  env,
+  storageDriver,
   allowlist,
   workspaceId,
   userId,
@@ -1424,6 +1521,8 @@ export async function runMacro({
   realtimeHub: RealtimeHub | null
   jobQueue: JobQueue
   keyConfig: KeyRingConfig
+  env?: AppEnv | undefined
+  storageDriver?: StorageDriver | undefined
   allowlist?: string | undefined
   macroId: string
   conversationId: string
@@ -1458,11 +1557,27 @@ export async function runMacro({
       realtimeHub,
       jobQueue,
       keyConfig,
+      env,
+      storageDriver,
       allowlist,
       workspaceId,
       conversationId,
       action
     })
   }
+  // Fire any workflows bound to manual_macro trigger for this macro.
+  await executeWorkflowsForEvent({
+    dbClients,
+    realtimeHub,
+    jobQueue,
+    keyConfig,
+    env,
+    storageDriver,
+    allowlist,
+    workspaceId,
+    triggerType: 'manual_macro',
+    conversationId,
+    manualMacro: macro.title
+  })
   return { ok: true as const }
 }

@@ -269,6 +269,7 @@ export function createAutomationModule({
           realtimeHub,
           jobQueue,
           keyConfig,
+          env,
           allowlist,
           workspaceId: params.workspaceId,
           userId: user.id,
@@ -285,6 +286,7 @@ export function createAutomationModule({
       async ({ params, user, status }) => {
         const result = await listAssignmentPolicies({
           dbClients,
+          env,
           workspaceId: params.workspaceId,
           userId: user.id
         })
@@ -298,6 +300,7 @@ export function createAutomationModule({
       async ({ params, body, user, status }) => {
         const result = await upsertAssignmentPolicy({
           dbClients,
+          env,
           workspaceId: params.workspaceId,
           userId: user.id,
           input: body
@@ -312,6 +315,7 @@ export function createAutomationModule({
       async ({ params, body, user, status }) => {
         const result = await upsertAssignmentPolicy({
           dbClients,
+          env,
           workspaceId: params.workspaceId,
           userId: user.id,
           policyId: params.policyId,
@@ -327,6 +331,7 @@ export function createAutomationModule({
       async ({ params, user, status }) => {
         const result = await deleteAssignmentPolicy({
           dbClients,
+          env,
           workspaceId: params.workspaceId,
           userId: user.id,
           policyId: params.policyId

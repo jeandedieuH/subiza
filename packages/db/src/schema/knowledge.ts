@@ -73,7 +73,10 @@ export const kbPortals = pgTable(
     supportedLocalesText: text('supported_locales_text').array().notNull().default(['en']),
     draftLocalesText: text('draft_locales_text').array().notNull().default([]),
     noindex: boolean('noindex').notNull().default(false),
-    sslStatus: text('ssl_status').notNull().default('pending'),
+    visibility: text('visibility').notNull().default('public'),
+    allowedEmailDomainsText: text('allowed_email_domains_text').array().notNull().default([]),
+    allowKnownContacts: boolean('allow_known_contacts').notNull().default(true),
+    sslStatus: text('ssl_status').notNull().default('none'),
     dnsVerifiedAt: timestamp('dns_verified_at', { withTimezone: true }),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
@@ -82,6 +85,46 @@ export const kbPortals = pgTable(
     uniqueIndex('kb_portals_workspace_slug_uidx').on(table.workspaceId, table.slug),
     uniqueIndex('kb_portals_custom_domain_uidx').on(table.customDomain),
     index('kb_portals_workspace_idx').on(table.workspaceId)
+  ]
+)
+
+export const kbPortalAuthTokens = pgTable(
+  'kb_portal_auth_tokens',
+  {
+    id: uuid('id').primaryKey().$defaultFn(generateUuidV7),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    portalId: uuid('portal_id').references(() => kbPortals.id, { onDelete: 'cascade' }),
+    email: text('email').notNull(),
+    tokenHash: text('token_hash').notNull(),
+    nextPath: text('next_path'),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    consumedAt: timestamp('consumed_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (table) => [
+    uniqueIndex('kb_portal_auth_tokens_hash_uidx').on(table.tokenHash),
+    index('kb_portal_auth_tokens_workspace_idx').on(table.workspaceId, table.expiresAt)
+  ]
+)
+
+export const kbPortalSessions = pgTable(
+  'kb_portal_sessions',
+  {
+    id: uuid('id').primaryKey().$defaultFn(generateUuidV7),
+    workspaceId: uuid('workspace_id')
+      .notNull()
+      .references(() => workspaces.id, { onDelete: 'cascade' }),
+    portalId: uuid('portal_id').references(() => kbPortals.id, { onDelete: 'cascade' }),
+    email: text('email').notNull(),
+    sessionTokenHash: text('session_token_hash').notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (table) => [
+    uniqueIndex('kb_portal_sessions_hash_uidx').on(table.sessionTokenHash),
+    index('kb_portal_sessions_workspace_idx').on(table.workspaceId, table.expiresAt)
   ]
 )
 

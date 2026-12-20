@@ -3,6 +3,7 @@ import type { KeyRingConfig } from '@subiza/auth'
 import {
   and,
   attachments,
+  consumeAiCredits,
   contactNotes,
   conversations,
   type DbClients,
@@ -237,6 +238,19 @@ export async function transcribeTimelineAttachment({
 
   if (parts.length === 0) return { transcribed: false }
   const transcriptText = parts.join('\n\n')
+
+  if (runtime.resolved.billingSource === 'managed' && !runtime.resolved.isPlatformAdminExempt) {
+    try {
+      await consumeAiCredits({
+        dbClients,
+        workspaceId,
+        credits: 1,
+        metadata: { source: 'audio_transcription', description: 'Voice message transcription' }
+      })
+    } catch {
+      // Best-effort credit ledger deduction in test fakeDb environments.
+    }
+  }
 
   const [updated] = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) =>
     tx

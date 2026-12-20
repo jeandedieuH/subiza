@@ -11,10 +11,12 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { PageContent, PageHeader, PageShell } from '@/components/ui/page-shell'
+import { PlanGateCard } from '@/components/ui/plan-gate-card'
 import { Select } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
 import { i18n } from '@/i18n'
 import { createMcpServer, fetchMcpServers, syncMcpServer, updateMcpServer } from '@/lib/api'
+import { useWorkspaceEntitlements } from '@/lib/use-entitlements'
 import { toast } from '@/stores/toast-store'
 
 function parseHeaders(value: string): Record<string, string> {
@@ -91,11 +93,7 @@ function ToolPolicyEditor({
       ) : (
         <div className="space-y-2">
           {server.tools.map((tool) => {
-            const policy =
-              policies[tool.name] ??
-              ((tool.annotations.readOnlyHint === true
-                ? 'auto_allow'
-                : 'require_approval') as McpToolPolicy)
+            const policy = (policies[tool.name] ?? 'require_approval') as McpToolPolicy
             return (
               <div
                 key={tool.name}
@@ -173,6 +171,7 @@ function ToolPolicyEditor({
 export function McpSettingsPanel({ workspaceId }: { workspaceId: string | null }) {
   const { t } = useLingui()
   const queryClient = useQueryClient()
+  const { entitlements, hasAiAccess, isCloud } = useWorkspaceEntitlements(workspaceId)
   const [name, setName] = useState('')
   const [endpointUrl, setEndpointUrl] = useState('')
   const [transport, setTransport] = useState<'streamable_http' | 'http_sse'>('streamable_http')
@@ -182,7 +181,7 @@ export function McpSettingsPanel({ workspaceId }: { workspaceId: string | null }
   const serversQuery = useQuery({
     queryKey: ['mcp-servers', workspaceId],
     queryFn: () => fetchMcpServers(workspaceId ?? ''),
-    enabled: Boolean(workspaceId)
+    enabled: Boolean(workspaceId && hasAiAccess)
   })
 
   const invalidate = async () => {
@@ -239,6 +238,24 @@ export function McpSettingsPanel({ workspaceId }: { workspaceId: string | null }
   }
 
   if (!workspaceId) return null
+
+  if (entitlements && isCloud && !hasAiAccess) {
+    return (
+      <PageShell>
+        <PageHeader
+          title={t`MCP Tool Runner`}
+          description={t`Upgrade to Starter or higher to connect MCP servers for AI agent actions.`}
+        />
+        <PageContent maxWidth="lg">
+          <PlanGateCard
+            title={t`MCP Tool Runner requires Starter or higher`}
+            description={t`Connect external Streamable HTTP or HTTP+SSE tool servers with approval policies on Starter, Growth, Scale, or Enterprise.`}
+            requiredPlan={t`Starter+`}
+          />
+        </PageContent>
+      </PageShell>
+    )
+  }
 
   return (
     <PageShell>

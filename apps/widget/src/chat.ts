@@ -428,6 +428,7 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
   const renderHeader = () => {
     header.update({
       workspaceName: branding.workspaceName,
+      logoUrl: branding.logoUrl,
       subtitle: settings.subtitle ?? strings.subtitle,
       wsConnected,
       supportOnline,

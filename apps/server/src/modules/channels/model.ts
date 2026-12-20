@@ -38,6 +38,10 @@ export const ChannelModel = {
     suppressed: z.boolean().optional(),
     conversationId: z.string().optional()
   }),
+  testResponse: z.object({
+    connected: z.boolean(),
+    message: z.string()
+  }),
   errorResponse: z.object({
     error: z.string()
   })

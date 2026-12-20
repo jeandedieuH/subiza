@@ -576,8 +576,7 @@ export async function getContactImportJobStatus({
 }
 
 export type QueueCsvImportResult =
-  | { ok: true; jobId: string }
-  | { ok: false; statusCode: number; error: string }
+  { ok: true; jobId: string } | { ok: false; statusCode: number; error: string }
 
 export async function queueContactCsvImport({
   dbClients,

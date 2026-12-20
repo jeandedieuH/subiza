@@ -1,8 +1,8 @@
 import { Trans, useLingui } from '@lingui/react/macro'
 import { EMAIL_WEBHOOK_PROVIDER_VALUES, type EmailWebhookProvider } from '@subiza/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Copy, Mail, Plus, Server, Trash2, Webhook } from 'lucide-react'
-import { type FormEvent, useState } from 'react'
+import { Check, Copy, Mail, Plus, RefreshCw, Server, Trash2, Webhook } from 'lucide-react'
+import { type FormEvent, useEffect, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
 import {
+  buildApiUrl,
   createEmailConnection,
   deleteEmailConnection,
   emailOAuthStartUrl,
@@ -30,6 +31,8 @@ export function EmailChannelsPanel({ workspaceId }: { workspaceId: string | null
   const [webhookProvider, setWebhookProvider] = useState<EmailWebhookProvider>('resend')
   const [apiKey, setApiKey] = useState('')
   const [webhookSecret, setWebhookSecret] = useState('')
+  const [mailgunDomain, setMailgunDomain] = useState('')
+  const [apiBaseUrl, setApiBaseUrl] = useState('')
 
   const [smtpHost, setSmtpHost] = useState('')
   const [smtpPort, setSmtpPort] = useState('587')
@@ -47,6 +50,17 @@ export function EmailChannelsPanel({ workspaceId }: { workspaceId: string | null
     enabled: Boolean(workspaceId)
   })
 
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    const status = params.get('emailOauth')
+    if (status === 'connected') {
+      toast.success(t`Mailbox connected via OAuth`)
+      void queryClient.invalidateQueries({ queryKey: ['email-connections', workspaceId] })
+    } else if (status === 'error') {
+      toast.error(t`Email OAuth failed`, params.get('reason') ?? t`Please try again.`)
+    }
+  }, [queryClient, workspaceId, t])
+
   const createMutation = useMutation({
     mutationFn: () => {
       if (!workspaceId) throw new Error(t`Workspace not selected`)
@@ -62,7 +76,9 @@ export function EmailChannelsPanel({ workspaceId }: { workspaceId: string | null
               fromEmail: fromEmail.trim(),
               replyDomain: replyDomain.trim(),
               apiKey: apiKey.trim(),
-              webhookSecret: webhookSecret.trim()
+              webhookSecret: webhookSecret.trim(),
+              ...(mailgunDomain.trim() ? { mailgunDomain: mailgunDomain.trim() } : {}),
+              ...(apiBaseUrl.trim() ? { apiBaseUrl: apiBaseUrl.trim() } : {})
             }
           }
         })
@@ -111,6 +127,27 @@ export function EmailChannelsPanel({ workspaceId }: { workspaceId: string | null
       toast.info(t`Email connection removed`)
       await queryClient.invalidateQueries({ queryKey: ['email-connections', workspaceId] })
     }
+  })
+
+  const testMutation = useMutation({
+    mutationFn: async (connectionId: string) => {
+      const res = await fetch(
+        buildApiUrl(`/api/v1/workspaces/${workspaceId}/channels/email/${connectionId}/test`),
+        { method: 'POST', credentials: 'include' }
+      )
+      const body = (await res.json().catch(() => ({}))) as {
+        connected?: boolean
+        message?: string
+        error?: string
+      }
+      if (!res.ok) throw new Error(body.error ?? t`Connection test failed`)
+      return body
+    },
+    onSuccess: (res) => {
+      if (res.connected) toast.success(t`Email connection verified`, res.message ?? '')
+      else toast.error(t`Email connection failed`, res.message ?? '')
+    },
+    onError: (err) => toast.error(t`Email connection test failed`, err.message)
   })
 
   function handleSubmit(e: FormEvent) {
@@ -319,6 +356,31 @@ export function EmailChannelsPanel({ workspaceId }: { workspaceId: string | null
                     onChange={(e) => setWebhookSecret(e.target.value)}
                   />
                 </div>
+                {webhookProvider === 'mailgun' ? (
+                  <div>
+                    <Label htmlFor="conn-mailgun-domain">
+                      <Trans>Mailgun Domain</Trans>
+                    </Label>
+                    <Input
+                      id="conn-mailgun-domain"
+                      placeholder="mg.acme.com"
+                      value={mailgunDomain}
+                      onChange={(e) => setMailgunDomain(e.target.value)}
+                    />
+                  </div>
+                ) : null}
+                <div>
+                  <Label htmlFor="conn-api-base-url">
+                    <Trans>Custom API Base URL (optional)</Trans>
+                  </Label>
+                  <Input
+                    id="conn-api-base-url"
+                    type="url"
+                    placeholder="https://api.example.com"
+                    value={apiBaseUrl}
+                    onChange={(e) => setApiBaseUrl(e.target.value)}
+                  />
+                </div>
               </div>
             ) : (
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -466,20 +528,32 @@ export function EmailChannelsPanel({ workspaceId }: { workspaceId: string | null
                         {conn.status}
                       </Badge>
                     </div>
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon"
-                      disabled={deleteMutation.isPending}
-                      onClick={() => deleteMutation.mutate(conn.id)}
-                      aria-label={t({
-                        message: `Delete ${conn.name}`,
-                        comment: 'Aria label for button that deletes an email connection'
-                      })}
-                      className="h-7 w-7 text-subtle-foreground hover:text-destructive"
-                    >
-                      <Trash2 className="h-3.5 w-3.5" />
-                    </Button>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        disabled={testMutation.isPending}
+                        onClick={() => testMutation.mutate(conn.id)}
+                      >
+                        <RefreshCw className="h-3 w-3" />
+                        <Trans>Test</Trans>
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        disabled={deleteMutation.isPending}
+                        onClick={() => deleteMutation.mutate(conn.id)}
+                        aria-label={t({
+                          message: `Delete ${conn.name}`,
+                          comment: 'Aria label for button that deletes an email connection'
+                        })}
+                        className="h-7 w-7 text-subtle-foreground hover:text-destructive"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" />
+                      </Button>
+                    </div>
                   </div>
                   <p className="type-caption text-muted-foreground">
                     <Trans>

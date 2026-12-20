@@ -2,6 +2,7 @@ import type { KeyRingConfig } from '@subiza/auth'
 import type { DbClients } from '@subiza/db'
 import type { AppEnv } from '@subiza/env/server'
 import { Elysia } from 'elysia'
+import { workspaceHasFeature } from '../../libs/entitlements'
 import type { JobQueue } from '../../libs/job-queue'
 import type { RealtimeHub } from '../../libs/realtime-hub'
 import type { createAuthPlugin } from '../../plugins/auth'
@@ -31,6 +32,15 @@ export function createMcpModule({
   keyConfig: KeyRingConfig
   env: AppEnv
 }) {
+  const AI_REQUIRED_ERROR = 'AI features require the Starter plan or higher.'
+  async function hasAiAccess(workspaceId: string): Promise<boolean> {
+    const [byok, managed] = await Promise.all([
+      workspaceHasFeature({ dbClients, workspaceId, env, feature: 'aiByok' }),
+      workspaceHasFeature({ dbClients, workspaceId, env, feature: 'aiManaged' })
+    ])
+    return byok || managed
+  }
+
   return new Elysia({ name: 'module:mcp' })
     .use(authPlugin)
     .get(
@@ -45,6 +55,9 @@ export function createMcpModule({
         }
       },
       async ({ params, user, status }) => {
+        if (!(await hasAiAccess(params.workspaceId))) {
+          return status(403, { error: AI_REQUIRED_ERROR })
+        }
         const result = await listMcpServers({
           dbClients,
           workspaceId: params.workspaceId,
@@ -68,6 +81,9 @@ export function createMcpModule({
         }
       },
       async ({ params, body, user, status }) => {
+        if (!(await hasAiAccess(params.workspaceId))) {
+          return status(403, { error: AI_REQUIRED_ERROR })
+        }
         const result = await createMcpServer({
           dbClients,
           keyConfig,
@@ -96,6 +112,9 @@ export function createMcpModule({
         }
       },
       async ({ params, body, user, status }) => {
+        if (!(await hasAiAccess(params.workspaceId))) {
+          return status(403, { error: AI_REQUIRED_ERROR })
+        }
         const result = await updateMcpServer({
           dbClients,
           keyConfig,
@@ -121,6 +140,9 @@ export function createMcpModule({
         }
       },
       async ({ params, user, status }) => {
+        if (!(await hasAiAccess(params.workspaceId))) {
+          return status(403, { error: AI_REQUIRED_ERROR })
+        }
         const result = await deleteMcpServer({
           dbClients,
           workspaceId: params.workspaceId,
@@ -144,6 +166,9 @@ export function createMcpModule({
         }
       },
       async ({ params, user, status }) => {
+        if (!(await hasAiAccess(params.workspaceId))) {
+          return status(403, { error: AI_REQUIRED_ERROR })
+        }
         const result = await syncMcpServer({
           dbClients,
           keyConfig,
@@ -168,6 +193,9 @@ export function createMcpModule({
         }
       },
       async ({ params, query, user, status }) => {
+        if (!(await hasAiAccess(params.workspaceId))) {
+          return status(403, { error: AI_REQUIRED_ERROR })
+        }
         const result = await listMcpApprovals({
           dbClients,
           workspaceId: params.workspaceId,
@@ -193,6 +221,9 @@ export function createMcpModule({
         }
       },
       async ({ params, body, user, status }) => {
+        if (!(await hasAiAccess(params.workspaceId))) {
+          return status(403, { error: AI_REQUIRED_ERROR })
+        }
         const result = await resolveMcpApproval({
           dbClients,
           realtimeHub,
@@ -225,6 +256,9 @@ export function createMcpModule({
         }
       },
       async ({ params, body, user, status }) => {
+        if (!(await hasAiAccess(params.workspaceId))) {
+          return status(403, { error: AI_REQUIRED_ERROR })
+        }
         const result = await resolveMcpApproval({
           dbClients,
           realtimeHub,

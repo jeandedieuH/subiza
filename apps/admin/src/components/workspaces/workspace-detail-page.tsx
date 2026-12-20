@@ -267,7 +267,7 @@ export function WorkspaceDetailPage() {
                         </p>
                       </div>
                       <Switch
-                        checked={policy.allowByokOverride}
+                        checked={policy.allowByokOverride ?? ws.planTier !== 'free'}
                         onCheckedChange={(checked) =>
                           setPolicy({ ...policy, allowByokOverride: checked })
                         }

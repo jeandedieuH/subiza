@@ -23,6 +23,7 @@ import type { StorageDriver } from '../../libs/storage'
 import type { createAuthPlugin } from '../../plugins/auth'
 import {
   createWhatsappConnection,
+  deleteWhatsappConnection,
   findWhatsappWebhookConfigs,
   ingestInboundWhatsappMessage,
   listWhatsappConnections,
@@ -156,6 +157,31 @@ export function createWhatsappModule({
         const result = await syncWhatsappTemplates({
           dbClients,
           keyConfig,
+          env,
+          workspaceId: params.workspaceId,
+          connectionId: params.connectionId,
+          userId: user.id
+        })
+        if (!result.ok) return status(result.statusCode, { error: result.error })
+        return result.data
+      }
+    )
+    .delete(
+      '/:connectionId',
+      {
+        requireAuth: true,
+        params: model.connectionParams,
+        response: {
+          200: z.object({ deleted: z.boolean() }),
+          401: model.error,
+          403: model.error,
+          404: model.error
+        }
+      },
+      async ({ params, user, status }) => {
+        const result = await deleteWhatsappConnection({
+          dbClients,
+          env,
           workspaceId: params.workspaceId,
           connectionId: params.connectionId,
           userId: user.id

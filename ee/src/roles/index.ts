@@ -1,6 +1,10 @@
 import type { customRoles as customRolesTable } from '@subiza/db'
 import type { CustomRoleDto } from '@subiza/shared'
-import { type EnterprisePluginContext, requireEnterpriseWorkspaceRole } from '../types'
+import {
+  type EnterprisePluginContext,
+  requireEnterprisePlan,
+  requireEnterpriseWorkspaceRole
+} from '../types'
 
 function mapRoleRow(
   toPublicId: EnterprisePluginContext['deps']['shared']['toPublicId'],
@@ -52,9 +56,18 @@ export function createEnterpriseRolesModule(ctx: EnterprisePluginContext) {
     prefix: '/api/v1/workspaces/:workspaceId/ee/roles'
   })
     .use(authPlugin)
-    .get('/', { params: wsParams }, async (context) => {
+    .get('/', { requireAuth: true, params: wsParams }, async (context) => {
       const { params, user, status } = context as typeof context & { user?: { id: string } }
       if (!user) return status(401, { error: 'Unauthorized' })
+      if (
+        !(await requireEnterprisePlan({
+          ctx,
+          workspaceId: params.workspaceId,
+          feature: 'customRoles'
+        }))
+      ) {
+        return status(403, { error: 'Custom roles require the Enterprise plan' })
+      }
       const access = await requireEnterpriseWorkspaceRole({
         ctx,
         workspaceId: params.workspaceId,
@@ -91,64 +104,86 @@ export function createEnterpriseRolesModule(ctx: EnterprisePluginContext) {
 
       return { roles }
     })
-    .post('/', { params: wsParams, body: createCustomRoleInputSchema }, async (context) => {
-      const { params, body, user, status } = context as typeof context & { user?: { id: string } }
-      if (!user) return status(401, { error: 'Unauthorized' })
-      const access = await requireEnterpriseWorkspaceRole({
-        ctx,
-        workspaceId: params.workspaceId,
-        userId: user.id,
-        requiredRole: 'admin'
-      })
-      if (!access) return status(403, { error: 'Admin role required' })
-
-      try {
-        const created = await withWorkspace(
-          { db: dbClients.appDb, workspaceId: params.workspaceId },
-          async (tx) => {
-            const id = generateUuidV7()
-            const [row] = await tx
-              .insert(customRoles)
-              .values({
-                id,
-                workspaceId: params.workspaceId,
-                name: body.name,
-                description: body.description ?? null,
-                permissionsJson: body.permissions
-              })
-              .returning()
-            if (!row) return null
-
-            await tx.insert(auditLogs).values({
-              id: generateUuidV7(),
-              workspaceId: params.workspaceId,
-              actorUserId: user.id,
-              action: 'ee.custom_role.created',
-              targetType: 'custom_role',
-              targetId: id,
-              metadataJson: {
-                name: body.name,
-                conversationScope: body.permissions.conversationScope
-              }
-            })
-            return mapRoleRow(toPublicId, row, 0)
-          }
-        )
-        return { role: created }
-      } catch (error) {
-        const msg = error instanceof Error ? error.message : String(error)
-        if (msg.includes('unique') || msg.includes('duplicate')) {
-          return status(409, { error: 'A custom role with this name already exists' })
-        }
-        throw error
-      }
-    })
-    .patch(
-      '/:roleId',
-      { params: roleParams, body: updateCustomRoleInputSchema },
+    .post(
+      '/',
+      { requireAuth: true, params: wsParams, body: createCustomRoleInputSchema },
       async (context) => {
         const { params, body, user, status } = context as typeof context & { user?: { id: string } }
         if (!user) return status(401, { error: 'Unauthorized' })
+        if (
+          !(await requireEnterprisePlan({
+            ctx,
+            workspaceId: params.workspaceId,
+            feature: 'customRoles'
+          }))
+        ) {
+          return status(403, { error: 'Custom roles require the Enterprise plan' })
+        }
+        const access = await requireEnterpriseWorkspaceRole({
+          ctx,
+          workspaceId: params.workspaceId,
+          userId: user.id,
+          requiredRole: 'admin'
+        })
+        if (!access) return status(403, { error: 'Admin role required' })
+
+        try {
+          const created = await withWorkspace(
+            { db: dbClients.appDb, workspaceId: params.workspaceId },
+            async (tx) => {
+              const id = generateUuidV7()
+              const [row] = await tx
+                .insert(customRoles)
+                .values({
+                  id,
+                  workspaceId: params.workspaceId,
+                  name: body.name,
+                  description: body.description ?? null,
+                  permissionsJson: body.permissions
+                })
+                .returning()
+              if (!row) return null
+
+              await tx.insert(auditLogs).values({
+                id: generateUuidV7(),
+                workspaceId: params.workspaceId,
+                actorUserId: user.id,
+                action: 'ee.custom_role.created',
+                targetType: 'custom_role',
+                targetId: id,
+                metadataJson: {
+                  name: body.name,
+                  conversationScope: body.permissions.conversationScope
+                }
+              })
+              return mapRoleRow(toPublicId, row, 0)
+            }
+          )
+          return { role: created }
+        } catch (error) {
+          const msg = error instanceof Error ? error.message : String(error)
+          if (msg.includes('unique') || msg.includes('duplicate')) {
+            return status(409, { error: 'A custom role with this name already exists' })
+          }
+          throw error
+        }
+      }
+    )
+    .patch(
+      '/:roleId',
+      { requireAuth: true, params: roleParams, body: updateCustomRoleInputSchema },
+      async (context) => {
+        const { params, body, user, status } = context as typeof context & { user?: { id: string } }
+        if (!user) return status(401, { error: 'Unauthorized' })
+        if (
+          !(await requireEnterprisePlan({
+            ctx,
+            workspaceId: params.workspaceId,
+            feature: 'customRoles'
+          }))
+        ) {
+          return status(403, { error: 'Custom roles require the Enterprise plan' })
+        }
         const access = await requireEnterpriseWorkspaceRole({
           ctx,
           workspaceId: params.workspaceId,
@@ -193,9 +228,18 @@ export function createEnterpriseRolesModule(ctx: EnterprisePluginContext) {
         return { role: updated }
       }
     )
-    .delete('/:roleId', { params: roleParams }, async (context) => {
+    .delete('/:roleId', { requireAuth: true, params: roleParams }, async (context) => {
       const { params, user, status } = context as typeof context & { user?: { id: string } }
       if (!user) return status(401, { error: 'Unauthorized' })
+      if (
+        !(await requireEnterprisePlan({
+          ctx,
+          workspaceId: params.workspaceId,
+          feature: 'customRoles'
+        }))
+      ) {
+        return status(403, { error: 'Custom roles require the Enterprise plan' })
+      }
       const access = await requireEnterpriseWorkspaceRole({
         ctx,
         workspaceId: params.workspaceId,
@@ -231,73 +275,89 @@ export function createEnterpriseRolesModule(ctx: EnterprisePluginContext) {
       if (!deleted) return status(404, { error: 'Custom role not found' })
       return { deleted: true }
     })
-    .put('/assign', { params: wsParams, body: assignCustomRoleInputSchema }, async (context) => {
-      const { params, body, user, status } = context as typeof context & { user?: { id: string } }
-      if (!user) return status(401, { error: 'Unauthorized' })
-      const access = await requireEnterpriseWorkspaceRole({
-        ctx,
-        workspaceId: params.workspaceId,
-        userId: user.id,
-        requiredRole: 'admin'
-      })
-      if (!access) return status(403, { error: 'Admin role required' })
-
-      const userParsed = flexibleIdSchema('user').safeParse(body.userId)
-      if (!userParsed.success) return status(422, { error: 'Invalid userId' })
-
-      let roleUuid: string | null = null
-      if (body.customRoleId !== null) {
-        const roleParsed = flexibleIdSchema('customRole').safeParse(body.customRoleId)
-        if (!roleParsed.success) return status(422, { error: 'Invalid customRoleId' })
-        roleUuid = roleParsed.data
-      }
-
-      const updated = await withWorkspace(
-        { db: dbClients.appDb, workspaceId: params.workspaceId },
-        async (tx) => {
-          if (roleUuid) {
-            const [exists] = await tx
-              .select({ id: customRoles.id })
-              .from(customRoles)
-              .where(
-                and(eq(customRoles.workspaceId, params.workspaceId), eq(customRoles.id, roleUuid))
-              )
-              .limit(1)
-            if (!exists) return { kind: 'role_not_found' as const }
-          }
-
-          const [member] = await tx
-            .update(workspaceMembers)
-            .set({ customRoleId: roleUuid, updatedAt: new Date() })
-            .where(
-              and(
-                eq(workspaceMembers.workspaceId, params.workspaceId),
-                eq(workspaceMembers.userId, userParsed.data)
-              )
-            )
-            .returning({ id: workspaceMembers.id })
-
-          if (!member) return { kind: 'member_not_found' as const }
-
-          await tx.insert(auditLogs).values({
-            id: generateUuidV7(),
+    .put(
+      '/assign',
+      { requireAuth: true, params: wsParams, body: assignCustomRoleInputSchema },
+      async (context) => {
+        const { params, body, user, status } = context as typeof context & { user?: { id: string } }
+        if (!user) return status(401, { error: 'Unauthorized' })
+        if (
+          !(await requireEnterprisePlan({
+            ctx,
             workspaceId: params.workspaceId,
-            actorUserId: user.id,
-            action: 'ee.custom_role.assigned',
-            targetType: 'workspace_member',
-            targetId: userParsed.data,
-            metadataJson: { customRoleId: roleUuid }
-          })
-          return { kind: 'ok' as const }
+            feature: 'customRoles'
+          }))
+        ) {
+          return status(403, { error: 'Custom roles require the Enterprise plan' })
         }
-      )
+        const access = await requireEnterpriseWorkspaceRole({
+          ctx,
+          workspaceId: params.workspaceId,
+          userId: user.id,
+          requiredRole: 'admin'
+        })
+        if (!access) return status(403, { error: 'Admin role required' })
 
-      if (updated.kind === 'role_not_found') {
-        return status(404, { error: 'Custom role not found' })
+        const userParsed = flexibleIdSchema('user').safeParse(body.userId)
+        if (!userParsed.success) return status(422, { error: 'Invalid userId' })
+
+        let roleUuid: string | null = null
+        if (body.customRoleId !== null) {
+          const roleParsed = flexibleIdSchema('customRole').safeParse(body.customRoleId)
+          if (!roleParsed.success) return status(422, { error: 'Invalid customRoleId' })
+          roleUuid = roleParsed.data
+        }
+
+        const updated = await withWorkspace(
+          { db: dbClients.appDb, workspaceId: params.workspaceId },
+          async (tx) => {
+            if (roleUuid) {
+              const [exists] = await tx
+                .select({ id: customRoles.id })
+                .from(customRoles)
+                .where(
+                  and(eq(customRoles.workspaceId, params.workspaceId), eq(customRoles.id, roleUuid))
+                )
+                .limit(1)
+              if (!exists) return { kind: 'role_not_found' as const }
+            }
+
+            const [member] = await tx
+              .update(workspaceMembers)
+              .set({ customRoleId: roleUuid, updatedAt: new Date() })
+              .where(
+                and(
+                  eq(workspaceMembers.workspaceId, params.workspaceId),
+                  eq(workspaceMembers.userId, userParsed.data)
+                )
+              )
+              .returning({ id: workspaceMembers.id })
+
+            if (!member) return { kind: 'member_not_found' as const }
+
+            await tx.insert(auditLogs).values({
+              id: generateUuidV7(),
+              workspaceId: params.workspaceId,
+              actorUserId: user.id,
+              action: 'ee.custom_role.assigned',
+              targetType: 'workspace_member',
+              targetId: userParsed.data,
+              metadataJson: { customRoleId: roleUuid }
+            })
+            return { kind: 'ok' as const }
+          }
+        )
+
+        if (updated.kind === 'role_not_found') {
+          return status(404, { error: 'Custom role not found' })
+        }
+        if (updated.kind === 'member_not_found') {
+          return status(404, { error: 'Workspace member not found' })
+        }
+        return {
+          assigned: true,
+          customRoleId: roleUuid ? toPublicId('customRole', roleUuid) : null
+        }
       }
-      if (updated.kind === 'member_not_found') {
-        return status(404, { error: 'Workspace member not found' })
-      }
-      return { assigned: true, customRoleId: roleUuid ? toPublicId('customRole', roleUuid) : null }
-    })
+    )
 }

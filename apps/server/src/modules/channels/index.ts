@@ -14,7 +14,8 @@ import {
   findWebhookConnectionSecrets,
   ingestInboundEmail,
   listEmailConnections,
-  previewEmailReply
+  previewEmailReply,
+  testEmailConnection
 } from './service'
 
 export interface CreateChannelsModuleInput {
@@ -138,6 +139,32 @@ export function createChannelsModule({
       async ({ params, user, status }) => {
         const result = await deleteEmailConnection({
           dbClients,
+          workspaceId: params.workspaceId,
+          connectionId: params.connectionId,
+          userId: user.id
+        })
+        if (!result.ok) return status(result.statusCode, { error: result.error })
+        return result.data
+      }
+    )
+    .post(
+      '/:connectionId/test',
+      {
+        requireAuth: true,
+        params: ChannelModel.connectionParams,
+        response: {
+          200: ChannelModel.testResponse,
+          401: ChannelModel.errorResponse,
+          403: ChannelModel.errorResponse,
+          404: ChannelModel.errorResponse,
+          422: ChannelModel.errorResponse
+        }
+      },
+      async ({ params, user, status }) => {
+        const result = await testEmailConnection({
+          dbClients,
+          keyConfig,
+          env,
           workspaceId: params.workspaceId,
           connectionId: params.connectionId,
           userId: user.id

@@ -41,6 +41,7 @@ import {
   type TimelineVisibility,
   toPublicId
 } from '@subiza/shared'
+import { reserveConversationQuota, resolveWorkspaceEntitlement } from '../../libs/entitlements'
 import type { JobQueue } from '../../libs/job-queue'
 import type { AppLogger } from '../../libs/logger'
 import type { RealtimeHub } from '../../libs/realtime-hub'
@@ -178,8 +179,7 @@ export async function loadConversationSummary({
 }
 
 export type ListConversationsResult =
-  | { ok: true; data: ConversationListDto }
-  | { ok: false; statusCode: 403; error: string }
+  { ok: true; data: ConversationListDto } | { ok: false; statusCode: 403; error: string }
 
 export async function listConversations({
   dbClients,
@@ -381,8 +381,7 @@ export async function listConversations({
 }
 
 export type GetConversationDetailResult =
-  | { ok: true; data: ConversationDetailDto }
-  | { ok: false; statusCode: 403 | 404; error: string }
+  { ok: true; data: ConversationDetailDto } | { ok: false; statusCode: 403 | 404; error: string }
 
 export async function getConversationDetail({
   dbClients,
@@ -802,6 +801,7 @@ export async function createAgentTimelineEvent({
         dbClients,
         keyConfig,
         storageDriver,
+        env,
         workspaceId,
         conversationId,
         contactEmail: txResult.contactEmail,
@@ -836,10 +836,11 @@ How was your support experience? [Rate this conversation](${buildCsatLink({ appU
       ...(finalEvent.channelMetaJson ?? {}),
       emailDelivery: deliveryMeta
     }
+    const nextDeliveryStatus = deliveryMeta.status === 'sent' ? 'sent' : 'failed'
     const [updatedEvent] = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
       return tx
         .update(timelineEvents)
-        .set({ channelMetaJson: updatedMeta })
+        .set({ channelMetaJson: updatedMeta, deliveryStatus: nextDeliveryStatus })
         .where(
           and(eq(timelineEvents.workspaceId, workspaceId), eq(timelineEvents.id, finalEvent.id))
         )
@@ -1043,6 +1044,18 @@ export async function updateConversation({
     }
 
     const nextStatus = input.status ?? existing.status
+    if (
+      existing.status === 'over_quota' &&
+      nextStatus !== 'over_quota' &&
+      nextStatus !== 'resolved' &&
+      env
+    ) {
+      const entitlement = await resolveWorkspaceEntitlement({ dbClients, workspaceId, env })
+      const quota = await reserveConversationQuota({ tx, entitlement, workspaceId })
+      if (!quota.allowed) {
+        return { kind: 'quota_blocked' as const }
+      }
+    }
     const nextResolvedAt =
       input.status === 'resolved' ? now : input.status !== undefined ? null : existing.resolvedAt
     const isReopened =
@@ -1092,6 +1105,13 @@ export async function updateConversation({
   if (!txResult) return { ok: false, statusCode: 404, error: 'Conversation not found' }
   if ('kind' in txResult && txResult.kind === 'invalid_assignee') {
     return { ok: false, statusCode: 422, error: 'Assignee must be a member of this workspace' }
+  }
+  if ('kind' in txResult && txResult.kind === 'quota_blocked') {
+    return {
+      ok: false,
+      statusCode: 403,
+      error: 'Monthly conversation limit reached. Upgrade your plan to reopen this conversation.'
+    }
   }
 
   const mappedEvents = txResult.createdEvents.map(mapTimelineEventRow)

@@ -14,12 +14,14 @@ import type { AppEnv } from '@subiza/env/server'
 import { generateUuidV7, safeParsePublicId } from '@subiza/shared'
 import { Elysia } from 'elysia'
 import { z } from 'zod'
+import { workspaceHasFeature } from '../../libs/entitlements'
 import type { RealtimeHub } from '../../libs/realtime-hub'
 import { allocateWorkspaceSeq } from '../conversations/sequence'
 import { loadConversationSummary, mapTimelineEventRow } from '../conversations/service'
 import {
   decryptConnectionConfig,
   ingestExternalMessage,
+  resolveSlackUserName,
   verifyDiscordSignature,
   verifySlackSignature
 } from './sync'
@@ -231,6 +233,9 @@ export function createIntegrationWebhooksModule({
           event.text?.trim() &&
           event.ts
         ) {
+          const resolvedName = config.botToken
+            ? await resolveSlackUserName(config.botToken, event.user)
+            : null
           const result = await ingestExternalMessage({
             dbClients,
             realtimeHub,
@@ -241,7 +246,7 @@ export function createIntegrationWebhooksModule({
             threadId: event.thread_ts ?? event.ts,
             messageId: event.ts,
             authorId: event.user,
-            authorName: `Slack user ${event.user}`,
+            authorName: resolvedName ?? `Slack user ${event.user}`,
             bodyMarkdown: event.text,
             authorMeta: { slackUserId: event.user },
             env
@@ -285,6 +290,23 @@ export function createIntegrationWebhooksModule({
           if (!user?.id || typeof text !== 'string' || !text.trim()) {
             return jsonResponse({ type: 4, data: { content: 'Missing message text.', flags: 64 } })
           }
+          const allowed = env
+            ? await workspaceHasFeature({
+                dbClients,
+                workspaceId: connection.workspaceId,
+                env,
+                feature: 'integrations'
+              })
+            : true
+          if (!allowed) {
+            return jsonResponse({
+              type: 4,
+              data: {
+                content: 'Discord integration requires the Growth plan or higher.',
+                flags: 64
+              }
+            })
+          }
           const result = await ingestExternalMessage({
             dbClients,
             realtimeHub,
@@ -311,6 +333,17 @@ export function createIntegrationWebhooksModule({
       }
 
       if (connection.provider === 'github') {
+        if (
+          env &&
+          !(await workspaceHasFeature({
+            dbClients,
+            workspaceId: connection.workspaceId,
+            env,
+            feature: 'integrations'
+          }))
+        ) {
+          return jsonResponse({ error: 'Integrations require Growth plan or higher' }, 403)
+        }
         const config = decryptConnectionConfig<{ webhookSecret?: string }>(connection, keyConfig)
         const signature = request.headers.get('x-hub-signature-256')
         if (!config.webhookSecret || !signature?.startsWith('sha256=')) {
@@ -349,6 +382,17 @@ export function createIntegrationWebhooksModule({
       }
 
       if (connection.provider === 'linear') {
+        if (
+          env &&
+          !(await workspaceHasFeature({
+            dbClients,
+            workspaceId: connection.workspaceId,
+            env,
+            feature: 'integrations'
+          }))
+        ) {
+          return jsonResponse({ error: 'Integrations require Growth plan or higher' }, 403)
+        }
         const config = decryptConnectionConfig<{ webhookSecret?: string }>(connection, keyConfig)
         const signature = request.headers.get('linear-signature')
         if (!config.webhookSecret || !signature) {

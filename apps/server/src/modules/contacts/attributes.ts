@@ -10,8 +10,7 @@ export interface AttributeDefinitionRow {
 }
 
 export type AttributeValidationResult =
-  | { ok: true; attributes: Record<string, unknown> }
-  | { ok: false; error: string }
+  { ok: true; attributes: Record<string, unknown> } | { ok: false; error: string }
 
 /**
  * Loads the custom attribute definitions for one scope within a workspace.

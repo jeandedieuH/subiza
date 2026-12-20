@@ -13,8 +13,10 @@ import {
 import { useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { PageContent, PageHeader, PageShell, StatCard } from '@/components/ui/page-shell'
+import { PlanGateCard } from '@/components/ui/plan-gate-card'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { fetchKbArticles, fetchKbCollections, fetchKbPortals } from '@/lib/api'
+import { useWorkspaceEntitlements } from '@/lib/use-entitlements'
 import { ArticlesCard } from './articles-card'
 import { CollectionsCard } from './collections-card'
 import { HelpCenterDomainCard } from './domain-card'
@@ -32,8 +34,10 @@ interface KnowledgePanelProps {
 export function KnowledgePanel({ workspaceId, workspaceSlug }: KnowledgePanelProps) {
   const { t } = useLingui()
   const queryClient = useQueryClient()
+  const { entitlements, hasFeature, isCloud } = useWorkspaceEntitlements(workspaceId)
+  const canHelpCenter = hasFeature('helpCenter')
   const [selectedCollectionId, setSelectedCollectionId] = useState('')
-  const enabled = Boolean(workspaceId)
+  const enabled = Boolean(workspaceId && canHelpCenter)
 
   const collectionsQuery = useQuery({
     queryKey: ['kb-collections', workspaceId],
@@ -63,6 +67,24 @@ export function KnowledgePanel({ workspaceId, workspaceSlug }: KnowledgePanelPro
       queryClient.invalidateQueries({ queryKey: ['kb-articles', workspaceId] }),
       queryClient.invalidateQueries({ queryKey: ['kb-portals', workspaceId] })
     ])
+  }
+
+  if (entitlements && isCloud && !canHelpCenter) {
+    return (
+      <PageShell>
+        <PageHeader
+          title={t`Knowledge Base`}
+          description={t`Upgrade to Starter or higher to publish a Help Center and train AI retrieval.`}
+        />
+        <PageContent maxWidth="xl">
+          <PlanGateCard
+            title={t`Knowledge Base requires Starter or higher`}
+            description={t`Create public help-center collections, ingest external docs, and power hybrid RAG answers on Starter, Growth, Scale, or Enterprise.`}
+            requiredPlan={t`Starter+`}
+          />
+        </PageContent>
+      </PageShell>
+    )
   }
 
   return (

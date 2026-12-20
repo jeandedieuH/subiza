@@ -7,7 +7,7 @@ import {
   safeHref
 } from '@subiza/shared'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { ExternalLink, FileText, Pencil, Send, X } from 'lucide-react'
+import { ExternalLink, FileText, Pencil, Send, Trash2, X } from 'lucide-react'
 import { type FormEvent, useEffect, useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -55,6 +55,7 @@ export function ArticlesCard({
   const [portalId, setPortalId] = useState('')
   const [translationGroupId, setTranslationGroupId] = useState('')
   const [noindex, setNoindex] = useState(false)
+  const [editorSession, setEditorSession] = useState(0)
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set())
 
   const editingQuery = useQuery({
@@ -73,6 +74,7 @@ export function ArticlesCard({
     setPortalId(article.portalId ?? '')
     setTranslationGroupId(article.translationGroupId ?? '')
     setNoindex(article.noindex)
+    setEditorSession((s) => s + 1)
   }, [editingQuery.data])
 
   function resetForm() {
@@ -84,6 +86,7 @@ export function ArticlesCard({
     setPortalId(portals[0]?.id ?? '')
     setTranslationGroupId('')
     setNoindex(false)
+    setEditorSession((s) => s + 1)
   }
 
   const saveMutation = useMutation({
@@ -135,6 +138,17 @@ export function ArticlesCard({
       await onChanged()
     },
     onError: (err) => toast.error(t`Bulk operation failed`, err.message)
+  })
+
+  const deleteSingleMutation = useMutation({
+    mutationFn: (articleId: string) =>
+      bulkKbArticles({ workspaceId: workspaceId ?? '', articleIds: [articleId], action: 'delete' }),
+    onSuccess: async (_res, articleId) => {
+      if (editingId === articleId) resetForm()
+      toast.success(t`Article deleted`)
+      await onChanged()
+    },
+    onError: (err) => toast.error(t`Failed to delete article`, err.message)
   })
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -272,7 +286,7 @@ export function ArticlesCard({
             </Label>
             {workspaceId && editorReady ? (
               <KbBlockEditor
-                key={`${editingId ?? 'new'}:${markdown.length}`}
+                key={`${editingId ?? 'new'}:${editorSession}`}
                 workspaceId={workspaceId}
                 portalId={portalId || null}
                 initialMarkdown={markdown}
@@ -391,7 +405,10 @@ export function ArticlesCard({
                           </p>
                           <p className="mt-0.5 truncate type-caption text-subtle-foreground">
                             {collection?.title ?? t`Unknown collection`} ·{' '}
-                            <span className="font-mono">{article.slug}</span> · {article.locale}
+                            <span className="font-mono">{article.slug}</span> · {article.locale} ·{' '}
+                            {t`${article.viewCount ?? 0} views`} ·{' '}
+                            {t`${article.helpfulCount ?? 0} helpful`} ·{' '}
+                            {t`${article.unhelpfulCount ?? 0} unhelpful`}
                           </p>
                         </div>
                       </div>
@@ -409,6 +426,15 @@ export function ArticlesCard({
                           onClick={() => setEditingId(article.id)}
                         >
                           <Pencil className="h-3.5 w-3.5" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={deleteSingleMutation.isPending}
+                          className="inline-flex h-7 w-7 items-center justify-center rounded-md text-subtle-foreground hover:bg-destructive/10 hover:text-destructive"
+                          aria-label={t`Delete ${article.title}`}
+                          onClick={() => deleteSingleMutation.mutate(article.id)}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
                         </button>
                         {safeHref(previewHref) && article.status === 'published' ? (
                           <a

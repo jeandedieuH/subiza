@@ -18,6 +18,7 @@ import type {
   WorkflowSyncResult
 } from '@subiza/shared'
 import { parseWorkflowYaml, validateWorkflowDefinition, workflowToYaml } from '@subiza/workflows'
+import { featureError } from '../../libs/entitlements'
 import type { JobQueue } from '../../libs/job-queue'
 import { invalidateHelpCenterCache } from '../help-center/service'
 import { knowledgeJobNames } from '../knowledge/service'
@@ -263,11 +264,13 @@ export async function syncDocsToKnowledge({
 export async function syncWorkflowDefinitions({
   dbClients,
   workspaceId,
-  input
+  input,
+  allowTeamRouting = true
 }: {
   dbClients: DbClients
   workspaceId: string
   input: WorkflowSyncInput
+  allowTeamRouting?: boolean
 }): Promise<WorkflowSyncResult> {
   const validated = input.workflows.map((item, index) => {
     const result = item.yamlSource
@@ -276,8 +279,19 @@ export async function syncWorkflowDefinitions({
     if (!result.valid || !result.definition) {
       throw new Error(`Workflow ${index + 1}: ${result.errors.join('; ')}`)
     }
+    const def = result.definition as WorkflowDefinition
+    if (
+      !allowTeamRouting &&
+      def.actions.some(
+        (action) =>
+          action.type === 'assign_team' &&
+          (action.strategy === 'round_robin' || action.strategy === 'load_balanced')
+      )
+    ) {
+      throw new Error(featureError('teamRouting'))
+    }
     return {
-      definition: result.definition as WorkflowDefinition,
+      definition: def,
       enabled: item.enabled ?? result.definition.enabled
     }
   })

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
 import { createHmac } from 'node:crypto'
-import { encryptSecret } from '@subiza/auth'
+import { decryptSecret, encryptSecret } from '@subiza/auth'
 import * as dbModule from '@subiza/db'
 import {
   createDbClients,
@@ -23,6 +23,12 @@ import {
   verifyFlutterwaveTransaction
 } from '../../../../ee/src/billing/flutterwave'
 import { verifyPolarWebhookSignature } from '../../../../ee/src/billing/polar'
+import {
+  canAddWorkspaceMember,
+  releaseOverQuotaConversations,
+  resolveWorkspaceEntitlement,
+  userCanAccessWorkspaceOnCurrentPlan
+} from '../libs/entitlements'
 import { sendSystemEmail } from '../libs/system-email'
 import { createAuthPlugin } from '../plugins/auth'
 
@@ -286,9 +292,14 @@ describe.skipIf(!hasDbEnv)('platform-admin complimentary billing enforcement (Po
         Elysia,
         z,
         encryptSecret,
+        decryptSecret,
         db: dbModule,
         shared: sharedModule,
-        sendSystemEmail
+        sendSystemEmail,
+        resolveWorkspaceEntitlement,
+        canAddWorkspaceMember,
+        releaseOverQuotaConversations,
+        userCanAccessWorkspaceOnCurrentPlan
       }
     })
   })

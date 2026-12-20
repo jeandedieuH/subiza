@@ -13,8 +13,7 @@ import { requireWorkspaceAccess } from '../workspaces/service'
 import type { UploadAttachmentDto } from './model'
 
 export type UploadAttachmentResult =
-  | { ok: true; data: UploadAttachmentDto }
-  | { ok: false; statusCode: 403 | 422; error: string }
+  { ok: true; data: UploadAttachmentDto } | { ok: false; statusCode: 403 | 422; error: string }
 
 export async function uploadWorkspaceAttachment({
   dbClients,

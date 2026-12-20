@@ -12,12 +12,18 @@ export async function registerEnterprisePlugins(
     return
   }
 
-  ctx.app
+  const isCloud = ctx.env.SUBIZA_DEPLOYMENT_MODE === 'cloud'
+  const features = isCloud ? ['custom_roles', 'sso', 'billing'] : ['custom_roles', 'sso']
+
+  const appWithEe = ctx.app
     .get('/api/v1/ee/status', () => ({
       enabled: true,
-      features: ['custom_roles', 'sso', 'billing']
+      features
     }))
     .use(createEnterpriseRolesModule(ctx))
     .use(createEnterpriseSsoModule(ctx))
-    .use(createEnterpriseBillingModule(ctx))
+
+  if (isCloud) {
+    appWithEe.use(createEnterpriseBillingModule(ctx))
+  }
 }

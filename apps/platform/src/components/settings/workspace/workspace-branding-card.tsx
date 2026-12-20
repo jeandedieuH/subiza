@@ -19,7 +19,9 @@ import { ColorPicker } from '@/components/ui/color-picker'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
+import { Switch } from '@/components/ui/switch'
 import { updateWorkspace } from '@/lib/api'
+import { useWorkspaceEntitlements } from '@/lib/use-entitlements'
 import { toast } from '@/stores/toast-store'
 
 const PRESET_SWATCHES = ['#D6A829', '#2563EB', '#059669', '#7C3AED', '#DC2626', '#0F172A']
@@ -129,10 +131,14 @@ export interface WorkspaceBrandingCardProps {
 export function WorkspaceBrandingCard({ workspace, isAdmin }: WorkspaceBrandingCardProps) {
   const { t } = useLingui()
   const queryClient = useQueryClient()
+  const { hasFeature } = useWorkspaceEntitlements(workspace.id)
+  const canWhiteLabel = hasFeature('whiteLabel')
   const [brandColor, setBrandColor] = useState(workspace.settings.brandColor)
   const [defaultLocale, setDefaultLocale] = useState(workspace.settings.defaultLocale)
   const [timezone, setTimezone] = useState(workspace.settings.timezone)
   const [launcherText, setLauncherText] = useState(workspace.settings.launcherText ?? '')
+  const [logoUrl, setLogoUrl] = useState(workspace.logoUrl ?? '')
+  const [hidePoweredBy, setHidePoweredBy] = useState(Boolean(workspace.whiteLabelHidePoweredBy))
 
   // Reset local form fields when workspace settings update.
   useEffect(() => {
@@ -140,11 +146,15 @@ export function WorkspaceBrandingCard({ workspace, isAdmin }: WorkspaceBrandingC
     setDefaultLocale(workspace.settings.defaultLocale)
     setTimezone(workspace.settings.timezone)
     setLauncherText(workspace.settings.launcherText ?? '')
+    setLogoUrl(workspace.logoUrl ?? '')
+    setHidePoweredBy(Boolean(workspace.whiteLabelHidePoweredBy))
   }, [
     workspace.settings.brandColor,
     workspace.settings.defaultLocale,
     workspace.settings.timezone,
-    workspace.settings.launcherText
+    workspace.settings.launcherText,
+    workspace.logoUrl,
+    workspace.whiteLabelHidePoweredBy
   ])
 
   const timezoneOptions = useMemo(() => getSupportedTimezones(timezone), [timezone])
@@ -168,6 +178,8 @@ export function WorkspaceBrandingCard({ workspace, isAdmin }: WorkspaceBrandingC
       return updateWorkspace({
         workspaceId: workspace.id,
         data: {
+          logoUrl: logoUrl.trim() || null,
+          ...(canWhiteLabel ? { whiteLabelHidePoweredBy: hidePoweredBy } : {}),
           settings: {
             brandColor: validHex,
             defaultLocale,
@@ -283,6 +295,43 @@ export function WorkspaceBrandingCard({ workspace, isAdmin }: WorkspaceBrandingC
                 Shown inside the chat bubble on your site. Leave empty to use a localized default.
               </Trans>
             </p>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="ws-logo-url">
+              <Trans>Logo URL</Trans>
+            </Label>
+            <Input
+              id="ws-logo-url"
+              type="url"
+              disabled={!isAdmin || saveMutation.isPending}
+              placeholder="https://cdn.example.com/logo.png"
+              value={logoUrl}
+              onChange={(e) => setLogoUrl(e.target.value)}
+            />
+          </div>
+
+          <div className="flex items-center justify-between gap-4 rounded-xl border border-border/80 bg-background/60 px-4 py-3">
+            <div className="space-y-0.5">
+              <div className="flex items-center gap-2">
+                <p className="text-xs font-semibold text-foreground">
+                  <Trans>Hide &ldquo;Powered by Subiza&rdquo; branding</Trans>
+                </p>
+                {!canWhiteLabel ? <Badge tone="neutral">Scale+</Badge> : null}
+              </div>
+              <p className="text-xs text-subtle-foreground">
+                <Trans>
+                  Remove Subiza attribution from the widget, Help Center, outbound emails, and AI
+                  fallback names.
+                </Trans>
+              </p>
+            </div>
+            <Switch
+              checked={canWhiteLabel ? hidePoweredBy : false}
+              disabled={!isAdmin || !canWhiteLabel || saveMutation.isPending}
+              onCheckedChange={setHidePoweredBy}
+              aria-label={t`Hide Powered by Subiza branding`}
+            />
           </div>
 
           {/* Locale and Timezone */}

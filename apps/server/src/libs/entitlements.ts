@@ -24,7 +24,9 @@ import {
 export type WorkspaceEntitlementEnv = Pick<
   AppEnv,
   'SUBIZA_DEPLOYMENT_MODE' | 'ADMIN_ALLOWLIST_EMAILS'
->
+> & {
+  SUBIZA_LICENSE_KEY?: string | undefined
+}
 
 export interface WorkspaceEntitlement {
   deploymentMode: 'cloud' | 'self-hosted'
@@ -38,6 +40,7 @@ export interface WorkspaceEntitlement {
   currentPeriodEnd: Date | null
   gracePeriodEndsAt: Date | null
   isPlatformAdminExempt: boolean
+  eeEnabled: boolean
 }
 
 export function parsePlatformAdminAllowlist(raw: string | undefined): Set<string> {
@@ -79,7 +82,7 @@ export function currentUtcMonth(date = new Date()): string {
   return date.toISOString().slice(0, 7)
 }
 
-function selfHostedEntitlement(): WorkspaceEntitlement {
+function selfHostedEntitlement(eeEnabled: boolean): WorkspaceEntitlement {
   return {
     deploymentMode: 'self-hosted',
     planTier: 'oss',
@@ -91,7 +94,8 @@ function selfHostedEntitlement(): WorkspaceEntitlement {
     billingInterval: null,
     currentPeriodEnd: null,
     gracePeriodEndsAt: null,
-    isPlatformAdminExempt: false
+    isPlatformAdminExempt: false,
+    eeEnabled
   }
 }
 
@@ -104,7 +108,8 @@ export async function resolveWorkspaceEntitlement({
   workspaceId: string
   env: WorkspaceEntitlementEnv
 }): Promise<WorkspaceEntitlement> {
-  if (env.SUBIZA_DEPLOYMENT_MODE !== 'cloud') return selfHostedEntitlement()
+  const eeEnabled = Boolean(env.SUBIZA_LICENSE_KEY)
+  if (env.SUBIZA_DEPLOYMENT_MODE !== 'cloud') return selfHostedEntitlement(eeEnabled)
 
   const [subscriptionRow, isPlatformAdminExempt] = await Promise.all([
     dbClients.adminDb
@@ -129,7 +134,8 @@ export async function resolveWorkspaceEntitlement({
       billingInterval: null,
       currentPeriodEnd: null,
       gracePeriodEndsAt: null,
-      isPlatformAdminExempt: true
+      isPlatformAdminExempt: true,
+      eeEnabled
     }
   }
 
@@ -146,7 +152,8 @@ export async function resolveWorkspaceEntitlement({
       billingInterval: null,
       currentPeriodEnd: null,
       gracePeriodEndsAt: null,
-      isPlatformAdminExempt: false
+      isPlatformAdminExempt: false,
+      eeEnabled
     }
   }
 
@@ -163,7 +170,8 @@ export async function resolveWorkspaceEntitlement({
     billingInterval: row.billingInterval,
     currentPeriodEnd: row.currentPeriodEnd,
     gracePeriodEndsAt: row.gracePeriodEndsAt,
-    isPlatformAdminExempt: false
+    isPlatformAdminExempt: false,
+    eeEnabled
   }
 }
 
@@ -171,7 +179,12 @@ export function entitlementHasFeature(
   entitlement: WorkspaceEntitlement,
   feature: PlanFeatureKey
 ): boolean {
-  if (entitlement.planTier === 'oss') return true
+  if (entitlement.planTier === 'oss') {
+    if (feature === 'aiManaged') return false
+    if (feature === 'sso' || feature === 'customRoles') return entitlement.eeEnabled
+    return true
+  }
+  if (entitlement.isPlatformAdminExempt) return true
   return planHasFeature(entitlement.planTier, feature)
 }
 
@@ -203,7 +216,9 @@ export function featureError(feature: PlanFeatureKey): string {
     whatsapp: 'WhatsApp',
     whiteLabel: 'White-labeling',
     privatePortals: 'Private portals',
-    customHelpCenterDomain: 'Custom Help Center domains'
+    customHelpCenterDomain: 'Custom Help Center domains',
+    sso: 'SAML/OIDC single sign-on',
+    customRoles: 'Custom roles'
   }
   return `${labels[feature]} is not included in this workspace plan`
 }
@@ -216,12 +231,14 @@ export async function reserveConversationQuota({
   tx,
   entitlement,
   workspaceId,
-  now = new Date()
+  now = new Date(),
+  countRejection = true
 }: {
   tx: DbClient | DbTransaction
   entitlement: WorkspaceEntitlement
   workspaceId: string
   now?: Date
+  countRejection?: boolean
 }): Promise<{
   allowed: boolean
   overQuota: boolean
@@ -247,9 +264,11 @@ export async function reserveConversationQuota({
   )
   const used = Number(locked.rows[0]?.conversations_started ?? 0)
   if (used >= limit) {
-    await tx.execute(
-      sql`UPDATE workspace_usage_monthly SET over_quota_conversations = over_quota_conversations + 1, updated_at = now() WHERE workspace_id = ${workspaceId} AND month = ${month}`
-    )
+    if (countRejection) {
+      await tx.execute(
+        sql`UPDATE workspace_usage_monthly SET over_quota_conversations = over_quota_conversations + 1, updated_at = now() WHERE workspace_id = ${workspaceId} AND month = ${month}`
+      )
+    }
     return { allowed: false, overQuota: true, month, used, limit }
   }
 
@@ -296,7 +315,13 @@ export async function releaseOverQuotaConversations({
         sql`SELECT status FROM conversations WHERE workspace_id = ${workspaceId} AND id = ${candidate.id} FOR UPDATE`
       )
       if (locked.rows[0]?.status !== 'over_quota') return false
-      const quota = await reserveConversationQuota({ tx, entitlement, workspaceId, now })
+      const quota = await reserveConversationQuota({
+        tx,
+        entitlement,
+        workspaceId,
+        now,
+        countRejection: false
+      })
       if (!quota.allowed) return false
       await tx
         .update(conversations)
@@ -312,31 +337,47 @@ export async function releaseOverQuotaConversations({
 
 export async function countWorkspaceMembers({
   db,
-  workspaceId
+  workspaceId,
+  includePendingInvitations = false
 }: {
   db: DbClient | DbTransaction
   workspaceId: string
+  includePendingInvitations?: boolean
 }): Promise<number> {
   const result = await db.execute<{ count: string | number }>(
     sql`SELECT count(*)::int AS count FROM workspace_members WHERE workspace_id = ${workspaceId}`
   )
-  return Number(result.rows[0]?.count ?? 0)
+  const memberCount = Number(result.rows[0]?.count ?? 0)
+  if (!includePendingInvitations) return memberCount
+  const pendingResult = await db.execute<{ count: string | number }>(
+    sql`SELECT count(*)::int AS count FROM workspace_invitations WHERE workspace_id = ${workspaceId} AND accepted_at IS NULL AND revoked_at IS NULL AND expires_at > now()`
+  )
+  return memberCount + Number(pendingResult.rows[0]?.count ?? 0)
 }
 
 export async function canAddWorkspaceMember({
   dbClients,
+  tx,
   workspaceId,
-  env
+  env,
+  includePendingInvitations = false
 }: {
   dbClients: DbClients
+  tx?: DbClient | DbTransaction | undefined
   workspaceId: string
   env: WorkspaceEntitlementEnv
+  includePendingInvitations?: boolean
 }): Promise<{ allowed: boolean; error?: string; seatsUsed: number; seatLimit: number | null }> {
   const entitlement = await resolveWorkspaceEntitlement({ dbClients, workspaceId, env })
   if (entitlement.seatLimit === null) {
     return { allowed: true, seatsUsed: 0, seatLimit: null }
   }
-  const seatsUsed = await countWorkspaceMembers({ db: dbClients.adminDb, workspaceId })
+  const db = tx ?? dbClients.adminDb
+  const seatsUsed = await countWorkspaceMembers({
+    db,
+    workspaceId,
+    includePendingInvitations
+  })
   if (seatsUsed >= entitlement.seatLimit) {
     return {
       allowed: false,
@@ -348,7 +389,55 @@ export async function canAddWorkspaceMember({
   return { allowed: true, seatsUsed, seatLimit: entitlement.seatLimit }
 }
 
-/** Owner plus the earliest two members retain access when a workspace is on Free. */
+/**
+ * Checks whether a workspace member retains active access under a finite seat cap
+ * (Cloud Free = 2, Starter = 5) after a downgrade. Owners are always ordered first so
+ * an ownership transfer never lets an extra member slip through.
+ */
+export async function isUserRetainedInWorkspaceTx({
+  tx,
+  workspaceId,
+  userId,
+  planTier,
+  deploymentMode,
+  adminAllowlistRaw
+}: {
+  tx: DbClient | DbTransaction
+  workspaceId: string
+  userId: string
+  planTier: string
+  deploymentMode?: string | undefined
+  adminAllowlistRaw?: string | undefined
+}): Promise<boolean> {
+  if (deploymentMode !== 'cloud') return true
+  const resolvedTier = resolveCloudPlanTier(planTier)
+  const seatLimit = CLOUD_PLAN_CATALOG[resolvedTier].seatLimit
+  if (seatLimit === null) return true
+
+  const allowlist = parsePlatformAdminAllowlist(adminAllowlistRaw)
+  if (allowlist.size > 0) {
+    const owners = await tx
+      .select({ email: users.email, emailVerified: users.emailVerified })
+      .from(workspaceMembers)
+      .innerJoin(users, eq(workspaceMembers.userId, users.id))
+      .where(and(eq(workspaceMembers.workspaceId, workspaceId), eq(workspaceMembers.role, 'owner')))
+      .limit(20)
+    if (owners.some((o) => o.emailVerified && allowlist.has(o.email.trim().toLowerCase()))) {
+      return true
+    }
+  }
+
+  const retained = await tx.execute<{ user_id: string }>(sql`
+    SELECT user_id
+    FROM workspace_members
+    WHERE workspace_id = ${workspaceId}
+    ORDER BY CASE WHEN role = 'owner' THEN 0 ELSE 1 END, created_at ASC
+    LIMIT ${seatLimit}
+  `)
+  return retained.rows.some((row) => row.user_id === userId)
+}
+
+/** Retains the owner-first earliest `seatLimit` members when a Cloud workspace is capped. */
 export async function userCanAccessWorkspaceOnCurrentPlan({
   dbClients,
   workspaceId,
@@ -361,20 +450,17 @@ export async function userCanAccessWorkspaceOnCurrentPlan({
   env: WorkspaceEntitlementEnv
 }): Promise<boolean> {
   const entitlement = await resolveWorkspaceEntitlement({ dbClients, workspaceId, env })
-  if (entitlement.planTier !== 'free') return true
-  const rows = await dbClients.adminDb
-    .select({ userId: workspaceMembers.userId, role: workspaceMembers.role })
-    .from(workspaceMembers)
-    .where(eq(workspaceMembers.workspaceId, workspaceId))
-    .orderBy(workspaceMembers.createdAt)
-    .limit(2)
-  if (rows.some((row) => row.userId === userId)) return true
-  const [membership] = await dbClients.adminDb
-    .select({ role: workspaceMembers.role })
-    .from(workspaceMembers)
-    .where(and(eq(workspaceMembers.workspaceId, workspaceId), eq(workspaceMembers.userId, userId)))
-    .limit(1)
-  return membership?.role === 'owner'
+  if (entitlement.planTier === 'oss' || entitlement.isPlatformAdminExempt) return true
+  if (entitlement.seatLimit === null) return true
+
+  const retained = await dbClients.adminDb.execute<{ user_id: string }>(sql`
+    SELECT user_id
+    FROM workspace_members
+    WHERE workspace_id = ${workspaceId}
+    ORDER BY CASE WHEN role = 'owner' THEN 0 ELSE 1 END, created_at ASC
+    LIMIT ${entitlement.seatLimit}
+  `)
+  return retained.rows.some((row) => row.user_id === userId)
 }
 
 export async function workspaceSlugForId({

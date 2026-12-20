@@ -30,7 +30,7 @@ const capabilities = [
   {
     icon: LockKeyhole,
     title: 'Private help centers',
-    body: 'Keep selected knowledge behind access controls when the audience should not be the public internet.'
+    body: 'Included starting on Scale, and supported on Enterprise rollouts to keep selected knowledge behind magic-link or agent access controls.'
   },
   {
     icon: RouteIcon,

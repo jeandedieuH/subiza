@@ -8,7 +8,7 @@ import {
   type CustomRolePermissionsInput
 } from '@subiza/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Lock, Plus, ShieldCheck, Trash2, Users } from 'lucide-react'
+import { CheckCircle2, Lock, Pencil, Plus, ShieldCheck, Trash2, Users, X } from 'lucide-react'
 import { useState } from 'react'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -17,10 +17,12 @@ import { EmptyState } from '@/components/ui/empty-state'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { PageContent, PageHeader, PageShell } from '@/components/ui/page-shell'
+import { PlanGateCard } from '@/components/ui/plan-gate-card'
 import { Select } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
 import { i18n } from '@/i18n'
 import { buildApiUrl, fetchWorkspaceMembers } from '@/lib/api'
+import { useWorkspaceEntitlements } from '@/lib/use-entitlements'
 import { useWorkspace } from '@/lib/workspace-context'
 import { toast } from '@/stores/toast-store'
 
@@ -28,13 +30,14 @@ async function fetchRoles(workspaceId: string) {
   const res = await fetch(buildApiUrl(`/api/v1/workspaces/${workspaceId}/ee/roles`), {
     credentials: 'include'
   })
-  if (res.status === 404) return { eeEnabled: false as const, roles: [] as CustomRoleDto[] }
+  if (res.status === 404) return { status: 'disabled' as const, roles: [] as CustomRoleDto[] }
+  if (res.status === 403) return { status: 'forbidden' as const, roles: [] as CustomRoleDto[] }
   if (!res.ok) {
     const status = res.status
     throw new Error(i18n._(msg`Failed to load custom roles (${status})`))
   }
   const data = (await res.json()) as { roles: CustomRoleDto[] }
-  return { eeEnabled: true as const, roles: data.roles }
+  return { status: 'ok' as const, roles: data.roles }
 }
 
 const DEFAULT_PERMISSIONS: CustomRolePermissionsInput = {
@@ -52,7 +55,10 @@ export function RolesSettingsPage() {
   const { t } = useLingui()
   const { workspaceId } = useWorkspace()
   const queryClient = useQueryClient()
+  const { entitlements, hasFeature, isCloud } = useWorkspaceEntitlements(workspaceId)
+  const canCustomRoles = hasFeature('customRoles')
 
+  const [editingId, setEditingId] = useState<string | null>(null)
   const [name, setName] = useState('')
   const [description, setDescription] = useState('')
   const [perms, setPerms] = useState<CustomRolePermissionsInput>(DEFAULT_PERMISSIONS)
@@ -62,19 +68,45 @@ export function RolesSettingsPage() {
   const rolesQuery = useQuery({
     queryKey: ['ee-roles', workspaceId],
     queryFn: () => fetchRoles(workspaceId ?? ''),
-    enabled: Boolean(workspaceId)
+    enabled: Boolean(workspaceId && canCustomRoles)
   })
 
   const membersQuery = useQuery({
     queryKey: ['workspace-members', workspaceId],
     queryFn: () => fetchWorkspaceMembers(workspaceId ?? ''),
-    enabled: Boolean(workspaceId)
+    enabled: Boolean(workspaceId && canCustomRoles)
   })
 
-  const createRoleMutation = useMutation({
+  function resetForm() {
+    setEditingId(null)
+    setName('')
+    setDescription('')
+    setPerms(DEFAULT_PERMISSIONS)
+  }
+
+  function startEdit(role: CustomRoleDto) {
+    setEditingId(role.id)
+    setName(role.name)
+    setDescription(role.description ?? '')
+    setPerms({
+      conversationScope: role.permissions.conversationScope,
+      allowedChannelIds: [...role.permissions.allowedChannelIds],
+      contactsAccess: role.permissions.contactsAccess,
+      reportsAccess: role.permissions.reportsAccess,
+      kbAccess: role.permissions.kbAccess,
+      workflowsAccess: role.permissions.workflowsAccess,
+      channelsAccess: role.permissions.channelsAccess,
+      settingsAccess: role.permissions.settingsAccess
+    })
+  }
+
+  const saveRoleMutation = useMutation({
     mutationFn: async () => {
-      const res = await fetch(buildApiUrl(`/api/v1/workspaces/${workspaceId}/ee/roles`), {
-        method: 'POST',
+      const path = editingId
+        ? `/api/v1/workspaces/${workspaceId}/ee/roles/${editingId}`
+        : `/api/v1/workspaces/${workspaceId}/ee/roles`
+      const res = await fetch(buildApiUrl(path), {
+        method: editingId ? 'PATCH' : 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
@@ -85,18 +117,16 @@ export function RolesSettingsPage() {
       })
       if (!res.ok) {
         const err = (await res.json().catch(() => ({}))) as { error?: string }
-        throw new Error(err.error ?? t`Could not create custom role`)
+        throw new Error(err.error ?? t`Could not save custom role`)
       }
       return res.json()
     },
     onSuccess: async () => {
-      setName('')
-      setDescription('')
-      setPerms(DEFAULT_PERMISSIONS)
-      toast.success(t`Custom role created`)
+      toast.success(editingId ? t`Custom role updated` : t`Custom role created`)
+      resetForm()
       await queryClient.invalidateQueries({ queryKey: ['ee-roles', workspaceId] })
     },
-    onError: (err) => toast.error(t`Failed to create role`, err.message)
+    onError: (err) => toast.error(t`Failed to save role`, err.message)
   })
 
   const deleteRoleMutation = useMutation({
@@ -132,14 +162,20 @@ export function RolesSettingsPage() {
     },
     onSuccess: async () => {
       toast.success(t`Member role updated`)
-      await queryClient.invalidateQueries({ queryKey: ['ee-roles', workspaceId] })
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['ee-roles', workspaceId] }),
+        queryClient.invalidateQueries({ queryKey: ['workspace-members', workspaceId] })
+      ])
     },
     onError: (err) => toast.error(t`Role assignment failed`, err.message)
   })
 
-  const eeEnabled = rolesQuery.data?.eeEnabled ?? true
   const roles = rolesQuery.data?.roles ?? []
   const members = membersQuery.data?.members ?? []
+  const roleById = new Map(roles.map((r) => [r.id, r]))
+  const blockedOnCloud =
+    (entitlements && isCloud && !canCustomRoles) ||
+    (isCloud && rolesQuery.data?.status === 'forbidden')
 
   return (
     <PageShell>
@@ -148,15 +184,23 @@ export function RolesSettingsPage() {
         description={t`Define granular conversation visibility scopes, channel restrictions, and module permissions.`}
         badge={
           <Badge pill tone="accent">
-            Enterprise /ee
+            Enterprise
           </Badge>
         }
       />
 
       <PageContent maxWidth="lg">
-        {rolesQuery.isLoading ? (
+        {blockedOnCloud ? (
+          <PlanGateCard
+            title={t`Custom Roles & RBAC require the Enterprise plan`}
+            description={t`Control conversation visibility, channel access, and module-level permissions across your support organization.`}
+            requiredPlan={t`Enterprise`}
+            ctaLabel={t`Contact sales`}
+            ctaHref="mailto:sales@subiza.com"
+          />
+        ) : rolesQuery.isLoading ? (
           <Skeleton className="h-64 w-full rounded-xl" />
-        ) : !eeEnabled ? (
+        ) : rolesQuery.data?.status === 'disabled' ? (
           <EmptyState
             icon={<Lock className="h-4 w-4" />}
             title={t`Enterprise license required`}
@@ -167,8 +211,12 @@ export function RolesSettingsPage() {
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
-                  <Plus className="h-4 w-4 text-primary-text" />
-                  <Trans>Create Custom Role</Trans>
+                  {editingId ? (
+                    <Pencil className="h-4 w-4 text-primary-text" />
+                  ) : (
+                    <Plus className="h-4 w-4 text-primary-text" />
+                  )}
+                  {editingId ? <Trans>Edit Custom Role</Trans> : <Trans>Create Custom Role</Trans>}
                 </CardTitle>
                 <CardDescription>
                   <Trans>
@@ -225,7 +273,7 @@ export function RolesSettingsPage() {
                   />
                 </div>
 
-                <div className="grid gap-4 sm:grid-cols-3">
+                <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-1.5">
                     <Label htmlFor="role-contacts">
                       <Trans>Contacts Access</Trans>
@@ -265,20 +313,51 @@ export function RolesSettingsPage() {
                       <option value="none">{t`None`}</option>
                     </Select>
                   </div>
+                </div>
 
-                  <div className="flex items-end pb-2">
-                    <label className="flex items-center gap-2 text-xs text-foreground">
-                      <input
-                        type="checkbox"
-                        checked={perms.reportsAccess}
-                        onChange={(e) =>
-                          setPerms((p) => ({ ...p, reportsAccess: e.target.checked }))
-                        }
-                        className="accent-primary"
-                      />
-                      <Trans>Reports & Analytics access</Trans>
-                    </label>
-                  </div>
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                  <label className="flex items-center gap-2 text-xs text-foreground">
+                    <input
+                      type="checkbox"
+                      checked={perms.reportsAccess}
+                      onChange={(e) => setPerms((p) => ({ ...p, reportsAccess: e.target.checked }))}
+                      className="accent-primary"
+                    />
+                    <Trans>Reports &amp; Analytics</Trans>
+                  </label>
+                  <label className="flex items-center gap-2 text-xs text-foreground">
+                    <input
+                      type="checkbox"
+                      checked={perms.workflowsAccess}
+                      onChange={(e) =>
+                        setPerms((p) => ({ ...p, workflowsAccess: e.target.checked }))
+                      }
+                      className="accent-primary"
+                    />
+                    <Trans>Workflows</Trans>
+                  </label>
+                  <label className="flex items-center gap-2 text-xs text-foreground">
+                    <input
+                      type="checkbox"
+                      checked={perms.channelsAccess}
+                      onChange={(e) =>
+                        setPerms((p) => ({ ...p, channelsAccess: e.target.checked }))
+                      }
+                      className="accent-primary"
+                    />
+                    <Trans>Channels</Trans>
+                  </label>
+                  <label className="flex items-center gap-2 text-xs text-foreground">
+                    <input
+                      type="checkbox"
+                      checked={perms.settingsAccess}
+                      onChange={(e) =>
+                        setPerms((p) => ({ ...p, settingsAccess: e.target.checked }))
+                      }
+                      className="accent-primary"
+                    />
+                    <Trans>Workspace Settings</Trans>
+                  </label>
                 </div>
 
                 <div className="space-y-1.5">
@@ -313,13 +392,25 @@ export function RolesSettingsPage() {
                   </div>
                 </div>
 
-                <Button
-                  type="button"
-                  disabled={!name.trim() || createRoleMutation.isPending}
-                  onClick={() => createRoleMutation.mutate()}
-                >
-                  <Trans>Create Role</Trans>
-                </Button>
+                <div className="flex items-center gap-2">
+                  <Button
+                    type="button"
+                    disabled={!name.trim() || saveRoleMutation.isPending}
+                    onClick={() => saveRoleMutation.mutate()}
+                  >
+                    {editingId ? (
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                    ) : (
+                      <Plus className="h-3.5 w-3.5" />
+                    )}
+                    {editingId ? <Trans>Save Changes</Trans> : <Trans>Create Role</Trans>}
+                  </Button>
+                  {editingId ? (
+                    <Button type="button" variant="outline" onClick={resetForm}>
+                      <X className="h-3.5 w-3.5" /> <Trans>Cancel</Trans>
+                    </Button>
+                  ) : null}
+                </div>
               </CardContent>
             </Card>
 
@@ -341,11 +432,14 @@ export function RolesSettingsPage() {
                     onChange={(e) => setSelectedUserId(e.target.value)}
                   >
                     <option value="">{t`Select member...`}</option>
-                    {members.map((m) => (
-                      <option key={m.userId} value={m.userId}>
-                        {m.name} ({m.email})
-                      </option>
-                    ))}
+                    {members.map((m) => {
+                      const assigned = m.customRoleId ? roleById.get(m.customRoleId)?.name : null
+                      return (
+                        <option key={m.userId} value={m.userId}>
+                          {m.name} ({m.email}){assigned ? ` · ${assigned}` : ''}
+                        </option>
+                      )
+                    })}
                   </Select>
                 </div>
 
@@ -393,7 +487,7 @@ export function RolesSettingsPage() {
                   roles.map((role) => (
                     <div key={role.id} className="flex items-center justify-between gap-4 py-3">
                       <div className="space-y-1">
-                        <div className="flex items-center gap-2">
+                        <div className="flex flex-wrap items-center gap-2">
                           <span className="text-sm font-medium text-foreground">{role.name}</span>
                           <Badge>{role.permissions.conversationScope}</Badge>
                           <Badge pill>
@@ -404,15 +498,26 @@ export function RolesSettingsPage() {
                           <p className="text-xs text-muted-foreground">{role.description}</p>
                         ) : null}
                       </div>
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="icon"
-                        aria-label={t`Delete role`}
-                        onClick={() => deleteRoleMutation.mutate(role.id)}
-                      >
-                        <Trash2 className="h-4 w-4 text-destructive" />
-                      </Button>
+                      <div className="flex items-center gap-1">
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={t`Edit role`}
+                          onClick={() => startEdit(role)}
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </Button>
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon"
+                          aria-label={t`Delete role`}
+                          onClick={() => deleteRoleMutation.mutate(role.id)}
+                        >
+                          <Trash2 className="h-4 w-4 text-destructive" />
+                        </Button>
+                      </div>
                     </div>
                   ))
                 )}

@@ -66,6 +66,7 @@ export const workspaceMemberSummarySchema = z.object({
   name: z.string(),
   email: z.string(),
   role: z.enum(WORKSPACE_ROLE_VALUES),
+  customRoleId: z.string().nullable().optional(),
   presenceStatus: z.enum([
     PRESENCE_STATUSES.online,
     PRESENCE_STATUSES.away,

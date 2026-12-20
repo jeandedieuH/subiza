@@ -14,7 +14,8 @@ import {
   mcpServers,
   mcpToolApprovals,
   timelineEvents,
-  withWorkspace
+  withWorkspace,
+  workspaces
 } from '@subiza/db'
 import {
   type ApproveMcpToolInput,
@@ -148,8 +149,7 @@ function serverAuthHeaders({
 }
 
 export type McpServiceResult<T, S extends number = 400 | 403 | 404 | 409 | 422 | 502> =
-  | { ok: true; data: T }
-  | { ok: false; statusCode: S; error: string }
+  { ok: true; data: T } | { ok: false; statusCode: S; error: string }
 
 export async function listMcpServers({
   dbClients,
@@ -466,6 +466,15 @@ export async function createMcpApprovalRequest({
   const now = new Date()
 
   const txResult = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+    const [ws] = await tx
+      .select({
+        name: workspaces.name,
+        whiteLabelHidePoweredBy: workspaces.whiteLabelHidePoweredBy
+      })
+      .from(workspaces)
+      .where(eq(workspaces.id, workspaceId))
+      .limit(1)
+    const aiActorName = ws?.whiteLabelHidePoweredBy ? `${ws.name} AI` : 'Subiza AI'
     const seqNum = await allocateWorkspaceSeq({ tx, workspaceId })
     const [event] = await tx
       .insert(timelineEvents)
@@ -476,7 +485,7 @@ export async function createMcpApprovalRequest({
         seqNum,
         actorType: 'ai_agent',
         actorId: null,
-        actorName: 'Subiza AI',
+        actorName: aiActorName,
         eventType: 'tool_approval_request',
         visibility: 'internal',
         bodyMarkdown: `Approval required to run **${toolName}** on **${server.name}**.`,

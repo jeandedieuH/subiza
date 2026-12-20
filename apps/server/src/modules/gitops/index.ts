@@ -107,15 +107,24 @@ export function createGitopsModule({
           return status(403, { error: featureError('workflows') })
         }
         try {
+          const allowTeamRouting = await workspaceHasFeature({
+            dbClients,
+            workspaceId: params.workspaceId,
+            env,
+            feature: 'teamRouting'
+          })
           return await syncWorkflowDefinitions({
             dbClients,
             workspaceId: params.workspaceId,
-            input: body
+            input: body,
+            allowTeamRouting
           })
         } catch (error) {
-          return status(422, {
-            error: error instanceof Error ? error.message : 'Workflow sync failed'
-          })
+          const message = error instanceof Error ? error.message : 'Workflow sync failed'
+          if (message.includes('requires the')) {
+            return status(403, { error: message })
+          }
+          return status(422, { error: message })
         }
       }
     )

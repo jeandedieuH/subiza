@@ -61,6 +61,7 @@ export async function getInstanceInfo({
     emailVerificationRequired: isCloud,
     socialProviders: getEnabledSocialProviders(env),
     aiManaged: isCloud,
+    ssoEnabled: Boolean(env.SUBIZA_LICENSE_KEY),
     maintenanceMode: flags.maintenanceMode,
     announcement: flags.announcement
   }

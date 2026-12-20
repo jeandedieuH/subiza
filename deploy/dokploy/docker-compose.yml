@@ -38,6 +38,7 @@ services:
       DATABASE_URL: postgres://subiza_app:${SUBIZA_APP_DB_PASSWORD:?set-in-dokploy}@subiza-db:5432/subiza
       DATABASE_ADMIN_URL: postgres://subiza:${POSTGRES_PASSWORD:?set-in-dokploy}@subiza-db:5432/subiza
       SUBIZA_ENCRYPTION_KEY: ${SUBIZA_ENCRYPTION_KEY:?set-in-dokploy}
+      SUBIZA_LICENSE_KEY: ${SUBIZA_LICENSE_KEY:-}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?set-in-dokploy}
       SUBIZA_ROLE: all
       PUBSUB_DRIVER: postgres

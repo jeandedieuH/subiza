@@ -96,7 +96,8 @@ export async function listWhatsappConnections({
     db: dbClients.appDb,
     workspaceId,
     userId,
-    requiredRole: 'admin'
+    requiredRole: 'admin',
+    resource: 'channels'
   })
   if (!access) return { ok: false as const, statusCode: 403 as const, error: 'Admin role required' }
   const rows = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) =>
@@ -138,7 +139,8 @@ export async function createWhatsappConnection({
     db: dbClients.appDb,
     workspaceId,
     userId,
-    requiredRole: 'admin'
+    requiredRole: 'admin',
+    resource: 'channels'
   })
   if (!access) return { ok: false as const, statusCode: 403 as const, error: 'Admin role required' }
   if (!(await workspaceHasFeature({ dbClients, workspaceId, env, feature: 'whatsapp' }))) {
@@ -207,12 +209,14 @@ export async function findWhatsappWebhookConfigs({
 export async function syncWhatsappTemplates({
   dbClients,
   keyConfig,
+  env,
   workspaceId,
   connectionId,
   userId
 }: {
   dbClients: DbClients
   keyConfig: KeyRingConfig
+  env?: AppEnv | undefined
   workspaceId: string
   connectionId: string
   userId: string
@@ -221,9 +225,14 @@ export async function syncWhatsappTemplates({
     db: dbClients.appDb,
     workspaceId,
     userId,
-    requiredRole: 'admin'
+    requiredRole: 'admin',
+    resource: 'channels',
+    env
   })
   if (!access) return { ok: false as const, statusCode: 403 as const, error: 'Admin role required' }
+  if (env && !(await workspaceHasFeature({ dbClients, workspaceId, env, feature: 'whatsapp' }))) {
+    return { ok: false as const, statusCode: 403 as const, error: featureError('whatsapp') }
+  }
   const [connection] = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) =>
     tx
       .select()
@@ -239,7 +248,10 @@ export async function syncWhatsappTemplates({
   if (!connection)
     return { ok: false as const, statusCode: 404 as const, error: 'WhatsApp connection not found' }
   const config = decryptConfig(connection, keyConfig)
-  const remoteTemplates = await createWhatsAppCloudClient({ config }).listTemplates()
+  const remoteTemplates = await createWhatsAppCloudClient({
+    config,
+    ...(env?.SUBIZA_SSRF_ALLOWLIST ? { allowlist: env.SUBIZA_SSRF_ALLOWLIST } : {})
+  }).listTemplates()
   const now = new Date()
   await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
     for (const template of remoteTemplates) {
@@ -295,7 +307,8 @@ export async function listWhatsappTemplates({
     db: dbClients.appDb,
     workspaceId,
     userId,
-    requiredRole: 'admin'
+    requiredRole: 'admin',
+    resource: 'channels'
   })
   if (!access) return { ok: false as const, statusCode: 403 as const, error: 'Admin role required' }
   const rows = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) =>
@@ -346,6 +359,12 @@ export async function ingestInboundWhatsappMessage({
   logger?: AppLogger | undefined
 }) {
   const entitlement = await resolveWorkspaceEntitlement({ dbClients, workspaceId, env })
+  if (entitlement.planTier !== 'oss' && !entitlement.isPlatformAdminExempt) {
+    if (!(await workspaceHasFeature({ dbClients, workspaceId, env, feature: 'whatsapp' }))) {
+      logger?.info({ workspaceId }, 'Inbound WhatsApp skipped: whatsapp not included in plan')
+      return { deduplicated: true, conversationId: null }
+    }
+  }
 
   // Pre-check deduplication before performing external media download or object-store writes.
   const preExisting = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
@@ -498,8 +517,10 @@ export async function ingestInboundWhatsappMessage({
       const createdConversation =
         !existingConversation || existingConversation.status === 'resolved'
       const conversationId = createdConversation ? generateUuidV7() : existingConversation.id
+      let conversationIsOverQuota = existingConversation?.status === 'over_quota'
       if (createdConversation) {
         const quota = await reserveConversationQuota({ tx, entitlement, workspaceId, now })
+        conversationIsOverQuota = !quota.allowed
         await tx.insert(conversations).values({
           id: conversationId,
           workspaceId,
@@ -585,7 +606,7 @@ export async function ingestInboundWhatsappMessage({
       await tx
         .update(conversations)
         .set({
-          status: 'open',
+          status: conversationIsOverQuota ? 'over_quota' : 'open',
           resolvedAt: null,
           lastEventId: eventId,
           lastEventAt: message.timestamp,
@@ -666,16 +687,77 @@ export async function updateWhatsappMessageStatuses({
             eq(whatsappMessages.waMessageId, status.waMessageId)
           )
         )
-        .returning({ id: whatsappMessages.id })
+        .returning({ id: whatsappMessages.id, timelineEventId: whatsappMessages.timelineEventId })
       updated += rows.length
+      const mapped =
+        status.status === 'read' || status.status === 'delivered' || status.status === 'failed'
+          ? status.status
+          : status.status === 'sent'
+            ? 'sent'
+            : null
+      if (mapped) {
+        for (const row of rows) {
+          if (!row.timelineEventId) continue
+          await tx
+            .update(timelineEvents)
+            .set({ deliveryStatus: mapped })
+            .where(
+              and(
+                eq(timelineEvents.workspaceId, workspaceId),
+                eq(timelineEvents.id, row.timelineEventId)
+              )
+            )
+        }
+      }
     }
   })
   return { updated }
 }
 
+export async function deleteWhatsappConnection({
+  dbClients,
+  env,
+  workspaceId,
+  connectionId,
+  userId
+}: {
+  dbClients: DbClients
+  env?: AppEnv | undefined
+  workspaceId: string
+  connectionId: string
+  userId: string
+}) {
+  const access = await requireWorkspaceAccess({
+    db: dbClients.appDb,
+    workspaceId,
+    userId,
+    requiredRole: 'admin',
+    resource: 'channels',
+    env
+  })
+  if (!access) return { ok: false as const, statusCode: 403 as const, error: 'Admin role required' }
+  const deleted = await withWorkspace({ db: dbClients.appDb, workspaceId }, (tx) =>
+    tx
+      .delete(channelConnections)
+      .where(
+        and(
+          eq(channelConnections.workspaceId, workspaceId),
+          eq(channelConnections.id, connectionId),
+          eq(channelConnections.provider, 'whatsapp')
+        )
+      )
+      .returning({ id: channelConnections.id })
+  )
+  if (!deleted.length) {
+    return { ok: false as const, statusCode: 404 as const, error: 'WhatsApp connection not found' }
+  }
+  return { ok: true as const, data: { deleted: true } }
+}
+
 export async function dispatchOutboundWhatsappMessage({
   dbClients,
   keyConfig,
+  env,
   workspaceId,
   conversationId,
   bodyMarkdown,
@@ -684,12 +766,16 @@ export async function dispatchOutboundWhatsappMessage({
 }: {
   dbClients: DbClients
   keyConfig: KeyRingConfig
+  env?: AppEnv | undefined
   workspaceId: string
   conversationId: string
   bodyMarkdown: string
   timelineEventId?: string | undefined
   logger?: AppLogger | undefined
 }) {
+  if (env && !(await workspaceHasFeature({ dbClients, workspaceId, env, feature: 'whatsapp' }))) {
+    return { sent: false as const, error: featureError('whatsapp') }
+  }
   const context = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
     const [conversation] = await tx
       .select()
@@ -738,7 +824,10 @@ export async function dispatchOutboundWhatsappMessage({
     return { sent: false as const, error: 'No active WhatsApp recipient or connection' }
 
   const config = decryptConfig(context.connection, keyConfig)
-  const client = createWhatsAppCloudClient({ config })
+  const client = createWhatsAppCloudClient({
+    config,
+    ...(env?.SUBIZA_SSRF_ALLOWLIST ? { allowlist: env.SUBIZA_SSRF_ALLOWLIST } : {})
+  })
   const mode = getCustomerServiceWindowState({ lastInboundAt: context.lastInboundAt }).open
     ? 'freeform'
     : 'template_required'

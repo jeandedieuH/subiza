@@ -3,6 +3,7 @@ import type { WidgetStrings } from '../types'
 
 export interface HeaderState {
   workspaceName: string
+  logoUrl?: string | null | undefined
   subtitle: string
   wsConnected: boolean
   supportOnline: boolean
@@ -39,10 +40,21 @@ export function createHeader(handlers: {
   onClose: () => void
 }) {
   const initialSpan = document.createTextNode('S')
+  const logoImg = el('img', {
+    class: 'sbz-brand-logo',
+    attrs: {
+      alt: '',
+      style: 'width:100%;height:100%;object-fit:cover;border-radius:inherit;display:none'
+    }
+  }) as HTMLImageElement
+  logoImg.addEventListener('error', () => {
+    logoImg.style.display = 'none'
+  })
   const dot = el('span', { class: 'sbz-dot sbz-dot-off' })
   const avatar = el(
     'div',
     { class: 'sbz-avatar', attrs: { 'aria-hidden': 'true' } },
+    logoImg,
     initialSpan,
     dot
   )
@@ -90,7 +102,16 @@ export function createHeader(handlers: {
   )
 
   const update = (s: HeaderState) => {
-    initialSpan.textContent = (s.workspaceName.trim()[0] ?? 'S').toUpperCase()
+    const safeLogo = s.logoUrl && /^https?:\/\//i.test(s.logoUrl.trim()) ? s.logoUrl.trim() : null
+    if (safeLogo) {
+      if (logoImg.getAttribute('src') !== safeLogo) logoImg.setAttribute('src', safeLogo)
+      logoImg.style.display = 'block'
+      initialSpan.textContent = ''
+    } else {
+      logoImg.removeAttribute('src')
+      logoImg.style.display = 'none'
+      initialSpan.textContent = (s.workspaceName.trim()[0] ?? 'S').toUpperCase()
+    }
     const dotClass = !s.wsConnected
       ? 'sbz-dot-connecting'
       : s.supportOnline

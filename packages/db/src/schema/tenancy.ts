@@ -108,6 +108,9 @@ export const teams = pgTable(
     slug: text('slug').notNull(),
     name: text('name').notNull(),
     routingMode: text('routing_mode').notNull().default('manual'),
+    lastAssignedUserId: uuid('last_assigned_user_id').references(() => users.id, {
+      onDelete: 'set null'
+    }),
     businessHoursJson: jsonb('business_hours_json')
       .$type<Record<string, unknown>>()
       .notNull()

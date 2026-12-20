@@ -73,7 +73,7 @@ export const HOSTING_CHOICES = [
     name: 'Enterprise',
     title: 'Shape access around your organization.',
     description:
-      'Discuss single sign-on, custom roles, private help centers, and rollout planning.',
+      'Add SAML/OIDC single sign-on, custom RBAC roles, and dedicated rollout planning. Private help centers start on Scale.',
     cta: 'Talk to our team',
     href: '/enterprise'
   }

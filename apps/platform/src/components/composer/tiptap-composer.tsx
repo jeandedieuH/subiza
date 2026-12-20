@@ -35,7 +35,6 @@ import { Button } from '@/components/ui/button'
 import {
   buildApiUrl,
   createCopilotDraft,
-  fetchAutomationData,
   runEditorAssistApi,
   runMacroOnConversation,
   translateTextApi,
@@ -412,10 +411,12 @@ export function TiptapComposer({
     )
       return
     setMacrosLoadedFor(workspaceId)
-    void fetchAutomationData(workspaceId)
-      .then((res) => {
-        const loaded = (res.macros as MacroOption[]) ?? []
-        setMacros(loaded)
+    void fetch(buildApiUrl(`/api/v1/workspaces/${workspaceId}/macros`), {
+      credentials: 'include'
+    })
+      .then((res) => (res.ok ? res.json() : { macros: [] }))
+      .then((res: { macros?: MacroOption[] }) => {
+        setMacros(res.macros ?? [])
       })
       .catch(() => {
         setMacrosLoadedFor(null)

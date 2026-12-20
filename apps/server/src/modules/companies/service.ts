@@ -126,7 +126,9 @@ export async function listCompanies({
     db: dbClients.appDb,
     workspaceId,
     userId,
-    requiredRole: 'viewer'
+    requiredRole: 'viewer',
+    resource: 'contacts',
+    accessLevel: 'read'
   })
   if (!access) return { ok: false, statusCode: 403, error: 'Forbidden' }
 
@@ -220,7 +222,9 @@ export async function getCompanyDetail({
     db: dbClients.appDb,
     workspaceId,
     userId,
-    requiredRole: 'viewer'
+    requiredRole: 'viewer',
+    resource: 'contacts',
+    accessLevel: 'read'
   })
   if (!access) return { ok: false, statusCode: 403, error: 'Forbidden' }
 
@@ -389,7 +393,9 @@ export async function createCompany({
     db: dbClients.appDb,
     workspaceId,
     userId,
-    requiredRole: 'agent'
+    requiredRole: 'agent',
+    resource: 'contacts',
+    accessLevel: 'write'
   })
   if (!access) return { ok: false, statusCode: 403, error: 'Forbidden' }
 
@@ -474,7 +480,9 @@ export async function updateCompany({
     db: dbClients.appDb,
     workspaceId,
     userId,
-    requiredRole: 'agent'
+    requiredRole: 'agent',
+    resource: 'contacts',
+    accessLevel: 'write'
   })
   if (!access) return { ok: false, statusCode: 403, error: 'Forbidden' }
 
@@ -566,7 +574,9 @@ export async function deleteCompany({
     db: dbClients.appDb,
     workspaceId,
     userId,
-    requiredRole: 'admin'
+    requiredRole: 'admin',
+    resource: 'contacts',
+    accessLevel: 'write'
   })
   if (!access) return { ok: false, statusCode: 403, error: 'Forbidden' }
 
@@ -621,7 +631,9 @@ export async function associateContactWithCompanyDomain({
     db: dbClients.appDb,
     workspaceId,
     userId,
-    requiredRole: 'agent'
+    requiredRole: 'agent',
+    resource: 'contacts',
+    accessLevel: 'write'
   })
   if (!access) return { ok: false, statusCode: 403, error: 'Forbidden' }
 
@@ -680,7 +692,9 @@ export async function autoAssociateCompanyContacts({
     db: dbClients.appDb,
     workspaceId,
     userId,
-    requiredRole: 'agent'
+    requiredRole: 'agent',
+    resource: 'contacts',
+    accessLevel: 'write'
   })
   if (!access) return { ok: false, statusCode: 403, error: 'Forbidden' }
 

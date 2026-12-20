@@ -40,6 +40,7 @@ import type { RealtimeHub } from '../../libs/realtime-hub'
 import { allocateWorkspaceSeq } from '../conversations/sequence'
 import { mapTimelineEventRow } from '../conversations/service'
 import { queueStandardWebhookEvent } from '../developer/service'
+import { canViewConversation, resolveMemberPermissions } from '../workspaces/permissions'
 import { requireWorkspaceAccess } from '../workspaces/service'
 import { validateAttributesForScope } from './attributes'
 import type { ContactDetailResponseDto, ContactListDto } from './model'
@@ -328,8 +329,7 @@ export async function mergeContactsTransactional({
 /* -------------------------------------------------------------------------------- */
 
 export type ListContactsResult =
-  | { ok: true; data: ContactListDto }
-  | { ok: false; statusCode: 403 | 404; error: string }
+  { ok: true; data: ContactListDto } | { ok: false; statusCode: 403 | 404; error: string }
 
 export async function listWorkspaceContacts({
   dbClients,
@@ -356,7 +356,9 @@ export async function listWorkspaceContacts({
     db: dbClients.appDb,
     workspaceId,
     userId,
-    requiredRole: 'viewer'
+    requiredRole: 'viewer',
+    resource: 'contacts',
+    accessLevel: 'read'
   })
   if (!access) return { ok: false, statusCode: 403, error: 'Forbidden' }
 
@@ -448,8 +450,7 @@ export async function listWorkspaceContacts({
 }
 
 export type GetContactDetailResult =
-  | { ok: true; data: ContactDetailResponseDto }
-  | { ok: false; statusCode: 403 | 404; error: string }
+  { ok: true; data: ContactDetailResponseDto } | { ok: false; statusCode: 403 | 404; error: string }
 
 export async function getWorkspaceContactDetail({
   dbClients,
@@ -466,7 +467,9 @@ export async function getWorkspaceContactDetail({
     db: dbClients.appDb,
     workspaceId,
     userId,
-    requiredRole: 'viewer'
+    requiredRole: 'viewer',
+    resource: 'contacts',
+    accessLevel: 'read'
   })
   if (!access) return { ok: false, statusCode: 403, error: 'Forbidden' }
 
@@ -577,7 +580,9 @@ export async function createContact({
     db: dbClients.appDb,
     workspaceId,
     userId,
-    requiredRole: 'agent'
+    requiredRole: 'agent',
+    resource: 'contacts',
+    accessLevel: 'write'
   })
   if (!access) return { ok: false, statusCode: 403, error: 'Forbidden' }
 
@@ -701,7 +706,9 @@ export async function updateContact({
     db: dbClients.appDb,
     workspaceId,
     userId,
-    requiredRole: 'agent'
+    requiredRole: 'agent',
+    resource: 'contacts',
+    accessLevel: 'write'
   })
   if (!access) return { ok: false, statusCode: 403, error: 'Forbidden' }
 
@@ -807,7 +814,9 @@ export async function deleteContact({
     db: dbClients.appDb,
     workspaceId,
     userId,
-    requiredRole: 'admin'
+    requiredRole: 'admin',
+    resource: 'contacts',
+    accessLevel: 'write'
   })
   if (!access) return { ok: false, statusCode: 403, error: 'Forbidden' }
 
@@ -858,7 +867,9 @@ export async function setContactBlocked({
     db: dbClients.appDb,
     workspaceId,
     userId,
-    requiredRole: 'agent'
+    requiredRole: 'agent',
+    resource: 'contacts',
+    accessLevel: 'write'
   })
   if (!access) return { ok: false, statusCode: 403, error: 'Forbidden' }
 
@@ -918,7 +929,9 @@ export async function mergeContactsManual({
     db: dbClients.appDb,
     workspaceId,
     userId,
-    requiredRole: 'agent'
+    requiredRole: 'agent',
+    resource: 'contacts',
+    accessLevel: 'write'
   })
   if (!access) return { ok: false, statusCode: 403, error: 'Forbidden' }
 
@@ -1010,13 +1023,15 @@ export async function listContactConversations({
   contactId: string
   limit?: number
 }): Promise<CrmResult<{ conversations: ConversationSummaryDto[] }>> {
-  const access = await requireWorkspaceAccess({
+  const perms = await resolveMemberPermissions({
     db: dbClients.appDb,
     workspaceId,
     userId,
     requiredRole: 'viewer'
   })
-  if (!access) return { ok: false, statusCode: 403, error: 'Forbidden' }
+  if (!perms || perms.contactsAccess === 'none') {
+    return { ok: false, statusCode: 403, error: 'Forbidden' }
+  }
 
   const rows = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
     const [contact] = await tx
@@ -1026,7 +1041,7 @@ export async function listContactConversations({
       .limit(1)
     if (!contact) return null
 
-    return tx
+    const allRows = await tx
       .select({
         conv: conversations,
         contactName: contacts.name,
@@ -1041,6 +1056,8 @@ export async function listContactConversations({
       )
       .orderBy(desc(conversations.lastEventAt))
       .limit(limit)
+
+    return allRows.filter((row) => canViewConversation(perms, row.conv))
   })
 
   if (!rows) return { ok: false, statusCode: 404, error: 'Contact not found' }
@@ -1109,7 +1126,9 @@ export async function listContactNotes({
     db: dbClients.appDb,
     workspaceId,
     userId,
-    requiredRole: 'viewer'
+    requiredRole: 'viewer',
+    resource: 'contacts',
+    accessLevel: 'read'
   })
   if (!access) return { ok: false, statusCode: 403, error: 'Forbidden' }
 
@@ -1151,7 +1170,9 @@ export async function createContactNote({
     db: dbClients.appDb,
     workspaceId,
     userId,
-    requiredRole: 'agent'
+    requiredRole: 'agent',
+    resource: 'contacts',
+    accessLevel: 'write'
   })
   if (!access) return { ok: false, statusCode: 403, error: 'Forbidden' }
 
@@ -1206,7 +1227,9 @@ export async function deleteContactNote({
     db: dbClients.appDb,
     workspaceId,
     userId,
-    requiredRole: 'agent'
+    requiredRole: 'agent',
+    resource: 'contacts',
+    accessLevel: 'write'
   })
   if (!access) return { ok: false, statusCode: 403, error: 'Forbidden' }
 
@@ -1262,7 +1285,9 @@ export async function listCustomAttributes({
     db: dbClients.appDb,
     workspaceId,
     userId,
-    requiredRole: 'viewer'
+    requiredRole: 'viewer',
+    resource: 'contacts',
+    accessLevel: 'read'
   })
   if (!access) return { ok: false, statusCode: 403, error: 'Forbidden' }
 
@@ -1302,7 +1327,9 @@ export async function upsertCustomAttribute({
     db: dbClients.appDb,
     workspaceId,
     userId,
-    requiredRole: 'admin'
+    requiredRole: 'admin',
+    resource: 'contacts',
+    accessLevel: 'write'
   })
   if (!access) return { ok: false, statusCode: 403, error: 'Forbidden' }
 
@@ -1397,7 +1424,9 @@ export async function deleteCustomAttribute({
     db: dbClients.appDb,
     workspaceId,
     userId,
-    requiredRole: 'admin'
+    requiredRole: 'admin',
+    resource: 'contacts',
+    accessLevel: 'write'
   })
   if (!access) return { ok: false, statusCode: 403, error: 'Forbidden' }
 
@@ -1449,7 +1478,9 @@ export async function listSavedSegments({
     db: dbClients.appDb,
     workspaceId,
     userId,
-    requiredRole: 'viewer'
+    requiredRole: 'viewer',
+    resource: 'contacts',
+    accessLevel: 'read'
   })
   if (!access) return { ok: false, statusCode: 403, error: 'Forbidden' }
 
@@ -1490,7 +1521,9 @@ export async function upsertSavedSegment({
     db: dbClients.appDb,
     workspaceId,
     userId,
-    requiredRole: 'agent'
+    requiredRole: 'agent',
+    resource: 'contacts',
+    accessLevel: 'write'
   })
   if (!access) return { ok: false, statusCode: 403, error: 'Forbidden' }
 
@@ -1564,7 +1597,9 @@ export async function deleteSavedSegment({
     db: dbClients.appDb,
     workspaceId,
     userId,
-    requiredRole: 'agent'
+    requiredRole: 'agent',
+    resource: 'contacts',
+    accessLevel: 'write'
   })
   if (!access) return { ok: false, statusCode: 403, error: 'Forbidden' }
 
@@ -1606,7 +1641,9 @@ export async function exportContactsCsv({
     db: dbClients.appDb,
     workspaceId,
     userId,
-    requiredRole: 'agent'
+    requiredRole: 'agent',
+    resource: 'contacts',
+    accessLevel: 'write'
   })
   if (!access) return { ok: false, statusCode: 403, error: 'Forbidden' }
 

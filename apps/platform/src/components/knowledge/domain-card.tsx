@@ -7,12 +7,15 @@ import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { fetchWorkspaceDetail, updateWorkspace } from '@/lib/api'
+import { buildApiUrl, fetchWorkspaceDetail, updateWorkspace } from '@/lib/api'
+import { useWorkspaceEntitlements } from '@/lib/use-entitlements'
 import { toast } from '@/stores/toast-store'
 
 export function HelpCenterDomainCard({ workspaceId }: { workspaceId: string | null }) {
   const { t } = useLingui()
   const queryClient = useQueryClient()
+  const { hasFeature } = useWorkspaceEntitlements(workspaceId)
+  const canCustomDomain = hasFeature('customHelpCenterDomain')
   const [domain, setDomain] = useState('')
   const [didHydrate, setDidHydrate] = useState(false)
   const enabled = Boolean(workspaceId)
@@ -43,6 +46,27 @@ export function HelpCenterDomainCard({ workspaceId }: { workspaceId: string | nu
     onError: (err) => toast.error(t`Failed to update domain`, err.message)
   })
 
+  const verifyMutation = useMutation({
+    mutationFn: async () => {
+      const res = await fetch(
+        buildApiUrl(`/api/v1/workspaces/${workspaceId}/custom-domain/verify`),
+        { method: 'POST', credentials: 'include' }
+      )
+      const body = (await res.json().catch(() => ({}))) as {
+        verified?: boolean
+        message?: string
+        error?: string
+      }
+      if (!res.ok) throw new Error(body.error ?? t`DNS verification failed`)
+      return body
+    },
+    onSuccess: (result) => {
+      if (result.verified) toast.success(t`Domain verified`, result.message ?? '')
+      else toast.warning(t`DNS not verified yet`, result.message ?? '')
+    },
+    onError: (err) => toast.error(t`DNS verification failed`, err.message)
+  })
+
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     saveMutation.mutate()
@@ -65,11 +89,15 @@ export function HelpCenterDomainCard({ workspaceId }: { workspaceId: string | nu
       <CardContent className="space-y-4">
         <form className="space-y-3" onSubmit={handleSubmit}>
           <div>
-            <Label htmlFor="help-center-domain">
-              <Trans>Custom domain</Trans>
-            </Label>
+            <div className="mb-1 flex items-center gap-2">
+              <Label htmlFor="help-center-domain" className="mb-0">
+                <Trans>Custom domain</Trans>
+              </Label>
+              {!canCustomDomain ? <Badge tone="neutral">Growth+</Badge> : null}
+            </div>
             <Input
               id="help-center-domain"
+              disabled={!canCustomDomain}
               value={domain}
               onChange={(event) => setDomain(event.target.value)}
               placeholder="help.example.com"
@@ -84,7 +112,9 @@ export function HelpCenterDomainCard({ workspaceId }: { workspaceId: string | nu
           <div className="flex flex-wrap items-center gap-2.5">
             <Button
               type="submit"
-              disabled={!enabled || saveMutation.isPending || detailQuery.isLoading}
+              disabled={
+                !enabled || !canCustomDomain || saveMutation.isPending || detailQuery.isLoading
+              }
             >
               <Globe2 className="h-3.5 w-3.5" />
               {saveMutation.isPending ? (
@@ -93,6 +123,16 @@ export function HelpCenterDomainCard({ workspaceId }: { workspaceId: string | nu
                 <Trans>Save Domain</Trans>
               )}
             </Button>
+            {currentDomain && canCustomDomain ? (
+              <Button
+                type="button"
+                variant="outline"
+                disabled={verifyMutation.isPending}
+                onClick={() => verifyMutation.mutate()}
+              >
+                <Trans>Verify DNS</Trans>
+              </Button>
+            ) : null}
             {currentDomain ? (
               <Badge dot pill tone="success">
                 {currentDomain}

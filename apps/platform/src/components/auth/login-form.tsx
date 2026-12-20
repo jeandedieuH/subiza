@@ -471,22 +471,24 @@ export function LoginForm({ instanceInfo, notice, onSuccess, onSwitchToSignup }:
             )}
           </Button>
 
-          <Button
-            type="button"
-            variant="secondary"
-            size="lg"
-            className="h-10 w-full rounded-lg"
-            onClick={() => {
-              setServerError(null)
-              setSsoEmail(form.getValues('email'))
-              setSsoMode(true)
-            }}
-          >
-            <Lock className="h-4 w-4" aria-hidden="true" />
-            <span>
-              <Trans>Continue with SSO</Trans>
-            </span>
-          </Button>
+          {instanceInfo?.ssoEnabled !== false && (
+            <Button
+              type="button"
+              variant="secondary"
+              size="lg"
+              className="h-10 w-full rounded-lg"
+              onClick={() => {
+                setServerError(null)
+                setSsoEmail(form.getValues('email'))
+                setSsoMode(true)
+              }}
+            >
+              <Lock className="h-4 w-4" aria-hidden="true" />
+              <span>
+                <Trans>Continue with SSO</Trans>
+              </span>
+            </Button>
+          )}
         </form>
       </div>
     </AuthShell>

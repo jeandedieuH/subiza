@@ -9,9 +9,11 @@ import {
   timelineEvents,
   withWorkspace
 } from '@subiza/db'
+import type { AppEnv } from '@subiza/env/server'
 import { flexibleIdSchema, generateUuidV7, toPublicId } from '@subiza/shared'
 import { Elysia } from 'elysia'
 import { z } from 'zod'
+import { reserveConversationQuota, resolveWorkspaceEntitlement } from '../../libs/entitlements'
 import { allocateWorkspaceSeq } from '../conversations/sequence'
 import { loadConversationSummary } from '../conversations/service'
 import { authenticateWorkspaceApiKey } from './service'
@@ -63,7 +65,13 @@ function mapContact(row: typeof contacts.$inferSelect) {
  * CRM/write-oriented expansion of the API-key public REST surface. It intentionally uses the
  * same workspace-scoped transaction helper as internal modules so RLS enforcement stays uniform.
  */
-export function createDeveloperCrmPublicApiModule({ dbClients }: { dbClients: DbClients }) {
+export function createDeveloperCrmPublicApiModule({
+  dbClients,
+  env
+}: {
+  dbClients: DbClients
+  env?: AppEnv | undefined
+}) {
   async function requireScope(
     request: Request,
     workspaceId: string,
@@ -228,6 +236,13 @@ export function createDeveloperCrmPublicApiModule({ dbClients }: { dbClients: Db
         const auth = await requireScope(request, params.workspaceId, 'conversations:write')
         if (!auth) return status(401, { error: 'Invalid or insufficient API key' })
         const contactUuid = stripPublicPrefix(body.contactId)
+        const entitlement = env
+          ? await resolveWorkspaceEntitlement({
+              dbClients,
+              workspaceId: params.workspaceId,
+              env
+            })
+          : null
         const created = await withWorkspace(
           { db: dbClients.appDb, workspaceId: params.workspaceId },
           async (tx) => {
@@ -238,7 +253,18 @@ export function createDeveloperCrmPublicApiModule({ dbClients }: { dbClients: Db
                 and(eq(contacts.workspaceId, params.workspaceId), eq(contacts.id, contactUuid))
               )
               .limit(1)
-            if (!contact) return null
+            if (!contact) return { kind: 'not_found' as const }
+
+            if (entitlement) {
+              const quota = await reserveConversationQuota({
+                tx,
+                entitlement,
+                workspaceId: params.workspaceId
+              })
+              if (!quota.allowed) {
+                return { kind: 'quota_blocked' as const, limit: quota.limit }
+              }
+            }
 
             const now = new Date()
             const conversationId = generateUuidV7()
@@ -286,11 +312,25 @@ export function createDeveloperCrmPublicApiModule({ dbClients }: { dbClients: Db
                   )
                 )
             }
-            return loadConversationSummary({ tx, workspaceId: params.workspaceId, conversationId })
+            const summary = await loadConversationSummary({
+              tx,
+              workspaceId: params.workspaceId,
+              conversationId
+            })
+            return { kind: 'created' as const, summary }
           }
         )
-        if (!created) return status(404, { error: 'Contact not found' })
-        return status(201, { conversation: created })
+        if (created.kind === 'not_found') return status(404, { error: 'Contact not found' })
+        if (created.kind === 'quota_blocked') {
+          return status(422, {
+            error:
+              'Monthly conversation limit reached. Upgrade your plan to create more conversations.',
+            code: 'quota_blocked',
+            limit: created.limit
+          })
+        }
+        if (!created.summary) return status(422, { error: 'Could not create conversation' })
+        return status(201, { conversation: created.summary })
       }
     )
 

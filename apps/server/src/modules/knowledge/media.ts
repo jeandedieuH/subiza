@@ -118,7 +118,17 @@ export async function fetchPublicKbMediaAsset({
   storageDriver: StorageDriver
   mediaId: string
 }): Promise<
-  | { ok: true; data: { bytes: Uint8Array; filename: string; mimeType: string; sizeBytes: number } }
+  | {
+      ok: true
+      data: {
+        bytes: Uint8Array
+        filename: string
+        mimeType: string
+        sizeBytes: number
+        workspaceId: string
+        portalId: string | null
+      }
+    }
   | { ok: false; statusCode: 404; error: string }
 > {
   const [row] = await dbClients.adminDb
@@ -136,7 +146,9 @@ export async function fetchPublicKbMediaAsset({
       bytes: object.bytes,
       filename: row.filename,
       mimeType: row.mimeType,
-      sizeBytes: row.sizeBytes
+      sizeBytes: row.sizeBytes,
+      workspaceId: row.workspaceId,
+      portalId: row.portalId
     }
   }
 }

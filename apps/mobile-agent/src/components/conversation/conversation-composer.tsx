@@ -15,8 +15,7 @@ import { AppIcon } from '../ui/icon'
 import { SheetModal } from '../ui/sheet-modal'
 
 type SuggestionItem =
-  | { kind: 'macro'; macro: MacroSummaryDto }
-  | { kind: 'mention'; member: WorkspaceMemberSummaryDto }
+  { kind: 'macro'; macro: MacroSummaryDto } | { kind: 'mention'; member: WorkspaceMemberSummaryDto }
 
 /**
  * Mobile agent composer supporting Public Replies, Internal Notes, quoted replies,

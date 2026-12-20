@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { decryptSecret, encryptSecret, type KeyRingConfig } from '@subiza/auth'
+import { decryptSecret, encryptSecret, type KeyRingConfig, safeOutboundFetch } from '@subiza/auth'
 import {
   type ApiChannelConnectionConfig,
   createMetaClient,
@@ -33,7 +33,11 @@ import {
   safeParsePublicId,
   toPublicId
 } from '@subiza/shared'
-import { reserveConversationQuota, resolveWorkspaceEntitlement } from '../../libs/entitlements'
+import {
+  entitlementHasFeature,
+  reserveConversationQuota,
+  resolveWorkspaceEntitlement
+} from '../../libs/entitlements'
 import type { RealtimeHub } from '../../libs/realtime-hub'
 import { allocateWorkspaceSeq } from '../conversations/sequence'
 import { loadConversationSummary, mapTimelineEventRow } from '../conversations/service'
@@ -217,7 +221,93 @@ export async function createOmnichannelConnection({
     return created
   })
   if (!row) return null
-  return mapOmnichannelConnection({ row, config: storedConfig })
+  const createdSecrets: Record<string, string> = {}
+  if (provider === 'telegram' && typeof storedConfig.webhookSecretToken === 'string') {
+    createdSecrets.webhookSecretToken = storedConfig.webhookSecretToken
+  }
+  if (provider === 'api_channel' && typeof storedConfig.signingSecret === 'string') {
+    createdSecrets.signingSecret = storedConfig.signingSecret
+  }
+  return {
+    ...mapOmnichannelConnection({ row, config: storedConfig }),
+    ...(Object.keys(createdSecrets).length > 0 ? { createdSecrets } : {})
+  }
+}
+
+export async function deleteOmnichannelConnection({
+  dbClients,
+  workspaceId,
+  connectionId
+}: {
+  dbClients: DbClients
+  workspaceId: string
+  connectionId: string
+}) {
+  const deleted = await withWorkspace({ db: dbClients.appDb, workspaceId }, (tx) =>
+    tx
+      .delete(channelConnections)
+      .where(
+        and(
+          eq(channelConnections.workspaceId, workspaceId),
+          eq(channelConnections.id, connectionId),
+          inArray(channelConnections.provider, [...OMNICHANNEL_PROVIDERS])
+        )
+      )
+      .returning({ id: channelConnections.id })
+  )
+  return deleted.length > 0
+}
+
+export async function testOmnichannelConnection({
+  dbClients,
+  keyConfig,
+  workspaceId,
+  connectionId,
+  allowlist
+}: {
+  dbClients: DbClients
+  keyConfig: KeyRingConfig
+  workspaceId: string
+  connectionId: string
+  allowlist?: string | undefined
+}): Promise<{ ok: boolean; error?: string }> {
+  const [connection] = await findOmnichannelConnection({
+    dbClients,
+    keyConfig,
+    workspaceId,
+    connectionId
+  })
+  if (!connection) return { ok: false, error: 'Connection not found' }
+  const provider = connection.row.provider as OmnichannelProvider
+  try {
+    if (provider === 'instagram' || provider === 'facebook_messenger') {
+      const res = await createMetaClient({
+        config: connection.config as unknown as MetaConnectionConfig
+      }).verifyConnection()
+      return res
+    }
+    if (provider === 'telegram') {
+      const res = await createTelegramClient({
+        config: connection.config as unknown as TelegramConnectionConfig
+      }).verifyConnection()
+      return { ok: res.ok, ...(res.error ? { error: res.error } : {}) }
+    }
+    if (provider === 'twilio_sms') {
+      const res = await createTwilioSmsClient({
+        config: connection.config as unknown as TwilioSmsConnectionConfig
+      }).verifyConnection()
+      return res
+    }
+    const config = connection.config as unknown as ApiChannelConnectionConfig
+    await safeOutboundFetch(config.callbackUrl, {
+      method: 'HEAD',
+      allowlist,
+      timeoutMs: 5_000
+    })
+    return { ok: true }
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : 'Verification failed' }
+  }
 }
 
 export async function findOmnichannelConnection({
@@ -303,6 +393,9 @@ export async function ingestOmnichannelMessage({
   const channel = conversationChannelForProvider(provider)
   const identityProvider = identityProviderFor(provider)
   const entitlement = await resolveWorkspaceEntitlement({ dbClients, workspaceId, env })
+  if (!entitlementHasFeature(entitlement, 'integrations')) {
+    return { deduplicated: true as const, conversationId: null }
+  }
   const txResult = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
     const now = new Date()
     let contactId: string
@@ -379,8 +472,10 @@ export async function ingestOmnichannelMessage({
 
     let conversationId = link?.conversationId ?? null
     const createdConversation = !conversationId
+    let conversationIsOverQuota = false
     if (!conversationId) {
       const quota = await reserveConversationQuota({ tx, entitlement, workspaceId, now })
+      conversationIsOverQuota = !quota.allowed
       conversationId = generateUuidV7()
       await tx.insert(conversations).values({
         id: conversationId,
@@ -412,6 +507,15 @@ export async function ingestOmnichannelMessage({
         createdAt: now,
         updatedAt: now
       })
+    } else {
+      const [existingStatus] = await tx
+        .select({ status: conversations.status })
+        .from(conversations)
+        .where(
+          and(eq(conversations.workspaceId, workspaceId), eq(conversations.id, conversationId))
+        )
+        .limit(1)
+      conversationIsOverQuota = existingStatus?.status === 'over_quota'
     }
 
     const recent = await tx
@@ -481,7 +585,7 @@ export async function ingestOmnichannelMessage({
     await tx
       .update(conversations)
       .set({
-        status: 'open',
+        status: conversationIsOverQuota ? 'over_quota' : 'open',
         resolvedAt: null,
         lastEventId: eventId,
         lastEventAt: occurredAt,
@@ -596,6 +700,7 @@ export async function updateOmnichannelDeliveryStatus({
 export async function dispatchOutboundOmnichannelMessage({
   dbClients,
   keyConfig,
+  env,
   realtimeHub,
   workspaceId,
   conversationId,
@@ -604,6 +709,7 @@ export async function dispatchOutboundOmnichannelMessage({
 }: {
   dbClients: DbClients
   keyConfig: KeyRingConfig
+  env?: Pick<AppEnv, 'APP_URL'> | undefined
   realtimeHub: RealtimeHub | null
   workspaceId: string
   conversationId: string
@@ -731,8 +837,15 @@ export async function dispatchOutboundOmnichannelMessage({
       })
       externalMessageId = result.externalMessageId
     } else if (provider === 'twilio_sms') {
+      const twilioConfig = connection.config as unknown as TwilioSmsConnectionConfig
+      const defaultStatusCallbackUrl = env?.APP_URL
+        ? `${env.APP_URL.replace(/\/+$/, '')}/api/v1/webhooks/channels/twilio/${toPublicId('channelConnection', connection.row.id)}`
+        : undefined
       const client = createTwilioSmsClient({
-        config: connection.config as unknown as TwilioSmsConnectionConfig
+        config: {
+          ...twilioConfig,
+          statusCallbackUrl: twilioConfig.statusCallbackUrl ?? defaultStatusCallbackUrl
+        }
       })
       const result = await client.sendSms({ to: targetExternalId, text: bodyMarkdown })
       externalMessageId = result.externalMessageId
@@ -753,7 +866,7 @@ export async function dispatchOutboundOmnichannelMessage({
       }
       const rawBody = JSON.stringify(event)
       const timestamp = Date.now()
-      const response = await fetch(config.callbackUrl, {
+      const { response } = await safeOutboundFetch(config.callbackUrl, {
         method: 'POST',
         headers: {
           'content-type': 'application/json',
@@ -765,7 +878,7 @@ export async function dispatchOutboundOmnichannelMessage({
           })
         },
         body: rawBody,
-        signal: AbortSignal.timeout(10_000)
+        timeoutMs: 10_000
       })
       if (!response.ok) throw new Error(`API channel callback failed (${response.status})`)
       externalMessageId = timelineEventId

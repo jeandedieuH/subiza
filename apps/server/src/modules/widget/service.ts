@@ -916,8 +916,7 @@ export async function listWidgetConversationMessages({
 }
 
 export type WidgetConfigResult =
-  | { ok: true; data: WidgetConfigResponse }
-  | { ok: false; statusCode: 403 | 404; error: string }
+  { ok: true; data: WidgetConfigResponse } | { ok: false; statusCode: 403 | 404; error: string }
 
 /**
  * Lightweight, unauthenticated launcher configuration. The embeddable loader

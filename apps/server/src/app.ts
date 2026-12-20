@@ -67,9 +67,17 @@ import { createGitopsModule } from './modules/gitops'
 import { createHealthModule } from './modules/health'
 import { createHelpCenterModule } from './modules/help-center'
 import {
+  consumePortalMagicLink,
+  renderPortalLoginPage,
+  requestPortalMagicLink,
+  revokePortalSession
+} from './modules/help-center/portal-auth'
+import {
   invalidateHelpCenterCache,
   registerHelpCenterInvalidationPublisher,
-  renderHelpCenter
+  renderHelpCenter,
+  resolvePortalContext,
+  submitPublicArticleFeedback
 } from './modules/help-center/service'
 import { createImportersModule } from './modules/importers'
 import { migrationJobNames } from './modules/importers/jobs'
@@ -375,7 +383,12 @@ export async function createApp({
     .onRequest(async ({ request, set }) => {
       const ctx = observability.startRequest(request)
       set.headers['x-request-id'] = ctx.requestId
-      if (!serveHttp || (request.method !== 'GET' && request.method !== 'HEAD')) return
+      if (
+        !serveHttp ||
+        (request.method !== 'GET' && request.method !== 'HEAD' && request.method !== 'POST')
+      ) {
+        return
+      }
       const pathname = new URL(request.url).pathname
       if (
         pathname.startsWith('/api/') ||
@@ -394,6 +407,124 @@ export async function createApp({
       const webHost = new URL(env.PLATFORM_URL).host.split(':')[0]?.toLowerCase()
       const adminHost = new URL(env.ADMIN_URL).host.split(':')[0]?.toLowerCase()
       if (!host || host === appHost || host === webHost || host === adminHost) return
+
+      // Handle custom-domain POST feedback and portal magic-link auth routes.
+      if (request.method === 'POST') {
+        const feedbackMatch = /^\/articles\/([^/]+)\/feedback$/.exec(pathname)
+        if (feedbackMatch?.[1]) {
+          const form = await request.formData().catch(() => null)
+          const helpful = form?.get('helpful') === 'true'
+          const ok = await submitPublicArticleFeedback({
+            dbClients,
+            env,
+            auth,
+            request,
+            workspaceSlug: host,
+            byDomain: true,
+            articleSlug: feedbackMatch[1],
+            helpful,
+            comment:
+              typeof form?.get('comment') === 'string' ? String(form.get('comment')) : undefined
+          })
+          return new Response(null, {
+            status: ok ? 303 : 404,
+            headers: {
+              'x-request-id': ctx.requestId,
+              location: `/articles/${feedbackMatch[1]}`
+            }
+          })
+        }
+        if (pathname === '/portal-auth/request') {
+          const context = await resolvePortalContext(dbClients, host, true)
+          if (!context) return new Response('Portal not found', { status: 404 })
+          const form = await request.formData().catch(() => null)
+          const email = typeof form?.get('email') === 'string' ? String(form.get('email')) : ''
+          const nextPath = typeof form?.get('next') === 'string' ? String(form.get('next')) : '/'
+          const reqUrl = new URL(request.url)
+          await requestPortalMagicLink({
+            dbClients,
+            env,
+            logger,
+            workspaceId: context.workspace.id,
+            portalId: context.portal?.id ?? null,
+            email,
+            originUrl: `${reqUrl.protocol}//${reqUrl.host}`,
+            basePath: '',
+            nextPath
+          })
+          return new Response(
+            renderPortalLoginPage({
+              title: context.portal?.name ?? `${context.workspace.name} Help Center`,
+              homeHref: '/',
+              basePath: '',
+              logoUrl: context.portal?.logoUrl ?? context.workspace.logoUrl,
+              brandColor:
+                context.portal?.brandColor ?? context.workspace.settingsJson?.brandColor ?? null,
+              message:
+                'If your email has access to this portal, we sent a one-time sign-in link. Check your inbox.'
+            }),
+            {
+              status: 200,
+              headers: {
+                'x-request-id': ctx.requestId,
+                'content-type': 'text/html; charset=utf-8'
+              }
+            }
+          )
+        }
+        if (pathname === '/portal-auth/logout') {
+          const clearCookie = await revokePortalSession({ dbClients, request })
+          return new Response(null, {
+            status: 303,
+            headers: {
+              'x-request-id': ctx.requestId,
+              Location: '/',
+              'Set-Cookie': clearCookie
+            }
+          })
+        }
+        return
+      }
+
+      if (pathname === '/portal-auth/verify') {
+        const context = await resolvePortalContext(dbClients, host, true)
+        if (!context) return new Response('Portal not found', { status: 404 })
+        const reqUrl = new URL(request.url)
+        const token = reqUrl.searchParams.get('token') ?? ''
+        const consumed = await consumePortalMagicLink({
+          dbClients,
+          token,
+          workspaceId: context.workspace.id,
+          portalId: context.portal?.id ?? null,
+          isSecure: reqUrl.protocol === 'https:',
+          fallbackPath: '/'
+        })
+        if (!consumed.ok) {
+          return new Response(
+            renderPortalLoginPage({
+              title: context.portal?.name ?? `${context.workspace.name} Help Center`,
+              homeHref: '/',
+              basePath: '',
+              error: consumed.error
+            }),
+            {
+              status: 401,
+              headers: {
+                'x-request-id': ctx.requestId,
+                'content-type': 'text/html; charset=utf-8'
+              }
+            }
+          )
+        }
+        return new Response(null, {
+          status: 302,
+          headers: {
+            'x-request-id': ctx.requestId,
+            Location: consumed.redirectTo,
+            'Set-Cookie': consumed.setCookie
+          }
+        })
+      }
       const result = await renderHelpCenter({
         auth,
         dbClients,
@@ -565,6 +696,7 @@ export async function createApp({
       .use(
         createKnowledgeModule({
           dbClients,
+          auth,
           authPlugin,
           jobQueue,
           env,
@@ -617,7 +749,7 @@ export async function createApp({
     // is identical, while keeping the already-large Eden route type below TS2589.
     app.use(createEmailOAuthModule({ dbClients, authPlugin, keyConfig, env }) as never)
     app.use(createIntegrationOAuthModule({ dbClients, authPlugin, keyConfig, env }) as never)
-    app.use(createDeveloperCrmPublicApiModule({ dbClients }) as never)
+    app.use(createDeveloperCrmPublicApiModule({ dbClients, env }) as never)
     app.use(
       createDeveloperExpandedPublicApiModule({
         dbClients,
@@ -696,7 +828,7 @@ export async function createApp({
   const shouldRunImapWorker = enableWorkers && (roles.includes('all') || roles.includes('worker'))
   const imapWorker = shouldRunImapWorker
     ? new ImapPollingWorker({
-        loadTargets: () => loadImapTargets({ dbClients, keyConfig }),
+        loadTargets: () => loadImapTargets({ dbClients, keyConfig, env }),
         saveState: ({ connectionId, workspaceId, uidValidity, lastUid }) =>
           saveImapTargetState({ dbClients, connectionId, workspaceId, uidValidity, lastUid }),
         onEmail: async ({ workspaceId, email }) => {
@@ -916,6 +1048,7 @@ export async function createApp({
         jobQueue,
         keyConfig,
         env,
+        storageDriver,
         allowlist: env.SUBIZA_SSRF_ALLOWLIST,
         workspaceId: job.workspaceId,
         triggerType: job.triggerType,

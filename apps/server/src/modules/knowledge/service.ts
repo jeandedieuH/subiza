@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { resolveCname, resolveTxt } from 'node:dns/promises'
 import { decryptSecret, encryptSecret, type KeyRingConfig } from '@subiza/auth'
 import {
   and,
@@ -249,7 +250,29 @@ async function requireKbAccess({
   userId: string
   role?: 'viewer' | 'agent' | 'admin' | 'owner'
 }) {
-  return requireWorkspaceAccess({ db, workspaceId, userId, requiredRole: role })
+  return requireWorkspaceAccess({
+    db,
+    workspaceId,
+    userId,
+    requiredRole: role,
+    resource: 'kb',
+    accessLevel: role === 'viewer' ? 'read' : 'write'
+  })
+}
+
+function isReservedHost(
+  domain: string,
+  env: Partial<Pick<AppEnv, 'APP_URL' | 'PLATFORM_URL' | 'ADMIN_URL'>>
+): boolean {
+  const normalized = domain.trim().toLowerCase()
+  const urls = [env.APP_URL, env.PLATFORM_URL, env.ADMIN_URL].filter(Boolean) as string[]
+  return urls.some((raw) => {
+    try {
+      return new URL(raw).hostname.toLowerCase() === normalized
+    } catch {
+      return false
+    }
+  })
 }
 
 function portalDto(row: typeof kbPortals.$inferSelect): KbPortalDto {
@@ -266,6 +289,9 @@ function portalDto(row: typeof kbPortals.$inferSelect): KbPortalDto {
     supportedLocales: row.supportedLocalesText,
     draftLocales: row.draftLocalesText,
     noindex: row.noindex,
+    visibility: (row.visibility === 'private' ? 'private' : 'public') as KbPortalDto['visibility'],
+    allowedEmailDomains: row.allowedEmailDomainsText ?? [],
+    allowKnownContacts: row.allowKnownContacts ?? true,
     sslStatus: row.sslStatus as KbPortalDto['sslStatus'],
     dnsVerifiedAt: iso(row.dnsVerifiedAt),
     createdAt: row.createdAt.toISOString(),
@@ -304,7 +330,8 @@ export async function createKbPortal({
   dbClients: DbClients
   workspaceId: string
   userId: string
-  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'ADMIN_ALLOWLIST_EMAILS'>
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'ADMIN_ALLOWLIST_EMAILS'> &
+    Partial<Pick<AppEnv, 'APP_URL' | 'PLATFORM_URL' | 'ADMIN_URL'>>
   input: CreateKbPortalInput
 }) {
   if (!(await requireKbAccess({ db: dbClients.appDb, workspaceId, userId, role: 'admin' })))
@@ -324,6 +351,28 @@ export async function createKbPortal({
       error: featureError('customHelpCenterDomain')
     }
   }
+  if (input.customDomain && isReservedHost(input.customDomain, env)) {
+    return {
+      ok: false as const,
+      statusCode: 422 as const,
+      error: 'That domain is reserved for the platform'
+    }
+  }
+  if (
+    input.visibility === 'private' &&
+    !(await workspaceHasFeature({
+      dbClients,
+      workspaceId,
+      env,
+      feature: 'privatePortals'
+    }))
+  ) {
+    return {
+      ok: false as const,
+      statusCode: 403 as const,
+      error: featureError('privatePortals')
+    }
+  }
   try {
     const row = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
       const [created] = await tx
@@ -339,7 +388,11 @@ export async function createKbPortal({
           defaultLocale: input.defaultLocale,
           supportedLocalesText: input.supportedLocales,
           draftLocalesText: input.draftLocales,
-          noindex: input.noindex
+          noindex: input.noindex,
+          visibility: input.visibility ?? 'public',
+          allowedEmailDomainsText: input.allowedEmailDomains ?? [],
+          allowKnownContacts: input.allowKnownContacts ?? true,
+          sslStatus: input.customDomain ? 'pending' : 'none'
         })
         .returning()
       if (!created) throw new Error('Failed to create portal')
@@ -368,7 +421,8 @@ export async function updateKbPortal({
   workspaceId: string
   userId: string
   portalId: string
-  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'ADMIN_ALLOWLIST_EMAILS'>
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'ADMIN_ALLOWLIST_EMAILS'> &
+    Partial<Pick<AppEnv, 'APP_URL' | 'PLATFORM_URL' | 'ADMIN_URL'>>
   input: UpdateKbPortalInput
 }) {
   if (!(await requireKbAccess({ db: dbClients.appDb, workspaceId, userId, role: 'admin' })))
@@ -388,35 +442,196 @@ export async function updateKbPortal({
       error: featureError('customHelpCenterDomain')
     }
   }
-  const row = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
-    const [updated] = await tx
+  if (input.customDomain && isReservedHost(input.customDomain, env)) {
+    return {
+      ok: false as const,
+      statusCode: 422 as const,
+      error: 'That domain is reserved for the platform'
+    }
+  }
+  if (
+    input.visibility === 'private' &&
+    !(await workspaceHasFeature({
+      dbClients,
+      workspaceId,
+      env,
+      feature: 'privatePortals'
+    }))
+  ) {
+    return {
+      ok: false as const,
+      statusCode: 403 as const,
+      error: featureError('privatePortals')
+    }
+  }
+  let row: typeof kbPortals.$inferSelect | undefined
+  try {
+    row = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+      const [updated] = await tx
+        .update(kbPortals)
+        .set({
+          ...(input.name ? { name: input.name } : {}),
+          ...(input.slug ? { slug: input.slug } : {}),
+          ...(input.customDomain !== undefined
+            ? {
+                customDomain: input.customDomain ?? null,
+                sslStatus: input.customDomain ? 'pending' : 'none',
+                dnsVerifiedAt: null
+              }
+            : {}),
+          ...(input.logoUrl !== undefined ? { logoUrl: input.logoUrl } : {}),
+          ...(input.faviconUrl !== undefined ? { faviconUrl: input.faviconUrl } : {}),
+          ...(input.brandColor !== undefined ? { brandColor: input.brandColor } : {}),
+          ...(input.defaultLocale ? { defaultLocale: input.defaultLocale } : {}),
+          ...(input.supportedLocales ? { supportedLocalesText: input.supportedLocales } : {}),
+          ...(input.draftLocales ? { draftLocalesText: input.draftLocales } : {}),
+          ...(input.noindex !== undefined ? { noindex: input.noindex } : {}),
+          ...(input.visibility !== undefined ? { visibility: input.visibility } : {}),
+          ...(input.allowedEmailDomains !== undefined
+            ? { allowedEmailDomainsText: input.allowedEmailDomains }
+            : {}),
+          ...(input.allowKnownContacts !== undefined
+            ? { allowKnownContacts: input.allowKnownContacts }
+            : {}),
+          updatedAt: new Date()
+        })
+        .where(and(eq(kbPortals.workspaceId, workspaceId), eq(kbPortals.id, portalId)))
+        .returning()
+      return updated
+    })
+  } catch {
+    return {
+      ok: false as const,
+      statusCode: 409 as const,
+      error: 'Portal slug or custom domain already exists'
+    }
+  }
+  if (!row) return { ok: false as const, statusCode: 404 as const, error: 'Portal not found' }
+  invalidateHelpCenterCache(workspaceId)
+  return { ok: true as const, portal: portalDto(row) }
+}
+
+export async function verifyKbPortalDomain({
+  dbClients,
+  workspaceId,
+  userId,
+  portalId,
+  env
+}: {
+  dbClients: DbClients
+  workspaceId: string
+  userId: string
+  portalId: string
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'ADMIN_ALLOWLIST_EMAILS' | 'APP_URL'>
+}) {
+  if (!(await requireKbAccess({ db: dbClients.appDb, workspaceId, userId, role: 'admin' })))
+    return { ok: false as const, statusCode: 403 as const, error: 'Admin role required' }
+  if (
+    !(await workspaceHasFeature({
+      dbClients,
+      workspaceId,
+      env,
+      feature: 'customHelpCenterDomain'
+    }))
+  ) {
+    return {
+      ok: false as const,
+      statusCode: 403 as const,
+      error: featureError('customHelpCenterDomain')
+    }
+  }
+  const [portal] = await withWorkspace({ db: dbClients.appDb, workspaceId }, (tx) =>
+    tx
+      .select()
+      .from(kbPortals)
+      .where(and(eq(kbPortals.workspaceId, workspaceId), eq(kbPortals.id, portalId)))
+      .limit(1)
+  )
+  if (!portal) return { ok: false as const, statusCode: 404 as const, error: 'Portal not found' }
+  if (!portal.customDomain) {
+    return {
+      ok: false as const,
+      statusCode: 422 as const,
+      error: 'Configure a custom domain before verifying DNS'
+    }
+  }
+
+  const domain = portal.customDomain.toLowerCase()
+  const expectedTarget = new URL(env.APP_URL).hostname.toLowerCase()
+  const expectedTxt = `subiza-verify=${workspaceId}`
+  let verified = false
+
+  try {
+    const cnames = await resolveCname(domain)
+    if (cnames.some((target) => target.replace(/\.$/, '').toLowerCase() === expectedTarget)) {
+      verified = true
+    }
+  } catch {
+    // Try TXT fallback below.
+  }
+
+  if (!verified) {
+    try {
+      const txts = await resolveTxt(domain)
+      if (txts.some((chunks) => chunks.join('').trim() === expectedTxt)) {
+        verified = true
+      }
+    } catch {
+      verified = false
+    }
+  }
+
+  if (!verified) {
+    return {
+      ok: false as const,
+      statusCode: 422 as const,
+      error: `DNS record not verified yet. Point a CNAME from ${domain} to ${expectedTarget}, or add a TXT record "${expectedTxt}".`
+    }
+  }
+
+  const [updated] = await withWorkspace({ db: dbClients.appDb, workspaceId }, (tx) =>
+    tx
       .update(kbPortals)
       .set({
-        ...(input.name ? { name: input.name } : {}),
-        ...(input.slug ? { slug: input.slug } : {}),
-        ...(input.customDomain !== undefined
-          ? {
-              customDomain: input.customDomain ?? null,
-              sslStatus: input.customDomain ? 'pending' : 'active',
-              dnsVerifiedAt: null
-            }
-          : {}),
-        ...(input.logoUrl !== undefined ? { logoUrl: input.logoUrl } : {}),
-        ...(input.faviconUrl !== undefined ? { faviconUrl: input.faviconUrl } : {}),
-        ...(input.brandColor !== undefined ? { brandColor: input.brandColor } : {}),
-        ...(input.defaultLocale ? { defaultLocale: input.defaultLocale } : {}),
-        ...(input.supportedLocales ? { supportedLocalesText: input.supportedLocales } : {}),
-        ...(input.draftLocales ? { draftLocalesText: input.draftLocales } : {}),
-        ...(input.noindex !== undefined ? { noindex: input.noindex } : {}),
+        dnsVerifiedAt: new Date(),
+        sslStatus: 'verified',
         updatedAt: new Date()
       })
       .where(and(eq(kbPortals.workspaceId, workspaceId), eq(kbPortals.id, portalId)))
       .returning()
-    return updated
-  })
-  if (!row) return { ok: false as const, statusCode: 404 as const, error: 'Portal not found' }
+  )
   invalidateHelpCenterCache(workspaceId)
-  return { ok: true as const, portal: portalDto(row) }
+  return {
+    ok: true as const,
+    verified: true,
+    portal: updated ? portalDto(updated) : portalDto(portal)
+  }
+}
+
+export async function deleteKbCollection({
+  dbClients,
+  workspaceId,
+  userId,
+  collectionId
+}: {
+  dbClients: DbClients
+  workspaceId: string
+  userId: string
+  collectionId: string
+}) {
+  if (!(await requireKbAccess({ db: dbClients.appDb, workspaceId, userId, role: 'admin' })))
+    return { ok: false as const, statusCode: 403 as const, error: 'Admin role required' }
+  const deleted = await withWorkspace({ db: dbClients.appDb, workspaceId }, (tx) =>
+    tx
+      .delete(kbCollections)
+      .where(and(eq(kbCollections.workspaceId, workspaceId), eq(kbCollections.id, collectionId)))
+      .returning({ id: kbCollections.id })
+  )
+  if (!deleted.length) {
+    return { ok: false as const, statusCode: 404 as const, error: 'Collection not found' }
+  }
+  invalidateHelpCenterCache(workspaceId)
+  return { ok: true as const }
 }
 
 export async function deleteKbPortal({

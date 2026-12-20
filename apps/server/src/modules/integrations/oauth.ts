@@ -5,6 +5,7 @@ import type { AppEnv } from '@subiza/env/server'
 import { flexibleIdSchema, safeParsePublicId } from '@subiza/shared'
 import { Elysia } from 'elysia'
 import { z } from 'zod'
+import { featureError, workspaceHasFeature } from '../../libs/entitlements'
 import type { createAuthPlugin } from '../../plugins/auth'
 import { requireWorkspaceAccess } from '../workspaces/service'
 
@@ -311,9 +312,21 @@ export function createIntegrationOAuthModule({
           db: dbClients.appDb,
           workspaceId: params.workspaceId,
           userId: user.id,
-          requiredRole: 'admin'
+          requiredRole: 'admin',
+          resource: 'channels',
+          env
         })
         if (!access) return status(403, { error: 'Admin role required' })
+        if (
+          !(await workspaceHasFeature({
+            dbClients,
+            workspaceId: params.workspaceId,
+            env,
+            feature: 'integrations'
+          }))
+        ) {
+          return status(403, { error: featureError('integrations') })
+        }
         const state = signIntegrationOAuthState(env.BETTER_AUTH_SECRET, {
           provider: params.provider,
           workspaceId: params.workspaceId,
@@ -334,9 +347,21 @@ export function createIntegrationOAuthModule({
           db: dbClients.appDb,
           workspaceId: params.workspaceId,
           userId: user.id,
-          requiredRole: 'admin'
+          requiredRole: 'admin',
+          resource: 'channels',
+          env
         })
         if (!access) return status(403, { error: 'Admin role required' })
+        if (
+          !(await workspaceHasFeature({
+            dbClients,
+            workspaceId: params.workspaceId,
+            env,
+            feature: 'integrations'
+          }))
+        ) {
+          return status(403, { error: featureError('integrations') })
+        }
         const connectionId =
           safeParsePublicId('channelConnection', params.connectionId) ?? params.connectionId
         const [row] = await withWorkspace(
@@ -388,9 +413,21 @@ export function createIntegrationOAuthModule({
           db: dbClients.appDb,
           workspaceId: params.workspaceId,
           userId: user.id,
-          requiredRole: 'admin'
+          requiredRole: 'admin',
+          resource: 'channels',
+          env
         })
         if (!access) return status(403, { error: 'Admin role required' })
+        if (
+          !(await workspaceHasFeature({
+            dbClients,
+            workspaceId: params.workspaceId,
+            env,
+            feature: 'integrations'
+          }))
+        ) {
+          return status(403, { error: featureError('integrations') })
+        }
         const connectionId =
           safeParsePublicId('channelConnection', params.connectionId) ?? params.connectionId
         const updated = await withWorkspace(
@@ -464,9 +501,21 @@ export function createIntegrationOAuthModule({
         db: dbClients.appDb,
         workspaceId: state.workspaceId,
         userId: state.userId,
-        requiredRole: 'admin'
+        requiredRole: 'admin',
+        resource: 'channels',
+        env
       })
       if (!access) return fail('Admin workspace access is required')
+      if (
+        !(await workspaceHasFeature({
+          dbClients,
+          workspaceId: state.workspaceId,
+          env,
+          feature: 'integrations'
+        }))
+      ) {
+        return fail(featureError('integrations'))
+      }
       try {
         const result = await exchangeCodeImpl({ env, provider: params.provider, code: query.code })
         if (params.provider === 'slack') {

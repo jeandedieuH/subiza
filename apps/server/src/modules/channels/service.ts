@@ -143,7 +143,8 @@ export async function listEmailConnections({
     db: dbClients.appDb,
     workspaceId,
     userId,
-    requiredRole: 'admin'
+    requiredRole: 'admin',
+    resource: 'channels'
   })
   if (!access) return { ok: false, statusCode: 403, error: 'Admin role required' }
 
@@ -196,7 +197,8 @@ export async function createEmailConnection({
     db: dbClients.appDb,
     workspaceId,
     userId,
-    requiredRole: 'admin'
+    requiredRole: 'admin',
+    resource: 'channels'
   })
   if (!access) return { ok: false, statusCode: 403, error: 'Admin role required' }
   if (!(await workspaceHasFeature({ dbClients, workspaceId, env, feature: 'emailChannel' }))) {
@@ -251,8 +253,7 @@ export async function createEmailConnection({
 }
 
 export type DeleteEmailConnectionResult =
-  | { ok: true; data: { deleted: boolean } }
-  | { ok: false; statusCode: 403 | 404; error: string }
+  { ok: true; data: { deleted: boolean } } | { ok: false; statusCode: 403 | 404; error: string }
 
 export async function deleteEmailConnection({
   dbClients,
@@ -269,7 +270,8 @@ export async function deleteEmailConnection({
     db: dbClients.appDb,
     workspaceId,
     userId,
-    requiredRole: 'admin'
+    requiredRole: 'admin',
+    resource: 'channels'
   })
   if (!access) return { ok: false, statusCode: 403, error: 'Admin role required' }
 
@@ -279,7 +281,13 @@ export async function deleteEmailConnection({
       .where(
         and(
           eq(channelConnections.workspaceId, workspaceId),
-          eq(channelConnections.id, connectionId)
+          eq(channelConnections.id, connectionId),
+          inArray(channelConnections.provider, [
+            'email_webhook',
+            'email_imap_smtp',
+            'email_oauth_gmail',
+            'email_oauth_microsoft'
+          ])
         )
       )
       .returning({ id: channelConnections.id })
@@ -292,9 +300,93 @@ export async function deleteEmailConnection({
   return { ok: true, data: { deleted: true } }
 }
 
+export type TestEmailConnectionResult =
+  | { ok: true; data: { connected: boolean; message: string } }
+  | { ok: false; statusCode: 403 | 404 | 422; error: string }
+
+export async function testEmailConnection({
+  dbClients,
+  keyConfig,
+  env,
+  workspaceId,
+  connectionId,
+  userId
+}: {
+  dbClients: DbClients
+  keyConfig: KeyRingConfig
+  env: AppEnv
+  workspaceId: string
+  connectionId: string
+  userId: string
+}): Promise<TestEmailConnectionResult> {
+  const access = await requireWorkspaceAccess({
+    db: dbClients.appDb,
+    workspaceId,
+    userId,
+    requiredRole: 'admin',
+    resource: 'channels',
+    env
+  })
+  if (!access) return { ok: false, statusCode: 403, error: 'Admin role required' }
+  if (!(await workspaceHasFeature({ dbClients, workspaceId, env, feature: 'emailChannel' }))) {
+    return { ok: false, statusCode: 403, error: featureError('emailChannel') }
+  }
+
+  const [row] = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) =>
+    tx
+      .select()
+      .from(channelConnections)
+      .where(
+        and(
+          eq(channelConnections.workspaceId, workspaceId),
+          eq(channelConnections.id, connectionId),
+          inArray(channelConnections.provider, [
+            'email_webhook',
+            'email_imap_smtp',
+            'email_oauth_gmail',
+            'email_oauth_microsoft'
+          ])
+        )
+      )
+      .limit(1)
+  )
+  if (!row) return { ok: false, statusCode: 404, error: 'Channel connection not found' }
+
+  try {
+    const usableConfig = await resolveUsableEmailConnectionConfig({
+      dbClients,
+      keyConfig,
+      row
+    })
+    const adapter = createEmailChannelAdapter(usableConfig)
+    const verification = await adapter.verifyConnection()
+    await withWorkspace({ db: dbClients.appDb, workspaceId }, (tx) =>
+      tx
+        .update(channelConnections)
+        .set({ lastHealthCheckAt: new Date(), updatedAt: new Date() })
+        .where(eq(channelConnections.id, row.id))
+    )
+    if (!verification.ok) {
+      return {
+        ok: true,
+        data: {
+          connected: false,
+          message: verification.error ?? 'Email connection verification failed'
+        }
+      }
+    }
+    return { ok: true, data: { connected: true, message: 'Email connection verified' } }
+  } catch (error) {
+    return {
+      ok: false,
+      statusCode: 422,
+      error: error instanceof Error ? error.message : 'Email connection test failed'
+    }
+  }
+}
+
 export type PreviewEmailReplyResult =
-  | { ok: true; data: EmailPreviewResponseDto }
-  | { ok: false; statusCode: 403; error: string }
+  { ok: true; data: EmailPreviewResponseDto } | { ok: false; statusCode: 403; error: string }
 
 export async function previewEmailReply({
   dbClients,
@@ -313,7 +405,8 @@ export async function previewEmailReply({
     db: dbClients.appDb,
     workspaceId,
     userId,
-    requiredRole: 'agent'
+    requiredRole: 'agent',
+    resource: 'channels'
   })
   if (!access) return { ok: false, statusCode: 403, error: 'Agent role required' }
 
@@ -395,6 +488,10 @@ export async function ingestInboundEmail({
   suppressed?: boolean
   conversationId?: string
 }> {
+  if (!(await workspaceHasFeature({ dbClients, workspaceId, env, feature: 'emailChannel' }))) {
+    logger?.info({ workspaceId }, 'Inbound email skipped: emailChannel not included in plan')
+    return { ok: true, suppressed: true }
+  }
   const autoReply = detectAutoReply(email.headers, email.from.email)
   if (autoReply.isAutoReply) {
     logger?.info(
@@ -623,8 +720,10 @@ export async function ingestInboundEmail({
       // 4. Create or reopen Conversation
       const createdConversation = !resolvedThread?.conversationId
       let conversationId = resolvedThread?.conversationId
+      let conversationIsOverQuota = false
       if (!conversationId) {
         const quota = await reserveConversationQuota({ tx, entitlement, workspaceId, now })
+        conversationIsOverQuota = !quota.allowed
         conversationId = generateUuidV7()
         await tx.insert(conversations).values({
           id: conversationId,
@@ -637,6 +736,15 @@ export async function ingestInboundEmail({
           createdAt: now,
           updatedAt: now
         })
+      } else {
+        const [existingStatus] = await tx
+          .select({ status: conversations.status })
+          .from(conversations)
+          .where(
+            and(eq(conversations.workspaceId, workspaceId), eq(conversations.id, conversationId))
+          )
+          .limit(1)
+        conversationIsOverQuota = existingStatus?.status === 'over_quota'
       }
 
       // 5. Link staged inbound attachments inside DB transaction
@@ -713,7 +821,8 @@ export async function ingestInboundEmail({
       await tx
         .update(conversations)
         .set({
-          status: 'open',
+          // Never promote a newly quarantined or still-quarantined over_quota conversation to open.
+          status: conversationIsOverQuota ? 'over_quota' : 'open',
           lastEventId: eventId,
           lastEventAt: now,
           lastCustomerMessageAt: now,
@@ -791,6 +900,7 @@ export interface DispatchOutboundEmailInput {
   dbClients: DbClients
   keyConfig: KeyRingConfig
   storageDriver: StorageDriver
+  env?: AppEnv | undefined
   workspaceId: string
   conversationId: string
   contactEmail: string | null
@@ -819,6 +929,17 @@ export async function dispatchOutboundEmailReply(
 ): Promise<DispatchOutboundEmailResult> {
   if (!input.contactEmail) {
     return { sent: false, error: 'Contact has no email address' }
+  }
+  if (
+    input.env &&
+    !(await workspaceHasFeature({
+      dbClients: input.dbClients,
+      workspaceId: input.workspaceId,
+      env: input.env,
+      feature: 'emailChannel'
+    }))
+  ) {
+    return { sent: false, error: featureError('emailChannel') }
   }
 
   const context = await withWorkspace(
@@ -962,10 +1083,12 @@ export async function dispatchOutboundEmailReply(
 
 export async function loadImapTargets({
   dbClients,
-  keyConfig
+  keyConfig,
+  env
 }: {
   dbClients: DbClients
   keyConfig: KeyRingConfig
+  env?: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'ADMIN_ALLOWLIST_EMAILS'> | undefined
 }): Promise<ImapConnectionTarget[]> {
   const rows = await dbClients.adminDb
     .select()
@@ -980,6 +1103,24 @@ export async function loadImapTargets({
         eq(channelConnections.status, 'active')
       )
     )
+
+  const filtered: typeof rows = []
+  for (const row of rows) {
+    if (
+      env &&
+      !(await workspaceHasFeature({
+        dbClients,
+        workspaceId: row.workspaceId,
+        env,
+        feature: 'emailChannel'
+      }))
+    ) {
+      continue
+    }
+    filtered.push(row)
+  }
+  rows.length = 0
+  rows.push(...filtered)
 
   const targets: ImapConnectionTarget[] = []
   for (const row of rows) {

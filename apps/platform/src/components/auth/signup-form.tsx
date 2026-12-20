@@ -27,6 +27,16 @@ export function SignupForm({ instanceInfo, onSignedUp, onSwitchToLogin }: Signup
   const [serverError, setServerError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [pendingVerifyEmail, setPendingVerifyEmail] = useState<string | null>(null)
+  const [selectedPlan] = useState<string | null>(() => {
+    if (typeof window === 'undefined') return null
+    const fromUrl = new URLSearchParams(window.location.search).get('plan')?.toLowerCase()
+    if (fromUrl && ['free', 'starter', 'growth', 'scale'].includes(fromUrl)) {
+      window.sessionStorage.setItem('subiza_pending_plan', fromUrl)
+      return fromUrl
+    }
+    const stored = window.sessionStorage.getItem('subiza_pending_plan')
+    return stored && ['free', 'starter', 'growth', 'scale'].includes(stored) ? stored : null
+  })
 
   const form = useForm<SignupInput>({
     resolver: zodResolver(signupSchema),
@@ -48,11 +58,14 @@ export function SignupForm({ instanceInfo, onSignedUp, onSwitchToLogin }: Signup
     setServerError(null)
     setIsSubmitting(true)
     try {
+      const callbackURL = selectedPlan
+        ? `${window.location.origin}/?plan=${encodeURIComponent(selectedPlan)}`
+        : window.location.origin
       const result = await authClient.signUp.email({
         name: values.name,
         email: values.email,
         password: values.password,
-        callbackURL: window.location.origin
+        callbackURL
       })
       if (result.error) {
         const message = result.error.message ?? t`Could not create account`
@@ -105,7 +118,11 @@ export function SignupForm({ instanceInfo, onSignedUp, onSwitchToLogin }: Signup
   return (
     <AuthShell
       title={t`Create your account`}
-      description={t`Start your Subiza support workspace in seconds.`}
+      description={
+        selectedPlan
+          ? t`Start your Subiza ${selectedPlan} workspace in seconds.`
+          : t`Start your Subiza support workspace in seconds.`
+      }
       steps={steps}
       nextStepHint={nextStepHint}
       topAction={

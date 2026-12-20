@@ -32,14 +32,7 @@ import {
 } from 'lucide-react'
 
 export type NavDomainId =
-  | 'inbox'
-  | 'crm'
-  | 'knowledge'
-  | 'ai'
-  | 'automation'
-  | 'channels'
-  | 'analytics'
-  | 'settings'
+  'inbox' | 'crm' | 'knowledge' | 'ai' | 'automation' | 'channels' | 'analytics' | 'settings'
 
 export type StaticAppRoute =
   | '/contacts'

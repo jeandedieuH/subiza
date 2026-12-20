@@ -231,12 +231,23 @@ function ActionEditor({
         />
       )}
       {action.type === 'assign_team' && (
-        <Input
-          value={action.teamSlug ?? ''}
-          onChange={(e) => update({ teamSlug: e.target.value })}
-          placeholder="support-team"
-          className="h-8 text-xs"
-        />
+        <div className="grid grid-cols-2 gap-1.5">
+          <Input
+            value={action.teamSlug ?? ''}
+            onChange={(e) => update({ teamSlug: e.target.value })}
+            placeholder="support-team"
+            className="h-8 text-xs"
+          />
+          <Select
+            value={action.strategy ?? 'manual'}
+            onChange={(e) => update({ strategy: e.target.value })}
+            className="h-8 text-xs"
+          >
+            <option value="manual">{t`Manual queue`}</option>
+            <option value="round_robin">{t`Round robin (Scale+)`}</option>
+            <option value="load_balanced">{t`Load balanced (Scale+)`}</option>
+          </Select>
+        </div>
       )}
       {action.type === 'set_priority' && (
         <Select
@@ -422,19 +433,25 @@ export function WorkflowBuilder({
   }
 
   async function save() {
-    if (!(await validate())) {
-      toast.error(t`Workflow validation failed`)
-      return
+    try {
+      if (!(await validate())) {
+        toast.error(t`Workflow validation failed`)
+        return
+      }
+      const result = editingWorkflowId
+        ? await updateWorkflow(workspaceId, editingWorkflowId, yamlSource)
+        : await saveWorkflow(workspaceId, yamlSource)
+      // Keep subsequent saves versioned updates instead of accidentally creating duplicates.
+      if (!editingWorkflowId && result.workflow?.id) setEditingWorkflowId(result.workflow.id)
+      const label = editingWorkflowId ? t`Workflow updated` : t`Workflow saved`
+      setNotice(label)
+      toast.success(label, definition.name)
+      onSaved()
+    } catch (err) {
+      const message = err instanceof Error ? err.message : t`Failed to save workflow`
+      setNotice(message)
+      toast.error(t`Failed to save workflow`, message)
     }
-    const result = editingWorkflowId
-      ? await updateWorkflow(workspaceId, editingWorkflowId, yamlSource)
-      : await saveWorkflow(workspaceId, yamlSource)
-    // Keep subsequent saves versioned updates instead of accidentally creating duplicates.
-    if (!editingWorkflowId && result.workflow?.id) setEditingWorkflowId(result.workflow.id)
-    const label = editingWorkflowId ? t`Workflow updated` : t`Workflow saved`
-    setNotice(label)
-    toast.success(label, definition.name)
-    onSaved()
   }
 
   const conditionLeaf =
@@ -580,7 +597,9 @@ export function WorkflowBuilder({
                         'gte',
                         'lt',
                         'lte',
-                        'matches'
+                        'matches',
+                        'ai_detects',
+                        'ai_not_detects'
                       ].map((op) => (
                         <option key={op} value={op}>
                           {op}
@@ -752,7 +771,48 @@ export function WorkflowBuilder({
                           }
                           className="h-7 font-mono text-[10px]"
                         />
-                        <Input value={branch.conditions.op} readOnly className="h-7 text-[10px]" />
+                        <Select
+                          value={branch.conditions.op}
+                          onChange={(e) =>
+                            setDefinition((current) => ({
+                              ...current,
+                              branches: current.branches.map((item, i) =>
+                                i === branchIndex
+                                  ? {
+                                      ...item,
+                                      conditions: {
+                                        ...(item.conditions as any),
+                                        op: e.target.value
+                                      }
+                                    }
+                                  : item
+                              )
+                            }))
+                          }
+                          className="h-7 text-[10px]"
+                        >
+                          {[
+                            'equals',
+                            'not_equals',
+                            'contains',
+                            'not_contains',
+                            'exists',
+                            'not_exists',
+                            'in',
+                            'not_in',
+                            'gt',
+                            'gte',
+                            'lt',
+                            'lte',
+                            'matches',
+                            'ai_detects',
+                            'ai_not_detects'
+                          ].map((op) => (
+                            <option key={op} value={op}>
+                              {op}
+                            </option>
+                          ))}
+                        </Select>
                         <Input
                           value={String(branch.conditions.value ?? '')}
                           onChange={(e) =>

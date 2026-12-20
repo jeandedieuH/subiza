@@ -1,0 +1,16 @@
+# On-demand TLS reverse proxy for Subiza Cloud customer Help Center custom domains.
+# Usage (separate ingress IP or dedicated VM pointing customer CNAMEs here):
+#   docker compose -f deploy/dokploy/docker-compose.cloud.yml --profile custom-domains up -d help-center-proxy
+{
+	on_demand_tls {
+		ask http://subiza-app:3000/api/v1/internal/help-center-domain/ask
+	}
+}
+
+https:// {
+	reverse_proxy subiza-app:3000
+}
+
+http:// {
+	reverse_proxy subiza-app:3000
+}

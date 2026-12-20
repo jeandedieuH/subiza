@@ -78,7 +78,8 @@ export const SELF_HOSTED_TIER = {
   title: 'Self-host the core without seat or conversation limits',
   description:
     'Run Subiza on infrastructure you control. Your team is responsible for hosting, backups, updates, monitoring, email delivery, and any AI provider costs.',
-  command: 'docker compose --env-file deploy/.env -f deploy/docker-compose.yml up -d',
+  command:
+    'cp deploy/.env.example deploy/.env && docker compose --env-file deploy/.env -f deploy/docker-compose.yml up -d',
   eeNote: 'Need enterprise access controls while self-hosting?'
 } as const
 
@@ -117,10 +118,11 @@ export function calculateSavings({ seats, resolutions, modelTier }: SavingsInput
   const safeSeats = Math.max(1, Math.round(seats))
   const safeResolutions = Math.max(0, Math.round(resolutions))
 
+  const starterSeatLimit = CLOUD_PLAN_CATALOG.starter.seatLimit ?? 5
   const starterLimit = CLOUD_PLAN_CATALOG.starter.monthlyConversationLimit ?? 0
   const growthLimit = CLOUD_PLAN_CATALOG.growth.monthlyConversationLimit ?? 0
   const recommendedTier: 'starter' | 'growth' | 'scale' =
-    safeResolutions <= starterLimit
+    safeSeats <= starterSeatLimit && safeResolutions <= starterLimit
       ? 'starter'
       : safeResolutions <= growthLimit
         ? 'growth'
