@@ -383,7 +383,7 @@ export function createComposer(opts: {
               type: 'button',
               class: 'sbz-quote-clear',
               text: '×',
-              ariaLabel: next.strings.cancelReply ?? 'Cancel reply',
+              ariaLabel: next.strings.cancelReply,
               on: { click: () => opts.onClearReply?.() }
             })
           ]

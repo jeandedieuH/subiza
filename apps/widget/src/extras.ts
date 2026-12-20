@@ -594,3 +594,5 @@ export function startProactivePoller(opts: {
   }, 5000)
   return () => window.clearInterval(timer)
 }
+
+export { createMessageItem } from './components/message-item'

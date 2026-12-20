@@ -1,6 +1,6 @@
 import { createComposer } from './components/composer'
 import { createHeader } from './components/header'
-import { createMessageItem } from './components/message-item'
+import type { createMessageItem } from './components/message-item'
 import { EN_STRINGS, isRtlLocale, loadLocaleStrings } from './i18n'
 import { el } from './lib/dom'
 import { apiJson, formatDayLabel, HttpError, loadWidgetChunk } from './lib/helpers'
@@ -73,6 +73,24 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
   let cleanupCsat: (() => void) | undefined
   let activeCsatUrl: string | null = null
   let helpLocale = ''
+  let messageItemFactory: typeof createMessageItem | null = null
+  let messageItemPromise: Promise<void> | null = null
+  const ensureMessageItem = (): Promise<void> => {
+    if (messageItemFactory) return Promise.resolve()
+    if (messageItemPromise) return messageItemPromise
+    messageItemPromise = loadWidgetChunk<{ createMessageItem: typeof createMessageItem }>(
+      ctx.moduleBaseUrl,
+      'extras.js'
+    )
+      .then((mod) => {
+        messageItemFactory = mod.createMessageItem
+        if (!disposed) renderBody()
+      })
+      .catch(() => {
+        messageItemPromise = null
+      })
+    return messageItemPromise
+  }
   const helpHost = el('div', { class: 'sbz-welcome-help' })
   const prechatHost = el('div', { class: 'sbz-welcome', hidden: true })
   const followUpHost = el('div', { hidden: true })
@@ -228,7 +246,7 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
       await initSession(settings)
     }
     const token = sessionToken
-    if (!token) throw new Error(strings.sessionUnavailable ?? 'Widget session unavailable')
+    if (!token) throw new Error(strings.sessionUnavailable)
     try {
       return await run(token)
     } catch (err) {
@@ -261,7 +279,7 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
       }
       return data.attachment
     } catch (err) {
-      errorText = err instanceof Error ? err.message : (strings.uploadFailed ?? 'Upload failed')
+      errorText = err instanceof Error ? err.message : strings.uploadFailed
       return null
     } finally {
       isUploading = false
@@ -325,8 +343,7 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
       renderBody()
       renderHeader()
     } catch (err) {
-      errorText =
-        err instanceof Error ? err.message : (strings.sendFailed ?? 'Failed to send message')
+      errorText = err instanceof Error ? err.message : strings.sendFailed
     } finally {
       isSending = false
       renderFoot()
@@ -450,10 +467,10 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
       replyTo: replyToMessage
         ? {
             id: replyToMessage.id,
-            author: replyToMessage.actorName ?? strings.message ?? 'Message',
+            author: replyToMessage.actorName ?? strings.message,
             excerpt:
               replyToMessage.bodyMarkdown.replace(/\s+/g, ' ').trim().slice(0, 96) ||
-              (replyToMessage.attachments[0]?.filename ?? strings.attachment ?? 'Attachment')
+              (replyToMessage.attachments[0]?.filename ?? strings.attachment)
           }
         : null,
       isSending,
@@ -506,8 +523,8 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
     if (messages.length === 0) {
       if (branding.prechat?.enabled) nodes.push(prechatHost)
       const loc = activeLocale()
-      if (helpLocale !== `${loc}:${strings.helpSearchPlaceholder}`) {
-        helpLocale = `${loc}:${strings.helpSearchPlaceholder}`
+      if (helpLocale !== `${loc}:${strings.greeting}`) {
+        helpLocale = `${loc}:${strings.greeting}`
         void loadWidgetChunk<{
           createHelpSearch: (o: {
             apiUrl: string
@@ -574,56 +591,61 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
         )
       )
     } else {
-      let lastDay = ''
-      messages.forEach((msg, idx) => {
-        const dayKey = new Date(msg.createdAt).toDateString()
-        const showDay = dayKey !== lastDay
-        lastDay = dayKey
-        if (showDay) {
-          nodes.push(
-            el(
-              'div',
-              { class: 'sbz-day' },
-              el('span', { text: formatDayLabel(msg.createdAt, strings) })
+      const buildMessageItem = messageItemFactory
+      if (!buildMessageItem) {
+        void ensureMessageItem()
+      } else {
+        let lastDay = ''
+        messages.forEach((msg, idx) => {
+          const dayKey = new Date(msg.createdAt).toDateString()
+          const showDay = dayKey !== lastDay
+          lastDay = dayKey
+          if (showDay) {
+            nodes.push(
+              el(
+                'div',
+                { class: 'sbz-day' },
+                el('span', { text: formatDayLabel(msg.createdAt, strings) })
+              )
             )
-          )
-        }
+          }
 
-        const prev = idx > 0 ? messages[idx - 1] : null
-        const isGrouped =
-          !showDay &&
-          Boolean(prev) &&
-          prev?.actorType === msg.actorType &&
-          new Date(msg.createdAt).getTime() - new Date(prev?.createdAt ?? 0).getTime() < 120_000
+          const prev = idx > 0 ? messages[idx - 1] : null
+          const isGrouped =
+            !showDay &&
+            Boolean(prev) &&
+            prev?.actorType === msg.actorType &&
+            new Date(msg.createdAt).getTime() - new Date(prev?.createdAt ?? 0).getTime() < 120_000
 
-        let cached = renderedMsgs.get(msg.id)
-        if (!cached || cached.isGrouped !== isGrouped) {
-          cached?.destroy()
-          const item = createMessageItem({
-            message: msg,
-            apiUrl,
-            sessionToken,
-            shadowRoot: ctx.shadowRoot,
-            moduleBaseUrl: ctx.moduleBaseUrl,
-            isGrouped,
-            strings,
-            resolveMessage: (id) => messages.find((item) => item.id === id),
-            onReply: (message) => {
-              replyToMessage = message
-              renderFoot()
-            },
-            onInteractiveAction: (value) => {
-              if (value.trim()) void sendPayload(value.trim(), [])
-            },
-            onInteractiveFormSubmit: (formId, values) => {
-              void sendPayload('', [], { formId, values })
-            }
-          })
-          cached = { ...item, dayKey, isGrouped }
-          renderedMsgs.set(msg.id, cached)
-        }
-        nodes.push(cached.root)
-      })
+          let cached = renderedMsgs.get(msg.id)
+          if (!cached || cached.isGrouped !== isGrouped) {
+            cached?.destroy()
+            const item = buildMessageItem({
+              message: msg,
+              apiUrl,
+              sessionToken,
+              shadowRoot: ctx.shadowRoot,
+              moduleBaseUrl: ctx.moduleBaseUrl,
+              isGrouped,
+              strings,
+              resolveMessage: (id) => messages.find((item) => item.id === id),
+              onReply: (message) => {
+                replyToMessage = message
+                renderFoot()
+              },
+              onInteractiveAction: (value) => {
+                if (value.trim()) void sendPayload(value.trim(), [])
+              },
+              onInteractiveFormSubmit: (formId, values) => {
+                void sendPayload('', [], { formId, values })
+              }
+            })
+            cached = { ...item, dayKey, isGrouped }
+            renderedMsgs.set(msg.id, cached)
+          }
+          nodes.push(cached.root)
+        })
+      }
       if (branding.prechat?.enabled) nodes.push(followUpHost)
     }
 
@@ -991,14 +1013,16 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
             wrapEl.removeAttribute('dir')
           }
         }
-        await syncLocale(activeLocale())
+        await Promise.all([
+          syncLocale(activeLocale()),
+          data.messages.length > 0 && !messageItemFactory ? ensureMessageItem() : Promise.resolve()
+        ])
         if (disposed) return
         connectWs()
         startProactive()
       } catch (err) {
         if (disposed) return
-        errorText =
-          err instanceof Error ? err.message : (strings.connectFailed ?? 'Unable to connect')
+        errorText = err instanceof Error ? err.message : strings.connectFailed
         renderFoot()
       }
     })())

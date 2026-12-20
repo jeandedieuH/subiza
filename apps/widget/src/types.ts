@@ -160,21 +160,8 @@ export interface WidgetStrings {
   openChat: string
   poweredBy: string
   voiceNote: string
-  recording: string
-  stop: string
-  pause: string
-  resume: string
-  cancel: string
-  discard: string
-  sendVoice: string
-  micError: string
   formatting: string
-  preview: string
-  edit: string
   emoji: string
-  dictate: string
-  copy: string
-  copied: string
   expand: string
   compact: string
   darkMode: string
@@ -182,82 +169,96 @@ export interface WidgetStrings {
   mute: string
   unmute: string
   exportChat: string
-  dropFiles: string
   newMessages: string
-  rateTitle: string
-  rateThanks: string
-  ratePlaceholder: string
-  submit: string
-  aiBadge: string
   today: string
   yesterday: string
   quickPrompts: string[]
-  // Help Center
-  helpSearchPlaceholder: string
-  helpSearchLabel: string
-  helpClearSearch: string
-  helpBack: string
-  helpOpen: string
-  helpLoading: string
-  helpThanks: string
-  helpWasHelpful: string
-  helpYes: string
-  helpNo: string
-  helpStillNeedHelp: string
-  helpLoadError: string
-  helpOpenCenter: string
-  helpPopular: string
-  helpSearching: string
-  helpNoResults: string
-  helpAskInstead: string
-  helpSearchResults: string
-  helpSearchError: string
-  helpRetry: string
-  // Pre-chat & follow-up
-  prechatOfflineTitle: string
-  prechatTitle: string
-  prechatOfflineIntro: string
-  prechatNamePlaceholder: string
-  prechatNameLabel: string
-  prechatEmailLabel: string
-  prechatSelectPlaceholder: string
-  prechatPrivacyFallback: string
-  prechatPrivacyLink: string
-  prechatSubmitLabel: string
-  prechatSkipLabel: string
-  followUpTitle: string
-  followUpNamePlaceholder: string
-  followUpNameLabel: string
-  followUpEmailLabel: string
-  followUpDismiss: string
-  followUpSave: string
-  // Composer / messages / voice / extras
   cancelReply: string
-  reply: string
   message: string
   attachment: string
-  originalUnavailable: string
-  statusSent: string
-  statusDelivered: string
-  statusRead: string
-  statusFailed: string
-  you: string
-  support: string
-  playVoice: string
-  pauseVoice: string
-  voiceProgress: string
-  bold: string
-  italic: string
-  code: string
-  link: string
-  list: string
-  dictationUnavailable: string
-  dictationError: string
-  ratingStarLabel: string
   uploadFailed: string
   sendFailed: string
   connectFailed: string
   sessionUnavailable: string
+  // Optional lazy-chunk strings (kept in locales.js; lazy chunks carry English fallbacks)
+  recording?: string | undefined
+  stop?: string | undefined
+  pause?: string | undefined
+  resume?: string | undefined
+  cancel?: string | undefined
+  discard?: string | undefined
+  sendVoice?: string | undefined
+  micError?: string | undefined
+  preview?: string | undefined
+  edit?: string | undefined
+  dictate?: string | undefined
+  copy?: string | undefined
+  copied?: string | undefined
+  dropFiles?: string | undefined
+  rateTitle?: string | undefined
+  rateThanks?: string | undefined
+  ratePlaceholder?: string | undefined
+  submit?: string | undefined
+  aiBadge?: string | undefined
+  // Help Center
+  helpSearchPlaceholder?: string | undefined
+  helpSearchLabel?: string | undefined
+  helpClearSearch?: string | undefined
+  helpBack?: string | undefined
+  helpOpen?: string | undefined
+  helpLoading?: string | undefined
+  helpThanks?: string | undefined
+  helpWasHelpful?: string | undefined
+  helpYes?: string | undefined
+  helpNo?: string | undefined
+  helpStillNeedHelp?: string | undefined
+  helpLoadError?: string | undefined
+  helpOpenCenter?: string | undefined
+  helpPopular?: string | undefined
+  helpSearching?: string | undefined
+  helpNoResults?: string | undefined
+  helpAskInstead?: string | undefined
+  helpSearchResults?: string | undefined
+  helpSearchError?: string | undefined
+  helpRetry?: string | undefined
+  // Pre-chat & follow-up
+  prechatOfflineTitle?: string | undefined
+  prechatTitle?: string | undefined
+  prechatOfflineIntro?: string | undefined
+  prechatNamePlaceholder?: string | undefined
+  prechatNameLabel?: string | undefined
+  prechatEmailLabel?: string | undefined
+  prechatSelectPlaceholder?: string | undefined
+  prechatPrivacyFallback?: string | undefined
+  prechatPrivacyLink?: string | undefined
+  prechatSubmitLabel?: string | undefined
+  prechatSkipLabel?: string | undefined
+  followUpTitle?: string | undefined
+  followUpNamePlaceholder?: string | undefined
+  followUpNameLabel?: string | undefined
+  followUpEmailLabel?: string | undefined
+  followUpDismiss?: string | undefined
+  followUpSave?: string | undefined
+  // Composer / messages / voice / extras
+  reply?: string | undefined
+  originalUnavailable?: string | undefined
+  statusSent?: string | undefined
+  statusDelivered?: string | undefined
+  statusRead?: string | undefined
+  statusFailed?: string | undefined
+  you?: string | undefined
+  support?: string | undefined
+  playVoice?: string | undefined
+  pauseVoice?: string | undefined
+  voiceProgress?: string | undefined
+  bold?: string | undefined
+  italic?: string | undefined
+  code?: string | undefined
+  link?: string | undefined
+  list?: string | undefined
+  dictationUnavailable?: string | undefined
+  dictationError?: string | undefined
+  ratingStarLabel?: string | undefined
 }
 
 export interface VoiceRecordingResult {

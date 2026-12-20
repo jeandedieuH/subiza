@@ -118,7 +118,7 @@ export function createHeader(handlers: {
         ? 'sbz-dot-on'
         : 'sbz-dot-off'
     const statusLabel = !s.wsConnected
-      ? (s.strings.connecting ?? 'Connecting...')
+      ? s.strings.connecting
       : s.supportOnline
         ? s.strings.online
         : s.strings.offline
@@ -127,24 +127,15 @@ export function createHeader(handlers: {
     subEl.textContent = `${statusLabel} · ${s.subtitle}`
 
     expBtn.hidden = !s.canExport
-    expBtn.setAttribute('aria-label', s.strings.exportChat ?? 'Export transcript')
+    expBtn.setAttribute('aria-label', s.strings.exportChat)
 
-    muteBtn.setAttribute(
-      'aria-label',
-      s.isMuted ? (s.strings.unmute ?? 'Unmute') : (s.strings.mute ?? 'Mute')
-    )
+    muteBtn.setAttribute('aria-label', s.isMuted ? s.strings.unmute : s.strings.mute)
     muteBtn.replaceChildren(iconSvg(s.isMuted ? ICONS.volOff : ICONS.volOn, 14))
 
-    themeBtn.setAttribute(
-      'aria-label',
-      s.isDark ? (s.strings.lightMode ?? 'Light mode') : (s.strings.darkMode ?? 'Dark mode')
-    )
+    themeBtn.setAttribute('aria-label', s.isDark ? s.strings.lightMode : s.strings.darkMode)
     themeBtn.replaceChildren(iconSvg(s.isDark ? ICONS.sun : ICONS.moon, 14))
 
-    sizeBtn.setAttribute(
-      'aria-label',
-      s.isExpanded ? (s.strings.compact ?? 'Compact') : (s.strings.expand ?? 'Expand')
-    )
+    sizeBtn.setAttribute('aria-label', s.isExpanded ? s.strings.compact : s.strings.expand)
     sizeBtn.replaceChildren(iconSvg(s.isExpanded ? ICONS.compact : ICONS.expand, 14))
 
     closeBtn.setAttribute('aria-label', s.strings.close)

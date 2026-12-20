@@ -227,11 +227,21 @@ describe('@subiza/widget launcher, badges & lazy-chunk CSS boundaries', () => {
     }
   })
 
-  test('every shipped locale defines all EN_STRINGS keys with non-empty values', () => {
+  test('every shipped locale defines all EN_STRINGS keys and matches the full locale keyset', () => {
     const requiredKeys = Object.keys(EN_STRINGS) as Array<keyof typeof EN_STRINGS>
-    expect(Object.keys(LOCALES).sort()).toEqual(['ar', 'de', 'es', 'fr', 'he', 'rw'])
+    const localeNames = Object.keys(LOCALES).sort()
+    expect(localeNames).toEqual(['ar', 'de', 'es', 'fr', 'he', 'rw'])
+    const referenceKeys = Object.keys(LOCALES.fr ?? {}).sort() as Array<
+      keyof (typeof LOCALES)[string]
+    >
+    for (const key of requiredKeys) {
+      expect(referenceKeys, `Locale keyset missing EN_STRINGS key ${key}`).toContain(key)
+    }
     for (const [locale, bundle] of Object.entries(LOCALES)) {
-      for (const key of requiredKeys) {
+      expect(Object.keys(bundle).sort(), `Keyset mismatch in locale ${locale}`).toEqual(
+        referenceKeys
+      )
+      for (const key of referenceKeys) {
         const value = bundle[key]
         expect(value, `Missing ${locale}.${key}`).toBeDefined()
         if (Array.isArray(value)) {

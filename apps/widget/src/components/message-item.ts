@@ -161,7 +161,7 @@ export function createMessageItem(opts: {
     const btn = el('button', {
       type: 'button',
       class: 'sbz-copy-btn',
-      ariaLabel: strings.copy,
+      ariaLabel: strings.copy ?? 'Copy',
       text: '⧉',
       on: {
         click: () => {
