@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { SLA_WARNING_THRESHOLD_VALUES, type SlaPolicyDto } from '@subiza/shared'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -22,6 +23,7 @@ export function SlaPolicyModal({
   existing?: SlaPolicyDto | null
   onSaved: () => Promise<void> | void
 }) {
+  const { t } = useLingui()
   const [name, setName] = useState('Standard Support SLA')
   const [timezone, setTimezone] = useState('UTC')
   const [warningThreshold, setWarningThreshold] = useState<number>(0.8)
@@ -99,11 +101,19 @@ export function SlaPolicyModal({
         },
         existing?.id
       )
-      toast.success(existing ? 'SLA policy updated' : 'SLA policy created', name.trim())
+      toast.success(existing ? t`SLA policy updated` : t`SLA policy created`, name.trim())
       await onSaved()
       onClose()
     } catch (err) {
-      toast.error('Could not save SLA policy', err instanceof Error ? err.message : 'Failed')
+      toast.error(
+        t`Could not save SLA policy`,
+        err instanceof Error
+          ? err.message
+          : t({
+              message: 'Failed',
+              comment: 'Fallback error detail when saving an SLA policy fails'
+            })
+      )
     } finally {
       setIsSaving(false)
     }
@@ -113,39 +123,53 @@ export function SlaPolicyModal({
     <Dialog
       open={open}
       onClose={onClose}
-      title={existing ? 'Edit SLA Policy' : 'New SLA Policy'}
-      description="Configure first-response and resolution targets in minutes."
+      title={existing ? t`Edit SLA Policy` : t`New SLA Policy`}
+      description={t`Configure first-response and resolution targets in minutes.`}
       maxWidth="md"
     >
       <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4 text-xs">
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1">
-            <Label>Policy Name</Label>
+            <Label>
+              <Trans>Policy Name</Trans>
+            </Label>
             <Input value={name} onChange={(e) => setName(e.target.value)} required />
           </div>
           <div className="space-y-1">
-            <Label>Timezone</Label>
+            <Label>
+              <Trans comment="Input label for the SLA policy timezone">Timezone</Trans>
+            </Label>
             <Input value={timezone} onChange={(e) => setTimezone(e.target.value)} required />
           </div>
         </div>
 
         <div className="grid grid-cols-2 gap-3">
           <div className="space-y-1">
-            <Label>Warning Threshold</Label>
+            <Label>
+              <Trans>Warning Threshold</Trans>
+            </Label>
             <Select
               value={String(warningThreshold)}
               onChange={(e) => setWarningThreshold(Number(e.target.value))}
             >
-              {SLA_WARNING_THRESHOLD_VALUES.map((val) => (
-                <option key={val} value={val}>
-                  {Math.round(val * 100)}% elapsed
-                </option>
-              ))}
+              {SLA_WARNING_THRESHOLD_VALUES.map((val) => {
+                const pct = Math.round(val * 100)
+                return (
+                  <option key={val} value={val}>
+                    {t({
+                      message: `${pct}% elapsed`,
+                      comment: 'SLA warning threshold percentage option'
+                    })}
+                  </option>
+                )
+              })}
             </Select>
           </div>
           <div className="flex items-center justify-between rounded-lg border border-border/80 bg-background/60 px-3 py-2 self-end">
             <label htmlFor="sla-policy-enabled" className="cursor-pointer">
-              Enabled
+              <Trans comment="Toggle label indicating whether the SLA policy is active">
+                Enabled
+              </Trans>
             </label>
             <Switch id="sla-policy-enabled" checked={enabled} onCheckedChange={setEnabled} />
           </div>
@@ -153,29 +177,57 @@ export function SlaPolicyModal({
 
         <div className="space-y-2 rounded-xl border border-border/80 bg-background/50 p-3">
           <div className="grid grid-cols-3 gap-2 font-mono type-micro text-subtle-foreground">
-            <span>Priority</span>
-            <span>First Response (m)</span>
-            <span>Resolution (m)</span>
+            <span>
+              <Trans comment="Column header for conversation priority tier in SLA matrix">
+                Priority
+              </Trans>
+            </span>
+            <span>
+              <Trans comment="Column header for SLA first-response time target in minutes">
+                First Response (m)
+              </Trans>
+            </span>
+            <span>
+              <Trans comment="Column header for SLA resolution time target in minutes">
+                Resolution (m)
+              </Trans>
+            </span>
           </div>
           {[
             {
-              label: 'Urgent',
+              key: 'urgent',
+              label: t({ message: 'Urgent', comment: 'SLA conversation priority tier' }),
               f: urgentFirst,
               setF: setUrgentFirst,
               r: urgentRes,
               setR: setUrgentRes
             },
-            { label: 'High', f: highFirst, setF: setHighFirst, r: highRes, setR: setHighRes },
             {
-              label: 'Normal',
+              key: 'high',
+              label: t({ message: 'High', comment: 'SLA conversation priority tier' }),
+              f: highFirst,
+              setF: setHighFirst,
+              r: highRes,
+              setR: setHighRes
+            },
+            {
+              key: 'normal',
+              label: t({ message: 'Normal', comment: 'SLA conversation priority tier' }),
               f: normalFirst,
               setF: setNormalFirst,
               r: normalRes,
               setR: setNormalRes
             },
-            { label: 'Low', f: lowFirst, setF: setLowFirst, r: lowRes, setR: setLowRes }
+            {
+              key: 'low',
+              label: t({ message: 'Low', comment: 'SLA conversation priority tier' }),
+              f: lowFirst,
+              setF: setLowFirst,
+              r: lowRes,
+              setR: setLowRes
+            }
           ].map((row) => (
-            <div key={row.label} className="grid grid-cols-3 items-center gap-2">
+            <div key={row.key} className="grid grid-cols-3 items-center gap-2">
               <span className="font-medium text-foreground">{row.label}</span>
               <Input
                 type="number"
@@ -195,10 +247,16 @@ export function SlaPolicyModal({
 
         <div className="flex justify-end gap-2">
           <Button type="button" variant="secondary" size="sm" onClick={onClose}>
-            Cancel
+            <Trans comment="Cancel button in SLA policy modal">Cancel</Trans>
           </Button>
           <Button type="submit" size="sm" disabled={isSaving}>
-            {isSaving ? 'Saving...' : 'Save SLA Policy'}
+            {isSaving ? (
+              <Trans comment="Submit button loading state while saving an SLA policy">
+                Saving...
+              </Trans>
+            ) : (
+              <Trans>Save SLA Policy</Trans>
+            )}
           </Button>
         </div>
       </form>

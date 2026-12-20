@@ -1,3 +1,5 @@
+import { plural } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import type { KbCollectionDto } from '@subiza/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { CheckCircle2, Lightbulb, Sparkles, XCircle } from 'lucide-react'
@@ -24,6 +26,7 @@ export function KbSuggestionsCard({
   collections: KbCollectionDto[]
   onPublished: () => Promise<void>
 }) {
+  const { t } = useLingui()
   const queryClient = useQueryClient()
   const [collectionId, setCollectionId] = useState(collections[0]?.id ?? '')
 
@@ -36,16 +39,24 @@ export function KbSuggestionsCard({
   const mineMutation = useMutation({
     mutationFn: () => mineAiKbSuggestions(workspaceId ?? ''),
     onSuccess: async (res) => {
-      toast.success(`Scanned ${res.scanned} resolved threads, created ${res.created} suggestions`)
+      const scannedLabel = plural(res.scanned, {
+        one: '# resolved thread',
+        other: '# resolved threads'
+      })
+      const createdLabel = plural(res.created, {
+        one: '# suggestion',
+        other: '# suggestions'
+      })
+      toast.success(t`Scanned ${scannedLabel}, created ${createdLabel}`)
       await queryClient.invalidateQueries({ queryKey: ['ai-kb-suggestions', workspaceId] })
     },
-    onError: (err) => toast.error('Mining failed', err.message)
+    onError: (err) => toast.error(t`Mining failed`, err.message)
   })
 
   const approveMutation = useMutation({
     mutationFn: (suggestionId: string) => {
       const targetCollection = collectionId || collections[0]?.id
-      if (!targetCollection) throw new Error('Create a collection first')
+      if (!targetCollection) throw new Error(t`Create a collection first`)
       return approveAiKbSuggestionApi({
         workspaceId: workspaceId ?? '',
         suggestionId,
@@ -53,23 +64,23 @@ export function KbSuggestionsCard({
       })
     },
     onSuccess: async () => {
-      toast.success('Suggestion published to Knowledge Base')
+      toast.success(t`Suggestion published to Knowledge Base`)
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['ai-kb-suggestions', workspaceId] }),
         onPublished()
       ])
     },
-    onError: (err) => toast.error('Could not publish suggestion', err.message)
+    onError: (err) => toast.error(t`Could not publish suggestion`, err.message)
   })
 
   const dismissMutation = useMutation({
     mutationFn: (suggestionId: string) =>
       dismissAiKbSuggestionApi({ workspaceId: workspaceId ?? '', suggestionId }),
     onSuccess: async () => {
-      toast.success('Suggestion dismissed')
+      toast.success(t`Suggestion dismissed`)
       await queryClient.invalidateQueries({ queryKey: ['ai-kb-suggestions', workspaceId] })
     },
-    onError: (err) => toast.error('Dismiss failed', err.message)
+    onError: (err) => toast.error(t`Dismiss failed`, err.message)
   })
 
   const suggestions = suggestionsQuery.data?.suggestions ?? []
@@ -79,9 +90,13 @@ export function KbSuggestionsCard({
       <CardHeader>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
-            <CardTitle>AI Content Gap Suggestions</CardTitle>
+            <CardTitle>
+              <Trans>AI Content Gap Suggestions</Trans>
+            </CardTitle>
             <CardDescription>
-              Frequently resolved customer questions without existing Help Center coverage.
+              <Trans>
+                Frequently resolved customer questions without existing Help Center coverage.
+              </Trans>
             </CardDescription>
           </div>
           <div className="flex items-center gap-2">
@@ -90,7 +105,7 @@ export function KbSuggestionsCard({
                 size="sm"
                 value={collectionId || collections[0]?.id || ''}
                 onChange={(e) => setCollectionId(e.target.value)}
-                aria-label="Target collection for publishing"
+                aria-label={t`Target collection for publishing`}
                 className="min-w-36"
               >
                 {collections.map((col) => (
@@ -108,7 +123,13 @@ export function KbSuggestionsCard({
               onClick={() => mineMutation.mutate()}
             >
               <Sparkles className="h-3 w-3" />
-              {mineMutation.isPending ? 'Scanning...' : 'Mine Gaps Now'}
+              {mineMutation.isPending ? (
+                <Trans comment="Button while scanning resolved threads for content gaps">
+                  Scanning...
+                </Trans>
+              ) : (
+                <Trans>Mine Gaps Now</Trans>
+              )}
             </Button>
           </div>
         </div>
@@ -117,8 +138,8 @@ export function KbSuggestionsCard({
         {suggestions.length === 0 ? (
           <EmptyState
             icon={<Lightbulb className="h-4 w-4" />}
-            title="No content gaps detected yet"
-            description="Enable FAQ Gap Mining on an assistant or click Mine Gaps Now to scan resolved threads."
+            title={t`No content gaps detected yet`}
+            description={t`Enable FAQ Gap Mining on an assistant or click Mine Gaps Now to scan resolved threads.`}
           />
         ) : (
           suggestions.map((item) => (
@@ -151,7 +172,7 @@ export function KbSuggestionsCard({
                       onClick={() => approveMutation.mutate(item.id)}
                     >
                       <CheckCircle2 className="h-3 w-3" />
-                      Approve &amp; Publish
+                      <Trans>Approve &amp; Publish</Trans>
                     </Button>
                     <Button
                       type="button"
@@ -161,7 +182,7 @@ export function KbSuggestionsCard({
                       onClick={() => dismissMutation.mutate(item.id)}
                     >
                       <XCircle className="h-3 w-3" />
-                      Dismiss
+                      <Trans comment="Button to dismiss a suggested KB article">Dismiss</Trans>
                     </Button>
                   </div>
                 ) : null}

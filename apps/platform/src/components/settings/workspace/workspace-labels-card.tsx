@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, Tag, Trash2 } from 'lucide-react'
 import { useState } from 'react'
@@ -16,6 +17,7 @@ export function WorkspaceLabelsCard({
   workspaceId: string
   isAdmin: boolean
 }) {
+  const { t } = useLingui()
   const queryClient = useQueryClient()
   const [title, setTitle] = useState('')
   const [colorHex, setColorHex] = useState('#6366F1')
@@ -37,12 +39,17 @@ export function WorkspaceLabelsCard({
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['workspace-labels', workspaceId] })
-      toast.success('Label created', title.trim())
+      toast.success(t`Label created`, title.trim())
       setTitle('')
       setDescription('')
     },
     onError: (err) => {
-      toast.error('Could not create label', err instanceof Error ? err.message : 'Failed')
+      toast.error(
+        t`Could not create label`,
+        err instanceof Error
+          ? err.message
+          : t({ message: 'Failed', comment: 'Fallback error detail when creating a label fails' })
+      )
     }
   })
 
@@ -50,7 +57,7 @@ export function WorkspaceLabelsCard({
     mutationFn: (labelId: string) => deleteWorkspaceLabel(workspaceId, labelId),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['workspace-labels', workspaceId] })
-      toast.success('Label deleted')
+      toast.success(t`Label deleted`)
     }
   })
 
@@ -61,10 +68,12 @@ export function WorkspaceLabelsCard({
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Tag className="h-4 w-4 text-primary-text" />
-          Managed Labels
+          <Trans>Managed Labels</Trans>
         </CardTitle>
         <CardDescription>
-          Define standardized conversation labels with colors for consistent triage and filtering.
+          <Trans>
+            Define standardized conversation labels with colors for consistent triage and filtering.
+          </Trans>
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -77,26 +86,37 @@ export function WorkspaceLabelsCard({
           className="grid gap-2 sm:grid-cols-[1fr_1fr_auto_auto] sm:items-end"
         >
           <div className="space-y-1">
-            <Label htmlFor="label-title">Label Title</Label>
+            <Label htmlFor="label-title">
+              <Trans comment="Input label for the conversation label name">Label Title</Trans>
+            </Label>
             <Input
               id="label-title"
               value={title}
               onChange={(e) => setTitle(e.target.value)}
-              placeholder="billing"
+              placeholder={t({
+                message: 'billing',
+                comment: 'Example conversation label title placeholder'
+              })}
               required
             />
           </div>
           <div className="space-y-1">
-            <Label htmlFor="label-desc">Description</Label>
+            <Label htmlFor="label-desc">
+              <Trans comment="Input label for the conversation label description">
+                Description
+              </Trans>
+            </Label>
             <Input
               id="label-desc"
               value={description}
               onChange={(e) => setDescription(e.target.value)}
-              placeholder="Optional description"
+              placeholder={t`Optional description`}
             />
           </div>
           <div className="space-y-1">
-            <Label htmlFor="label-color">Color</Label>
+            <Label htmlFor="label-color">
+              <Trans comment="Input label for the conversation label color picker">Color</Trans>
+            </Label>
             <ColorPicker
               id="label-color"
               value={colorHex}
@@ -107,7 +127,7 @@ export function WorkspaceLabelsCard({
           </div>
           <Button type="submit" disabled={createMutation.isPending}>
             <Plus className="h-3.5 w-3.5" />
-            Add Label
+            <Trans>Add Label</Trans>
           </Button>
         </form>
 
@@ -135,7 +155,10 @@ export function WorkspaceLabelsCard({
                     variant="ghost"
                     size="xs"
                     onClick={() => deleteMutation.mutate(lbl.id)}
-                    aria-label={`Delete label ${lbl.title}`}
+                    aria-label={t({
+                      message: `Delete label ${lbl.title}`,
+                      comment: 'Aria label for button that deletes a conversation label'
+                    })}
                   >
                     <Trash2 className="h-3.5 w-3.5 text-destructive" />
                   </Button>
@@ -144,7 +167,9 @@ export function WorkspaceLabelsCard({
             ))}
           </div>
         ) : (
-          <p className="text-xs text-subtle-foreground">No managed labels created yet.</p>
+          <p className="text-xs text-subtle-foreground">
+            <Trans>No managed labels created yet.</Trans>
+          </p>
         )}
       </CardContent>
     </Card>

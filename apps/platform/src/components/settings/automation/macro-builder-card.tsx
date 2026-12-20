@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import {
   CONVERSATION_PRIORITY_VALUES,
   CONVERSATION_STATUS_VALUES,
@@ -29,6 +30,7 @@ export function MacroBuilderCard({
   workspaceId: string
   onCreated: () => Promise<void> | void
 }) {
+  const { t } = useLingui()
   const [title, setTitle] = useState('Acknowledge & tag')
   const [shortcut, setShortcut] = useState('')
   const [bodyMarkdown, setBodyMarkdown] = useState(
@@ -59,7 +61,7 @@ export function MacroBuilderCard({
           if (item.type === 'set_priority') return { type: 'set_priority', priority: item.priority }
           const tags = item.rawTags
             .split(',')
-            .map((t) => t.trim())
+            .map((tag) => tag.trim())
             .filter(Boolean)
           if (tags.length === 0) return null
           return { type: item.type, tags }
@@ -73,12 +75,17 @@ export function MacroBuilderCard({
         actions: compiledActions,
         visibility: 'workspace'
       })
-      toast.success('Macro created', title.trim())
+      toast.success(t`Macro created`, title.trim())
       setActions([])
       setShortcut('')
       await onCreated()
     } catch (err) {
-      toast.error('Macro creation failed', err instanceof Error ? err.message : 'Failed')
+      toast.error(
+        t`Macro creation failed`,
+        err instanceof Error
+          ? err.message
+          : t({ message: 'Failed', comment: 'Fallback error detail when creating a macro fails' })
+      )
     } finally {
       setIsSaving(false)
     }
@@ -87,20 +94,28 @@ export function MacroBuilderCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Create Canned Macro</CardTitle>
+        <CardTitle>
+          <Trans>Create Canned Macro</Trans>
+        </CardTitle>
         <CardDescription>
-          Combine reusable reply markdown with automated status, priority, and tag actions.
+          <Trans>
+            Combine reusable reply markdown with automated status, priority, and tag actions.
+          </Trans>
         </CardDescription>
       </CardHeader>
       <CardContent>
         <form className="space-y-3" onSubmit={(e) => void handleSubmit(e)}>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <Label>Title</Label>
+              <Label>
+                <Trans comment="Input label for the canned macro title">Title</Trans>
+              </Label>
               <Input value={title} onChange={(e) => setTitle(e.target.value)} required />
             </div>
             <div>
-              <Label>Shortcut (optional)</Label>
+              <Label>
+                <Trans>Shortcut (optional)</Trans>
+              </Label>
               <Input
                 value={shortcut}
                 onChange={(e) => setShortcut(e.target.value)}
@@ -110,13 +125,17 @@ export function MacroBuilderCard({
           </div>
 
           <div>
-            <Label>Reply Markdown</Label>
+            <Label>
+              <Trans>Reply Markdown</Trans>
+            </Label>
             <Textarea value={bodyMarkdown} onChange={(e) => setBodyMarkdown(e.target.value)} />
           </div>
 
           <div className="space-y-2 rounded-xl border border-border/80 bg-background/50 p-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <Label>Follow-up Actions</Label>
+              <Label>
+                <Trans>Follow-up Actions</Trans>
+              </Label>
               <div className="flex flex-wrap gap-1">
                 <Button
                   type="button"
@@ -124,7 +143,9 @@ export function MacroBuilderCard({
                   size="xs"
                   onClick={() => addAction('set_status')}
                 >
-                  + Status
+                  <Trans comment="Button that appends a set-status action to a macro">
+                    + Status
+                  </Trans>
                 </Button>
                 <Button
                   type="button"
@@ -132,7 +153,9 @@ export function MacroBuilderCard({
                   size="xs"
                   onClick={() => addAction('set_priority')}
                 >
-                  + Priority
+                  <Trans comment="Button that appends a set-priority action to a macro">
+                    + Priority
+                  </Trans>
                 </Button>
                 <Button
                   type="button"
@@ -140,7 +163,9 @@ export function MacroBuilderCard({
                   size="xs"
                   onClick={() => addAction('add_tags')}
                 >
-                  + Add Tags
+                  <Trans comment="Button that appends an add-tags action to a macro">
+                    + Add Tags
+                  </Trans>
                 </Button>
                 <Button
                   type="button"
@@ -148,14 +173,18 @@ export function MacroBuilderCard({
                   size="xs"
                   onClick={() => addAction('remove_tags')}
                 >
-                  + Remove Tags
+                  <Trans comment="Button that appends a remove-tags action to a macro">
+                    + Remove Tags
+                  </Trans>
                 </Button>
               </div>
             </div>
 
             {actions.length === 0 ? (
               <p className="type-caption text-subtle-foreground">
-                No extra actions. Add actions to run automatically when invoked via #.
+                <Trans>
+                  No extra actions. Add actions to run automatically when invoked via #.
+                </Trans>
               </p>
             ) : (
               <div className="space-y-2">
@@ -210,13 +239,17 @@ export function MacroBuilderCard({
                           next[idx] = { id: action.id, type: action.type, rawTags: e.target.value }
                           setActions(next)
                         }}
-                        placeholder="comma-separated tags"
+                        placeholder={t`comma-separated tags`}
                       />
                     )}
                     <Button
                       type="button"
                       variant="ghost"
                       size="xs"
+                      aria-label={t({
+                        message: 'Remove action',
+                        comment: 'Aria label for button that removes a macro follow-up action'
+                      })}
                       onClick={() => setActions((prev) => prev.filter((_, i) => i !== idx))}
                     >
                       <Trash2 className="h-3.5 w-3.5 text-destructive" />
@@ -229,7 +262,11 @@ export function MacroBuilderCard({
 
           <Button size="md" type="submit" disabled={isSaving}>
             <Plus className="h-3.5 w-3.5" />
-            {isSaving ? 'Saving...' : 'Create macro'}
+            {isSaving ? (
+              <Trans comment="Submit button loading state while saving a macro">Saving...</Trans>
+            ) : (
+              <Trans>Create macro</Trans>
+            )}
           </Button>
         </form>
       </CardContent>

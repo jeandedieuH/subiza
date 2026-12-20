@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Check, Copy, Eye, EyeOff, KeyRound, RefreshCw } from 'lucide-react'
 import { useState } from 'react'
@@ -14,6 +15,7 @@ export interface WorkspaceSecurityCardProps {
 const MASKED_SECRET = '••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••••'
 
 export function WorkspaceSecurityCard({ workspaceId }: WorkspaceSecurityCardProps) {
+  const { t } = useLingui()
   const queryClient = useQueryClient()
   const [revealedSecret, setRevealedSecret] = useState<string | null>(null)
   const [copied, setCopied] = useState(false)
@@ -22,7 +24,7 @@ export function WorkspaceSecurityCard({ workspaceId }: WorkspaceSecurityCardProp
   const revealMutation = useMutation({
     mutationFn: () => fetchWorkspaceHmacSecret(workspaceId),
     onSuccess: (data) => setRevealedSecret(data.secret),
-    onError: (err) => toast.error('Failed to load HMAC secret', err.message)
+    onError: (err) => toast.error(t`Failed to load HMAC secret`, err.message)
   })
 
   const copyMutation = useMutation({
@@ -33,20 +35,20 @@ export function WorkspaceSecurityCard({ workspaceId }: WorkspaceSecurityCardProp
     },
     onSuccess: () => {
       setCopied(true)
-      toast.success('HMAC secret copied')
+      toast.success(t`HMAC secret copied`)
       window.setTimeout(() => setCopied(false), 1600)
     },
-    onError: (err) => toast.error('Failed to copy HMAC secret', err.message)
+    onError: (err) => toast.error(t`Failed to copy HMAC secret`, err.message)
   })
 
   const rotateMutation = useMutation({
     mutationFn: () => rotateWorkspaceHmacSecret(workspaceId),
     onSuccess: async (data) => {
       setRevealedSecret(data.secret)
-      toast.success('HMAC secret rotated', 'Update your backend signing key immediately.')
+      toast.success(t`HMAC secret rotated`, t`Update your backend signing key immediately.`)
       await queryClient.invalidateQueries({ queryKey: ['workspace-audit-logs', workspaceId] })
     },
-    onError: (err) => toast.error('Failed to rotate HMAC secret', err.message)
+    onError: (err) => toast.error(t`Failed to rotate HMAC secret`, err.message)
   })
 
   return (
@@ -54,11 +56,13 @@ export function WorkspaceSecurityCard({ workspaceId }: WorkspaceSecurityCardProp
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <KeyRound className="h-4 w-4 text-primary-text" />
-          Widget Identity Security (HMAC)
+          <Trans>Widget Identity Security (HMAC)</Trans>
         </CardTitle>
         <CardDescription>
-          Sign authenticated widget <code className="font-mono">userId</code> payloads on your
-          backend using HMAC-SHA256 to prevent user impersonation.
+          <Trans>
+            Sign authenticated widget <code className="font-mono">userId</code> payloads on your
+            backend using HMAC-SHA256 to prevent user impersonation.
+          </Trans>
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -80,7 +84,15 @@ export function WorkspaceSecurityCard({ workspaceId }: WorkspaceSecurityCardProp
             }}
           >
             {revealedSecret ? <EyeOff className="h-3 w-3" /> : <Eye className="h-3 w-3" />}
-            {revealedSecret ? 'Hide' : revealMutation.isPending ? 'Loading...' : 'Reveal'}
+            {revealedSecret ? (
+              <Trans comment="Button that hides the revealed HMAC secret">Hide</Trans>
+            ) : revealMutation.isPending ? (
+              <Trans comment="Button loading state while fetching the HMAC secret">
+                Loading...
+              </Trans>
+            ) : (
+              <Trans comment="Button that reveals the masked HMAC secret">Reveal</Trans>
+            )}
           </Button>
           <Button
             type="button"
@@ -90,7 +102,11 @@ export function WorkspaceSecurityCard({ workspaceId }: WorkspaceSecurityCardProp
             onClick={() => copyMutation.mutate()}
           >
             {copied ? <Check className="h-3 w-3 text-success" /> : <Copy className="h-3 w-3" />}
-            {copied ? 'Copied' : 'Copy'}
+            {copied ? (
+              <Trans comment="Label shown after copying the HMAC secret">Copied</Trans>
+            ) : (
+              <Trans comment="Button that copies the HMAC secret">Copy</Trans>
+            )}
           </Button>
           <Button
             type="button"
@@ -100,7 +116,7 @@ export function WorkspaceSecurityCard({ workspaceId }: WorkspaceSecurityCardProp
             onClick={() => setRotateConfirmOpen(true)}
           >
             <RefreshCw className="h-3 w-3" />
-            Rotate
+            <Trans comment="Button that rotates (regenerates) the HMAC secret">Rotate</Trans>
           </Button>
         </div>
 
@@ -112,9 +128,9 @@ export function WorkspaceSecurityCard({ workspaceId }: WorkspaceSecurityCardProp
           open={rotateConfirmOpen}
           onClose={() => setRotateConfirmOpen(false)}
           onConfirm={() => rotateMutation.mutate()}
-          title="Rotate widget HMAC secret?"
-          description="Generating a new secret immediately invalidates all existing widget userHash signatures until your backend deploys the new secret."
-          confirmLabel="Rotate secret"
+          title={t`Rotate widget HMAC secret?`}
+          description={t`Generating a new secret immediately invalidates all existing widget userHash signatures until your backend deploys the new secret.`}
+          confirmLabel={t`Rotate secret`}
           tone="destructive"
           isPending={rotateMutation.isPending}
         />

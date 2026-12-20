@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import type { ContactSummaryDto } from '@subiza/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
@@ -52,6 +53,7 @@ export function ContactDetailPanel({
   onEdit,
   onDeleted
 }: ContactDetailPanelProps) {
+  const { t, i18n } = useLingui()
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const [tab, setTab] = useState('overview')
@@ -104,27 +106,35 @@ export function ContactDetailPanel({
       setBlockReason('')
       void queryClient.invalidateQueries({ queryKey: ['contact-detail', workspaceId, contactId] })
       void queryClient.invalidateQueries({ queryKey: ['contacts', workspaceId] })
-      toast.success(contact?.blockedAt ? 'Contact unblocked' : 'Contact blocked')
+      toast.success(contact?.blockedAt ? t`Contact unblocked` : t`Contact blocked`)
     },
-    onError: (error) => toast.error(error instanceof Error ? error.message : 'Action failed')
+    onError: (error) => toast.error(error instanceof Error ? error.message : t`Action failed`)
   })
 
   const deleteMutation = useMutation({
     mutationFn: () => deleteContact({ workspaceId, contactId }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['contacts', workspaceId] })
-      toast.success('Contact deleted')
+      toast.success(t`Contact deleted`)
       onDeleted?.()
     },
     onError: (error) =>
-      toast.error(error instanceof Error ? error.message : 'Failed to delete contact')
+      toast.error(error instanceof Error ? error.message : t`Failed to delete contact`)
   })
 
   if (detailQuery.isLoading) {
-    return <p className="p-6 type-micro text-subtle-foreground">Loading contact…</p>
+    return (
+      <p className="p-6 type-micro text-subtle-foreground">
+        <Trans>Loading contact…</Trans>
+      </p>
+    )
   }
   if (!contact) {
-    return <p className="p-6 type-micro text-subtle-foreground">Contact not found.</p>
+    return (
+      <p className="p-6 type-micro text-subtle-foreground">
+        <Trans>Contact not found.</Trans>
+      </p>
+    )
   }
 
   const isBlocked = Boolean(contact.blockedAt)
@@ -133,13 +143,24 @@ export function ContactDetailPanel({
     <div className="flex min-h-0 flex-1 flex-col">
       {/* Header */}
       <div className="flex items-start gap-3 border-b border-border/70 p-4">
-        <Avatar name={contact.name ?? contact.primaryEmail ?? 'Visitor'} size="lg" />
+        <Avatar
+          name={
+            contact.name ??
+            contact.primaryEmail ??
+            t({ message: 'Visitor', comment: 'Fallback display name for an anonymous contact' })
+          }
+          size="lg"
+        />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2">
             <h2 className="truncate text-sm font-semibold text-foreground">
-              {contact.name ?? 'Unnamed contact'}
+              {contact.name ?? t`Unnamed contact`}
             </h2>
-            {isBlocked ? <Badge tone="destructive">Blocked</Badge> : null}
+            {isBlocked ? (
+              <Badge tone="destructive">
+                <Trans comment="Badge indicating a contact is blocked">Blocked</Trans>
+              </Badge>
+            ) : null}
           </div>
           <p className="truncate font-mono type-micro text-subtle-foreground">{contact.id}</p>
           {contact.companyName ? (
@@ -152,11 +173,13 @@ export function ContactDetailPanel({
           <div className="flex shrink-0 items-center gap-1">
             {onEdit ? (
               <Button type="button" variant="ghost" size="sm" onClick={onEdit}>
-                <Pencil className="h-3.5 w-3.5" /> Edit
+                <Pencil className="h-3.5 w-3.5" />{' '}
+                <Trans comment="Button to edit the selected contact">Edit</Trans>
               </Button>
             ) : null}
             <Button type="button" variant="ghost" size="sm" onClick={() => setMergeOpen(true)}>
-              <GitMerge className="h-3.5 w-3.5" /> Merge
+              <GitMerge className="h-3.5 w-3.5" />{' '}
+              <Trans comment="Button to merge the selected contact with another">Merge</Trans>
             </Button>
             <Button
               type="button"
@@ -169,11 +192,13 @@ export function ContactDetailPanel({
             >
               {isBlocked ? (
                 <>
-                  <CheckCircle2 className="h-3.5 w-3.5" /> Unblock
+                  <CheckCircle2 className="h-3.5 w-3.5" />{' '}
+                  <Trans comment="Button to unblock a blocked contact">Unblock</Trans>
                 </>
               ) : (
                 <>
-                  <Ban className="h-3.5 w-3.5" /> Block
+                  <Ban className="h-3.5 w-3.5" />{' '}
+                  <Trans comment="Button to block a contact">Block</Trans>
                 </>
               )}
             </Button>
@@ -184,9 +209,15 @@ export function ContactDetailPanel({
       <Tabs value={tab} onValueChange={setTab} className="flex min-h-0 flex-1 flex-col space-y-0">
         <div className="border-b border-border/70 px-4 pt-2">
           <TabsList>
-            <TabsTrigger value="overview">Overview</TabsTrigger>
-            <TabsTrigger value="notes">Notes</TabsTrigger>
-            <TabsTrigger value="conversations">Conversations</TabsTrigger>
+            <TabsTrigger value="overview">
+              <Trans comment="Contact detail tab showing profile overview">Overview</Trans>
+            </TabsTrigger>
+            <TabsTrigger value="notes">
+              <Trans comment="Contact detail tab showing internal team notes">Notes</Trans>
+            </TabsTrigger>
+            <TabsTrigger value="conversations">
+              <Trans comment="Contact detail tab showing conversation history">Conversations</Trans>
+            </TabsTrigger>
           </TabsList>
         </div>
 
@@ -196,28 +227,57 @@ export function ContactDetailPanel({
               <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                 <DetailRow
                   icon={<Mail className="h-3.5 w-3.5" />}
-                  label="Email"
+                  label={t({
+                    message: 'Email',
+                    comment: 'Contact profile field label for email address'
+                  })}
                   value={contact.primaryEmail}
                 />
                 <DetailRow
                   icon={<Phone className="h-3.5 w-3.5" />}
-                  label="Phone"
+                  label={t({
+                    message: 'Phone',
+                    comment: 'Contact profile field label for phone number'
+                  })}
                   value={contact.phone}
                 />
                 <DetailRow
                   icon={<MapPin className="h-3.5 w-3.5" />}
-                  label="Location"
+                  label={t({
+                    message: 'Location',
+                    comment: 'Contact profile field label for location'
+                  })}
                   value={contact.location}
                 />
-                <DetailRow label="Locale" value={contact.locale} />
-                <DetailRow label="Timezone" value={contact.timezone} />
-                <DetailRow label="First seen" value={formatDate(contact.firstSeenAt)} />
-                <DetailRow label="Last seen" value={formatDate(contact.lastSeenAt)} />
+                <DetailRow
+                  label={t({
+                    message: 'Locale',
+                    comment: 'Contact profile field label for preferred language/locale'
+                  })}
+                  value={contact.locale}
+                />
+                <DetailRow
+                  label={t({
+                    message: 'Timezone',
+                    comment: 'Contact profile field label for timezone'
+                  })}
+                  value={contact.timezone}
+                />
+                <DetailRow
+                  label={t`First seen`}
+                  value={formatDate(contact.firstSeenAt, i18n.locale)}
+                />
+                <DetailRow
+                  label={t`Last seen`}
+                  value={formatDate(contact.lastSeenAt, i18n.locale)}
+                />
               </dl>
 
               {Object.keys(contact.socialProfiles ?? {}).length > 0 ? (
                 <section className="space-y-1.5">
-                  <h3 className="text-xs font-semibold text-foreground">Social profiles</h3>
+                  <h3 className="text-xs font-semibold text-foreground">
+                    <Trans>Social profiles</Trans>
+                  </h3>
                   <ul className="space-y-1">
                     {Object.entries(contact.socialProfiles ?? {}).map(([network, handle]) => (
                       <li key={network} className="type-micro text-muted-foreground">
@@ -230,9 +290,13 @@ export function ContactDetailPanel({
               ) : null}
 
               <section className="space-y-1.5">
-                <h3 className="text-xs font-semibold text-foreground">Attributes</h3>
+                <h3 className="text-xs font-semibold text-foreground">
+                  <Trans comment="Section heading for contact custom attributes">Attributes</Trans>
+                </h3>
                 {Object.keys(contact.attributes).length === 0 ? (
-                  <p className="type-micro text-subtle-foreground">No attributes set.</p>
+                  <p className="type-micro text-subtle-foreground">
+                    <Trans>No attributes set.</Trans>
+                  </p>
                 ) : (
                   <>
                     <AttributeValueBadges
@@ -258,7 +322,9 @@ export function ContactDetailPanel({
               </section>
 
               <section className="space-y-1.5">
-                <h3 className="text-xs font-semibold text-foreground">Identities</h3>
+                <h3 className="text-xs font-semibold text-foreground">
+                  <Trans comment="Section heading for contact identity providers">Identities</Trans>
+                </h3>
                 <ul className="space-y-1">
                   {contact.identities.map((identity) => (
                     <li
@@ -274,12 +340,20 @@ export function ContactDetailPanel({
 
               {isBlocked ? (
                 <section className="rounded-lg border border-destructive/30 bg-destructive/5 p-3">
-                  <h3 className="text-xs font-semibold text-destructive">Blocked</h3>
+                  <h3 className="text-xs font-semibold text-destructive">
+                    <Trans comment="Heading for the blocked contact notice box">Blocked</Trans>
+                  </h3>
                   <p className="mt-1 type-micro text-muted-foreground">
-                    {contact.blockedReason
-                      ? `Reason: ${contact.blockedReason}`
-                      : 'No reason recorded.'}{' '}
-                    Inbound messages from this contact are silently dropped.
+                    {contact.blockedReason ? (
+                      <Trans>
+                        Reason: {contact.blockedReason} Inbound messages from this contact are
+                        silently dropped.
+                      </Trans>
+                    ) : (
+                      <Trans>
+                        No reason recorded. Inbound messages from this contact are silently dropped.
+                      </Trans>
+                    )}
                   </p>
                 </section>
               ) : null}
@@ -289,7 +363,7 @@ export function ContactDetailPanel({
                   {confirmingDelete ? (
                     <div className="flex items-center gap-2">
                       <span className="type-micro text-destructive">
-                        Delete this contact permanently?
+                        <Trans>Delete this contact permanently?</Trans>
                       </span>
                       <Button
                         type="button"
@@ -298,7 +372,7 @@ export function ContactDetailPanel({
                         disabled={deleteMutation.isPending}
                         onClick={() => deleteMutation.mutate()}
                       >
-                        Confirm delete
+                        <Trans>Confirm delete</Trans>
                       </Button>
                       <Button
                         type="button"
@@ -306,7 +380,7 @@ export function ContactDetailPanel({
                         size="sm"
                         onClick={() => setConfirmingDelete(false)}
                       >
-                        Cancel
+                        <Trans comment="Button to cancel contact deletion">Cancel</Trans>
                       </Button>
                     </div>
                   ) : (
@@ -317,7 +391,9 @@ export function ContactDetailPanel({
                       onClick={() => setConfirmingDelete(true)}
                     >
                       <Trash2 className="h-3.5 w-3.5 text-destructive" />
-                      <span className="text-destructive">Delete contact</span>
+                      <span className="text-destructive">
+                        <Trans>Delete contact</Trans>
+                      </span>
                     </Button>
                   )}
                 </section>
@@ -336,9 +412,13 @@ export function ContactDetailPanel({
           {tab === 'conversations' ? (
             <div className="space-y-1.5">
               {conversationsQuery.isLoading ? (
-                <p className="type-micro text-subtle-foreground">Loading conversations…</p>
+                <p className="type-micro text-subtle-foreground">
+                  <Trans>Loading conversations…</Trans>
+                </p>
               ) : (conversationsQuery.data?.conversations ?? []).length === 0 ? (
-                <p className="type-micro text-subtle-foreground">No conversations yet.</p>
+                <p className="type-micro text-subtle-foreground">
+                  <Trans>No conversations yet.</Trans>
+                </p>
               ) : (
                 (conversationsQuery.data?.conversations ?? []).map((conversation) => (
                   <button
@@ -355,7 +435,11 @@ export function ContactDetailPanel({
                     <Badge>{conversation.channel}</Badge>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-xs font-medium text-foreground">
-                        {conversation.subject ?? '(No subject)'}
+                        {conversation.subject ??
+                          t({
+                            message: '(No subject)',
+                            comment: 'Fallback title for a conversation without a subject'
+                          })}
                       </p>
                       <p className="truncate type-micro text-subtle-foreground">
                         {conversation.lastEventPreview ?? ''}
@@ -387,18 +471,22 @@ export function ContactDetailPanel({
       {blockDialogOpen ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
           <div className="w-full max-w-sm rounded-xl border border-border bg-card p-4 shadow-xl">
-            <h3 className="text-sm font-semibold text-foreground">Block contact</h3>
+            <h3 className="text-sm font-semibold text-foreground">
+              <Trans>Block contact</Trans>
+            </h3>
             <p className="mt-1 type-micro text-muted-foreground">
-              Inbound messages from this contact will be silently dropped across all channels.
+              <Trans>
+                Inbound messages from this contact will be silently dropped across all channels.
+              </Trans>
             </p>
             <textarea
               value={blockReason}
               onChange={(e) => setBlockReason(e.target.value)}
-              placeholder="Reason (optional) — e.g. spam, abuse"
+              placeholder={t`Reason (optional) — e.g. spam, abuse`}
               rows={2}
               maxLength={500}
               className="mt-3 w-full rounded-md border border-border/70 bg-background px-2 py-1.5 text-xs"
-              aria-label="Block reason"
+              aria-label={t`Block reason`}
             />
             <div className="mt-3 flex justify-end gap-2">
               <Button
@@ -407,7 +495,7 @@ export function ContactDetailPanel({
                 size="sm"
                 onClick={() => setBlockDialogOpen(false)}
               >
-                Cancel
+                <Trans comment="Button to cancel blocking a contact">Cancel</Trans>
               </Button>
               <Button
                 type="button"
@@ -417,7 +505,7 @@ export function ContactDetailPanel({
                 onClick={() => blockMutation.mutate()}
               >
                 {blockMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-                Block contact
+                <Trans>Block contact</Trans>
               </Button>
             </div>
           </div>
@@ -447,8 +535,12 @@ function DetailRow({
   )
 }
 
-function formatDate(iso: string): string {
+function formatDate(iso: string, locale?: string): string {
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return iso
-  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
+  return date.toLocaleDateString(locale || undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric'
+  })
 }

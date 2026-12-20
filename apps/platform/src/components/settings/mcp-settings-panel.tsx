@@ -1,3 +1,5 @@
+import { msg } from '@lingui/core/macro'
+import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import type { McpServerDto, McpToolPolicy } from '@subiza/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plug, Plus, RefreshCw, Save, ShieldCheck } from 'lucide-react'
@@ -11,6 +13,7 @@ import { Label } from '@/components/ui/label'
 import { PageContent, PageHeader, PageShell } from '@/components/ui/page-shell'
 import { Select } from '@/components/ui/select'
 import { Textarea } from '@/components/ui/textarea'
+import { i18n } from '@/i18n'
 import { createMcpServer, fetchMcpServers, syncMcpServer, updateMcpServer } from '@/lib/api'
 import { toast } from '@/stores/toast-store'
 
@@ -18,7 +21,7 @@ function parseHeaders(value: string): Record<string, string> {
   if (!value.trim()) return {}
   const parsed = JSON.parse(value) as unknown
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed))
-    throw new Error('Headers must be a JSON object')
+    throw new Error(i18n._(msg`Headers must be a JSON object`))
   return Object.fromEntries(
     Object.entries(parsed as Record<string, unknown>).map(([key, item]) => [key, String(item)])
   )
@@ -39,6 +42,7 @@ function ToolPolicyEditor({
   server: McpServerDto
   onSaved: () => Promise<void>
 }) {
+  const { t } = useLingui()
   const [policies, setPolicies] = useState(server.toolPolicies)
   const [guardrailsJson, setGuardrailsJson] = useState(
     JSON.stringify(server.argGuardrails, null, 2)
@@ -51,7 +55,7 @@ function ToolPolicyEditor({
       try {
         guardrails = guardrailsJson.trim() ? JSON.parse(guardrailsJson) : {}
       } catch {
-        throw new Error('Guardrails must be valid JSON')
+        throw new Error(t`Guardrails must be valid JSON`)
       }
       return updateMcpServer({
         workspaceId,
@@ -61,14 +65,14 @@ function ToolPolicyEditor({
     },
     onSuccess: async () => {
       setError(null)
-      toast.success('MCP policies saved', server.name)
+      toast.success(t`MCP policies saved`, server.name)
       await onSaved()
     },
     onError: (mutationError) => {
-      const msg =
-        mutationError instanceof Error ? mutationError.message : 'Could not save tool policies'
-      setError(msg)
-      toast.error('Policy update failed', msg)
+      const message =
+        mutationError instanceof Error ? mutationError.message : t`Could not save tool policies`
+      setError(message)
+      toast.error(t`Policy update failed`, message)
     }
   })
 
@@ -77,12 +81,12 @@ function ToolPolicyEditor({
       <div className="flex items-center gap-2">
         <ShieldCheck className="h-4 w-4 text-primary-text" />
         <p className="text-xs font-semibold text-foreground">
-          Tool policies &amp; server-side guardrails
+          <Trans>Tool policies &amp; server-side guardrails</Trans>
         </p>
       </div>
       {server.tools.length === 0 ? (
         <p className="text-xs text-muted-foreground">
-          Sync the server to discover tools before assigning execution policies.
+          <Trans>Sync the server to discover tools before assigning execution policies.</Trans>
         </p>
       ) : (
         <div className="space-y-2">
@@ -100,7 +104,7 @@ function ToolPolicyEditor({
                 <div className="min-w-0">
                   <p className="font-mono text-xs font-semibold text-foreground">{tool.name}</p>
                   <p className="mt-0.5 text-xs text-muted-foreground">
-                    {tool.description || 'No description provided'}
+                    {tool.description || t`No description provided`}
                   </p>
                 </div>
                 <div className="flex items-center justify-end gap-2">
@@ -117,7 +121,10 @@ function ToolPolicyEditor({
                         }))
                       }
                       className="h-8"
-                      aria-label={`Policy for ${tool.name}`}
+                      aria-label={t({
+                        message: `Policy for ${tool.name}`,
+                        comment: 'Aria label for execution policy select of an MCP tool'
+                      })}
                     >
                       <option value="auto_allow">auto_allow</option>
                       <option value="require_approval">require_approval</option>
@@ -131,7 +138,9 @@ function ToolPolicyEditor({
         </div>
       )}
       <div className="space-y-1.5">
-        <Label>Argument guardrails JSON</Label>
+        <Label>
+          <Trans>Argument guardrails JSON</Trans>
+        </Label>
         <Textarea
           mono
           value={guardrailsJson}
@@ -140,20 +149,29 @@ function ToolPolicyEditor({
           placeholder='{"refund_customer":{"amount":{"type":"number","min":0.01,"max":100,"required":true}}}'
         />
         <p className="type-caption text-muted-foreground">
-          Guardrails are compiled into Zod schemas on the server and re-validated after approval
-          edits.
+          <Trans>
+            Guardrails are compiled into Zod schemas on the server and re-validated after approval
+            edits.
+          </Trans>
         </p>
       </div>
       {error ? <p className="text-xs text-destructive">{error}</p> : null}
       <Button size="sm" onClick={() => saveMutation.mutate()} disabled={saveMutation.isPending}>
         <Save className="h-3.5 w-3.5" />
-        {saveMutation.isPending ? 'Saving...' : 'Save Policies'}
+        {saveMutation.isPending ? (
+          <Trans comment="Submit button loading state while saving MCP tool policies">
+            Saving...
+          </Trans>
+        ) : (
+          <Trans>Save Policies</Trans>
+        )}
       </Button>
     </div>
   )
 }
 
 export function McpSettingsPanel({ workspaceId }: { workspaceId: string | null }) {
+  const { t } = useLingui()
   const queryClient = useQueryClient()
   const [name, setName] = useState('')
   const [endpointUrl, setEndpointUrl] = useState('')
@@ -173,7 +191,7 @@ export function McpSettingsPanel({ workspaceId }: { workspaceId: string | null }
 
   const createMutation = useMutation({
     mutationFn: () => {
-      if (!workspaceId) throw new Error('Workspace not selected')
+      if (!workspaceId) throw new Error(t`Workspace not selected`)
       return createMcpServer({
         workspaceId,
         data: {
@@ -187,26 +205,26 @@ export function McpSettingsPanel({ workspaceId }: { workspaceId: string | null }
       })
     },
     onSuccess: async () => {
-      toast.success('MCP server registered', name.trim())
+      toast.success(t`MCP server registered`, name.trim())
       setName('')
       setEndpointUrl('')
       setHeadersJson('{}')
       await invalidate()
     },
     onError: (error) => {
-      const msg = error instanceof Error ? error.message : 'Could not create server'
-      setFormError(msg)
-      toast.error('Failed to add MCP server', msg)
+      const message = error instanceof Error ? error.message : t`Could not create server`
+      setFormError(message)
+      toast.error(t`Failed to add MCP server`, message)
     }
   })
 
   const syncMutation = useMutation({
     mutationFn: (serverId: string) => syncMcpServer({ workspaceId: workspaceId ?? '', serverId }),
     onSuccess: async () => {
-      toast.success('Tool catalog synced')
+      toast.success(t`Tool catalog synced`)
       await invalidate()
     },
-    onError: (err) => toast.error('Sync failed', err.message)
+    onError: (err) => toast.error(t`Sync failed`, err.message)
   })
 
   function submit(event: FormEvent) {
@@ -216,7 +234,7 @@ export function McpSettingsPanel({ workspaceId }: { workspaceId: string | null }
       parseHeaders(headersJson)
       createMutation.mutate()
     } catch (error) {
-      setFormError(error instanceof Error ? error.message : 'Headers must be valid JSON')
+      setFormError(error instanceof Error ? error.message : t`Headers must be valid JSON`)
     }
   }
 
@@ -225,11 +243,11 @@ export function McpSettingsPanel({ workspaceId }: { workspaceId: string | null }
   return (
     <PageShell>
       <PageHeader
-        title="MCP Tool Runner"
-        description="Register Streamable HTTP or HTTP+SSE MCP servers, synchronize tool catalogs, and enforce approval policies."
+        title={t`MCP Tool Runner`}
+        description={t`Register Streamable HTTP or HTTP+SSE MCP servers, synchronize tool catalogs, and enforce approval policies.`}
         badge={
           <Badge dot pill tone="accent">
-            SSRF Guarded
+            <Trans>SSRF Guarded</Trans>
           </Badge>
         }
       />
@@ -237,26 +255,37 @@ export function McpSettingsPanel({ workspaceId }: { workspaceId: string | null }
       <PageContent maxWidth="lg">
         <Card>
           <CardHeader>
-            <CardTitle>Register MCP Server</CardTitle>
+            <CardTitle>
+              <Trans>Register MCP Server</Trans>
+            </CardTitle>
             <CardDescription>
-              Endpoints are validated against the SSRF guard. Use{' '}
-              <code className="font-mono">SUBIZA_SSRF_ALLOWLIST</code> for intentional internal
-              services.
+              <Trans>
+                Endpoints are validated against the SSRF guard. Use{' '}
+                <code className="font-mono">SUBIZA_SSRF_ALLOWLIST</code> for intentional internal
+                services.
+              </Trans>
             </CardDescription>
           </CardHeader>
           <CardContent>
             <form onSubmit={submit} className="grid gap-3.5 md:grid-cols-2">
               <div>
-                <Label>Name</Label>
+                <Label>
+                  <Trans comment="Input label for the MCP server display name">Name</Trans>
+                </Label>
                 <Input
                   value={name}
                   onChange={(event) => setName(event.target.value)}
-                  placeholder="Billing tools"
+                  placeholder={t({
+                    message: 'Billing tools',
+                    comment: 'Example MCP server name placeholder'
+                  })}
                   required
                 />
               </div>
               <div>
-                <Label>Transport</Label>
+                <Label>
+                  <Trans comment="Select label for the MCP transport protocol">Transport</Trans>
+                </Label>
                 <Select
                   value={transport}
                   onChange={(event) =>
@@ -268,7 +297,9 @@ export function McpSettingsPanel({ workspaceId }: { workspaceId: string | null }
                 </Select>
               </div>
               <div className="md:col-span-2">
-                <Label>Endpoint URL</Label>
+                <Label>
+                  <Trans>Endpoint URL</Trans>
+                </Label>
                 <Input
                   value={endpointUrl}
                   onChange={(event) => setEndpointUrl(event.target.value)}
@@ -278,7 +309,9 @@ export function McpSettingsPanel({ workspaceId }: { workspaceId: string | null }
                 />
               </div>
               <div className="md:col-span-2">
-                <Label>Auth headers JSON</Label>
+                <Label>
+                  <Trans>Auth headers JSON</Trans>
+                </Label>
                 <Textarea
                   mono
                   value={headersJson}
@@ -293,7 +326,13 @@ export function McpSettingsPanel({ workspaceId }: { workspaceId: string | null }
               <div className="md:col-span-2">
                 <Button type="submit" disabled={createMutation.isPending}>
                   <Plus className="h-3.5 w-3.5" />
-                  {createMutation.isPending ? 'Adding...' : 'Add MCP Server'}
+                  {createMutation.isPending ? (
+                    <Trans comment="Submit button loading state while adding an MCP server">
+                      Adding...
+                    </Trans>
+                  ) : (
+                    <Trans>Add MCP Server</Trans>
+                  )}
                 </Button>
               </div>
             </form>
@@ -336,17 +375,26 @@ export function McpSettingsPanel({ workspaceId }: { workspaceId: string | null }
                         disabled={syncMutation.isPending}
                       >
                         <RefreshCw className="h-3 w-3" />
-                        Sync tools
+                        <Trans>Sync tools</Trans>
                       </Button>
                     </div>
                   </div>
                 </CardHeader>
                 <CardContent>
                   <p className="text-xs text-muted-foreground">
-                    {server.tools.length} cached tools · transport{' '}
+                    <Plural
+                      value={server.tools.length}
+                      one="# cached tool"
+                      other="# cached tools"
+                      comment="Count of tools cached from an MCP server"
+                    />{' '}
+                    ·{' '}
+                    <Trans comment="Label preceding the MCP transport protocol identifier">
+                      transport
+                    </Trans>{' '}
                     <span className="font-mono text-foreground/90">{server.transport}</span>
                     {server.lastSyncedAt
-                      ? ` · synced ${new Date(server.lastSyncedAt).toLocaleString()}`
+                      ? ` · ${t`synced ${new Date(server.lastSyncedAt).toLocaleString()}`}`
                       : ''}
                   </p>
                   {server.lastError ? (
@@ -363,8 +411,8 @@ export function McpSettingsPanel({ workspaceId }: { workspaceId: string | null }
           ) : (
             <EmptyState
               icon={<Plug className="h-4 w-4" />}
-              title="No MCP servers registered yet"
-              description="Connect your first MCP server above to expose safe, policy-gated tools to the AI agent."
+              title={t`No MCP servers registered yet`}
+              description={t`Connect your first MCP server above to expose safe, policy-gated tools to the AI agent.`}
             />
           )}
         </div>

@@ -1,3 +1,4 @@
+import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import {
   CONVERSATION_CHANNEL_VALUES,
@@ -18,6 +19,7 @@ import { Label } from '@/components/ui/label'
 import { PageContent, PageHeader, PageShell } from '@/components/ui/page-shell'
 import { Select } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
+import { i18n } from '@/i18n'
 import { buildApiUrl, fetchWorkspaceMembers } from '@/lib/api'
 import { useWorkspace } from '@/lib/workspace-context'
 import { toast } from '@/stores/toast-store'
@@ -27,7 +29,10 @@ async function fetchRoles(workspaceId: string) {
     credentials: 'include'
   })
   if (res.status === 404) return { eeEnabled: false as const, roles: [] as CustomRoleDto[] }
-  if (!res.ok) throw new Error(`Failed to load custom roles (${res.status})`)
+  if (!res.ok) {
+    const status = res.status
+    throw new Error(i18n._(msg`Failed to load custom roles (${status})`))
+  }
   const data = (await res.json()) as { roles: CustomRoleDto[] }
   return { eeEnabled: true as const, roles: data.roles }
 }
@@ -80,7 +85,7 @@ export function RolesSettingsPage() {
       })
       if (!res.ok) {
         const err = (await res.json().catch(() => ({}))) as { error?: string }
-        throw new Error(err.error ?? 'Could not create custom role')
+        throw new Error(err.error ?? t`Could not create custom role`)
       }
       return res.json()
     },
@@ -100,7 +105,7 @@ export function RolesSettingsPage() {
         method: 'DELETE',
         credentials: 'include'
       })
-      if (!res.ok) throw new Error('Could not delete custom role')
+      if (!res.ok) throw new Error(t`Could not delete custom role`)
     },
     onSuccess: async () => {
       toast.success(t`Custom role deleted`)
@@ -121,7 +126,7 @@ export function RolesSettingsPage() {
       })
       if (!res.ok) {
         const err = (await res.json().catch(() => ({}))) as { error?: string }
-        throw new Error(err.error ?? 'Could not assign role')
+        throw new Error(err.error ?? t`Could not assign role`)
       }
       return res.json()
     },

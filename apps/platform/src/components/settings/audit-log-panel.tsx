@@ -1,3 +1,6 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { hasMinimumRole, type WorkspaceRole } from '@subiza/shared'
 import { useQuery } from '@tanstack/react-query'
 import { RefreshCw, ScrollText, ShieldAlert } from 'lucide-react'
@@ -11,12 +14,24 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { fetchWorkspaceAuditLogs } from '@/lib/api'
 import { cn } from '@/lib/utils'
 
-const ACTION_FILTERS = [
-  { label: 'All', prefix: '' },
-  { label: 'Workspace', prefix: 'workspace.' },
-  { label: 'Teams', prefix: 'team.' },
-  { label: 'Invitations', prefix: 'workspace.invitation_' }
-] as const
+const ACTION_FILTERS: ReadonlyArray<{ label: MessageDescriptor; prefix: string }> = [
+  {
+    label: msg({ message: 'All', comment: 'Audit log filter chip showing all events' }),
+    prefix: ''
+  },
+  {
+    label: msg({ message: 'Workspace', comment: 'Audit log filter chip for workspace events' }),
+    prefix: 'workspace.'
+  },
+  {
+    label: msg({ message: 'Teams', comment: 'Audit log filter chip for team events' }),
+    prefix: 'team.'
+  },
+  {
+    label: msg({ message: 'Invitations', comment: 'Audit log filter chip for invitation events' }),
+    prefix: 'workspace.invitation_'
+  }
+]
 
 function formatMetadata(metadata: Record<string, unknown>): string {
   const entries = Object.entries(metadata)
@@ -32,6 +47,7 @@ export interface AuditLogPanelProps {
 }
 
 export function AuditLogPanel({ workspaceId, currentRole }: AuditLogPanelProps) {
+  const { t } = useLingui()
   const [actionPrefix, setActionPrefix] = useState('')
   const isAdmin = currentRole ? hasMinimumRole({ role: currentRole, required: 'admin' }) : false
 
@@ -51,9 +67,13 @@ export function AuditLogPanel({ workspaceId, currentRole }: AuditLogPanelProps) 
   return (
     <PageShell>
       <PageHeader
-        title="Audit Log"
-        description="Immutable security and administrative event trail for this workspace."
-        badge={<Badge pill>Security Trail</Badge>}
+        title={t`Audit Log`}
+        description={t`Immutable security and administrative event trail for this workspace.`}
+        badge={
+          <Badge pill>
+            <Trans>Security Trail</Trans>
+          </Badge>
+        }
         actions={
           isAdmin ? (
             <Button
@@ -64,7 +84,7 @@ export function AuditLogPanel({ workspaceId, currentRole }: AuditLogPanelProps) 
               onClick={() => void auditQuery.refetch()}
             >
               <RefreshCw className={cn('h-3 w-3', auditQuery.isFetching && 'animate-spin')} />
-              Refresh
+              <Trans comment="Button that reloads the audit log">Refresh</Trans>
             </Button>
           ) : null
         }
@@ -76,8 +96,8 @@ export function AuditLogPanel({ workspaceId, currentRole }: AuditLogPanelProps) 
             <CardContent className="py-8">
               <EmptyState
                 icon={<ShieldAlert className="h-4 w-4" />}
-                title="Admin permission required"
-                description="Only workspace admins and owners can view the workspace audit log."
+                title={t`Admin permission required`}
+                description={t`Only workspace admins and owners can view the workspace audit log.`}
               />
             </CardContent>
           </Card>
@@ -88,16 +108,18 @@ export function AuditLogPanel({ workspaceId, currentRole }: AuditLogPanelProps) 
                 <div>
                   <CardTitle className="flex items-center gap-2">
                     <ScrollText className="h-4 w-4 text-primary-text" />
-                    Recent Events
+                    <Trans>Recent Events</Trans>
                   </CardTitle>
                   <CardDescription>
-                    Showing up to 100 most recent events recorded under workspace RLS.
+                    <Trans>
+                      Showing up to 100 most recent events recorded under workspace RLS.
+                    </Trans>
                   </CardDescription>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
                   {ACTION_FILTERS.map((filter) => (
                     <button
-                      key={filter.label}
+                      key={filter.prefix || 'all'}
                       type="button"
                       onClick={() => setActionPrefix(filter.prefix)}
                       className={cn(
@@ -107,7 +129,7 @@ export function AuditLogPanel({ workspaceId, currentRole }: AuditLogPanelProps) 
                           : 'border-border/80 bg-background/60 text-muted-foreground hover:bg-accent/50 hover:text-foreground'
                       )}
                     >
-                      {filter.label}
+                      {t(filter.label)}
                     </button>
                   ))}
                 </div>
@@ -123,8 +145,8 @@ export function AuditLogPanel({ workspaceId, currentRole }: AuditLogPanelProps) 
               ) : entries.length === 0 ? (
                 <EmptyState
                   icon={<ScrollText className="h-4 w-4" />}
-                  title="No matching audit events"
-                  description="Administrative actions like workspace updates, team changes, and invitations will appear here."
+                  title={t`No matching audit events`}
+                  description={t`Administrative actions like workspace updates, team changes, and invitations will appear here.`}
                 />
               ) : (
                 <div className="divide-y divide-border/70 rounded-xl border border-border/80 bg-background/60">
@@ -153,7 +175,9 @@ export function AuditLogPanel({ workspaceId, currentRole }: AuditLogPanelProps) 
                                 {entry.actorEmail ? `(${entry.actorEmail})` : ''}
                               </>
                             ) : (
-                              'System'
+                              <Trans comment="Audit log actor label for automated system events">
+                                System
+                              </Trans>
                             )}
                             {metaSummary ? ` · ${metaSummary}` : ''}
                           </p>

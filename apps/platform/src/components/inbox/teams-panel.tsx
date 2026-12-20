@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import {
   type CreateTeamInput,
   hasMinimumRole,
@@ -8,6 +9,7 @@ import {
 } from '@subiza/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Plus, Users } from 'lucide-react'
+import { useMemo } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { MembersInvitationsPanel } from '@/components/settings/members-invitations-panel'
@@ -23,7 +25,7 @@ import { createTeam, fetchWorkspaceMembers } from '@/lib/api'
 import { toast } from '@/stores/toast-store'
 
 const teamFormSchema = z.object({
-  name: z.string().trim().min(2, 'Team name must be at least 2 characters').max(64),
+  name: z.string().trim().min(2).max(64),
   routingMode: z.enum(TEAM_ROUTING_MODE_VALUES)
 })
 
@@ -38,10 +40,19 @@ export function TeamsPanel({
   currentRole: WorkspaceRole | null
   teams: TeamSummary[]
 }) {
+  const { t } = useLingui()
   const queryClient = useQueryClient()
   const isAdmin = currentRole ? hasMinimumRole({ role: currentRole, required: 'admin' }) : false
+  const schema = useMemo(
+    () =>
+      z.object({
+        name: z.string().trim().min(2, t`Team name must be at least 2 characters`).max(64),
+        routingMode: z.enum(TEAM_ROUTING_MODE_VALUES)
+      }),
+    [t]
+  )
   const teamForm = useForm<TeamFormValues>({
-    resolver: zodResolver(teamFormSchema),
+    resolver: zodResolver(schema),
     defaultValues: { name: '', routingMode: 'manual' }
   })
 
@@ -54,11 +65,11 @@ export function TeamsPanel({
   const createTeamMutation = useMutation({
     mutationFn: (data: CreateTeamInput) => createTeam({ workspaceId: workspaceId ?? '', data }),
     onSuccess: async (_data, variables) => {
-      toast.success('Team created', variables.name)
+      toast.success(t`Team created`, variables.name)
       teamForm.reset({ name: '', routingMode: 'manual' })
       await queryClient.invalidateQueries({ queryKey: ['teams', workspaceId] })
     },
-    onError: (err) => toast.error('Failed to create team', err.message)
+    onError: (err) => toast.error(t`Failed to create team`, err.message)
   })
 
   const members = membersQuery.data?.members ?? []
@@ -66,17 +77,28 @@ export function TeamsPanel({
   return (
     <PageShell>
       <PageHeader
-        title="Teams & Members"
-        description="Organize agents into routing queues, manage workspace roles, and invite teammates."
-        badge={<Badge pill>{teams.length} Teams</Badge>}
+        title={t`Teams & Members`}
+        description={t`Organize agents into routing queues, manage workspace roles, and invite teammates.`}
+        badge={
+          <Badge pill>
+            <Plural
+              value={teams.length}
+              one="# Team"
+              other="# Teams"
+              comment="Badge showing number of routing teams"
+            />
+          </Badge>
+        }
       />
 
       <PageContent maxWidth="md">
         <Card>
           <CardHeader>
-            <CardTitle>Routing Teams</CardTitle>
+            <CardTitle>
+              <Trans>Routing Teams</Trans>
+            </CardTitle>
             <CardDescription>
-              Organize agents into specialized support and engineering queues.
+              <Trans>Organize agents into specialized support and engineering queues.</Trans>
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -86,12 +108,12 @@ export function TeamsPanel({
                 className="flex flex-wrap gap-2"
               >
                 <Input
-                  placeholder="Create team (e.g. Tier-2 Engineering)"
+                  placeholder={t`Create team (e.g. Tier-2 Engineering)`}
                   className="min-w-52 flex-1"
                   {...teamForm.register('name')}
                 />
                 <div className="w-36">
-                  <Select aria-label="Routing mode" {...teamForm.register('routingMode')}>
+                  <Select aria-label={t`Routing mode`} {...teamForm.register('routingMode')}>
                     {TEAM_ROUTING_MODE_VALUES.map((mode) => (
                       <option key={mode} value={mode}>
                         {mode}
@@ -105,7 +127,7 @@ export function TeamsPanel({
                   disabled={!workspaceId || createTeamMutation.isPending}
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  Add Team
+                  <Trans>Add Team</Trans>
                 </Button>
               </form>
             ) : null}
@@ -132,11 +154,11 @@ export function TeamsPanel({
             ) : (
               <EmptyState
                 icon={<Users className="h-4 w-4" />}
-                title="No routing teams yet"
+                title={t`No routing teams yet`}
                 description={
                   isAdmin
-                    ? 'Create your first support or engineering team above.'
-                    : 'No routing teams have been configured yet.'
+                    ? t`Create your first support or engineering team above.`
+                    : t`No routing teams have been configured yet.`
                 }
               />
             )}

@@ -1,3 +1,6 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import type { CopilotMessageDto } from '@subiza/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Bot, ChevronDown, ChevronRight, CornerDownLeft, Plus, Send, Sparkles } from 'lucide-react'
@@ -15,11 +18,11 @@ import {
 import { useInboxStore } from '@/stores/inbox-store'
 import { toast } from '@/stores/toast-store'
 
-const QUICK_PROMPTS = [
-  'Summarize this thread',
-  'What policy applies?',
-  'Draft a polite reply',
-  'Show troubleshooting steps'
+const QUICK_PROMPTS: ReadonlyArray<{ id: string; label: MessageDescriptor }> = [
+  { id: 'summarize', label: msg`Summarize this thread` },
+  { id: 'policy', label: msg`What policy applies?` },
+  { id: 'reply', label: msg`Draft a polite reply` },
+  { id: 'troubleshoot', label: msg`Show troubleshooting steps` }
 ] as const
 
 interface CopilotTabProps {
@@ -49,7 +52,11 @@ function CopilotMessageCard({
     >
       <div className="flex items-center justify-between gap-2 type-micro text-subtle-foreground">
         <span className="font-semibold uppercase tracking-wider">
-          {isAssistant ? 'Copilot' : 'You'}
+          {isAssistant ? (
+            <Trans comment="Message sender label for AI Copilot">Copilot</Trans>
+          ) : (
+            <Trans comment="Message sender label for current agent user">You</Trans>
+          )}
         </span>
         <span>
           {new Date(message.createdAt).toLocaleTimeString([], {
@@ -67,7 +74,12 @@ function CopilotMessageCard({
             className="inline-flex cursor-pointer items-center gap-1 type-micro font-medium text-muted-foreground hover:text-foreground"
           >
             {stepsOpen ? <ChevronDown className="h-3 w-3" /> : <ChevronRight className="h-3 w-3" />}
-            {message.steps.length} reasoning step{message.steps.length === 1 ? '' : 's'}
+            <Plural
+              value={message.steps.length}
+              one="# reasoning step"
+              other="# reasoning steps"
+              comment="Toggle label showing count of Copilot reasoning steps"
+            />
           </button>
           {stepsOpen ? (
             <ul className="mt-1.5 space-y-1 rounded-lg border border-border/70 bg-background/70 p-2 type-micro text-muted-foreground">
@@ -100,7 +112,7 @@ function CopilotMessageCard({
       {isAssistant && message.suggestedReplyMarkdown ? (
         <div className="rounded-lg border border-primary/25 bg-primary-subtle/30 p-2.5 space-y-2">
           <p className="type-micro font-semibold uppercase tracking-wider text-primary-text">
-            Suggested Reply
+            <Trans>Suggested Reply</Trans>
           </p>
           <div className="text-xs">
             <MarkdownContent markdown={message.suggestedReplyMarkdown} />
@@ -118,7 +130,7 @@ function CopilotMessageCard({
             onClick={() => onInsertReply(insertable)}
           >
             <CornerDownLeft className="h-3 w-3" />
-            Insert into Reply
+            <Trans>Insert into Reply</Trans>
           </Button>
         </div>
       ) : null}
@@ -127,6 +139,7 @@ function CopilotMessageCard({
 }
 
 export function CopilotTab({ workspaceId, conversationId }: CopilotTabProps) {
+  const { t } = useLingui()
   const queryClient = useQueryClient()
   const { requestComposerInsert } = useInboxStore()
   const [scope, setScope] = useState<'conversation' | 'global'>(
@@ -173,7 +186,7 @@ export function CopilotTab({ workspaceId, conversationId }: CopilotTabProps) {
       setSelectedThreadId(res.thread.id)
       await queryClient.invalidateQueries({ queryKey: ['copilot-threads', workspaceId] })
     },
-    onError: (err) => toast.error('Could not start Copilot chat', err.message)
+    onError: (err) => toast.error(t`Could not start Copilot chat`, err.message)
   })
 
   const sendMutation = useMutation({
@@ -201,7 +214,7 @@ export function CopilotTab({ workspaceId, conversationId }: CopilotTabProps) {
         queryClient.invalidateQueries({ queryKey: ['copilot-messages', workspaceId] })
       ])
     },
-    onError: (err) => toast.error('Copilot failed', err.message)
+    onError: (err) => toast.error(t`Copilot failed`, err.message)
   })
 
   function handleSubmit(e: FormEvent) {
@@ -228,7 +241,7 @@ export function CopilotTab({ workspaceId, conversationId }: CopilotTabProps) {
                   : 'text-subtle-foreground hover:text-foreground'
               }`}
             >
-              This Thread
+              <Trans>This Thread</Trans>
             </button>
           ) : null}
           <button
@@ -243,7 +256,7 @@ export function CopilotTab({ workspaceId, conversationId }: CopilotTabProps) {
                 : 'text-subtle-foreground hover:text-foreground'
             }`}
           >
-            All Threads
+            <Trans>All Threads</Trans>
           </button>
         </div>
 
@@ -253,27 +266,27 @@ export function CopilotTab({ workspaceId, conversationId }: CopilotTabProps) {
           variant="ghost"
           onClick={() => createThreadMutation.mutate()}
           disabled={createThreadMutation.isPending}
-          title="Start new Copilot thread"
+          title={t`Start new Copilot thread`}
         >
           <Plus className="h-3 w-3" />
-          New
+          <Trans comment="Button starting a new Copilot chat thread">New</Trans>
         </Button>
       </div>
 
       {threads.length > 1 ? (
         <div className="flex gap-1 overflow-x-auto border-b border-border/60 px-3 py-1.5">
-          {threads.slice(0, 6).map((t) => (
+          {threads.slice(0, 6).map((thread) => (
             <button
-              key={t.id}
+              key={thread.id}
               type="button"
-              onClick={() => setSelectedThreadId(t.id)}
+              onClick={() => setSelectedThreadId(thread.id)}
               className={`max-w-32 shrink-0 cursor-pointer truncate rounded-md border px-2 py-0.5 type-micro ${
-                t.id === activeThreadId
+                thread.id === activeThreadId
                   ? 'border-primary/40 bg-primary-subtle/50 text-foreground'
                   : 'border-border/70 bg-background/70 text-muted-foreground hover:text-foreground'
               }`}
             >
-              {t.title || 'Untitled chat'}
+              {thread.title || t`Untitled chat`}
             </button>
           ))}
         </div>
@@ -286,23 +299,28 @@ export function CopilotTab({ workspaceId, conversationId }: CopilotTabProps) {
               <Bot className="h-4 w-4" />
             </div>
             <div>
-              <p className="text-xs font-semibold text-foreground">Ask Subiza Copilot</p>
+              <p className="text-xs font-semibold text-foreground">
+                <Trans>Ask Subiza Copilot</Trans>
+              </p>
               <p className="mt-1 type-caption text-muted-foreground">
-                Summarize context, verify KB policies, or draft a tailored reply.
+                <Trans>Summarize context, verify KB policies, or draft a tailored reply.</Trans>
               </p>
             </div>
             <div className="flex flex-wrap justify-center gap-1.5">
-              {QUICK_PROMPTS.map((q) => (
-                <button
-                  key={q}
-                  type="button"
-                  onClick={() => sendMutation.mutate(q)}
-                  disabled={sendMutation.isPending}
-                  className="cursor-pointer rounded-full border border-border/80 bg-card px-2.5 py-1 type-micro text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
-                >
-                  {q}
-                </button>
-              ))}
+              {QUICK_PROMPTS.map((q) => {
+                const label = t(q.label)
+                return (
+                  <button
+                    key={q.id}
+                    type="button"
+                    onClick={() => sendMutation.mutate(label)}
+                    disabled={sendMutation.isPending}
+                    className="cursor-pointer rounded-full border border-border/80 bg-card px-2.5 py-1 type-micro text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
+                  >
+                    {label}
+                  </button>
+                )
+              })}
             </div>
           </div>
         ) : (
@@ -312,7 +330,7 @@ export function CopilotTab({ workspaceId, conversationId }: CopilotTabProps) {
               message={msg}
               onInsertReply={(markdown) => {
                 requestComposerInsert(markdown)
-                toast.success('Inserted into reply composer')
+                toast.success(t`Inserted into reply composer`)
               }}
             />
           ))
@@ -323,7 +341,7 @@ export function CopilotTab({ workspaceId, conversationId }: CopilotTabProps) {
         <Textarea
           value={promptText}
           onChange={(e) => setPromptText(e.target.value)}
-          placeholder="Ask Copilot anything about this thread..."
+          placeholder={t`Ask Copilot anything about this thread...`}
           className="min-h-16 resize-none text-xs"
           onKeyDown={(e) => {
             if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
@@ -335,11 +353,15 @@ export function CopilotTab({ workspaceId, conversationId }: CopilotTabProps) {
         <div className="flex items-center justify-between gap-2">
           <span className="inline-flex items-center gap-1 type-micro text-subtle-foreground">
             <Sparkles className="h-3 w-3 text-primary-text" />
-            KB + PII protected
+            <Trans>KB + PII protected</Trans>
           </span>
           <Button type="submit" size="xs" disabled={sendMutation.isPending || !promptText.trim()}>
             <Send className="h-3 w-3" />
-            {sendMutation.isPending ? 'Thinking...' : 'Ask'}
+            {sendMutation.isPending ? (
+              <Trans comment="Button state while Copilot generates a response">Thinking...</Trans>
+            ) : (
+              <Trans comment="Submit button sending question to Copilot">Ask</Trans>
+            )}
           </Button>
         </div>
       </form>

@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useQuery } from '@tanstack/react-query'
 import { Search } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -10,6 +11,7 @@ import { Skeleton } from '@/components/ui/skeleton'
 import { searchKb } from '@/lib/api'
 
 export function KnowledgeSearchCard({ workspaceId }: { workspaceId: string | null }) {
+  const { t } = useLingui()
   const [query, setQuery] = useState('')
   const [debouncedQuery, setDebouncedQuery] = useState('')
 
@@ -29,9 +31,11 @@ export function KnowledgeSearchCard({ workspaceId }: { workspaceId: string | nul
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Hybrid Search Playground</CardTitle>
+        <CardTitle>
+          <Trans>Hybrid Search Playground</Trans>
+        </CardTitle>
         <CardDescription>
-          Test semantic pgvector retrieval fused with Postgres full-text search.
+          <Trans>Test semantic pgvector retrieval fused with Postgres full-text search.</Trans>
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -41,15 +45,18 @@ export function KnowledgeSearchCard({ workspaceId }: { workspaceId: string | nul
             <Input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search knowledge chunks..."
-              aria-label="Search knowledge base"
+              placeholder={t`Search knowledge chunks...`}
+              aria-label={t`Search knowledge base`}
               className="pl-8"
             />
           </div>
           <Button
             type="button"
             variant="secondary"
-            aria-label="Search"
+            aria-label={t({
+              message: 'Search',
+              comment: 'Accessible label for knowledge search button'
+            })}
             disabled={searchQuery.isFetching}
           >
             <Search className="h-3.5 w-3.5" />
@@ -76,9 +83,19 @@ export function KnowledgeSearchCard({ workspaceId }: { workspaceId: string | nul
                   <p className="text-xs font-semibold text-foreground">{result.articleTitle}</p>
                   <div className="flex gap-1.5">
                     {result.semanticRank ? (
-                      <Badge tone="accent">semantic #{result.semanticRank}</Badge>
+                      <Badge tone="accent">
+                        <Trans comment="Badge showing vector semantic search rank position">
+                          semantic #{result.semanticRank}
+                        </Trans>
+                      </Badge>
                     ) : null}
-                    {result.lexicalRank ? <Badge>lexical #{result.lexicalRank}</Badge> : null}
+                    {result.lexicalRank ? (
+                      <Badge>
+                        <Trans comment="Badge showing full-text lexical search rank position">
+                          lexical #{result.lexicalRank}
+                        </Trans>
+                      </Badge>
+                    ) : null}
                   </div>
                 </div>
                 {result.headingPath ? (
@@ -94,13 +111,13 @@ export function KnowledgeSearchCard({ workspaceId }: { workspaceId: string | nul
           ) : debouncedQuery.length > 1 ? (
             <EmptyState
               icon={<Search className="h-4 w-4" />}
-              title="No matching chunks"
-              description="Publish articles and configure an embedding model for semantic matches."
+              title={t`No matching chunks`}
+              description={t`Publish articles and configure an embedding model for semantic matches.`}
               className="py-6"
             />
           ) : (
             <p className="text-xs text-subtle-foreground">
-              Type at least two characters to inspect ranked retrieval results.
+              <Trans>Type at least two characters to inspect ranked retrieval results.</Trans>
             </p>
           )}
         </div>

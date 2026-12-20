@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import type { ContactSummaryDto } from '@subiza/shared'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { ArrowRight, Loader2 } from 'lucide-react'
@@ -31,6 +32,7 @@ export function MergeContactsDialog({
   onClose,
   onMerged
 }: MergeContactsDialogProps) {
+  const { t } = useLingui()
   const queryClient = useQueryClient()
   const [targetId, setTargetId] = useState<string | null>(null)
 
@@ -44,12 +46,12 @@ export function MergeContactsDialog({
       void queryClient.invalidateQueries({ queryKey: ['contacts', workspaceId] })
       void queryClient.invalidateQueries({ queryKey: ['contact-detail', workspaceId] })
       void queryClient.invalidateQueries({ queryKey: ['conversations'] })
-      toast.success('Contacts merged')
+      toast.success(t`Contacts merged`)
       onMerged?.(result.contact.id)
       onClose()
     },
     onError: (error) =>
-      toast.error(error instanceof Error ? error.message : 'Failed to merge contacts')
+      toast.error(error instanceof Error ? error.message : t`Failed to merge contacts`)
   })
 
   const eligible = candidates.filter((candidate) => candidate.id !== sourceContact.id)
@@ -58,25 +60,41 @@ export function MergeContactsDialog({
     <Dialog
       open
       onClose={onClose}
-      title="Merge contact"
-      description="The merged-away contact's conversations, identities and notes move to the contact you keep. This cannot be undone."
+      title={t`Merge contact`}
+      description={t`The merged-away contact's conversations, identities and notes move to the contact you keep. This cannot be undone.`}
       maxWidth="lg"
     >
       <div className="space-y-4">
         <div className="flex items-center gap-3 rounded-lg border border-border/70 bg-muted/40 p-3">
-          <ContactChip contact={sourceContact} label="Merge away" />
+          <ContactChip
+            contact={sourceContact}
+            label={t({
+              message: 'Merge away',
+              comment: 'Label for the duplicate contact that will be folded into the target'
+            })}
+          />
           <ArrowRight className="h-4 w-4 shrink-0 text-subtle-foreground" />
           {targetId ? (
-            <ContactChip contact={eligible.find((c) => c.id === targetId) ?? null} label="Keep" />
+            <ContactChip
+              contact={eligible.find((c) => c.id === targetId) ?? null}
+              label={t({
+                message: 'Keep',
+                comment: 'Label for the target contact that will remain after merging'
+              })}
+            />
           ) : (
-            <span className="type-micro text-subtle-foreground">Choose the contact to keep…</span>
+            <span className="type-micro text-subtle-foreground">
+              <Trans>Choose the contact to keep…</Trans>
+            </span>
           )}
         </div>
 
         <div className="max-h-64 space-y-1 overflow-y-auto">
           {eligible.length === 0 ? (
             <p className="type-micro text-subtle-foreground">
-              No other contacts available. Search the directory first if you expected more.
+              <Trans>
+                No other contacts available. Search the directory first if you expected more.
+              </Trans>
             </p>
           ) : (
             eligible.map((candidate) => (
@@ -91,10 +109,24 @@ export function MergeContactsDialog({
                     : 'border-border/70 hover:bg-muted/60'
                 )}
               >
-                <Avatar name={candidate.name ?? candidate.primaryEmail ?? 'Visitor'} size="sm" />
+                <Avatar
+                  name={
+                    candidate.name ??
+                    candidate.primaryEmail ??
+                    t({
+                      message: 'Visitor',
+                      comment: 'Fallback display name for an anonymous contact'
+                    })
+                  }
+                  size="sm"
+                />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-xs font-medium text-foreground">
-                    {candidate.name ?? 'Unnamed'}
+                    {candidate.name ??
+                      t({
+                        message: 'Unnamed',
+                        comment: 'Fallback label for a contact without a name'
+                      })}
                   </p>
                   <p className="truncate type-micro text-subtle-foreground">
                     {candidate.primaryEmail ?? candidate.phone ?? candidate.id}
@@ -107,7 +139,7 @@ export function MergeContactsDialog({
 
         <div className="flex justify-end gap-2">
           <Button type="button" variant="ghost" onClick={onClose}>
-            Cancel
+            <Trans comment="Button to cancel merging contacts">Cancel</Trans>
           </Button>
           <Button
             type="button"
@@ -116,7 +148,7 @@ export function MergeContactsDialog({
             onClick={() => mergeMutation.mutate()}
           >
             {mergeMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-            Merge contacts
+            <Trans>Merge contacts</Trans>
           </Button>
         </div>
       </div>
@@ -125,14 +157,24 @@ export function MergeContactsDialog({
 }
 
 function ContactChip({ contact, label }: { contact: ContactSummaryDto | null; label: string }) {
+  const { t } = useLingui()
   if (!contact) return null
   return (
     <div className="flex min-w-0 items-center gap-2">
-      <Avatar name={contact.name ?? contact.primaryEmail ?? 'Visitor'} size="sm" />
+      <Avatar
+        name={
+          contact.name ??
+          contact.primaryEmail ??
+          t({ message: 'Visitor', comment: 'Fallback display name for an anonymous contact' })
+        }
+        size="sm"
+      />
       <div className="min-w-0">
         <p className="type-micro uppercase tracking-wide text-subtle-foreground">{label}</p>
         <p className="truncate text-xs font-medium text-foreground">
-          {contact.name ?? contact.primaryEmail ?? 'Unnamed'}
+          {contact.name ??
+            contact.primaryEmail ??
+            t({ message: 'Unnamed', comment: 'Fallback label for a contact without a name' })}
         </p>
       </div>
     </div>

@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Globe2 } from 'lucide-react'
 import { type FormEvent, useEffect, useState } from 'react'
@@ -10,6 +11,7 @@ import { fetchWorkspaceDetail, updateWorkspace } from '@/lib/api'
 import { toast } from '@/stores/toast-store'
 
 export function HelpCenterDomainCard({ workspaceId }: { workspaceId: string | null }) {
+  const { t } = useLingui()
   const queryClient = useQueryClient()
   const [domain, setDomain] = useState('')
   const [didHydrate, setDidHydrate] = useState(false)
@@ -35,10 +37,10 @@ export function HelpCenterDomainCard({ workspaceId }: { workspaceId: string | nu
         data: { customDomain: domain.trim() ? domain.trim().toLowerCase() : null }
       }),
     onSuccess: async () => {
-      toast.success('Help Center domain updated')
+      toast.success(t`Help Center domain updated`)
       await queryClient.invalidateQueries({ queryKey: ['workspace-detail', workspaceId] })
     },
-    onError: (err) => toast.error('Failed to update domain', err.message)
+    onError: (err) => toast.error(t`Failed to update domain`, err.message)
   })
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -51,15 +53,21 @@ export function HelpCenterDomainCard({ workspaceId }: { workspaceId: string | nu
   return (
     <Card className="h-fit">
       <CardHeader>
-        <CardTitle>Help Center Domain</CardTitle>
+        <CardTitle>
+          <Trans>Help Center Domain</Trans>
+        </CardTitle>
         <CardDescription>
-          Point DNS at your Caddy ingress, then register the hostname for automatic on-demand TLS.
+          <Trans>
+            Point DNS at your Caddy ingress, then register the hostname for automatic on-demand TLS.
+          </Trans>
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <form className="space-y-3" onSubmit={handleSubmit}>
           <div>
-            <Label htmlFor="help-center-domain">Custom domain</Label>
+            <Label htmlFor="help-center-domain">
+              <Trans>Custom domain</Trans>
+            </Label>
             <Input
               id="help-center-domain"
               value={domain}
@@ -79,20 +87,28 @@ export function HelpCenterDomainCard({ workspaceId }: { workspaceId: string | nu
               disabled={!enabled || saveMutation.isPending || detailQuery.isLoading}
             >
               <Globe2 className="h-3.5 w-3.5" />
-              {saveMutation.isPending ? 'Saving...' : 'Save Domain'}
+              {saveMutation.isPending ? (
+                <Trans comment="Submit button while saving custom domain">Saving...</Trans>
+              ) : (
+                <Trans>Save Domain</Trans>
+              )}
             </Button>
             {currentDomain ? (
               <Badge dot pill tone="success">
                 {currentDomain}
               </Badge>
             ) : (
-              <Badge pill>No domain configured</Badge>
+              <Badge pill>
+                <Trans>No domain configured</Trans>
+              </Badge>
             )}
           </div>
         </form>
         <div className="rounded-xl border border-border/70 bg-background/60 p-3 type-caption leading-relaxed text-muted-foreground">
-          Create a CNAME or A record pointing this hostname to the host running the optional{' '}
-          <code className="font-mono text-foreground/90">tls</code> Compose profile.
+          <Trans>
+            Create a CNAME or A record pointing this hostname to the host running the optional{' '}
+            <code className="font-mono text-foreground/90">tls</code> Compose profile.
+          </Trans>
         </div>
       </CardContent>
     </Card>

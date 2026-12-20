@@ -1,4 +1,7 @@
 /* biome-ignore-all lint/suspicious/noExplicitAny: Admin panels render newly added dynamic Eden routes before generated route types stabilize. */
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { safeHref } from '@subiza/shared'
 import { GitBranch, Link2, Plus } from 'lucide-react'
 import { useState } from 'react'
@@ -27,6 +30,7 @@ interface PanelProps {
 }
 
 export function IntegrationsPanel({ workspaceId }: PanelProps) {
+  const { t } = useLingui()
   const { data, error, reload } = useAsyncData(() => fetchIntegrations(workspaceId), [workspaceId])
   const [provider, setProvider] = useState<keyof typeof providerConfigExamples>('github')
   const [name, setName] = useState('Engineering')
@@ -38,9 +42,13 @@ export function IntegrationsPanel({ workspaceId }: PanelProps) {
   return (
     <PageShell>
       <PageHeader
-        title="Engineering Integrations"
-        description="Connect GitHub Issues, Linear, Slack Connect, and Discord with two-way thread sync."
-        badge={<Badge pill>2-Way Sync</Badge>}
+        title={t`Engineering Integrations`}
+        description={t`Connect GitHub Issues, Linear, Slack Connect, and Discord with two-way thread sync.`}
+        badge={
+          <Badge pill>
+            <Trans>2-Way Sync</Trans>
+          </Badge>
+        }
       />
 
       <PageContent maxWidth="xl">
@@ -58,8 +66,12 @@ export function IntegrationsPanel({ workspaceId }: PanelProps) {
         <div className="grid gap-5 xl:grid-cols-2">
           <Card>
             <CardHeader>
-              <CardTitle>Connect Provider</CardTitle>
-              <CardDescription>Choose an engineering or chat integration target.</CardDescription>
+              <CardTitle>
+                <Trans>Connect Provider</Trans>
+              </CardTitle>
+              <CardDescription>
+                <Trans>Choose an engineering or chat integration target.</Trans>
+              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -94,11 +106,13 @@ export function IntegrationsPanel({ workspaceId }: PanelProps) {
               {provider === 'discord' ? null : (
                 <div className="rounded-xl border border-border/80 bg-background/60 p-3">
                   <p className="mb-2 text-xs font-medium text-foreground">
-                    Recommended secure setup
+                    <Trans>Recommended secure setup</Trans>
                   </p>
                   <p className="mb-3 text-[11px] text-muted-foreground">
-                    OAuth stores encrypted tokens on the server and avoids copying bot tokens
-                    manually.
+                    <Trans>
+                      OAuth stores encrypted tokens on the server and avoids copying bot tokens
+                      manually.
+                    </Trans>
                   </p>
                   <Button
                     size="md"
@@ -107,9 +121,13 @@ export function IntegrationsPanel({ workspaceId }: PanelProps) {
                       window.location.href = integrationOAuthStartUrl(workspaceId, provider)
                     }}
                   >
-                    Connect{' '}
-                    {provider === 'github' ? 'GitHub' : provider === 'linear' ? 'Linear' : 'Slack'}{' '}
-                    with OAuth
+                    {provider === 'github' ? (
+                      <Trans>Connect GitHub with OAuth</Trans>
+                    ) : provider === 'linear' ? (
+                      <Trans>Connect Linear with OAuth</Trans>
+                    ) : (
+                      <Trans>Connect Slack with OAuth</Trans>
+                    )}
                   </Button>
                 </div>
               )}
@@ -124,24 +142,30 @@ export function IntegrationsPanel({ workspaceId }: PanelProps) {
                     config: JSON.parse(config)
                   })
                     .then(() => {
-                      setNotice('Connection created')
-                      toast.success('Integration connected', name)
+                      setNotice(t`Connection created`)
+                      toast.success(t`Integration connected`, name)
                       void reload()
                     })
                     .catch((err) => {
-                      const msg = err instanceof Error ? err.message : String(err)
-                      setNotice(msg)
-                      toast.error('Connection failed', msg)
+                      const message = err instanceof Error ? err.message : String(err)
+                      setNotice(message)
+                      toast.error(t`Connection failed`, message)
                     })
                 }}
               >
                 <div>
-                  <Label>Connection Name</Label>
+                  <Label>
+                    <Trans>Connection Name</Trans>
+                  </Label>
                   <Input value={name} onChange={(e) => setName(e.target.value)} />
                 </div>
-                <p className="type-caption text-muted-foreground">{providerSetupHelp[provider]}</p>
+                <p className="type-caption text-muted-foreground">
+                  {t(providerSetupHelp[provider])}
+                </p>
                 <div>
-                  <Label>Configuration JSON</Label>
+                  <Label>
+                    <Trans>Configuration JSON</Trans>
+                  </Label>
                   <Textarea
                     mono
                     value={config}
@@ -151,7 +175,7 @@ export function IntegrationsPanel({ workspaceId }: PanelProps) {
                 </div>
                 <Button size="md" type="submit">
                   <Plus className="h-3.5 w-3.5" />
-                  Save connection
+                  <Trans>Save connection</Trans>
                 </Button>
               </form>
             </CardContent>
@@ -159,8 +183,12 @@ export function IntegrationsPanel({ workspaceId }: PanelProps) {
 
           <Card>
             <CardHeader>
-              <CardTitle>Active Connections</CardTitle>
-              <CardDescription>Configured external engineering and chat bridges.</CardDescription>
+              <CardTitle>
+                <Trans>Active Connections</Trans>
+              </CardTitle>
+              <CardDescription>
+                <Trans>Configured external engineering and chat bridges.</Trans>
+              </CardDescription>
             </CardHeader>
             <CardContent>
               {data?.connections.length ? (
@@ -204,8 +232,8 @@ export function IntegrationsPanel({ workspaceId }: PanelProps) {
               ) : (
                 <EmptyState
                   icon={<GitBranch className="h-4 w-4" />}
-                  title="No connections configured"
-                  description="Connect GitHub, Linear, Slack, or Discord on the left."
+                  title={t`No connections configured`}
+                  description={t`Connect GitHub, Linear, Slack, or Discord on the left.`}
                 />
               )}
             </CardContent>
@@ -215,9 +243,11 @@ export function IntegrationsPanel({ workspaceId }: PanelProps) {
         <div className="grid gap-5 xl:grid-cols-2">
           <Card>
             <CardHeader>
-              <CardTitle>Create Linked Issue</CardTitle>
+              <CardTitle>
+                <Trans>Create Linked Issue</Trans>
+              </CardTitle>
               <CardDescription>
-                Escalate a customer conversation directly into GitHub or Linear.
+                <Trans>Escalate a customer conversation directly into GitHub or Linear.</Trans>
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -232,18 +262,25 @@ export function IntegrationsPanel({ workspaceId }: PanelProps) {
                     body: 'Created from Subiza conversation'
                   })
                     .then((result: any) => {
-                      setNotice(`Linked ${result.link.externalId}`)
-                      toast.success('Issue linked', result.link.externalId)
+                      setNotice(
+                        t({
+                          message: `Linked ${result.link.externalId}`,
+                          comment: 'Status notice after linking an external GitHub or Linear issue'
+                        })
+                      )
+                      toast.success(t`Issue linked`, result.link.externalId)
                     })
                     .catch((err) => {
-                      const msg = err instanceof Error ? err.message : String(err)
-                      setNotice(msg)
-                      toast.error('Failed to link issue', msg)
+                      const message = err instanceof Error ? err.message : String(err)
+                      setNotice(message)
+                      toast.error(t`Failed to link issue`, message)
                     })
                 }}
               >
                 <div>
-                  <Label>Conversation ID</Label>
+                  <Label>
+                    <Trans>Conversation ID</Trans>
+                  </Label>
                   <Input
                     value={conversationId}
                     onChange={(e) => setConversationId(e.target.value)}
@@ -252,12 +289,14 @@ export function IntegrationsPanel({ workspaceId }: PanelProps) {
                   />
                 </div>
                 <div>
-                  <Label>Issue Title</Label>
+                  <Label>
+                    <Trans>Issue Title</Trans>
+                  </Label>
                   <Input value={title} onChange={(e) => setTitle(e.target.value)} />
                 </div>
                 <Button size="md" type="submit">
                   <Link2 className="h-3.5 w-3.5" />
-                  Create issue
+                  <Trans>Create issue</Trans>
                 </Button>
               </form>
             </CardContent>
@@ -265,9 +304,11 @@ export function IntegrationsPanel({ workspaceId }: PanelProps) {
 
           <Card>
             <CardHeader>
-              <CardTitle>External Thread Links</CardTitle>
+              <CardTitle>
+                <Trans>External Thread Links</Trans>
+              </CardTitle>
               <CardDescription>
-                Issues and engineering threads bound to inbox tickets.
+                <Trans>Issues and engineering threads bound to inbox tickets.</Trans>
               </CardDescription>
             </CardHeader>
             <CardContent>
@@ -298,8 +339,8 @@ export function IntegrationsPanel({ workspaceId }: PanelProps) {
               ) : (
                 <EmptyState
                   icon={<Link2 className="h-4 w-4" />}
-                  title="No external links yet"
-                  description="Linked GitHub issues and Linear tickets will appear here."
+                  title={t`No external links yet`}
+                  description={t`Linked GitHub issues and Linear tickets will appear here.`}
                 />
               )}
             </CardContent>
@@ -323,11 +364,19 @@ const providerConfigExamples = {
   discord: '{"botToken":"…","publicKey":"…","defaultChannelId":"…","channelIds":["…"]}'
 } as const
 
-const providerSetupHelp: Record<keyof typeof providerConfigExamples, string> = {
-  github: 'GitHub creates customer-linked issues in the configured repository.',
-  linear: 'Linear creates customer-linked issues in the configured team.',
-  slack:
-    'Add the displayed webhook URL as a Slack Events API request URL and subscribe to message events. Agent replies are posted back into the source thread.',
-  discord:
-    'Discord interactions are signature-verified; normal channel messages are ingested by the secure bot poller across channelIds (or defaultChannelId). Agent replies are posted back to the channel.'
+const providerSetupHelp: Record<keyof typeof providerConfigExamples, MessageDescriptor> = {
+  github: msg({
+    message: 'GitHub creates customer-linked issues in the configured repository.'
+  }),
+  linear: msg({
+    message: 'Linear creates customer-linked issues in the configured team.'
+  }),
+  slack: msg({
+    message:
+      'Add the displayed webhook URL as a Slack Events API request URL and subscribe to message events. Agent replies are posted back into the source thread.'
+  }),
+  discord: msg({
+    message:
+      'Discord interactions are signature-verified; normal channel messages are ingested by the secure bot poller across channelIds (or defaultChannelId). Agent replies are posted back to the channel.'
+  })
 }

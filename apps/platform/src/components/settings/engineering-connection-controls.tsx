@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -21,6 +22,7 @@ export function EngineeringConnectionControls({
   connection,
   onSaved
 }: EngineeringConnectionControlsProps) {
+  const { t } = useLingui()
   const [owner, setOwner] = useState(String(connection.details.owner ?? ''))
   const [repo, setRepo] = useState(String(connection.details.repo ?? ''))
   const [teamId, setTeamId] = useState(String(connection.details.teamId ?? ''))
@@ -33,7 +35,9 @@ export function EngineeringConnectionControls({
       {github ? (
         <div className="grid gap-2 sm:grid-cols-2">
           <div>
-            <Label htmlFor={`owner-${connection.id}`}>GitHub owner</Label>
+            <Label htmlFor={`owner-${connection.id}`}>
+              <Trans>GitHub owner</Trans>
+            </Label>
             <Input
               id={`owner-${connection.id}`}
               value={owner}
@@ -42,7 +46,9 @@ export function EngineeringConnectionControls({
             />
           </div>
           <div>
-            <Label htmlFor={`repo-${connection.id}`}>Repository</Label>
+            <Label htmlFor={`repo-${connection.id}`}>
+              <Trans comment="Input label for the GitHub repository name">Repository</Trans>
+            </Label>
             <Input
               id={`repo-${connection.id}`}
               value={repo}
@@ -53,18 +59,22 @@ export function EngineeringConnectionControls({
         </div>
       ) : (
         <div>
-          <Label htmlFor={`team-${connection.id}`}>Linear team ID</Label>
+          <Label htmlFor={`team-${connection.id}`}>
+            <Trans>Linear team ID</Trans>
+          </Label>
           <Input
             id={`team-${connection.id}`}
             value={teamId}
             onChange={(event) => setTeamId(event.target.value)}
-            placeholder="team_… or UUID"
+            placeholder={t`team_… or UUID`}
           />
         </div>
       )}
       <p className="text-[11px] text-muted-foreground">
-        OAuth authorizes the account; these settings choose the workspace target used by issue
-        creation.
+        <Trans>
+          OAuth authorizes the account; these settings choose the workspace target used by issue
+          creation.
+        </Trans>
       </p>
       <Button
         size="sm"
@@ -78,19 +88,23 @@ export function EngineeringConnectionControls({
             github ? { owner: owner.trim(), repo: repo.trim() } : { teamId: teamId.trim() }
           )
             .then(() => {
-              toast.success(`${github ? 'GitHub' : 'Linear'} settings saved`)
+              toast.success(github ? t`GitHub settings saved` : t`Linear settings saved`)
               onSaved()
             })
             .catch((err) => {
               toast.error(
-                'Could not save settings',
+                t`Could not save settings`,
                 err instanceof Error ? err.message : String(err)
               )
             })
             .finally(() => setSaving(false))
         }}
       >
-        {saving ? 'Saving…' : 'Save target settings'}
+        {saving ? (
+          <Trans comment="Submit button loading state while saving target settings">Saving…</Trans>
+        ) : (
+          <Trans>Save target settings</Trans>
+        )}
       </Button>
     </div>
   )

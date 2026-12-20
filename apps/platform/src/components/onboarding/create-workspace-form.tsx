@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useLingui } from '@lingui/react/macro'
 import {
   type CreateWorkspaceInput,
   createWorkspaceSchema,
@@ -25,11 +26,13 @@ export interface CreateWorkspaceFormProps {
 }
 
 export function CreateWorkspaceForm({
-  submitLabel = 'Create Workspace',
+  submitLabel,
   onCreated,
   onCancel
 }: CreateWorkspaceFormProps) {
+  const { t } = useLingui()
   const queryClient = useQueryClient()
+  const resolvedSubmitLabel = submitLabel ?? t`Create Workspace`
   const setActiveWorkspaceId = useUiStore((state) => state.setActiveWorkspaceId)
   const [slugCheck, setSlugCheck] = useState<{
     checking: boolean
@@ -85,13 +88,13 @@ export function CreateWorkspaceForm({
       await queryClient.invalidateQueries({ queryKey: ['workspaces'] })
       await queryClient.invalidateQueries({ queryKey: ['workspace-creation-eligibility'] })
       toast.success(
-        `Workspace "${workspace.name}" created`,
-        'Next: invite your team or open your inbox.'
+        t`Workspace "${workspace.name}" created`,
+        t`Next: invite your team or open your inbox.`
       )
       onCreated(workspace)
     },
     onError: (err: Error) => {
-      toast.error('Could not create workspace', err.message)
+      toast.error(t`Could not create workspace`, err.message)
     }
   })
 
@@ -103,7 +106,9 @@ export function CreateWorkspaceForm({
   return (
     <form onSubmit={form.handleSubmit((values) => mutation.mutate(values))} className="space-y-4">
       <div className="space-y-1.5">
-        <Label htmlFor="workspace-name">Workspace Name</Label>
+        <Label htmlFor="workspace-name">
+          <Trans>Workspace Name</Trans>
+        </Label>
         <Input
           id="workspace-name"
           autoFocus
@@ -117,7 +122,9 @@ export function CreateWorkspaceForm({
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor="workspace-slug">Workspace Slug</Label>
+        <Label htmlFor="workspace-slug">
+          <Trans>Workspace Slug</Trans>
+        </Label>
         <div className="relative">
           <Input
             id="workspace-slug"
@@ -154,7 +161,7 @@ export function CreateWorkspaceForm({
             className="h-10 flex-1 rounded-lg"
             onClick={onCancel}
           >
-            Cancel
+            <Trans comment="Button to cancel creating a workspace">Cancel</Trans>
           </Button>
         )}
         <Button
@@ -165,12 +172,14 @@ export function CreateWorkspaceForm({
           {mutation.isPending ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              <span>Creating...</span>
+              <span>
+                <Trans comment="Loading state while creating a workspace">Creating...</Trans>
+              </span>
             </>
           ) : (
             <>
               <Building2 className="h-4 w-4" aria-hidden="true" />
-              <span>{submitLabel}</span>
+              <span>{resolvedSubmitLabel}</span>
             </>
           )}
         </Button>

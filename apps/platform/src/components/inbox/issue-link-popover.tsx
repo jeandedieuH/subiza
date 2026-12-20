@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useQuery } from '@tanstack/react-query'
 import { GitBranch } from 'lucide-react'
 import { useState } from 'react'
@@ -32,6 +33,7 @@ export function IssueLinkPopover({
   contactDisplayName,
   lastEventPreview
 }: IssueLinkPopoverProps) {
+  const { t } = useLingui()
   const [open, setOpen] = useState(false)
   const [mode, setMode] = useState<'create' | 'link'>('create')
   const [provider, setProvider] = useState<'github' | 'linear'>('github')
@@ -68,7 +70,12 @@ export function IssueLinkPopover({
     try {
       if (mode === 'create') {
         const nextTitle =
-          title.trim() || conversationSubject || `Customer issue: ${contactDisplayName}`
+          title.trim() ||
+          conversationSubject ||
+          t({
+            message: `Customer issue: ${contactDisplayName}`,
+            comment: 'Default issue title when creating from a conversation'
+          })
         await createIssue(workspaceId, {
           provider,
           conversationId,
@@ -76,7 +83,7 @@ export function IssueLinkPopover({
           title: nextTitle,
           body: `Customer: ${contactDisplayName}\nConversation: ${conversationId}\n\n${lastEventPreview ?? ''}`
         })
-        toast.success('Issue created', nextTitle)
+        toast.success(t`Issue created`, nextTitle)
       } else {
         if (!externalId.trim()) return
         await linkExistingIssue(workspaceId, {
@@ -85,15 +92,15 @@ export function IssueLinkPopover({
           externalId: externalId.trim(),
           ...(externalUrl.trim() ? { externalUrl: externalUrl.trim() } : {})
         })
-        toast.success('Issue linked', externalId.trim())
+        toast.success(t`Issue linked`, externalId.trim())
       }
       setOpen(false)
       setExternalId('')
       setExternalUrl('')
     } catch (error) {
       toast.error(
-        'Issue action failed',
-        error instanceof Error ? error.message : 'Please try again.'
+        t`Issue action failed`,
+        error instanceof Error ? error.message : t`Please try again.`
       )
     } finally {
       setIsSaving(false)
@@ -110,19 +117,23 @@ export function IssueLinkPopover({
         <Button
           variant="secondary"
           size="xs"
-          title="Create or link engineering issue"
+          title={t`Create or link engineering issue`}
           className="aria-expanded:border-primary/50 aria-expanded:bg-accent"
         >
           <GitBranch className="h-3 w-3" />
-          <span className="hidden lg:inline">Issue</span>
+          <span className="hidden lg:inline">
+            <Trans comment="Toolbar button to create or link an engineering issue">Issue</Trans>
+          </span>
         </Button>
       }
     >
       <div className="space-y-3">
         <div>
-          <div className="type-caption font-medium text-foreground">Engineering issue</div>
+          <div className="type-caption font-medium text-foreground">
+            <Trans>Engineering issue</Trans>
+          </div>
           <p className="type-micro text-subtle-foreground">
-            Create or link a Linear/GitHub issue without leaving the thread.
+            <Trans>Create or link a Linear/GitHub issue without leaving the thread.</Trans>
           </p>
         </div>
 
@@ -139,7 +150,11 @@ export function IssueLinkPopover({
                   : 'text-muted-foreground hover:text-foreground'
               )}
             >
-              {nextMode === 'create' ? 'Create' : 'Link existing'}
+              {nextMode === 'create' ? (
+                <Trans comment="Tab to create a new engineering issue">Create</Trans>
+              ) : (
+                <Trans comment="Tab to link an existing engineering issue">Link existing</Trans>
+              )}
             </button>
           ))}
         </div>
@@ -167,14 +182,16 @@ export function IssueLinkPopover({
 
         {providerConnections.length > 1 ? (
           <label htmlFor="issue-connection-select" className="block space-y-1">
-            <span className="type-micro text-subtle-foreground">Connection</span>
+            <span className="type-micro text-subtle-foreground">
+              <Trans comment="Label for selecting integration connection">Connection</Trans>
+            </span>
             <Select
               id="issue-connection-select"
               size="sm"
               value={connectionId}
               onChange={(event) => setConnectionId(event.target.value)}
             >
-              <option value="">Default connection</option>
+              <option value="">{t`Default connection`}</option>
               {providerConnections.map((connection) => (
                 <option key={connection.id} value={connection.id}>
                   {connection.name}
@@ -186,18 +203,22 @@ export function IssueLinkPopover({
 
         {mode === 'create' ? (
           <label htmlFor="issue-title-input" className="block space-y-1">
-            <span className="type-micro text-subtle-foreground">Issue title</span>
+            <span className="type-micro text-subtle-foreground">
+              <Trans>Issue title</Trans>
+            </span>
             <Input
               id="issue-title-input"
               value={title}
               onChange={(event) => setTitle(event.target.value)}
-              placeholder={conversationSubject ?? 'Customer-reported issue'}
+              placeholder={conversationSubject ?? t`Customer-reported issue`}
             />
           </label>
         ) : (
           <>
             <label htmlFor="issue-id-input" className="block space-y-1">
-              <span className="type-micro text-subtle-foreground">Issue identifier</span>
+              <span className="type-micro text-subtle-foreground">
+                <Trans>Issue identifier</Trans>
+              </span>
               <Input
                 id="issue-id-input"
                 value={externalId}
@@ -206,7 +227,9 @@ export function IssueLinkPopover({
               />
             </label>
             <label htmlFor="issue-url-input" className="block space-y-1">
-              <span className="type-micro text-subtle-foreground">Issue URL (optional)</span>
+              <span className="type-micro text-subtle-foreground">
+                <Trans>Issue URL (optional)</Trans>
+              </span>
               <Input
                 id="issue-url-input"
                 value={externalUrl}
@@ -219,13 +242,13 @@ export function IssueLinkPopover({
 
         {engineeringConnections.length === 0 && !integrationsQuery.isLoading ? (
           <p className="rounded-lg border border-warning/40 bg-warning-subtle/40 px-2 py-1.5 type-micro text-warning-text">
-            No active GitHub or Linear connection is configured for this workspace.
+            <Trans>No active GitHub or Linear connection is configured for this workspace.</Trans>
           </p>
         ) : null}
 
         <div className="flex justify-end gap-2">
           <Button variant="ghost" size="xs" onClick={() => setOpen(false)}>
-            Cancel
+            <Trans comment="Button closing issue link popover">Cancel</Trans>
           </Button>
           <Button
             size="xs"
@@ -236,7 +259,13 @@ export function IssueLinkPopover({
             }
             onClick={() => void submit()}
           >
-            {isSaving ? 'Saving…' : mode === 'create' ? 'Create issue' : 'Link issue'}
+            {isSaving ? (
+              <Trans comment="Button label while saving engineering issue">Saving…</Trans>
+            ) : mode === 'create' ? (
+              <Trans>Create issue</Trans>
+            ) : (
+              <Trans>Link issue</Trans>
+            )}
           </Button>
         </div>
       </div>

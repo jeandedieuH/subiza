@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { Check, Code2, Copy, Globe, Mail, MessageCircle } from 'lucide-react'
 import { useState } from 'react'
 import { EmailChannelsPanel } from '@/components/settings/email-channels-panel'
@@ -10,6 +11,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { toast } from '@/stores/toast-store'
 
 export function ChannelsPage({ workspaceId }: { workspaceId: string | null }) {
+  const { t } = useLingui()
   const [copiedWidget, setCopiedWidget] = useState(false)
   const origin = typeof window !== 'undefined' ? window.location.origin : ''
   const widgetSnippet = `<script type="module" src="${origin}/widget/loader.js" data-workspace-id="${workspaceId ?? ''}" data-api-url="${origin}"></script>`
@@ -17,18 +19,18 @@ export function ChannelsPage({ workspaceId }: { workspaceId: string | null }) {
   function copySnippet() {
     void navigator.clipboard.writeText(widgetSnippet)
     setCopiedWidget(true)
-    toast.success('Widget script tag copied')
+    toast.success(t`Widget script tag copied`)
     window.setTimeout(() => setCopiedWidget(false), 1800)
   }
 
   return (
     <PageShell>
       <PageHeader
-        title="Channels"
-        description="Connect Email, WhatsApp Cloud API, and the Shadow DOM embeddable web widget."
+        title={t`Channels`}
+        description={t`Connect Email, WhatsApp Cloud API, and the Shadow DOM embeddable web widget.`}
         badge={
           <Badge dot pill tone="success">
-            Omnichannel Ready
+            <Trans>Omnichannel Ready</Trans>
           </Badge>
         }
       />
@@ -37,13 +39,13 @@ export function ChannelsPage({ workspaceId }: { workspaceId: string | null }) {
         <Tabs defaultValue="email">
           <TabsList>
             <TabsTrigger value="email" icon={<Mail className="h-3.5 w-3.5" />}>
-              Email
+              <Trans comment="Channels tab label for email connections">Email</Trans>
             </TabsTrigger>
             <TabsTrigger value="whatsapp" icon={<MessageCircle className="h-3.5 w-3.5" />}>
               WhatsApp
             </TabsTrigger>
             <TabsTrigger value="widget" icon={<Globe className="h-3.5 w-3.5" />}>
-              Web Widget
+              <Trans>Web Widget</Trans>
             </TabsTrigger>
           </TabsList>
 
@@ -61,15 +63,20 @@ export function ChannelsPage({ workspaceId }: { workspaceId: string | null }) {
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div>
                     <CardTitle className="flex items-center gap-2">
-                      <Code2 className="h-4 w-4 text-primary-text" /> Embeddable Web Widget
+                      <Code2 className="h-4 w-4 text-primary-text" />{' '}
+                      <Trans>Embeddable Web Widget</Trans>
                     </CardTitle>
                     <CardDescription>
-                      Zero-dependency Shadow DOM launcher (&lt; 16 KB gzipped) with Constructable
-                      Stylesheets and real-time WebSocket chat.
+                      <Trans>
+                        Zero-dependency Shadow DOM launcher (&lt; 16 KB gzipped) with Constructable
+                        Stylesheets and real-time WebSocket chat.
+                      </Trans>
                     </CardDescription>
                   </div>
                   <Badge pill tone="accent">
-                    &lt; 16 KB gzipped
+                    <Trans comment="Badge showing the gzipped bundle size of the web widget">
+                      &lt; 16 KB gzipped
+                    </Trans>
                   </Badge>
                 </div>
               </CardHeader>
@@ -79,8 +86,10 @@ export function ChannelsPage({ workspaceId }: { workspaceId: string | null }) {
                 </pre>
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <p className="text-xs text-muted-foreground">
-                    Paste this tag before <code className="font-mono">&lt;/body&gt;</code> on your
-                    web application or marketing site.
+                    <Trans>
+                      Paste this tag before <code className="font-mono">&lt;/body&gt;</code> on your
+                      web application or marketing site.
+                    </Trans>
                   </p>
                   <Button type="button" size="sm" onClick={copySnippet}>
                     {copiedWidget ? (
@@ -88,14 +97,21 @@ export function ChannelsPage({ workspaceId }: { workspaceId: string | null }) {
                     ) : (
                       <Copy className="h-3.5 w-3.5" />
                     )}
-                    {copiedWidget ? 'Copied Snippet' : 'Copy Embed Script'}
+                    {copiedWidget ? (
+                      <Trans>Copied Snippet</Trans>
+                    ) : (
+                      <Trans>Copy Embed Script</Trans>
+                    )}
                   </Button>
                 </div>
                 <p className="text-xs text-muted-foreground">
-                  The launcher inherits your workspace brand color and launcher text automatically.
-                  Optional overrides: <code className="font-mono">data-brand-color="#2563EB"</code>,{' '}
-                  <code className="font-mono">data-launcher-text="Talk to us"</code>,{' '}
-                  <code className="font-mono">data-locale="fr"</code>.
+                  <Trans>
+                    The launcher inherits your workspace brand color and launcher text
+                    automatically. Optional overrides:{' '}
+                    <code className="font-mono">data-brand-color="#2563EB"</code>,{' '}
+                    <code className="font-mono">data-launcher-text="Talk to us"</code>,{' '}
+                    <code className="font-mono">data-locale="fr"</code>.
+                  </Trans>
                 </p>
               </CardContent>
             </Card>

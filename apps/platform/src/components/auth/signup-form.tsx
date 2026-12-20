@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { type InstanceInfo, type SignupInput, signupSchema } from '@subiza/shared'
 import { ArrowRight, Loader2 } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -22,6 +23,7 @@ export interface SignupFormProps {
 }
 
 export function SignupForm({ instanceInfo, onSignedUp, onSwitchToLogin }: SignupFormProps) {
+  const { t } = useLingui()
   const [serverError, setServerError] = useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [pendingVerifyEmail, setPendingVerifyEmail] = useState<string | null>(null)
@@ -53,66 +55,76 @@ export function SignupForm({ instanceInfo, onSignedUp, onSwitchToLogin }: Signup
         callbackURL: window.location.origin
       })
       if (result.error) {
-        const message = result.error.message ?? 'Could not create account'
+        const message = result.error.message ?? t`Could not create account`
         setServerError(message)
-        toast.error('Could not create account', message)
+        toast.error(t`Could not create account`, message)
         return
       }
 
       if (instanceInfo.emailVerificationRequired) {
-        toast.success('Account created', `We sent a verification link to ${values.email}.`)
+        toast.success(t`Account created`, t`We sent a verification link to ${values.email}.`)
         setPendingVerifyEmail(values.email)
         return
       }
 
-      toast.success('Account created', 'Next: name your workspace.')
+      toast.success(t`Account created`, t`Next: name your workspace.`)
       onSignedUp()
     } catch {
-      const message = 'Unable to create account. Check server connectivity.'
+      const message = t`Unable to create account. Check server connectivity.`
       setServerError(message)
-      toast.error('Connection failed', message)
+      toast.error(t`Connection failed`, message)
     } finally {
       setIsSubmitting(false)
     }
   }
 
   const passwordValue = form.watch('password')
+  const accountStepLabel = t({
+    message: 'Account',
+    comment: 'Signup onboarding progress step label'
+  })
+  const workspaceStepLabel = t({
+    message: 'Workspace',
+    comment: 'Signup onboarding progress step label'
+  })
   const steps: AuthStep[] = instanceInfo.emailVerificationRequired
     ? [
-        { label: 'Account', status: 'current' },
-        { label: 'Verify email', status: 'upcoming' },
-        { label: 'Workspace', status: 'upcoming' }
+        { label: accountStepLabel, status: 'current' },
+        { label: t`Verify email`, status: 'upcoming' },
+        { label: workspaceStepLabel, status: 'upcoming' }
       ]
     : [
-        { label: 'Account', status: 'current' },
-        { label: 'Workspace', status: 'upcoming' }
+        { label: accountStepLabel, status: 'current' },
+        { label: workspaceStepLabel, status: 'upcoming' }
       ]
 
   const nextStepHint = instanceInfo.emailVerificationRequired
-    ? "Next: We'll send a verification link to your email before creating your workspace."
-    : "Next: You'll create your workspace and optionally invite teammates."
+    ? t`Next: We'll send a verification link to your email before creating your workspace.`
+    : t`Next: You'll create your workspace and optionally invite teammates.`
 
   return (
     <AuthShell
-      title="Create your account"
-      description="Start your Subiza support workspace in seconds."
+      title={t`Create your account`}
+      description={t`Start your Subiza support workspace in seconds.`}
       steps={steps}
       nextStepHint={nextStepHint}
       topAction={
         <Button type="button" variant="ghost" size="sm" onClick={onSwitchToLogin}>
-          Sign in
+          <Trans>Sign in</Trans>
         </Button>
       }
       footer={
         <p>
-          Already have an account?{' '}
-          <button
-            type="button"
-            onClick={onSwitchToLogin}
-            className="font-medium text-primary-text transition-colors hover:underline cursor-pointer"
-          >
-            Sign in
-          </button>
+          <Trans>
+            Already have an account?{' '}
+            <button
+              type="button"
+              onClick={onSwitchToLogin}
+              className="font-medium text-primary-text transition-colors hover:underline cursor-pointer"
+            >
+              Sign in
+            </button>
+          </Trans>
         </p>
       }
     >
@@ -126,7 +138,9 @@ export function SignupForm({ instanceInfo, onSignedUp, onSwitchToLogin }: Signup
             <div className="relative flex items-center py-0.5">
               <div className="flex-grow border-t border-border/80" />
               <span className="mx-3 shrink font-mono type-caption uppercase tracking-wider text-subtle-foreground">
-                or
+                <Trans comment="Divider between social login buttons and email/password form">
+                  or
+                </Trans>
               </span>
               <div className="flex-grow border-t border-border/80" />
             </div>
@@ -135,7 +149,9 @@ export function SignupForm({ instanceInfo, onSignedUp, onSwitchToLogin }: Signup
 
         <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="signup-name">Full Name</Label>
+            <Label htmlFor="signup-name">
+              <Trans>Full Name</Trans>
+            </Label>
             <Input
               id="signup-name"
               autoComplete="name"
@@ -150,7 +166,9 @@ export function SignupForm({ instanceInfo, onSignedUp, onSwitchToLogin }: Signup
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="signup-email">Work Email</Label>
+            <Label htmlFor="signup-email">
+              <Trans>Work Email</Trans>
+            </Label>
             <Input
               id="signup-email"
               type="email"
@@ -165,7 +183,9 @@ export function SignupForm({ instanceInfo, onSignedUp, onSwitchToLogin }: Signup
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="signup-password">Password</Label>
+            <Label htmlFor="signup-password">
+              <Trans>Password</Trans>
+            </Label>
             <PasswordInput
               id="signup-password"
               autoComplete="new-password"
@@ -190,11 +210,15 @@ export function SignupForm({ instanceInfo, onSignedUp, onSwitchToLogin }: Signup
             {isSubmitting ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                <span>Creating account...</span>
+                <span>
+                  <Trans>Creating account...</Trans>
+                </span>
               </>
             ) : (
               <>
-                <span>Create Account</span>
+                <span>
+                  <Trans>Create Account</Trans>
+                </span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </>
             )}

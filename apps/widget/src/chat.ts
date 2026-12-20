@@ -228,7 +228,7 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
       await initSession(settings)
     }
     const token = sessionToken
-    if (!token) throw new Error('Widget session unavailable')
+    if (!token) throw new Error(strings.sessionUnavailable ?? 'Widget session unavailable')
     try {
       return await run(token)
     } catch (err) {
@@ -261,7 +261,7 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
       }
       return data.attachment
     } catch (err) {
-      errorText = err instanceof Error ? err.message : 'Upload failed'
+      errorText = err instanceof Error ? err.message : (strings.uploadFailed ?? 'Upload failed')
       return null
     } finally {
       isUploading = false
@@ -325,7 +325,8 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
       renderBody()
       renderHeader()
     } catch (err) {
-      errorText = err instanceof Error ? err.message : 'Failed to send message'
+      errorText =
+        err instanceof Error ? err.message : (strings.sendFailed ?? 'Failed to send message')
     } finally {
       isSending = false
       renderFoot()
@@ -448,10 +449,10 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
       replyTo: replyToMessage
         ? {
             id: replyToMessage.id,
-            author: replyToMessage.actorName ?? 'Message',
+            author: replyToMessage.actorName ?? strings.message ?? 'Message',
             excerpt:
               replyToMessage.bodyMarkdown.replace(/\s+/g, ' ').trim().slice(0, 96) ||
-              (replyToMessage.attachments[0]?.filename ?? 'Attachment')
+              (replyToMessage.attachments[0]?.filename ?? strings.attachment ?? 'Attachment')
           }
         : null,
       isSending,
@@ -504,8 +505,8 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
     if (messages.length === 0) {
       if (branding.prechat?.enabled) nodes.push(prechatHost)
       const loc = activeLocale()
-      if (helpLocale !== loc) {
-        helpLocale = loc
+      if (helpLocale !== `${loc}:${strings.helpSearchPlaceholder}`) {
+        helpLocale = `${loc}:${strings.helpSearchPlaceholder}`
         void loadWidgetChunk<{
           createHelpSearch: (o: {
             apiUrl: string
@@ -514,6 +515,7 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
             articleBaseUrl: string
             shadowRoot: ShadowRoot
             moduleBaseUrl?: string
+            strings?: Partial<WidgetStrings>
             onStartChat?: (prefill?: string) => void
           }) => HTMLElement
         }>(ctx.moduleBaseUrl, 'help.js').then((mod) => {
@@ -525,6 +527,7 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
               articleBaseUrl: apiUrl,
               shadowRoot: ctx.shadowRoot,
               moduleBaseUrl: ctx.moduleBaseUrl,
+              strings,
               onStartChat: (prefill) => {
                 if (prefill && !draft) {
                   draft = prefill
@@ -633,6 +636,7 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
           shadowRoot: ShadowRoot
           prechatHost: HTMLElement
           followUpHost: HTMLElement
+          strings?: Partial<WidgetStrings>
           onUpdateSettings: (next: SubizaWidgetSettings) => void
           onRerender: () => void
         }) => void
@@ -645,6 +649,7 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
           shadowRoot: ctx.shadowRoot,
           prechatHost,
           followUpHost,
+          strings,
           onUpdateSettings: (next) => {
             settings = next
             void initSession(settings)
@@ -991,7 +996,8 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
         startProactive()
       } catch (err) {
         if (disposed) return
-        errorText = err instanceof Error ? err.message : 'Unable to connect'
+        errorText =
+          err instanceof Error ? err.message : (strings.connectFailed ?? 'Unable to connect')
         renderFoot()
       }
     })())

@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import {
   TEAM_ROUTING_MODE_VALUES,
   type TeamRoutingMode,
@@ -24,6 +25,7 @@ export interface TeamRowProps {
 }
 
 export function TeamRow({ workspaceId, team, members, isAdmin }: TeamRowProps) {
+  const { t } = useLingui()
   const queryClient = useQueryClient()
   const [copiedId, setCopiedId] = useState(false)
   const [isEditing, setIsEditing] = useState(false)
@@ -58,45 +60,45 @@ export function TeamRow({ workspaceId, team, members, isAdmin }: TeamRowProps) {
         data: { name: editName.trim(), routingMode: editRoutingMode }
       }),
     onSuccess: async () => {
-      toast.success('Team updated', editName.trim())
+      toast.success(t`Team updated`, editName.trim())
       setIsEditing(false)
       await queryClient.invalidateQueries({ queryKey: ['teams', workspaceId] })
     },
-    onError: (err) => toast.error('Failed to update team', err.message)
+    onError: (err) => toast.error(t`Failed to update team`, err.message)
   })
 
   const deleteMutation = useMutation({
     mutationFn: () => deleteTeam({ workspaceId, teamId: team.id }),
     onSuccess: async () => {
-      toast.info('Team deleted', team.name)
+      toast.info(t`Team deleted`, team.name)
       await queryClient.invalidateQueries({ queryKey: ['teams', workspaceId] })
     },
-    onError: (err) => toast.error('Failed to delete team', err.message)
+    onError: (err) => toast.error(t`Failed to delete team`, err.message)
   })
 
   const addMemberMutation = useMutation({
     mutationFn: (userId: string) => addTeamMember({ workspaceId, teamId: team.id, userId }),
     onSuccess: async () => {
-      toast.success('Member added to team')
+      toast.success(t`Member added to team`)
       await queryClient.invalidateQueries({ queryKey: ['teams', workspaceId] })
     },
-    onError: (err) => toast.error('Failed to add team member', err.message)
+    onError: (err) => toast.error(t`Failed to add team member`, err.message)
   })
 
   const removeMemberMutation = useMutation({
     mutationFn: (memberUserId: string) =>
       removeTeamMember({ workspaceId, teamId: team.id, memberUserId }),
     onSuccess: async () => {
-      toast.info('Member removed from team')
+      toast.info(t`Member removed from team`)
       await queryClient.invalidateQueries({ queryKey: ['teams', workspaceId] })
     },
-    onError: (err) => toast.error('Failed to remove team member', err.message)
+    onError: (err) => toast.error(t`Failed to remove team member`, err.message)
   })
 
   function copyTeamId() {
     void navigator.clipboard.writeText(team.id)
     setCopiedId(true)
-    toast.success('Team ID copied')
+    toast.success(t`Team ID copied`)
     window.setTimeout(() => setCopiedId(false), 1600)
   }
 
@@ -121,7 +123,10 @@ export function TeamRow({ workspaceId, team, members, isAdmin }: TeamRowProps) {
             <button
               type="button"
               onClick={copyTeamId}
-              aria-label={`Copy ID for ${team.name}`}
+              aria-label={t({
+                message: `Copy ID for ${team.name}`,
+                comment: 'Aria label for button that copies the team ID'
+              })}
               className="inline-flex h-5 w-5 cursor-pointer items-center justify-center rounded text-subtle-foreground transition-colors hover:bg-accent hover:text-foreground"
             >
               {copiedId ? <Check className="h-3 w-3 text-success" /> : <Copy className="h-3 w-3" />}
@@ -146,7 +151,10 @@ export function TeamRow({ workspaceId, team, members, isAdmin }: TeamRowProps) {
                 variant="ghost"
                 size="icon"
                 className="h-7 w-7"
-                aria-label={`Edit ${team.name}`}
+                aria-label={t({
+                  message: `Edit ${team.name}`,
+                  comment: 'Aria label for button that edits a team'
+                })}
                 onClick={() => setIsEditing((prev) => !prev)}
               >
                 {isEditing ? <X className="h-3.5 w-3.5" /> : <Pencil className="h-3.5 w-3.5" />}
@@ -156,7 +164,10 @@ export function TeamRow({ workspaceId, team, members, isAdmin }: TeamRowProps) {
                 variant="ghost"
                 size="icon"
                 className="h-7 w-7 text-subtle-foreground hover:text-destructive"
-                aria-label={`Delete ${team.name}`}
+                aria-label={t({
+                  message: `Delete ${team.name}`,
+                  comment: 'Aria label for button that deletes a team'
+                })}
                 onClick={() => setDeleteConfirmOpen(true)}
               >
                 <Trash2 className="h-3.5 w-3.5" />
@@ -174,12 +185,12 @@ export function TeamRow({ workspaceId, team, members, isAdmin }: TeamRowProps) {
           <Input
             value={editName}
             onChange={(e) => setEditName(e.target.value)}
-            placeholder="Team name"
+            placeholder={t`Team name`}
             className="min-w-44 flex-1"
           />
           <div className="w-36">
             <Select
-              aria-label="Edit routing mode"
+              aria-label={t`Edit routing mode`}
               value={editRoutingMode}
               onChange={(e) => setEditRoutingMode(e.target.value as TeamRoutingMode)}
             >
@@ -195,7 +206,13 @@ export function TeamRow({ workspaceId, team, members, isAdmin }: TeamRowProps) {
             size="xs"
             disabled={updateMutation.isPending || editName.trim().length < 2}
           >
-            {updateMutation.isPending ? 'Saving...' : 'Save'}
+            {updateMutation.isPending ? (
+              <Trans comment="Submit button loading state while saving team changes">
+                Saving...
+              </Trans>
+            ) : (
+              <Trans comment="Submit button that saves changes to a team">Save</Trans>
+            )}
           </Button>
         </form>
       ) : null}
@@ -204,13 +221,18 @@ export function TeamRow({ workspaceId, team, members, isAdmin }: TeamRowProps) {
         <div className="mt-3 space-y-2.5 rounded-lg border border-border/70 bg-card/60 p-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <p className="type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
-              Team Members ({assignedMembers.length})
+              <Trans comment="Section heading showing count of members assigned to a team">
+                Team Members ({assignedMembers.length})
+              </Trans>
             </p>
             {isAdmin && availableMembers.length > 0 ? (
               <div className="flex items-center gap-1.5">
                 <div className="w-48">
                   <Select
-                    aria-label={`Add member to ${team.name}`}
+                    aria-label={t({
+                      message: `Add member to ${team.name}`,
+                      comment: 'Aria label for select listing members to add to a team'
+                    })}
                     value={selectedUserId}
                     onChange={(e) => setSelectedUserId(e.target.value)}
                   >
@@ -229,14 +251,16 @@ export function TeamRow({ workspaceId, team, members, isAdmin }: TeamRowProps) {
                   onClick={() => addMemberMutation.mutate(selectedUserId)}
                 >
                   <Plus className="h-3 w-3" />
-                  Add
+                  <Trans comment="Button that adds the selected member to the team">Add</Trans>
                 </Button>
               </div>
             ) : null}
           </div>
 
           {assignedMembers.length === 0 ? (
-            <p className="text-xs text-subtle-foreground">No members assigned to this team yet.</p>
+            <p className="text-xs text-subtle-foreground">
+              <Trans>No members assigned to this team yet.</Trans>
+            </p>
           ) : (
             <div className="space-y-1.5">
               {assignedMembers.map((member) => (
@@ -257,7 +281,10 @@ export function TeamRow({ workspaceId, team, members, isAdmin }: TeamRowProps) {
                       variant="ghost"
                       size="xs"
                       className="text-subtle-foreground hover:text-destructive"
-                      aria-label={`Remove ${member.name} from ${team.name}`}
+                      aria-label={t({
+                        message: `Remove ${member.name} from ${team.name}`,
+                        comment: 'Aria label for button that removes a member from a team'
+                      })}
                       disabled={removeMemberMutation.isPending}
                       onClick={() => removeMemberMutation.mutate(member.userId)}
                     >
@@ -275,9 +302,12 @@ export function TeamRow({ workspaceId, team, members, isAdmin }: TeamRowProps) {
         open={deleteConfirmOpen}
         onClose={() => setDeleteConfirmOpen(false)}
         onConfirm={() => deleteMutation.mutate()}
-        title={`Delete team "${team.name}"?`}
-        description="Conversations currently assigned to this team will remain open but become unassigned from this team."
-        confirmLabel="Delete team"
+        title={t({
+          message: `Delete team "${team.name}"?`,
+          comment: 'Confirmation dialog title for deleting the named team'
+        })}
+        description={t`Conversations currently assigned to this team will remain open but become unassigned from this team.`}
+        confirmLabel={t`Delete team`}
         tone="destructive"
         isPending={deleteMutation.isPending}
       />

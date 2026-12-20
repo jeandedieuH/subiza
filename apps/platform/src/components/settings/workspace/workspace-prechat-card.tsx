@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { prechatWorkspaceConfigSchema, type WorkspaceDetail } from '@subiza/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronDown, ChevronUp, ClipboardList } from 'lucide-react'
@@ -29,6 +30,7 @@ export interface WorkspacePrechatCardProps {
  * Visitors can always skip the form to chat anonymously.
  */
 export function WorkspacePrechatCard({ workspace, isAdmin }: WorkspacePrechatCardProps) {
+  const { t } = useLingui()
   const queryClient = useQueryClient()
   const initial = workspace.prechatConfig
 
@@ -109,7 +111,7 @@ export function WorkspacePrechatCard({ workspace, isAdmin }: WorkspacePrechatCar
       const parsed = prechatWorkspaceConfigSchema.safeParse(payload)
       if (!parsed.success) {
         const firstIssue = parsed.error.issues[0]
-        throw new Error(firstIssue?.message ?? 'Invalid pre-chat configuration')
+        throw new Error(firstIssue?.message ?? t`Invalid pre-chat configuration`)
       }
       return updateWorkspace({
         workspaceId: workspace.id,
@@ -118,12 +120,12 @@ export function WorkspacePrechatCard({ workspace, isAdmin }: WorkspacePrechatCar
     },
     onSuccess: async () => {
       setValidationError(null)
-      toast.success('Pre-chat form settings saved')
+      toast.success(t`Pre-chat form settings saved`)
       await queryClient.invalidateQueries({ queryKey: ['workspace-detail', workspace.id] })
     },
     onError: (err) => {
       setValidationError(err.message)
-      toast.error('Failed to save pre-chat form', err.message)
+      toast.error(t`Failed to save pre-chat form`, err.message)
     }
   })
 
@@ -142,16 +144,22 @@ export function WorkspacePrechatCard({ workspace, isAdmin }: WorkspacePrechatCar
           <div>
             <CardTitle className="flex items-center gap-2">
               <ClipboardList className="h-4 w-4 text-primary-text" />
-              Pre-chat &amp; Contact Form
+              <Trans>Pre-chat &amp; Contact Form</Trans>
             </CardTitle>
             <CardDescription>
-              Collect visitor contact details before or during offline chats. Visitors can always
-              skip the form to chat anonymously.
+              <Trans>
+                Collect visitor contact details before or during offline chats. Visitors can always
+                skip the form to chat anonymously.
+              </Trans>
             </CardDescription>
           </div>
           <div className="flex items-center gap-2">
             <Label htmlFor="ws-prechat-enabled" className="mb-0 cursor-pointer text-xs">
-              {enabled ? 'Enabled' : 'Disabled'}
+              {enabled ? (
+                <Trans comment="Pre-chat form toggle state label">Enabled</Trans>
+              ) : (
+                <Trans comment="Pre-chat form toggle state label">Disabled</Trans>
+              )}
             </Label>
             <Switch
               id="ws-prechat-enabled"
@@ -167,25 +175,32 @@ export function WorkspacePrechatCard({ workspace, isAdmin }: WorkspacePrechatCar
         <form onSubmit={handleSubmit} className="space-y-6">
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor="ws-prechat-mode">When to show</Label>
+              <Label htmlFor="ws-prechat-mode">
+                <Trans>When to show</Trans>
+              </Label>
               <Select
                 id="ws-prechat-mode"
                 disabled={disabled}
                 value={displayMode}
                 onChange={(e) => setDisplayMode(e.target.value as 'always' | 'offline')}
               >
-                <option value="always">Always (before first message)</option>
-                <option value="offline">Only when team is offline</option>
+                <option value="always">{t`Always (before first message)`}</option>
+                <option value="offline">{t`Only when team is offline`}</option>
               </Select>
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="ws-prechat-submit">Submit button label</Label>
+              <Label htmlFor="ws-prechat-submit">
+                <Trans>Submit button label</Trans>
+              </Label>
               <Input
                 id="ws-prechat-submit"
                 disabled={disabled}
                 maxLength={40}
-                placeholder="Start chat"
+                placeholder={t({
+                  message: 'Start chat',
+                  comment: 'Placeholder for pre-chat form submit button label'
+                })}
                 value={submitLabel}
                 onChange={(e) => setSubmitLabel(e.target.value)}
               />
@@ -196,9 +211,11 @@ export function WorkspacePrechatCard({ workspace, isAdmin }: WorkspacePrechatCar
             <div className="flex items-center justify-between gap-2 sm:flex-col sm:items-start">
               <div>
                 <Label htmlFor="ws-prechat-name" className="mb-0">
-                  Ask for name
+                  <Trans>Ask for name</Trans>
                 </Label>
-                <p className="text-[11px] text-subtle-foreground">Shows a name field</p>
+                <p className="text-[11px] text-subtle-foreground">
+                  <Trans>Shows a name field</Trans>
+                </p>
               </div>
               <Switch
                 id="ws-prechat-name"
@@ -214,10 +231,10 @@ export function WorkspacePrechatCard({ workspace, isAdmin }: WorkspacePrechatCar
             <div className="flex items-center justify-between gap-2 sm:flex-col sm:items-start">
               <div>
                 <Label htmlFor="ws-prechat-require-name" className="mb-0">
-                  Require name on submit
+                  <Trans>Require name on submit</Trans>
                 </Label>
                 <p className="text-[11px] text-subtle-foreground">
-                  Applies if visitor submits form
+                  <Trans>Applies if visitor submits form</Trans>
                 </p>
               </div>
               <Switch
@@ -231,10 +248,10 @@ export function WorkspacePrechatCard({ workspace, isAdmin }: WorkspacePrechatCar
             <div className="flex items-center justify-between gap-2 sm:flex-col sm:items-start">
               <div>
                 <Label htmlFor="ws-prechat-email" className="mb-0">
-                  Require email on submit
+                  <Trans>Require email on submit</Trans>
                 </Label>
                 <p className="text-[11px] text-subtle-foreground">
-                  Applies if visitor submits form
+                  <Trans>Applies if visitor submits form</Trans>
                 </p>
               </div>
               <Switch
@@ -248,10 +265,10 @@ export function WorkspacePrechatCard({ workspace, isAdmin }: WorkspacePrechatCar
             <div className="flex items-center justify-between gap-2 sm:flex-col sm:items-start">
               <div>
                 <Label htmlFor="ws-prechat-followup" className="mb-0">
-                  Offline email nudge
+                  <Trans>Offline email nudge</Trans>
                 </Label>
                 <p className="text-[11px] text-subtle-foreground">
-                  Prompt skipped visitors when offline
+                  <Trans>Prompt skipped visitors when offline</Trans>
                 </p>
               </div>
               <Switch
@@ -265,23 +282,30 @@ export function WorkspacePrechatCard({ workspace, isAdmin }: WorkspacePrechatCar
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor="ws-prechat-title">Form title</Label>
+              <Label htmlFor="ws-prechat-title">
+                <Trans>Form title</Trans>
+              </Label>
               <Input
                 id="ws-prechat-title"
                 disabled={disabled}
                 maxLength={120}
-                placeholder="Before we start"
+                placeholder={t({
+                  message: 'Before we start',
+                  comment: 'Placeholder for pre-chat form title'
+                })}
                 value={title}
                 onChange={(e) => setTitle(e.target.value)}
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="ws-prechat-intro">Intro message</Label>
+              <Label htmlFor="ws-prechat-intro">
+                <Trans>Intro message</Trans>
+              </Label>
               <Input
                 id="ws-prechat-intro"
                 disabled={disabled}
                 maxLength={1000}
-                placeholder="Share a few details so we can help faster."
+                placeholder={t`Share a few details so we can help faster.`}
                 value={introMarkdown}
                 onChange={(e) => setIntroMarkdown(e.target.value)}
               />
@@ -301,25 +325,29 @@ export function WorkspacePrechatCard({ workspace, isAdmin }: WorkspacePrechatCar
               ) : (
                 <ChevronDown className="h-3.5 w-3.5" />
               )}
-              Offline copy &amp; privacy notice
+              <Trans>Offline copy &amp; privacy notice</Trans>
             </Button>
 
             {showAdvanced ? (
               <div className="mt-3 space-y-4 rounded-xl border border-border/80 bg-background/40 p-3.5">
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-1.5">
-                    <Label htmlFor="ws-prechat-offline-title">Offline title</Label>
+                    <Label htmlFor="ws-prechat-offline-title">
+                      <Trans>Offline title</Trans>
+                    </Label>
                     <Input
                       id="ws-prechat-offline-title"
                       disabled={disabled}
                       maxLength={120}
-                      placeholder="We're currently offline"
+                      placeholder={t`We're currently offline`}
                       value={offlineTitle}
                       onChange={(e) => setOfflineTitle(e.target.value)}
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor="ws-prechat-privacy-url">Privacy policy URL (optional)</Label>
+                    <Label htmlFor="ws-prechat-privacy-url">
+                      <Trans>Privacy policy URL (optional)</Trans>
+                    </Label>
                     <Input
                       id="ws-prechat-privacy-url"
                       type="url"
@@ -333,25 +361,29 @@ export function WorkspacePrechatCard({ workspace, isAdmin }: WorkspacePrechatCar
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-1.5">
-                    <Label htmlFor="ws-prechat-offline-intro">Offline intro</Label>
+                    <Label htmlFor="ws-prechat-offline-intro">
+                      <Trans>Offline intro</Trans>
+                    </Label>
                     <Textarea
                       id="ws-prechat-offline-intro"
                       disabled={disabled}
                       maxLength={1000}
                       className="min-h-16"
-                      placeholder="Leave your details and we'll follow up by email."
+                      placeholder={t`Leave your details and we'll follow up by email.`}
                       value={offlineIntro}
                       onChange={(e) => setOfflineIntro(e.target.value)}
                     />
                   </div>
                   <div className="space-y-1.5">
-                    <Label htmlFor="ws-prechat-privacy-notice">Privacy notice</Label>
+                    <Label htmlFor="ws-prechat-privacy-notice">
+                      <Trans>Privacy notice</Trans>
+                    </Label>
                     <Textarea
                       id="ws-prechat-privacy-notice"
                       disabled={disabled}
                       maxLength={300}
                       className="min-h-16"
-                      placeholder="We only use your email to reply to this conversation."
+                      placeholder={t`We only use your email to reply to this conversation.`}
                       value={privacyNotice}
                       onChange={(e) => setPrivacyNotice(e.target.value)}
                     />
@@ -390,7 +422,13 @@ export function WorkspacePrechatCard({ workspace, isAdmin }: WorkspacePrechatCar
           {isAdmin ? (
             <div className="flex justify-end">
               <Button type="submit" size="md" disabled={saveMutation.isPending}>
-                {saveMutation.isPending ? 'Saving...' : 'Save Pre-chat Form'}
+                {saveMutation.isPending ? (
+                  <Trans comment="Submit button loading state while saving pre-chat settings">
+                    Saving...
+                  </Trans>
+                ) : (
+                  <Trans>Save Pre-chat Form</Trans>
+                )}
               </Button>
             </div>
           ) : null}

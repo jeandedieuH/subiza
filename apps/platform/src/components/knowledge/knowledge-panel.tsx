@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   BookOpen,
@@ -29,6 +30,7 @@ interface KnowledgePanelProps {
 }
 
 export function KnowledgePanel({ workspaceId, workspaceSlug }: KnowledgePanelProps) {
+  const { t } = useLingui()
   const queryClient = useQueryClient()
   const [selectedCollectionId, setSelectedCollectionId] = useState('')
   const enabled = Boolean(workspaceId)
@@ -66,11 +68,11 @@ export function KnowledgePanel({ workspaceId, workspaceSlug }: KnowledgePanelPro
   return (
     <PageShell>
       <PageHeader
-        title="Knowledge Base"
-        description="Organize public help-center collections, ingest external docs, and tune hybrid RAG retrieval."
+        title={t`Knowledge Base`}
+        description={t`Organize public help-center collections, ingest external docs, and tune hybrid RAG retrieval.`}
         badge={
           <Badge dot pill tone="accent">
-            Hybrid RAG Active
+            <Trans>Hybrid RAG Active</Trans>
           </Badge>
         }
       />
@@ -78,22 +80,28 @@ export function KnowledgePanel({ workspaceId, workspaceSlug }: KnowledgePanelPro
       <PageContent maxWidth="xl">
         <div className="grid gap-3 sm:grid-cols-3">
           <StatCard
-            label="Collections"
+            label={t({
+              message: 'Collections',
+              comment: 'Stat card label for count of KB collections'
+            })}
             value={String(collections.length)}
-            detail="Public & internal sections"
+            detail={t`Public & internal sections`}
             icon={<FolderKanban className="h-4 w-4 text-primary-text" />}
             accent
           />
           <StatCard
-            label="Published Articles"
+            label={t`Published Articles`}
             value={String(publishedCount)}
-            detail="Indexed for AI & Help Center"
+            detail={t`Indexed for AI & Help Center`}
             icon={<CheckCircle2 className="h-4 w-4 text-success" />}
           />
           <StatCard
-            label="Drafts"
+            label={t({
+              message: 'Drafts',
+              comment: 'Stat card label for count of draft KB articles'
+            })}
             value={String(draftCount)}
-            detail="Pending review & publish"
+            detail={t`Pending review & publish`}
             icon={<FileText className="h-4 w-4" />}
           />
         </div>
@@ -101,19 +109,19 @@ export function KnowledgePanel({ workspaceId, workspaceSlug }: KnowledgePanelPro
         <Tabs defaultValue="content">
           <TabsList>
             <TabsTrigger value="content" icon={<BookOpen className="h-3.5 w-3.5" />}>
-              Articles &amp; Collections
+              <Trans>Articles &amp; Collections</Trans>
             </TabsTrigger>
             <TabsTrigger value="sources" icon={<Plug className="h-3.5 w-3.5" />}>
-              Ingestion Sources
+              <Trans>Ingestion Sources</Trans>
             </TabsTrigger>
             <TabsTrigger value="search" icon={<Search className="h-3.5 w-3.5" />}>
-              Search Playground
+              <Trans>Search Playground</Trans>
             </TabsTrigger>
             <TabsTrigger value="gaps" icon={<Lightbulb className="h-3.5 w-3.5" />}>
-              Content Gaps
+              <Trans>Content Gaps</Trans>
             </TabsTrigger>
             <TabsTrigger value="settings" icon={<Globe2 className="h-3.5 w-3.5" />}>
-              Embeddings &amp; Domain
+              <Trans>Embeddings &amp; Domain</Trans>
             </TabsTrigger>
           </TabsList>
 

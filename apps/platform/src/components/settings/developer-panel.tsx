@@ -1,5 +1,6 @@
 /* biome-ignore-all lint/suspicious/noExplicitAny: Admin panels render newly added dynamic Eden routes before generated route types stabilize. */
 /* biome-ignore-all lint/correctness/useExhaustiveDependencies: Panel data reloads intentionally use caller-controlled dependency passthrough. */
+import { Trans, useLingui } from '@lingui/react/macro'
 import { API_KEY_SCOPE_VALUES, STANDARD_WEBHOOK_EVENT_VALUES } from '@subiza/shared'
 import { Check, Code2, Copy, KeyRound, Plus, RefreshCw, Trash2, Webhook, X } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -64,6 +65,7 @@ function useDeveloperAsyncData<T>(loader: () => Promise<T>, deps: unknown[]) {
 }
 
 export function DeveloperPanel({ workspaceId }: DeveloperPanelProps) {
+  const { t } = useLingui()
   const { data, error, loading, reload } = useDeveloperAsyncData(
     () => fetchDeveloperData(workspaceId),
     [workspaceId]
@@ -104,16 +106,20 @@ export function DeveloperPanel({ workspaceId }: DeveloperPanelProps) {
       toast.success(message)
       await reload()
     } catch (err) {
-      toast.error('Action failed', err instanceof Error ? err.message : String(err))
+      toast.error(t`Action failed`, err instanceof Error ? err.message : String(err))
     }
   }
 
   return (
     <PageShell>
       <PageHeader
-        title="Developer Platform"
-        description="Scoped API keys, Standard Webhooks with DLQ replay, and Live Customer Cards. OpenAPI docs available at /docs."
-        badge={<Badge pill>REST &amp; Webhooks</Badge>}
+        title={t`Developer Platform`}
+        description={t`Scoped API keys, Standard Webhooks with DLQ replay, and Live Customer Cards. OpenAPI docs available at /docs.`}
+        badge={
+          <Badge pill>
+            <Trans>REST &amp; Webhooks</Trans>
+          </Badge>
+        }
         actions={
           workspaceId ? (
             <Button
@@ -123,7 +129,7 @@ export function DeveloperPanel({ workspaceId }: DeveloperPanelProps) {
               onClick={() => {
                 void navigator.clipboard.writeText(workspaceId)
                 setCopiedWorkspaceId(true)
-                toast.success('Workspace ID copied')
+                toast.success(t`Workspace ID copied`)
                 window.setTimeout(() => setCopiedWorkspaceId(false), 1600)
               }}
             >
@@ -143,7 +149,9 @@ export function DeveloperPanel({ workspaceId }: DeveloperPanelProps) {
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/40 bg-primary-subtle/50 px-4 py-3 text-xs">
             <div className="min-w-0 flex-1 space-y-0.5">
               <p className="font-medium text-foreground">
-                {secretBanner.label} — copy this secret now, it will not be shown again:
+                <Trans>
+                  {secretBanner.label} — copy this secret now, it will not be shown again:
+                </Trans>
               </p>
               <code className="block truncate font-mono text-foreground">
                 {secretBanner.secret}
@@ -157,7 +165,7 @@ export function DeveloperPanel({ workspaceId }: DeveloperPanelProps) {
                 onClick={() => {
                   void navigator.clipboard.writeText(secretBanner.secret)
                   setCopiedSecret(true)
-                  toast.success('Secret copied to clipboard')
+                  toast.success(t`Secret copied to clipboard`)
                   window.setTimeout(() => setCopiedSecret(false), 1600)
                 }}
               >
@@ -166,14 +174,20 @@ export function DeveloperPanel({ workspaceId }: DeveloperPanelProps) {
                 ) : (
                   <Copy className="h-3 w-3" />
                 )}
-                {copiedSecret ? 'Copied' : 'Copy secret'}
+                {copiedSecret ? (
+                  <Trans comment="Label shown after copying an API key or webhook secret">
+                    Copied
+                  </Trans>
+                ) : (
+                  <Trans>Copy secret</Trans>
+                )}
               </Button>
               <Button
                 type="button"
                 variant="ghost"
                 size="icon"
                 className="h-7 w-7"
-                aria-label="Dismiss secret banner"
+                aria-label={t`Dismiss secret banner`}
                 onClick={() => setSecretBanner(null)}
               >
                 <X className="h-3.5 w-3.5" />
@@ -191,23 +205,27 @@ export function DeveloperPanel({ workspaceId }: DeveloperPanelProps) {
         <Tabs defaultValue="keys">
           <TabsList>
             <TabsTrigger value="keys" icon={<KeyRound className="h-3.5 w-3.5" />}>
-              API Keys
+              <Trans>API Keys</Trans>
             </TabsTrigger>
             <TabsTrigger value="webhooks" icon={<Webhook className="h-3.5 w-3.5" />}>
-              Webhooks &amp; DLQ
+              <Trans>Webhooks &amp; DLQ</Trans>
             </TabsTrigger>
             <TabsTrigger value="cards" icon={<Code2 className="h-3.5 w-3.5" />}>
-              Live Customer Cards
+              <Trans>Live Customer Cards</Trans>
             </TabsTrigger>
           </TabsList>
 
           <TabsContent value="keys">
             <Card>
               <CardHeader>
-                <CardTitle>Scoped REST API Keys</CardTitle>
+                <CardTitle>
+                  <Trans>Scoped REST API Keys</Trans>
+                </CardTitle>
                 <CardDescription>
-                  Issue workspace-scoped bearer tokens for server-to-server integrations and CLI
-                  automation.
+                  <Trans>
+                    Issue workspace-scoped bearer tokens for server-to-server integrations and CLI
+                    automation.
+                  </Trans>
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -221,7 +239,7 @@ export function DeveloperPanel({ workspaceId }: DeveloperPanelProps) {
                           name: keyName,
                           scopes: selectedScopes
                         }),
-                      'API key created'
+                      t`API key created`
                     )
                   }}
                 >
@@ -229,18 +247,18 @@ export function DeveloperPanel({ workspaceId }: DeveloperPanelProps) {
                     <Input
                       value={keyName}
                       onChange={(e) => setKeyName(e.target.value)}
-                      placeholder="Key label"
+                      placeholder={t`Key label`}
                       className="min-w-52 flex-1"
                     />
                     <Button size="md" type="submit" disabled={!keyName.trim()}>
                       <Plus className="h-3.5 w-3.5" />
-                      Create key
+                      <Trans>Create key</Trans>
                     </Button>
                   </div>
 
                   <div className="space-y-1.5">
                     <p className="type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
-                      Scopes
+                      <Trans comment="Section label for API key permission scopes">Scopes</Trans>
                     </p>
                     <div className="flex flex-wrap gap-1.5">
                       {API_KEY_SCOPE_VALUES.map((scope) => {
@@ -257,7 +275,12 @@ export function DeveloperPanel({ workspaceId }: DeveloperPanelProps) {
                                 : 'border-border/80 bg-background/60 text-muted-foreground hover:bg-accent/50 hover:text-foreground'
                             )}
                           >
-                            {scope === '*' ? '* (full access)' : scope}
+                            {scope === '*'
+                              ? t({
+                                  message: '* (full access)',
+                                  comment: 'API key wildcard scope option'
+                                })
+                              : scope}
                           </button>
                         )
                       })}
@@ -269,54 +292,69 @@ export function DeveloperPanel({ workspaceId }: DeveloperPanelProps) {
                   <Skeleton className="h-16 w-full rounded-xl" />
                 ) : data?.apiKeys.length ? (
                   <div className="divide-y divide-border/70 rounded-xl border border-border/80 bg-background/60">
-                    {data.apiKeys.map((key: any) => (
-                      <div
-                        key={key.id}
-                        className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs"
-                      >
-                        <div className="min-w-0 space-y-1">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <span className="font-medium text-foreground">{key.name}</span>
-                            <span className="font-mono text-subtle-foreground">
-                              {key.keyPrefix}
-                            </span>
+                    {data.apiKeys.map((key: any) => {
+                      const createdDate = new Date(key.createdAt).toLocaleDateString()
+                      const lastUsedDate = key.lastUsedAt
+                        ? new Date(key.lastUsedAt).toLocaleDateString()
+                        : null
+                      return (
+                        <div
+                          key={key.id}
+                          className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 text-xs"
+                        >
+                          <div className="min-w-0 space-y-1">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span className="font-medium text-foreground">{key.name}</span>
+                              <span className="font-mono text-subtle-foreground">
+                                {key.keyPrefix}
+                              </span>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {(key.scopes as string[])?.map((scope: string) => (
+                                <Badge key={scope}>{scope}</Badge>
+                              ))}
+                              <span className="type-micro text-subtle-foreground">
+                                <Trans comment="Metadata showing when an API key was created">
+                                  Created {createdDate}
+                                </Trans>
+                                {lastUsedDate
+                                  ? ` · ${t({
+                                      message: `Last used ${lastUsedDate}`,
+                                      comment: 'Metadata showing when an API key was last used'
+                                    })}`
+                                  : ''}
+                              </span>
+                            </div>
                           </div>
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            {(key.scopes as string[])?.map((scope: string) => (
-                              <Badge key={scope}>{scope}</Badge>
-                            ))}
-                            <span className="type-micro text-subtle-foreground">
-                              Created {new Date(key.createdAt).toLocaleDateString()}
-                              {key.lastUsedAt
-                                ? ` · Last used ${new Date(key.lastUsedAt).toLocaleDateString()}`
-                                : ''}
-                            </span>
+                          <div className="flex items-center gap-2">
+                            <Badge dot pill tone={key.revokedAt ? 'destructive' : 'success'}>
+                              {key.revokedAt ? (
+                                <Trans comment="API key status badge">Revoked</Trans>
+                              ) : (
+                                <Trans comment="API key status badge">Active</Trans>
+                              )}
+                            </Badge>
+                            {!key.revokedAt ? (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="xs"
+                                className="text-subtle-foreground hover:text-destructive"
+                                onClick={() => setRevokeKeyTarget({ id: key.id, name: key.name })}
+                              >
+                                <Trans comment="Button that revokes an API key">Revoke</Trans>
+                              </Button>
+                            ) : null}
                           </div>
                         </div>
-                        <div className="flex items-center gap-2">
-                          <Badge dot pill tone={key.revokedAt ? 'destructive' : 'success'}>
-                            {key.revokedAt ? 'Revoked' : 'Active'}
-                          </Badge>
-                          {!key.revokedAt ? (
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="xs"
-                              className="text-subtle-foreground hover:text-destructive"
-                              onClick={() => setRevokeKeyTarget({ id: key.id, name: key.name })}
-                            >
-                              Revoke
-                            </Button>
-                          ) : null}
-                        </div>
-                      </div>
-                    ))}
+                      )
+                    })}
                   </div>
                 ) : (
                   <EmptyState
                     icon={<KeyRound className="h-4 w-4" />}
-                    title="No API keys issued"
-                    description="Create a scoped REST API key above to authenticate external requests."
+                    title={t`No API keys issued`}
+                    description={t`Create a scoped REST API key above to authenticate external requests.`}
                   />
                 )}
               </CardContent>
@@ -326,9 +364,13 @@ export function DeveloperPanel({ workspaceId }: DeveloperPanelProps) {
           <TabsContent value="webhooks">
             <Card>
               <CardHeader>
-                <CardTitle>Standard Webhooks &amp; Deliveries</CardTitle>
+                <CardTitle>
+                  <Trans>Standard Webhooks &amp; Deliveries</Trans>
+                </CardTitle>
                 <CardDescription>
-                  Subscribe to conversation, AI escalation, SLA, and issue lifecycle events.
+                  <Trans>
+                    Subscribe to conversation, AI escalation, SLA, and issue lifecycle events.
+                  </Trans>
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-5">
@@ -342,7 +384,7 @@ export function DeveloperPanel({ workspaceId }: DeveloperPanelProps) {
                           url: webhookUrl,
                           events: selectedEvents
                         }),
-                      'Webhook created'
+                      t`Webhook created`
                     )
                   }}
                 >
@@ -355,13 +397,13 @@ export function DeveloperPanel({ workspaceId }: DeveloperPanelProps) {
                     />
                     <Button size="md" type="submit" disabled={!webhookUrl.trim()}>
                       <Plus className="h-3.5 w-3.5" />
-                      Add endpoint
+                      <Trans>Add endpoint</Trans>
                     </Button>
                   </div>
 
                   <div className="space-y-1.5">
                     <p className="type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
-                      Subscribed Events
+                      <Trans>Subscribed Events</Trans>
                     </p>
                     <div className="flex flex-wrap gap-1.5">
                       {STANDARD_WEBHOOK_EVENT_VALUES.map((evt) => {
@@ -402,7 +444,11 @@ export function DeveloperPanel({ workspaceId }: DeveloperPanelProps) {
                         <div className="flex items-center gap-2">
                           <Switch
                             checked={Boolean(hook.enabled)}
-                            aria-label={`Toggle webhook ${hook.url}`}
+                            aria-label={t({
+                              message: `Toggle webhook ${hook.url}`,
+                              comment:
+                                'Aria label for switch enabling or pausing a webhook endpoint'
+                            })}
                             onCheckedChange={(checked) =>
                               void run(
                                 () =>
@@ -411,7 +457,7 @@ export function DeveloperPanel({ workspaceId }: DeveloperPanelProps) {
                                     events: hook.events,
                                     enabled: checked
                                   }),
-                                checked ? 'Webhook enabled' : 'Webhook paused'
+                                checked ? t`Webhook enabled` : t`Webhook paused`
                               )
                             }
                           />
@@ -420,7 +466,10 @@ export function DeveloperPanel({ workspaceId }: DeveloperPanelProps) {
                             variant="ghost"
                             size="icon"
                             className="h-7 w-7 text-subtle-foreground hover:text-destructive"
-                            aria-label={`Delete webhook ${hook.url}`}
+                            aria-label={t({
+                              message: `Delete webhook ${hook.url}`,
+                              comment: 'Aria label for button that deletes a webhook endpoint'
+                            })}
                             onClick={() => setDeleteWebhookTarget({ id: hook.id, url: hook.url })}
                           >
                             <Trash2 className="h-3.5 w-3.5" />
@@ -432,7 +481,9 @@ export function DeveloperPanel({ workspaceId }: DeveloperPanelProps) {
                 ) : null}
 
                 <div className="space-y-2 border-t border-border/70 pt-4">
-                  <p className="text-xs font-semibold text-foreground">Deliveries / DLQ</p>
+                  <p className="text-xs font-semibold text-foreground">
+                    <Trans>Deliveries / DLQ</Trans>
+                  </p>
                   {data?.deliveries.length ? (
                     <div className="divide-y divide-border/70 rounded-xl border border-border/80 bg-background/60">
                       {data.deliveries.map((delivery: any) => (
@@ -456,7 +507,14 @@ export function DeveloperPanel({ workspaceId }: DeveloperPanelProps) {
                             <span className="font-medium text-foreground">
                               {delivery.eventType}
                             </span>{' '}
-                            · {delivery.lastError ?? delivery.lastStatusCode ?? 'pending'}
+                            ·{' '}
+                            {delivery.lastError ??
+                              delivery.lastStatusCode ??
+                              t({
+                                message: 'pending',
+                                comment:
+                                  'Fallback webhook delivery status when no response code exists yet'
+                              })}
                           </span>
                           <Button
                             size="xs"
@@ -464,18 +522,22 @@ export function DeveloperPanel({ workspaceId }: DeveloperPanelProps) {
                             onClick={() =>
                               void run(
                                 () => replayWebhookDelivery(workspaceId, delivery.id),
-                                'Delivery replayed'
+                                t`Delivery replayed`
                               )
                             }
                           >
                             <RefreshCw className="h-3 w-3" />
-                            Replay
+                            <Trans comment="Button that replays a failed webhook delivery">
+                              Replay
+                            </Trans>
                           </Button>
                         </div>
                       ))}
                     </div>
                   ) : (
-                    <p className="text-xs text-subtle-foreground">No webhook deliveries yet.</p>
+                    <p className="text-xs text-subtle-foreground">
+                      <Trans>No webhook deliveries yet.</Trans>
+                    </p>
                   )}
                 </div>
               </CardContent>
@@ -485,10 +547,14 @@ export function DeveloperPanel({ workspaceId }: DeveloperPanelProps) {
           <TabsContent value="cards">
             <Card>
               <CardHeader>
-                <CardTitle>Live Customer Cards</CardTitle>
+                <CardTitle>
+                  <Trans>Live Customer Cards</Trans>
+                </CardTitle>
                 <CardDescription>
-                  Render real-time billing, subscription, or order data inside the Inbox Contact
-                  Inspector.
+                  <Trans>
+                    Render real-time billing, subscription, or order data inside the Inbox Contact
+                    Inspector.
+                  </Trans>
                 </CardDescription>
               </CardHeader>
               <CardContent className="space-y-4">
@@ -502,16 +568,20 @@ export function DeveloperPanel({ workspaceId }: DeveloperPanelProps) {
                           name: cardName,
                           webhookUrl: cardUrl
                         }),
-                      'Live card created'
+                      t`Live card created`
                     )
                   }}
                 >
                   <div>
-                    <Label>Card Name</Label>
+                    <Label>
+                      <Trans>Card Name</Trans>
+                    </Label>
                     <Input value={cardName} onChange={(e) => setCardName(e.target.value)} />
                   </div>
                   <div>
-                    <Label>Endpoint URL</Label>
+                    <Label>
+                      <Trans>Endpoint URL</Trans>
+                    </Label>
                     <Input
                       value={cardUrl}
                       onChange={(e) => setCardUrl(e.target.value)}
@@ -522,7 +592,7 @@ export function DeveloperPanel({ workspaceId }: DeveloperPanelProps) {
                   <div className="sm:col-span-2">
                     <Button size="md" type="submit" disabled={!cardName.trim() || !cardUrl.trim()}>
                       <Plus className="h-3.5 w-3.5" />
-                      Add live card
+                      <Trans>Add live card</Trans>
                     </Button>
                   </div>
                 </form>
@@ -542,7 +612,11 @@ export function DeveloperPanel({ workspaceId }: DeveloperPanelProps) {
                         </div>
                         <Switch
                           checked={Boolean(card.enabled)}
-                          aria-label={`Toggle live card ${card.name}`}
+                          aria-label={t({
+                            message: `Toggle live card ${card.name}`,
+                            comment:
+                              'Aria label for switch enabling or pausing a live customer card'
+                          })}
                           onCheckedChange={(checked) =>
                             void run(
                               () =>
@@ -553,7 +627,7 @@ export function DeveloperPanel({ workspaceId }: DeveloperPanelProps) {
                                   timeoutMs: card.timeoutMs ?? 3000,
                                   enabled: checked
                                 }),
-                              checked ? 'Live card enabled' : 'Live card paused'
+                              checked ? t`Live card enabled` : t`Live card paused`
                             )
                           }
                         />
@@ -563,8 +637,8 @@ export function DeveloperPanel({ workspaceId }: DeveloperPanelProps) {
                 ) : (
                   <EmptyState
                     icon={<Code2 className="h-4 w-4" />}
-                    title="No live card endpoints"
-                    description="Register an HTTPS endpoint above to surface live account cards in the inspector."
+                    title={t`No live card endpoints`}
+                    description={t`Register an HTTPS endpoint above to surface live account cards in the inspector.`}
                   />
                 )}
               </CardContent>
@@ -577,11 +651,14 @@ export function DeveloperPanel({ workspaceId }: DeveloperPanelProps) {
           onClose={() => setRevokeKeyTarget(null)}
           onConfirm={() => {
             if (!revokeKeyTarget) return
-            void run(() => revokeApiKey(workspaceId, revokeKeyTarget.id), 'API key revoked')
+            void run(() => revokeApiKey(workspaceId, revokeKeyTarget.id), t`API key revoked`)
           }}
-          title={`Revoke API key "${revokeKeyTarget?.name ?? ''}"?`}
-          description="Any script, CLI job, or integration using this token will immediately lose access."
-          confirmLabel="Revoke key"
+          title={t({
+            message: `Revoke API key "${revokeKeyTarget?.name ?? ''}"?`,
+            comment: 'Confirmation dialog title for revoking an API key'
+          })}
+          description={t`Any script, CLI job, or integration using this token will immediately lose access.`}
+          confirmLabel={t`Revoke key`}
           tone="destructive"
         />
 
@@ -592,12 +669,15 @@ export function DeveloperPanel({ workspaceId }: DeveloperPanelProps) {
             if (!deleteWebhookTarget) return
             void run(
               () => deleteWebhook(workspaceId, deleteWebhookTarget.id),
-              'Webhook endpoint deleted'
+              t`Webhook endpoint deleted`
             )
           }}
-          title="Delete webhook endpoint?"
-          description={`Remove ${deleteWebhookTarget?.url ?? 'this endpoint'} and stop all future event deliveries.`}
-          confirmLabel="Delete webhook"
+          title={t`Delete webhook endpoint?`}
+          description={(() => {
+            const targetUrl = deleteWebhookTarget?.url ?? t`this endpoint`
+            return t`Remove ${targetUrl} and stop all future event deliveries.`
+          })()}
+          confirmLabel={t`Delete webhook`}
           tone="destructive"
         />
       </PageContent>

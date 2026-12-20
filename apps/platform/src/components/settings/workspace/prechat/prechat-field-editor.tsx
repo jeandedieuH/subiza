@@ -1,3 +1,6 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import type { CustomAttributeDefinitionDto, PrechatWorkspaceField } from '@subiza/shared'
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react'
 import { Badge } from '@/components/ui/badge'
@@ -20,12 +23,18 @@ export interface PrechatFieldDraft {
   attributeKey: string
 }
 
-const FIELD_TYPE_LABELS: Record<PrechatWorkspaceField['type'], string> = {
-  text: 'Short text',
-  email: 'Email',
-  phone: 'Phone',
-  textarea: 'Long text',
-  select: 'Dropdown'
+const FIELD_TYPE_LABELS: Record<PrechatWorkspaceField['type'], MessageDescriptor> = {
+  text: msg({
+    message: 'Short text',
+    comment: 'Pre-chat field type option for single-line text input'
+  }),
+  email: msg({ message: 'Email', comment: 'Pre-chat field type option for email input' }),
+  phone: msg({ message: 'Phone', comment: 'Pre-chat field type option for phone input' }),
+  textarea: msg({
+    message: 'Long text',
+    comment: 'Pre-chat field type option for multi-line textarea'
+  }),
+  select: msg({ message: 'Dropdown', comment: 'Pre-chat field type option for select dropdown' })
 }
 
 export function slugifyFieldKey(label: string): string {
@@ -92,6 +101,7 @@ export function PrechatFieldEditor({
   disabled,
   onChange
 }: PrechatFieldEditorProps) {
+  const { t } = useLingui()
   function handleAdd() {
     const nextIndex = fields.length + 1
     onChange([
@@ -144,9 +154,13 @@ export function PrechatFieldEditor({
     <div className="space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <p className="text-xs font-medium text-foreground">Custom Fields ({fields.length}/20)</p>
+          <p className="text-xs font-medium text-foreground">
+            <Trans comment="Heading showing current count of custom pre-chat fields out of 20">
+              Custom Fields ({fields.length}/20)
+            </Trans>
+          </p>
           <p className="text-xs text-subtle-foreground">
-            Submitted values are saved onto the CRM contact&apos;s custom attributes.
+            <Trans>Submitted values are saved onto the CRM contact&apos;s custom attributes.</Trans>
           </p>
         </div>
         {!disabled ? (
@@ -158,14 +172,16 @@ export function PrechatFieldEditor({
             onClick={handleAdd}
           >
             <Plus className="h-3.5 w-3.5" />
-            Add field
+            <Trans>Add field</Trans>
           </Button>
         ) : null}
       </div>
 
       {fields.length === 0 ? (
         <div className="rounded-xl border border-dashed border-border/80 bg-background/40 px-4 py-5 text-center text-xs text-subtle-foreground">
-          No custom fields configured. Only the standard Name and Email fields will be shown.
+          <Trans>
+            No custom fields configured. Only the standard Name and Email fields will be shown.
+          </Trans>
         </div>
       ) : (
         <div className="space-y-3">
@@ -180,7 +196,7 @@ export function PrechatFieldEditor({
                     #{index + 1}
                   </Badge>
                   <span className="text-xs font-medium text-foreground">
-                    {field.label.trim() || 'Untitled field'}
+                    {field.label.trim() || t`Untitled field`}
                   </span>
                   <span className="font-mono text-[11px] text-subtle-foreground">
                     {field.key || '—'}
@@ -193,7 +209,7 @@ export function PrechatFieldEditor({
                       variant="ghost"
                       size="icon"
                       className="h-7 w-7"
-                      aria-label="Move field up"
+                      aria-label={t`Move field up`}
                       disabled={index === 0}
                       onClick={() => move(index, -1)}
                     >
@@ -204,7 +220,7 @@ export function PrechatFieldEditor({
                       variant="ghost"
                       size="icon"
                       className="h-7 w-7"
-                      aria-label="Move field down"
+                      aria-label={t`Move field down`}
                       disabled={index === fields.length - 1}
                       onClick={() => move(index, 1)}
                     >
@@ -215,7 +231,7 @@ export function PrechatFieldEditor({
                       variant="ghost"
                       size="icon"
                       className="h-7 w-7 text-destructive hover:text-destructive"
-                      aria-label="Remove field"
+                      aria-label={t`Remove field`}
                       onClick={() => removeAt(index)}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
@@ -226,18 +242,26 @@ export function PrechatFieldEditor({
 
               <div className="grid gap-3 sm:grid-cols-3">
                 <div className="space-y-1">
-                  <Label htmlFor={`pf-label-${field.id}`}>Label</Label>
+                  <Label htmlFor={`pf-label-${field.id}`}>
+                    <Trans comment="Input label for a pre-chat custom field display label">
+                      Label
+                    </Trans>
+                  </Label>
                   <Input
                     id={`pf-label-${field.id}`}
                     disabled={disabled}
                     maxLength={120}
-                    placeholder="e.g. Company name"
+                    placeholder={t`e.g. Company name`}
                     value={field.label}
                     onChange={(e) => updateAt(index, { label: e.target.value })}
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label htmlFor={`pf-key-${field.id}`}>Key</Label>
+                  <Label htmlFor={`pf-key-${field.id}`}>
+                    <Trans comment="Input label for a pre-chat custom field identifier key">
+                      Key
+                    </Trans>
+                  </Label>
                   <Input
                     id={`pf-key-${field.id}`}
                     disabled={disabled}
@@ -254,7 +278,9 @@ export function PrechatFieldEditor({
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label htmlFor={`pf-type-${field.id}`}>Field type</Label>
+                  <Label htmlFor={`pf-type-${field.id}`}>
+                    <Trans>Field type</Trans>
+                  </Label>
                   <Select
                     id={`pf-type-${field.id}`}
                     disabled={disabled}
@@ -268,7 +294,7 @@ export function PrechatFieldEditor({
                     {(Object.keys(FIELD_TYPE_LABELS) as Array<PrechatWorkspaceField['type']>).map(
                       (type) => (
                         <option key={type} value={type}>
-                          {FIELD_TYPE_LABELS[type]}
+                          {t(FIELD_TYPE_LABELS[type])}
                         </option>
                       )
                     )}
@@ -278,36 +304,47 @@ export function PrechatFieldEditor({
 
               <div className="grid gap-3 sm:grid-cols-3">
                 <div className="space-y-1">
-                  <Label htmlFor={`pf-placeholder-${field.id}`}>Placeholder</Label>
+                  <Label htmlFor={`pf-placeholder-${field.id}`}>
+                    <Trans comment="Input label for a field placeholder value">Placeholder</Trans>
+                  </Label>
                   <Input
                     id={`pf-placeholder-${field.id}`}
                     disabled={disabled}
                     maxLength={120}
-                    placeholder="Optional hint inside input"
+                    placeholder={t`Optional hint inside input`}
                     value={field.placeholder}
                     onChange={(e) => updateAt(index, { placeholder: e.target.value })}
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label htmlFor={`pf-help-${field.id}`}>Helper text</Label>
+                  <Label htmlFor={`pf-help-${field.id}`}>
+                    <Trans>Helper text</Trans>
+                  </Label>
                   <Input
                     id={`pf-help-${field.id}`}
                     disabled={disabled}
                     maxLength={160}
-                    placeholder="Optional note below input"
+                    placeholder={t`Optional note below input`}
                     value={field.helpText}
                     onChange={(e) => updateAt(index, { helpText: e.target.value })}
                   />
                 </div>
                 <div className="space-y-1">
-                  <Label htmlFor={`pf-attr-${field.id}`}>CRM contact attribute</Label>
+                  <Label htmlFor={`pf-attr-${field.id}`}>
+                    <Trans>CRM contact attribute</Trans>
+                  </Label>
                   <Select
                     id={`pf-attr-${field.id}`}
                     disabled={disabled}
                     value={field.attributeKey}
                     onChange={(e) => updateAt(index, { attributeKey: e.target.value })}
                   >
-                    <option value="">Use field key ({field.key || 'auto'})</option>
+                    <option value="">
+                      {t({
+                        message: `Use field key (${field.key || 'auto'})`,
+                        comment: 'Default CRM mapping option using the field key'
+                      })}
+                    </option>
                     {contactAttributes.map((attr) => (
                       <option key={attr.id} value={attr.key}>
                         {attr.displayName} ({attr.key})
@@ -320,12 +357,15 @@ export function PrechatFieldEditor({
               {field.type === 'select' ? (
                 <div className="space-y-1">
                   <Label htmlFor={`pf-options-${field.id}`}>
-                    Dropdown options (comma or newline separated)
+                    <Trans>Dropdown options (comma or newline separated)</Trans>
                   </Label>
                   <Input
                     id={`pf-options-${field.id}`}
                     disabled={disabled}
-                    placeholder="Sales, Billing, Technical Support"
+                    placeholder={t({
+                      message: 'Sales, Billing, Technical Support',
+                      comment: 'Example comma-separated dropdown options placeholder'
+                    })}
                     value={field.optionsText}
                     onChange={(e) => updateAt(index, { optionsText: e.target.value })}
                   />
@@ -334,11 +374,13 @@ export function PrechatFieldEditor({
 
               <div className="flex items-center justify-between pt-0.5">
                 <span className="text-xs text-subtle-foreground">
-                  Required only if visitor submits the form (skipping stays allowed)
+                  <Trans>Required only if visitor submits the form (skipping stays allowed)</Trans>
                 </span>
                 <div className="flex items-center gap-2">
                   <Label htmlFor={`pf-req-${field.id}`} className="mb-0 cursor-pointer">
-                    Required
+                    <Trans comment="Toggle label indicating whether a pre-chat field is required">
+                      Required
+                    </Trans>
                   </Label>
                   <Switch
                     id={`pf-req-${field.id}`}

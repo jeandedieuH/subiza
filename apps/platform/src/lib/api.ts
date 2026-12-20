@@ -1,5 +1,6 @@
 /* biome-ignore-all lint/suspicious/noExplicitAny: Eden Treaty dynamic proxies require loose access for newly added M5 routes. */
 import { treaty } from '@elysia/eden'
+import { msg } from '@lingui/core/macro'
 import { platformEnv } from '@subiza/env/platform'
 import type { App } from '@subiza/server/app'
 import type {
@@ -102,6 +103,7 @@ import type {
   WorkspaceMemberSummaryDto,
   WorkspaceSummary
 } from '@subiza/shared'
+import { i18n } from '@/i18n'
 
 export class ApiError extends Error {
   status: number
@@ -150,7 +152,7 @@ function extractErrorMessage(value: unknown, status: number): string {
     if (typeof record.error === 'string' && record.error.length > 0) return record.error
     if (typeof record.message === 'string' && record.message.length > 0) return record.message
   }
-  return `Request failed (${status})`
+  return i18n._(msg`Request failed (${status})`)
 }
 
 function unwrapEden<T>(result: EdenResult<T>): T {
@@ -158,7 +160,7 @@ function unwrapEden<T>(result: EdenResult<T>): T {
     throw new ApiError(result.status, extractErrorMessage(result.error.value, result.status))
   }
   if (result.data === null) {
-    throw new ApiError(result.status, `Empty response (${result.status})`)
+    throw new ApiError(result.status, i18n._(msg`Empty response (${result.status})`))
   }
   return result.data
 }
@@ -634,12 +636,12 @@ export function uploadKbMedia(input: {
           error?: string
         }
         if (xhr.status >= 200 && xhr.status < 300 && body.media) resolve({ media: body.media })
-        else reject(new Error(body.error || `Upload failed with status ${xhr.status}`))
+        else reject(new Error(body.error || i18n._(msg`Upload failed with status ${xhr.status}`)))
       } catch {
-        reject(new Error('Upload failed while reading the server response'))
+        reject(new Error(i18n._(msg`Upload failed while reading the server response`)))
       }
     }
-    xhr.onerror = () => reject(new Error('Network error while uploading media'))
+    xhr.onerror = () => reject(new Error(i18n._(msg`Network error while uploading media`)))
     xhr.send(form)
   })
 }
@@ -1243,7 +1245,8 @@ export function integrationOAuthStartUrl(
 async function fetchJsonOrThrow<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(buildApiUrl(path), { credentials: 'include', ...init })
   const body = (await res.json().catch(() => ({}))) as { error?: string }
-  if (!res.ok) throw new ApiError(res.status, body.error ?? `Request failed (${res.status})`)
+  if (!res.ok)
+    throw new ApiError(res.status, body.error ?? i18n._(msg`Request failed (${res.status})`))
   return body as T
 }
 
@@ -1465,7 +1468,7 @@ export async function exportContactsCsv(
     buildApiUrl(`/api/v1/workspaces/${workspaceId}/contacts/export${qs ? `?${qs}` : ''}`),
     { credentials: 'include' }
   )
-  if (!res.ok) throw new ApiError(res.status, `Export failed (${res.status})`)
+  if (!res.ok) throw new ApiError(res.status, i18n._(msg`Export failed (${res.status})`))
   return res.blob()
 }
 
@@ -1485,7 +1488,7 @@ export async function importContactsCsv(input: {
   })
   if (!res.ok) {
     const text = await res.text().catch(() => '')
-    throw new ApiError(res.status, text || `Import failed (${res.status})`)
+    throw new ApiError(res.status, text || i18n._(msg`Import failed (${res.status})`))
   }
   return (await res.json()) as { jobId: string; status: string }
 }

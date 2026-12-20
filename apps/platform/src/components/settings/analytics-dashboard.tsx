@@ -1,4 +1,4 @@
-import { Trans, useLingui } from '@lingui/react/macro'
+import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import type { AnalyticsDimensionType } from '@subiza/shared'
 import { useQuery } from '@tanstack/react-query'
 import {
@@ -372,7 +372,12 @@ export function AnalyticsDashboard({ workspaceId }: AnalyticsDashboardProps) {
                         ) : null}
                       </div>
                       <p className="mt-1 text-xs text-muted-foreground">
-                        <Trans>{data.totals.csatCount} post-resolution ratings</Trans>
+                        <Plural
+                          value={data.totals.csatCount}
+                          one="# post-resolution rating"
+                          other="# post-resolution ratings"
+                          comment="Count of customer satisfaction survey responses"
+                        />
                       </p>
                       <div className="mt-4 h-2 overflow-hidden rounded-full bg-muted">
                         <div

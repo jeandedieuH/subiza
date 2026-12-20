@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { ArrowLeft, Loader2, MailCheck, RefreshCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
@@ -12,6 +13,7 @@ export interface VerifyEmailNoticeProps {
 }
 
 export function VerifyEmailNotice({ email, onBackToLogin }: VerifyEmailNoticeProps) {
+  const { t } = useLingui()
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [cooldown, setCooldown] = useState(0)
@@ -36,18 +38,18 @@ export function VerifyEmailNotice({ email, onBackToLogin }: VerifyEmailNoticePro
         callbackURL: window.location.origin
       })
       if (result.error) {
-        const msg = result.error.message ?? 'Could not resend verification email.'
+        const msg = result.error.message ?? t`Could not resend verification email.`
         setErrorMessage(msg)
-        toast.error('Could not resend email', msg)
+        toast.error(t`Could not resend email`, msg)
         return
       }
       setCooldown(30)
-      setStatusMessage('Fresh verification link sent. Check your inbox.')
-      toast.success('Verification email sent', `Check ${email} for the fresh link.`)
+      setStatusMessage(t`Fresh verification link sent. Check your inbox.`)
+      toast.success(t`Verification email sent`, t`Check ${email} for the fresh link.`)
     } catch {
-      const msg = 'Unable to resend verification email right now.'
+      const msg = t`Unable to resend verification email right now.`
       setErrorMessage(msg)
-      toast.error('Could not resend email', msg)
+      toast.error(t`Could not resend email`, msg)
     } finally {
       setIsSending(false)
     }
@@ -56,12 +58,18 @@ export function VerifyEmailNotice({ email, onBackToLogin }: VerifyEmailNoticePro
   return (
     <AuthShell
       align="center"
-      title="Check your inbox"
-      description="Confirm your email address to activate your account and create your workspace."
+      title={t`Check your inbox`}
+      description={t`Confirm your email address to activate your account and create your workspace.`}
       steps={[
-        { label: 'Account', status: 'complete' },
-        { label: 'Verify email', status: 'current' },
-        { label: 'Workspace', status: 'upcoming' }
+        {
+          label: t({ message: 'Account', comment: 'Signup onboarding progress step label' }),
+          status: 'complete'
+        },
+        { label: t`Verify email`, status: 'current' },
+        {
+          label: t({ message: 'Workspace', comment: 'Signup onboarding progress step label' }),
+          status: 'upcoming'
+        }
       ]}
       headerIcon={
         <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-primary/30 bg-primary-subtle text-primary-text">
@@ -76,7 +84,7 @@ export function VerifyEmailNotice({ email, onBackToLogin }: VerifyEmailNoticePro
 
         <div className="space-y-2.5 rounded-xl border border-border/70 bg-card/60 p-4 text-start">
           <p className="font-mono type-caption font-medium uppercase tracking-wider text-subtle-foreground">
-            What happens next
+            <Trans>What happens next</Trans>
           </p>
           <ol className="space-y-2 text-xs leading-relaxed text-muted-foreground">
             <li className="flex items-start gap-2.5">
@@ -84,8 +92,11 @@ export function VerifyEmailNotice({ email, onBackToLogin }: VerifyEmailNoticePro
                 1
               </span>
               <span>
-                Open the email sent to <span className="font-medium text-foreground">{email}</span>{' '}
-                (check spam if it doesn&apos;t arrive within a minute).
+                <Trans>
+                  Open the email sent to{' '}
+                  <span className="font-medium text-foreground">{email}</span> (check spam if it
+                  doesn&apos;t arrive within a minute).
+                </Trans>
               </span>
             </li>
             <li className="flex items-start gap-2.5">
@@ -93,8 +104,10 @@ export function VerifyEmailNotice({ email, onBackToLogin }: VerifyEmailNoticePro
                 2
               </span>
               <span>
-                Click the verification link — you&apos;ll be signed in automatically and taken
-                straight to workspace setup.
+                <Trans>
+                  Click the verification link — you&apos;ll be signed in automatically and taken
+                  straight to workspace setup.
+                </Trans>
               </span>
             </li>
           </ol>
@@ -114,12 +127,18 @@ export function VerifyEmailNotice({ email, onBackToLogin }: VerifyEmailNoticePro
             {isSending ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                <span>Sending...</span>
+                <span>
+                  <Trans comment="Loading state while resending verification email">
+                    Sending...
+                  </Trans>
+                </span>
               </>
             ) : (
               <>
                 <RefreshCw className="h-4 w-4" aria-hidden="true" />
-                <span>{cooldown > 0 ? `Resend in ${cooldown}s` : 'Resend verification email'}</span>
+                <span>
+                  {cooldown > 0 ? t`Resend in ${cooldown}s` : t`Resend verification email`}
+                </span>
               </>
             )}
           </Button>
@@ -130,7 +149,9 @@ export function VerifyEmailNotice({ email, onBackToLogin }: VerifyEmailNoticePro
             onClick={onBackToLogin}
           >
             <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-            <span>Back to Sign In</span>
+            <span>
+              <Trans>Back to Sign In</Trans>
+            </span>
           </Button>
         </div>
       </div>

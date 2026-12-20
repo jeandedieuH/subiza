@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { Node } from '@tiptap/core'
 import { Image } from '@tiptap/extension-image'
 import { TableKit } from '@tiptap/extension-table'
@@ -5,6 +6,7 @@ import { type NodeViewProps, NodeViewWrapper, ReactNodeViewRenderer } from '@tip
 import { type PointerEvent as ReactPointerEvent, useRef } from 'react'
 
 function ResizableImageView({ node, selected, updateAttributes }: NodeViewProps) {
+  const { t } = useLingui()
   const dragState = useRef<{ startX: number; startWidth: number } | null>(null)
   const width = Number(node.attrs.width ?? 0) || undefined
 
@@ -49,7 +51,7 @@ function ResizableImageView({ node, selected, updateAttributes }: NodeViewProps)
         <button
           type="button"
           className="kb-image-resize-handle"
-          aria-label="Resize image"
+          aria-label={t`Resize image`}
           contentEditable={false}
           onPointerDown={startResize}
         />

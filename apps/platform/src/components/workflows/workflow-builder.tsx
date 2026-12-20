@@ -1,4 +1,7 @@
 /* biome-ignore-all lint/suspicious/noExplicitAny: The visual builder edits a discriminated workflow union through localized draft mutations. */
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import type { WorkflowAction, WorkflowDefinition, WorkflowTrigger } from '@subiza/shared'
 import {
   CONVERSATION_PRIORITY_VALUES,
@@ -15,19 +18,32 @@ import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
+import { i18n } from '@/i18n'
 import { saveWorkflow, updateWorkflow, validateWorkflow } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { toast } from '@/stores/toast-store'
 
-const triggerLabels: Record<WorkflowTrigger, string> = {
-  'conversation.created': 'Conversation created',
-  'timeline_event.created': 'Timeline event created',
-  'form.submitted': 'Interactive form submitted',
-  'conversation.status_changed': 'Status changed',
-  'ai.escalated': 'AI escalated',
-  'sla.warning': 'SLA warning',
-  'sla.breached': 'SLA breached',
-  manual_macro: 'Manual macro'
+const triggerLabels: Record<WorkflowTrigger, MessageDescriptor> = {
+  'conversation.created': msg({
+    message: 'Conversation created',
+    comment: 'Workflow trigger option label'
+  }),
+  'timeline_event.created': msg({
+    message: 'Timeline event created',
+    comment: 'Workflow trigger option label'
+  }),
+  'form.submitted': msg({
+    message: 'Interactive form submitted',
+    comment: 'Workflow trigger option label'
+  }),
+  'conversation.status_changed': msg({
+    message: 'Status changed',
+    comment: 'Workflow trigger option label'
+  }),
+  'ai.escalated': msg({ message: 'AI escalated', comment: 'Workflow trigger option label' }),
+  'sla.warning': msg({ message: 'SLA warning', comment: 'Workflow trigger option label' }),
+  'sla.breached': msg({ message: 'SLA breached', comment: 'Workflow trigger option label' }),
+  manual_macro: msg({ message: 'Manual macro', comment: 'Workflow trigger option label' })
 }
 
 const actionTypes = [
@@ -97,9 +113,9 @@ function parseTags(value: string) {
 function actionSummary(action: WorkflowAction) {
   switch (action.type) {
     case 'assign_agent':
-      return action.agentEmail || action.agentId || 'Choose agent'
+      return action.agentEmail || action.agentId || i18n._(msg`Choose agent`)
     case 'assign_team':
-      return action.teamSlug || action.teamId || 'Choose team'
+      return action.teamSlug || action.teamId || i18n._(msg`Choose team`)
     case 'add_tags':
     case 'remove_tags':
       return action.tags.join(', ')
@@ -112,13 +128,13 @@ function actionSummary(action: WorkflowAction) {
     case 'send_webhook':
       return action.url
     case 'invoke_macro':
-      return action.shortcut || action.macroId || 'Choose macro'
+      return action.shortcut || action.macroId || i18n._(msg`Choose macro`)
     case 'send_slack_alert':
       return `${action.channel}: ${action.text}`
     case 'create_issue':
       return `${action.provider}: ${action.title}`
     case 'trigger_ai_agent':
-      return 'Run the configured AI agent'
+      return i18n._(msg`Run the configured AI agent`)
   }
 }
 
@@ -182,6 +198,7 @@ function ActionEditor({
   action: WorkflowAction
   onChange: (action: WorkflowAction) => void
 }) {
+  const { t } = useLingui()
   const update = (patch: Record<string, unknown>) =>
     onChange({ ...action, ...patch } as WorkflowAction)
   return (
@@ -298,7 +315,7 @@ function ActionEditor({
           <Input
             value={action.title}
             onChange={(e) => update({ title: e.target.value })}
-            placeholder="Issue title"
+            placeholder={t`Issue title`}
             className="h-8 text-xs"
           />
         </>
@@ -316,6 +333,7 @@ export function WorkflowBuilder({
   workflows?: Array<{ id: string; name: string; yamlSource: string }>
   onSaved: () => void
 }) {
+  const { t } = useLingui()
   const [definition, setDefinition] = useState<WorkflowDefinition>(defaultDefinition)
   const [yamlMode, setYamlMode] = useState(false)
   const [validation, setValidation] = useState<{ valid: boolean; errors: string[] } | null>(null)
@@ -341,7 +359,12 @@ export function WorkflowBuilder({
       setEditingWorkflowId(workflow.id)
       setDefinition(parsed)
       setValidation(null)
-      setNotice(`Editing ${workflow.name}`)
+      setNotice(
+        t({
+          message: `Editing ${workflow.name}`,
+          comment: 'Status notice when loading a workflow into the builder'
+        })
+      )
     } catch (error) {
       setNotice(error instanceof Error ? error.message : String(error))
     }
@@ -383,12 +406,12 @@ export function WorkflowBuilder({
     try {
       const parsed = workflowDefinitionSchema.parse(parseYaml(yamlDraft))
       setDefinition(parsed)
-      setNotice('YAML imported into the visual builder')
-      toast.success('YAML imported into builder')
+      setNotice(t`YAML imported into the visual builder`)
+      toast.success(t`YAML imported into builder`)
     } catch (error) {
-      const msg = error instanceof Error ? error.message : String(error)
-      setNotice(msg)
-      toast.error('Invalid YAML', msg)
+      const message = error instanceof Error ? error.message : String(error)
+      setNotice(message)
+      toast.error(t`Invalid YAML`, message)
     }
   }
 
@@ -400,7 +423,7 @@ export function WorkflowBuilder({
 
   async function save() {
     if (!(await validate())) {
-      toast.error('Workflow validation failed')
+      toast.error(t`Workflow validation failed`)
       return
     }
     const result = editingWorkflowId
@@ -408,7 +431,7 @@ export function WorkflowBuilder({
       : await saveWorkflow(workspaceId, yamlSource)
     // Keep subsequent saves versioned updates instead of accidentally creating duplicates.
     if (!editingWorkflowId && result.workflow?.id) setEditingWorkflowId(result.workflow.id)
-    const label = editingWorkflowId ? 'Workflow updated' : 'Workflow saved'
+    const label = editingWorkflowId ? t`Workflow updated` : t`Workflow saved`
     setNotice(label)
     toast.success(label, definition.name)
     onSaved()
@@ -427,20 +450,27 @@ export function WorkflowBuilder({
               onChange={(e) => (e.target.value ? loadWorkflow(e.target.value) : resetBuilder())}
               className="h-8"
             >
-              <option value="">New workflow</option>
+              <option value="">{t`New workflow`}</option>
               {workflows?.map((workflow) => (
                 <option key={workflow.id} value={workflow.id}>
-                  Edit: {workflow.name}
+                  {t({
+                    message: `Edit: ${workflow.name}`,
+                    comment: 'Select option to load an existing workflow for editing'
+                  })}
                 </option>
               ))}
             </Select>
           </div>
-          {editingWorkflowId ? <Badge pill>Versioned update</Badge> : null}
+          {editingWorkflowId ? (
+            <Badge pill>
+              <Trans>Versioned update</Trans>
+            </Badge>
+          ) : null}
         </div>
 
         <Button type="button" variant="secondary" size="xs" onClick={syncYamlEditor}>
           {yamlMode ? <Workflow className="h-3 w-3" /> : <Code2 className="h-3 w-3" />}
-          {yamlMode ? 'Visual editor' : 'YAML editor'}
+          {yamlMode ? <Trans>Visual editor</Trans> : <Trans>YAML editor</Trans>}
         </Button>
       </div>
 
@@ -448,20 +478,22 @@ export function WorkflowBuilder({
         <div className="min-w-[200px] flex-1">
           <Input
             id="workflow-name"
-            aria-label="Workflow name"
+            aria-label={t`Workflow name`}
             value={definition.name}
             onChange={(e) => updateDefinition({ name: e.target.value })}
-            placeholder="Workflow name"
+            placeholder={t`Workflow name`}
             className="h-8"
           />
         </div>
         <div className="flex items-center gap-2">
           <Switch
-            aria-label="Workflow enabled"
+            aria-label={t`Workflow enabled`}
             checked={definition.enabled}
             onCheckedChange={(checked) => updateDefinition({ enabled: checked })}
           />
-          <span className="text-xs text-muted-foreground">Enabled</span>
+          <span className="text-xs text-muted-foreground">
+            <Trans comment="Toggle label indicating whether the workflow is active">Enabled</Trans>
+          </span>
         </div>
       </div>
 
@@ -474,14 +506,20 @@ export function WorkflowBuilder({
             className="min-h-80"
           />
           <Button type="button" variant="secondary" size="sm" onClick={applyYamlDraft}>
-            Import YAML into visual builder
+            <Trans>Import YAML into visual builder</Trans>
           </Button>
         </div>
       ) : (
         <div className="surface-grid overflow-x-auto rounded-xl border border-border/80 bg-muted/25 p-5">
           <div className="mx-auto flex min-w-[680px] max-w-4xl flex-col items-center">
             <div className="w-80">
-              <NodeCard tone="trigger" title="Trigger">
+              <NodeCard
+                tone="trigger"
+                title={t({
+                  message: 'Trigger',
+                  comment: 'Workflow builder node card title for the event trigger'
+                })}
+              >
                 <Select
                   value={definition.trigger}
                   onChange={(e) => updateDefinition({ trigger: e.target.value as WorkflowTrigger })}
@@ -489,17 +527,22 @@ export function WorkflowBuilder({
                 >
                   {WORKFLOW_TRIGGER_VALUES.map((trigger) => (
                     <option key={trigger} value={trigger}>
-                      {triggerLabels[trigger]}
+                      {t(triggerLabels[trigger])}
                     </option>
                   ))}
                 </Select>
               </NodeCard>
             </div>
-            <Connector label="when" />
+            <Connector
+              label={t({
+                message: 'when',
+                comment: 'Connector badge between trigger and entry condition nodes'
+              })}
+            />
             <div className="w-80">
               <NodeCard
                 tone="condition"
-                title="Entry condition"
+                title={t`Entry condition`}
                 onDelete={
                   conditionLeaf ? () => updateDefinition({ conditions: undefined }) : undefined
                 }
@@ -570,17 +613,24 @@ export function WorkflowBuilder({
                     }
                   >
                     <Plus className="h-3 w-3" />
-                    Add condition
+                    <Trans>Add condition</Trans>
                   </Button>
                 )}
               </NodeCard>
             </div>
-            <Connector label="then" />
+            <Connector
+              label={t({
+                message: 'then',
+                comment: 'Connector badge between condition and action nodes'
+              })}
+            />
 
             <div className="grid w-full grid-cols-1 gap-4 lg:grid-cols-2">
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
-                  <p className="text-xs font-semibold text-foreground">Default path</p>
+                  <p className="text-xs font-semibold text-foreground">
+                    <Trans>Default path</Trans>
+                  </p>
                   <Button
                     type="button"
                     variant="secondary"
@@ -593,7 +643,9 @@ export function WorkflowBuilder({
                     }
                   >
                     <Plus className="h-3 w-3" />
-                    Action
+                    <Trans comment="Button that adds an action step to the workflow default path">
+                      Action
+                    </Trans>
                   </Button>
                 </div>
                 {definition.actions.map((action, index) => (
@@ -621,7 +673,9 @@ export function WorkflowBuilder({
                 <div className="flex items-center justify-between">
                   <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
                     <GitBranch className="h-3.5 w-3.5 text-primary-text" />
-                    Branches
+                    <Trans comment="Heading for conditional branches in the workflow builder">
+                      Branches
+                    </Trans>
                   </p>
                   <Button
                     type="button"
@@ -646,7 +700,9 @@ export function WorkflowBuilder({
                     }
                   >
                     <Plus className="h-3 w-3" />
-                    Branch
+                    <Trans comment="Button that adds a conditional branch to the workflow">
+                      Branch
+                    </Trans>
                   </Button>
                 </div>
                 {definition.branches.map((branch, branchIndex) => (
@@ -719,7 +775,9 @@ export function WorkflowBuilder({
                         />
                       </div>
                     ) : (
-                      <Badge>Nested branch conditions — edit in YAML</Badge>
+                      <Badge>
+                        <Trans>Nested branch conditions — edit in YAML</Trans>
+                      </Badge>
                     )}
                     {branch.actions.map((action, actionIndex) => (
                       <div
@@ -752,7 +810,7 @@ export function WorkflowBuilder({
                       }
                     >
                       <Plus className="h-3 w-3" />
-                      Branch action
+                      <Trans>Branch action</Trans>
                     </Button>
                   </NodeCard>
                 ))}
@@ -764,15 +822,19 @@ export function WorkflowBuilder({
 
       <div className="flex flex-wrap items-center gap-2.5">
         <Button type="button" variant="secondary" size="sm" onClick={() => void validate()}>
-          Validate
+          <Trans comment="Button that validates the workflow YAML definition">Validate</Trans>
         </Button>
         <Button type="button" size="sm" onClick={() => void save()}>
           <Play className="h-3 w-3" />
-          Save workflow
+          <Trans>Save workflow</Trans>
         </Button>
         {validation ? (
           <Badge dot pill tone={validation.valid ? 'success' : 'destructive'}>
-            {validation.valid ? 'Valid' : 'Invalid'}
+            {validation.valid ? (
+              <Trans comment="Workflow validation status badge">Valid</Trans>
+            ) : (
+              <Trans comment="Workflow validation status badge">Invalid</Trans>
+            )}
           </Badge>
         ) : null}
         {notice ? <span className="text-xs text-subtle-foreground">{notice}</span> : null}

@@ -1,3 +1,6 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import type { CustomAttributeDefinitionDto, UpsertCustomAttributeInput } from '@subiza/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Loader2, Pencil, Plus, Settings2, Trash2 } from 'lucide-react'
@@ -18,20 +21,47 @@ import {
 } from '@/lib/api'
 import { toast } from '@/stores/toast-store'
 
-const DATA_TYPES = [
-  { value: 'text', label: 'Text' },
-  { value: 'number', label: 'Number' },
-  { value: 'date', label: 'Date' },
-  { value: 'boolean', label: 'Boolean (yes/no)' },
-  { value: 'list', label: 'List (one of)' },
-  { value: 'link', label: 'Link (URL)' }
-] as const
+const DATA_TYPES: ReadonlyArray<{
+  value: UpsertCustomAttributeInput['dataType']
+  label: MessageDescriptor
+}> = [
+  { value: 'text', label: msg({ message: 'Text', comment: 'Custom attribute data type option' }) },
+  {
+    value: 'number',
+    label: msg({ message: 'Number', comment: 'Custom attribute data type option' })
+  },
+  { value: 'date', label: msg({ message: 'Date', comment: 'Custom attribute data type option' }) },
+  {
+    value: 'boolean',
+    label: msg({ message: 'Boolean (yes/no)', comment: 'Custom attribute data type option' })
+  },
+  {
+    value: 'list',
+    label: msg({ message: 'List (one of)', comment: 'Custom attribute data type option' })
+  },
+  {
+    value: 'link',
+    label: msg({ message: 'Link (URL)', comment: 'Custom attribute data type option' })
+  }
+]
 
-const SCOPES = [
-  { value: 'contact', label: 'Contact' },
-  { value: 'company', label: 'Company' },
-  { value: 'conversation', label: 'Conversation' }
-] as const
+const SCOPES: ReadonlyArray<{
+  value: UpsertCustomAttributeInput['scope']
+  label: MessageDescriptor
+}> = [
+  {
+    value: 'contact',
+    label: msg({ message: 'Contact', comment: 'Custom attribute scope option' })
+  },
+  {
+    value: 'company',
+    label: msg({ message: 'Company', comment: 'Custom attribute scope option' })
+  },
+  {
+    value: 'conversation',
+    label: msg({ message: 'Conversation', comment: 'Custom attribute scope option' })
+  }
+]
 
 export interface CustomAttributesPanelProps {
   workspaceId: string | null
@@ -47,6 +77,7 @@ export function CustomAttributesPanel({
   workspaceId: workspaceIdProp,
   currentRole
 }: CustomAttributesPanelProps) {
+  const { t } = useLingui()
   const workspaceId = workspaceIdProp ?? ''
   const canWrite = currentRole === 'owner' || currentRole === 'admin'
   const queryClient = useQueryClient()
@@ -63,10 +94,10 @@ export function CustomAttributesPanel({
     mutationFn: (attributeId: string) => deleteCustomAttribute({ workspaceId, attributeId }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['custom-attributes', workspaceId] })
-      toast.success('Attribute deleted')
+      toast.success(t`Attribute deleted`)
     },
     onError: (error) =>
-      toast.error(error instanceof Error ? error.message : 'Failed to delete attribute')
+      toast.error(error instanceof Error ? error.message : t`Failed to delete attribute`)
   })
 
   const attributes = attributesQuery.data?.attributes ?? []
@@ -74,8 +105,8 @@ export function CustomAttributesPanel({
   return (
     <PageShell>
       <PageHeader
-        title="Custom Attributes"
-        description="Typed fields stored on contacts, companies and conversations — validated on every write."
+        title={t`Custom Attributes`}
+        description={t`Typed fields stored on contacts, companies and conversations — validated on every write.`}
         actions={
           canWrite ? (
             <Button
@@ -86,7 +117,7 @@ export function CustomAttributesPanel({
                 setEditorOpen(true)
               }}
             >
-              <Plus className="h-3.5 w-3.5" /> New attribute
+              <Plus className="h-3.5 w-3.5" /> <Trans>New attribute</Trans>
             </Button>
           ) : undefined
         }
@@ -94,12 +125,14 @@ export function CustomAttributesPanel({
 
       <div className="min-h-0 flex-1 overflow-y-auto p-6">
         {attributesQuery.isLoading ? (
-          <p className="type-micro text-subtle-foreground">Loading attributes…</p>
+          <p className="type-micro text-subtle-foreground">
+            <Trans>Loading attributes…</Trans>
+          </p>
         ) : attributes.length === 0 ? (
           <EmptyState
             icon={<Settings2 className="h-4 w-4" />}
-            title="No custom attributes defined"
-            description="Define typed fields like plan, renewal date or account tier — they show up in contact forms, CSV imports and segments."
+            title={t`No custom attributes defined`}
+            description={t`Define typed fields like plan, renewal date or account tier — they show up in contact forms, CSV imports and segments.`}
             action={
               canWrite ? (
                 <Button
@@ -110,7 +143,7 @@ export function CustomAttributesPanel({
                     setEditorOpen(true)
                   }}
                 >
-                  <Plus className="h-3.5 w-3.5" /> Create the first attribute
+                  <Plus className="h-3.5 w-3.5" /> <Trans>Create the first attribute</Trans>
                 </Button>
               ) : undefined
             }
@@ -120,14 +153,36 @@ export function CustomAttributesPanel({
             <table className="w-full text-left text-xs">
               <thead className="border-b border-border/70 bg-muted/50">
                 <tr>
-                  <th className="px-3 py-2 font-medium text-subtle-foreground">Name</th>
-                  <th className="px-3 py-2 font-medium text-subtle-foreground">Key</th>
-                  <th className="px-3 py-2 font-medium text-subtle-foreground">Scope</th>
-                  <th className="px-3 py-2 font-medium text-subtle-foreground">Type</th>
-                  <th className="px-3 py-2 font-medium text-subtle-foreground">Required</th>
+                  <th className="px-3 py-2 font-medium text-subtle-foreground">
+                    <Trans comment="Custom attributes table column header for display name">
+                      Name
+                    </Trans>
+                  </th>
+                  <th className="px-3 py-2 font-medium text-subtle-foreground">
+                    <Trans comment="Custom attributes table column header for attribute key">
+                      Key
+                    </Trans>
+                  </th>
+                  <th className="px-3 py-2 font-medium text-subtle-foreground">
+                    <Trans comment="Custom attributes table column header for record scope">
+                      Scope
+                    </Trans>
+                  </th>
+                  <th className="px-3 py-2 font-medium text-subtle-foreground">
+                    <Trans comment="Custom attributes table column header for data type">
+                      Type
+                    </Trans>
+                  </th>
+                  <th className="px-3 py-2 font-medium text-subtle-foreground">
+                    <Trans comment="Custom attributes table column header for required flag">
+                      Required
+                    </Trans>
+                  </th>
                   {canWrite ? (
                     <th className="px-3 py-2 text-right font-medium text-subtle-foreground">
-                      Actions
+                      <Trans comment="Custom attributes table column header for row actions">
+                        Actions
+                      </Trans>
                     </th>
                   ) : null}
                 </tr>
@@ -156,12 +211,27 @@ export function CustomAttributesPanel({
                       {attribute.dataType === 'list' && attribute.options.length > 0 ? (
                         <span className="type-micro text-subtle-foreground">
                           {' '}
-                          ({attribute.options.length} options)
+                          (
+                          <Plural
+                            value={attribute.options.length}
+                            one="# option"
+                            other="# options"
+                            comment="Count of allowed options for a list custom attribute"
+                          />
+                          )
                         </span>
                       ) : null}
                     </td>
                     <td className="px-3 py-2 text-muted-foreground">
-                      {attribute.required ? 'Yes' : 'No'}
+                      {attribute.required ? (
+                        <Trans comment="Table value indicating custom attribute is required">
+                          Yes
+                        </Trans>
+                      ) : (
+                        <Trans comment="Table value indicating custom attribute is optional">
+                          No
+                        </Trans>
+                      )}
                     </td>
                     {canWrite ? (
                       <td className="px-3 py-2">
@@ -173,7 +243,10 @@ export function CustomAttributesPanel({
                               setEditorOpen(true)
                             }}
                             className="cursor-pointer rounded p-1 text-subtle-foreground transition-colors hover:text-foreground"
-                            aria-label={`Edit ${attribute.displayName}`}
+                            aria-label={t({
+                              message: `Edit ${attribute.displayName}`,
+                              comment: 'Aria label for button that edits a custom attribute'
+                            })}
                           >
                             <Pencil className="h-3.5 w-3.5" />
                           </button>
@@ -181,7 +254,10 @@ export function CustomAttributesPanel({
                             type="button"
                             onClick={() => deleteMutation.mutate(attribute.id)}
                             className="cursor-pointer rounded p-1 text-subtle-foreground transition-colors hover:text-destructive"
-                            aria-label={`Delete ${attribute.displayName}`}
+                            aria-label={t({
+                              message: `Delete ${attribute.displayName}`,
+                              comment: 'Aria label for button that deletes a custom attribute'
+                            })}
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -216,6 +292,7 @@ function AttributeEditorDialog({
   attribute: CustomAttributeDefinitionDto | null
   onClose: () => void
 }) {
+  const { t } = useLingui()
   const queryClient = useQueryClient()
   const [scope, setScope] = useState(attribute?.scope ?? 'contact')
   const [key, setKey] = useState(attribute?.key ?? '')
@@ -232,19 +309,19 @@ function AttributeEditorDialog({
         : createCustomAttribute({ workspaceId, data: input }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['custom-attributes', workspaceId] })
-      toast.success(attribute ? 'Attribute updated' : 'Attribute created')
+      toast.success(attribute ? t`Attribute updated` : t`Attribute created`)
       onClose()
     },
     onError: (error) =>
-      toast.error(error instanceof Error ? error.message : 'Failed to save attribute')
+      toast.error(error instanceof Error ? error.message : t`Failed to save attribute`)
   })
 
   return (
     <Dialog
       open
       onClose={onClose}
-      title={attribute ? 'Edit attribute' : 'New attribute'}
-      description="The key is immutable after creation since stored values reference it."
+      title={attribute ? t`Edit attribute` : t`New attribute`}
+      description={t`The key is immutable after creation since stored values reference it.`}
       maxWidth="lg"
     >
       <form
@@ -269,20 +346,23 @@ function AttributeEditorDialog({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1">
             <label htmlFor="attr-display-name" className="text-xs font-medium text-foreground">
-              Display name
+              <Trans>Display name</Trans>
             </label>
             <Input
               id="attr-display-name"
               value={displayName}
               onChange={(e) => setDisplayName(e.target.value)}
-              placeholder="Plan tier"
+              placeholder={t({
+                message: 'Plan tier',
+                comment: 'Example custom attribute display name placeholder'
+              })}
               required
               maxLength={120}
             />
           </div>
           <div className="space-y-1">
             <label htmlFor="attr-key" className="text-xs font-medium text-foreground">
-              Key
+              <Trans comment="Input label for custom attribute identifier key">Key</Trans>
             </label>
             <Input
               id="attr-key"
@@ -295,12 +375,12 @@ function AttributeEditorDialog({
               className="font-mono"
             />
             <p className="type-micro text-subtle-foreground">
-              snake_case — lowercase letters, digits, underscores.
+              <Trans>snake_case — lowercase letters, digits, underscores.</Trans>
             </p>
           </div>
           <div className="space-y-1">
             <label htmlFor="attr-scope" className="text-xs font-medium text-foreground">
-              Scope
+              <Trans comment="Select label for custom attribute record scope">Scope</Trans>
             </label>
             <Select
               id="attr-scope"
@@ -310,23 +390,23 @@ function AttributeEditorDialog({
             >
               {SCOPES.map((s) => (
                 <option key={s.value} value={s.value}>
-                  {s.label}
+                  {t(s.label)}
                 </option>
               ))}
             </Select>
           </div>
           <div className="space-y-1">
             <label htmlFor="attr-data-type" className="text-xs font-medium text-foreground">
-              Data type
+              <Trans>Data type</Trans>
             </label>
             <Select
               id="attr-data-type"
               value={dataType}
               onChange={(e) => setDataType(e.target.value as typeof dataType)}
             >
-              {DATA_TYPES.map((t) => (
-                <option key={t.value} value={t.value}>
-                  {t.label}
+              {DATA_TYPES.map((typeOption) => (
+                <option key={typeOption.value} value={typeOption.value}>
+                  {t(typeOption.label)}
                 </option>
               ))}
             </Select>
@@ -336,7 +416,7 @@ function AttributeEditorDialog({
         {dataType === 'list' ? (
           <div className="space-y-1">
             <label htmlFor="attr-options" className="text-xs font-medium text-foreground">
-              Options (one per line)
+              <Trans>Options (one per line)</Trans>
             </label>
             <Textarea
               id="attr-options"
@@ -350,13 +430,13 @@ function AttributeEditorDialog({
 
         <div className="space-y-1">
           <label htmlFor="attr-description" className="text-xs font-medium text-foreground">
-            Description
+            <Trans comment="Input label for custom attribute description">Description</Trans>
           </label>
           <Input
             id="attr-description"
             value={description}
             onChange={(e) => setDescription(e.target.value)}
-            placeholder="Shown as a hint next to the field"
+            placeholder={t`Shown as a hint next to the field`}
             maxLength={500}
           />
         </div>
@@ -368,19 +448,19 @@ function AttributeEditorDialog({
             onChange={(e) => setRequired(e.target.checked)}
             className="h-3.5 w-3.5 accent-primary"
           />
-          Required when creating new records
+          <Trans>Required when creating new records</Trans>
         </label>
 
         <div className="flex justify-end gap-2">
           <Button type="button" variant="ghost" onClick={onClose}>
-            Cancel
+            <Trans comment="Cancel button in custom attribute dialog">Cancel</Trans>
           </Button>
           <Button
             type="submit"
             disabled={!displayName.trim() || !key.trim() || saveMutation.isPending}
           >
             {saveMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-            {attribute ? 'Save changes' : 'Create attribute'}
+            {attribute ? <Trans>Save changes</Trans> : <Trans>Create attribute</Trans>}
           </Button>
         </div>
       </form>

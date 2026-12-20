@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { RouterProvider } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
@@ -30,6 +31,7 @@ function extractInviteToken(pathname: string): string | null {
 }
 
 function SubizaRoot() {
+  const { t } = useLingui()
   const theme = useUiStore((state) => state.theme)
   const [pathname, setPathname] = useState(() => window.location.pathname)
   // Remember an invite path across login so invited users return to accept immediately.
@@ -77,7 +79,7 @@ function SubizaRoot() {
         />
         <BrandIcon className="relative z-10 h-9 w-9 animate-pulse" />
         <p className="relative z-10 font-mono type-caption tracking-wider text-muted-foreground">
-          Connecting to Subiza...
+          <Trans>Connecting to Subiza...</Trans>
         </p>
       </div>
     )
@@ -89,15 +91,17 @@ function SubizaRoot() {
         <div className="w-full max-w-md space-y-4 rounded-2xl border border-border/80 bg-card p-6 surface-elevated">
           <BrandIcon className="mx-auto h-8 w-8" />
           <div className="space-y-1">
-            <p className="text-sm font-semibold text-foreground">Unable to reach Subiza server</p>
+            <p className="text-sm font-semibold text-foreground">
+              <Trans>Unable to reach Subiza server</Trans>
+            </p>
             <p className="text-xs text-muted-foreground">
               {instanceQuery.error instanceof Error
                 ? instanceQuery.error.message
-                : 'Check that the API server is running and reachable.'}
+                : t`Check that the API server is running and reachable.`}
             </p>
           </div>
           <Button type="button" size="sm" onClick={refreshView}>
-            Retry connection
+            <Trans>Retry connection</Trans>
           </Button>
         </div>
       </div>
@@ -148,7 +152,7 @@ function SubizaRoot() {
     return (
       <LoginForm
         instanceInfo={instanceInfo}
-        notice={postLoginPath ? 'Sign in to accept your workspace invitation.' : undefined}
+        notice={postLoginPath ? t`Sign in to accept your workspace invitation.` : undefined}
         onSuccess={() => {
           if (postLoginPath) {
             const target = postLoginPath

@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import type { KbPortalDto } from '@subiza/shared'
 import { useMutation } from '@tanstack/react-query'
 import { Globe2, Plus } from 'lucide-react'
@@ -20,6 +21,7 @@ export function PortalsCard({
   portals: KbPortalDto[]
   onChanged: () => Promise<void>
 }) {
+  const { t } = useLingui()
   const [name, setName] = useState('')
   const [domain, setDomain] = useState('')
   const mutation = useMutation({
@@ -31,12 +33,12 @@ export function PortalsCard({
         defaultLocale: 'en'
       }),
     onSuccess: async () => {
-      toast.success('Portal created', name.trim())
+      toast.success(t`Portal created`, name.trim())
       setName('')
       setDomain('')
       await onChanged()
     },
-    onError: (error) => toast.error('Failed to create portal', error.message)
+    onError: (error) => toast.error(t`Failed to create portal`, error.message)
   })
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -47,24 +49,33 @@ export function PortalsCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Help Center Portals</CardTitle>
+        <CardTitle>
+          <Trans>Help Center Portals</Trans>
+        </CardTitle>
         <CardDescription>
-          Brand, locale, and custom-domain entry points for public knowledge.
+          <Trans>Brand, locale, and custom-domain entry points for public knowledge.</Trans>
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <form className="space-y-3" onSubmit={submit}>
           <div>
-            <Label htmlFor="portal-name">Portal name</Label>
+            <Label htmlFor="portal-name">
+              <Trans>Portal name</Trans>
+            </Label>
             <Input
               id="portal-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Acme Help Center"
+              placeholder={t({
+                message: 'Acme Help Center',
+                comment: 'Example help center portal name placeholder'
+              })}
             />
           </div>
           <div>
-            <Label htmlFor="portal-domain">Custom domain</Label>
+            <Label htmlFor="portal-domain">
+              <Trans>Custom domain</Trans>
+            </Label>
             <Input
               id="portal-domain"
               value={domain}
@@ -73,7 +84,7 @@ export function PortalsCard({
             />
           </div>
           <Button type="submit" disabled={!workspaceId || !name.trim() || mutation.isPending}>
-            <Plus className="h-3.5 w-3.5" /> Create portal
+            <Plus className="h-3.5 w-3.5" /> <Trans>Create portal</Trans>
           </Button>
         </form>
         <div className="space-y-2">
@@ -96,7 +107,9 @@ export function PortalsCard({
           ))}
           {portals.length === 0 ? (
             <p className="text-sm text-muted-foreground">
-              No portals yet. Existing content remains available on the legacy workspace URL.
+              <Trans>
+                No portals yet. Existing content remains available on the legacy workspace URL.
+              </Trans>
             </p>
           ) : null}
         </div>

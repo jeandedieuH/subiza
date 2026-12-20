@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
@@ -22,6 +23,7 @@ export function SlackConnectionControls({
   connection,
   onSaved
 }: SlackConnectionControlsProps) {
+  const { t } = useLingui()
   const { data, error } = useAsyncData(
     () => fetchIntegrationSlackChannels(workspaceId, connection.id),
     [workspaceId, connection.id]
@@ -33,13 +35,17 @@ export function SlackConnectionControls({
   return (
     <div className="mt-3 space-y-3 rounded-lg border border-border/70 bg-surface/40 p-3">
       <div>
-        <Label>Slack channel</Label>
+        <Label>
+          <Trans>Slack channel</Trans>
+        </Label>
         <Select value={channel} onChange={(event) => setChannel(event.target.value)}>
-          <option value="">Select a channel…</option>
+          <option value="">{t`Select a channel…`}</option>
           {(data?.channels ?? []).map((item) => (
             <option key={item.id} value={item.id}>
               #{item.name}
-              {item.private ? ' (private)' : ''}
+              {item.private
+                ? ` ${t({ message: '(private)', comment: 'Suffix for private Slack channel options' })}`
+                : ''}
             </option>
           ))}
         </Select>
@@ -47,12 +53,12 @@ export function SlackConnectionControls({
       </div>
       <div className="flex items-center justify-between gap-3 text-xs text-muted-foreground">
         <span>
-          Alerts only
+          <Trans>Alerts only</Trans>
           <span className="block text-[11px] text-subtle-foreground">
-            Do not mirror every agent reply into Slack.
+            <Trans>Do not mirror every agent reply into Slack.</Trans>
           </span>
         </span>
-        <Switch aria-label="Alerts only" checked={alertsOnly} onCheckedChange={setAlertsOnly} />
+        <Switch aria-label={t`Alerts only`} checked={alertsOnly} onCheckedChange={setAlertsOnly} />
       </div>
       <Button
         size="sm"
@@ -65,19 +71,23 @@ export function SlackConnectionControls({
             alertsOnly
           })
             .then(() => {
-              toast.success('Slack settings saved')
+              toast.success(t`Slack settings saved`)
               onSaved()
             })
             .catch((err) => {
               toast.error(
-                'Could not save Slack settings',
+                t`Could not save Slack settings`,
                 err instanceof Error ? err.message : String(err)
               )
             })
             .finally(() => setSaving(false))
         }}
       >
-        {saving ? 'Saving…' : 'Save Slack settings'}
+        {saving ? (
+          <Trans comment="Submit button loading state while saving Slack settings">Saving…</Trans>
+        ) : (
+          <Trans>Save Slack settings</Trans>
+        )}
       </Button>
     </div>
   )

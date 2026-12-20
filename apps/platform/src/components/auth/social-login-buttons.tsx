@@ -1,3 +1,6 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import type { SocialProvider } from '@subiza/shared'
 import { Loader2 } from 'lucide-react'
 import { useState } from 'react'
@@ -16,9 +19,9 @@ const COMPACT_LABELS: Record<SocialProvider, string> = {
   github: 'GitHub'
 }
 
-const FULL_LABELS: Record<SocialProvider, string> = {
-  google: 'Continue with Google',
-  github: 'Continue with GitHub'
+const FULL_LABELS: Record<SocialProvider, MessageDescriptor> = {
+  google: msg`Continue with Google`,
+  github: msg`Continue with GitHub`
 }
 
 function GoogleMark() {
@@ -67,15 +70,17 @@ export interface SocialLoginButtonsProps {
 }
 
 export function SocialLoginButtons({ providers, callbackURL, onError }: SocialLoginButtonsProps) {
+  const { t } = useLingui()
   const [activeProvider, setActiveProvider] = useState<SocialProvider | null>(null)
 
   if (providers.length === 0) return null
 
   async function handleProviderClick(provider: SocialProvider) {
+    const providerName = PROVIDER_NAMES[provider]
     setActiveProvider(provider)
     const toastId = toast.info(
-      `Redirecting to ${PROVIDER_NAMES[provider]}...`,
-      'Continue sign-in with your provider.'
+      t`Redirecting to ${providerName}...`,
+      t`Continue sign-in with your provider.`
     )
     try {
       const result = await authClient.signIn.social({
@@ -83,16 +88,16 @@ export function SocialLoginButtons({ providers, callbackURL, onError }: SocialLo
         callbackURL: callbackURL ?? window.location.origin
       })
       if (result.error) {
-        const message = result.error.message ?? `Unable to continue with ${provider}`
+        const message = result.error.message ?? t`Unable to continue with ${providerName}`
         useToastStore.getState().dismissToast(toastId)
-        toast.error('Social sign-in failed', message)
+        toast.error(t`Social sign-in failed`, message)
         onError?.(message)
         setActiveProvider(null)
       }
     } catch {
-      const message = `Unable to start ${provider} sign-in.`
+      const message = t`Unable to start ${providerName} sign-in.`
       useToastStore.getState().dismissToast(toastId)
-      toast.error('Social sign-in failed', message)
+      toast.error(t`Social sign-in failed`, message)
       onError?.(message)
       setActiveProvider(null)
     }
@@ -104,7 +109,7 @@ export function SocialLoginButtons({ providers, callbackURL, onError }: SocialLo
     <div className={cn(isDual ? 'grid grid-cols-2 gap-2.5' : 'space-y-2.5')}>
       {providers.map((provider) => {
         const isRedirecting = activeProvider === provider
-        const label = isDual ? COMPACT_LABELS[provider] : FULL_LABELS[provider]
+        const label = isDual ? COMPACT_LABELS[provider] : t(FULL_LABELS[provider])
 
         return (
           <Button
@@ -120,7 +125,7 @@ export function SocialLoginButtons({ providers, callbackURL, onError }: SocialLo
             ) : (
               <ProviderIcon provider={provider} />
             )}
-            <span>{isRedirecting ? 'Redirecting...' : label}</span>
+            <span>{isRedirecting ? <Trans>Redirecting...</Trans> : label}</span>
           </Button>
         )
       })}

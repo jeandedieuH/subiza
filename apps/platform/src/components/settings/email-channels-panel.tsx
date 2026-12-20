@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { EMAIL_WEBHOOK_PROVIDER_VALUES, type EmailWebhookProvider } from '@subiza/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Copy, Mail, Plus, Server, Trash2, Webhook } from 'lucide-react'
@@ -19,6 +20,7 @@ import { cn } from '@/lib/utils'
 import { toast } from '@/stores/toast-store'
 
 export function EmailChannelsPanel({ workspaceId }: { workspaceId: string | null }) {
+  const { t } = useLingui()
   const queryClient = useQueryClient()
   const [mode, setMode] = useState<'email_webhook' | 'email_imap_smtp'>('email_webhook')
   const [name, setName] = useState('')
@@ -47,7 +49,7 @@ export function EmailChannelsPanel({ workspaceId }: { workspaceId: string | null
 
   const createMutation = useMutation({
     mutationFn: () => {
-      if (!workspaceId) throw new Error('Workspace not selected')
+      if (!workspaceId) throw new Error(t`Workspace not selected`)
       if (mode === 'email_webhook') {
         return createEmailConnection({
           workspaceId,
@@ -91,7 +93,7 @@ export function EmailChannelsPanel({ workspaceId }: { workspaceId: string | null
       })
     },
     onSuccess: async () => {
-      toast.success('Email connection saved', name.trim())
+      toast.success(t`Email connection saved`, name.trim())
       setName('')
       setApiKey('')
       setWebhookSecret('')
@@ -99,14 +101,14 @@ export function EmailChannelsPanel({ workspaceId }: { workspaceId: string | null
       setImapPass('')
       await queryClient.invalidateQueries({ queryKey: ['email-connections', workspaceId] })
     },
-    onError: (err) => toast.error('Failed to save email channel', err.message)
+    onError: (err) => toast.error(t`Failed to save email channel`, err.message)
   })
 
   const deleteMutation = useMutation({
     mutationFn: (connectionId: string) =>
       deleteEmailConnection({ workspaceId: workspaceId ?? '', connectionId }),
     onSuccess: async () => {
-      toast.info('Email connection removed')
+      toast.info(t`Email connection removed`)
       await queryClient.invalidateQueries({ queryKey: ['email-connections', workspaceId] })
     }
   })
@@ -119,7 +121,7 @@ export function EmailChannelsPanel({ workspaceId }: { workspaceId: string | null
   function copyWebhookUrl(id: string, url: string) {
     void navigator.clipboard.writeText(url)
     setCopiedId(id)
-    toast.success('Webhook URL copied')
+    toast.success(t`Webhook URL copied`)
     window.setTimeout(() => setCopiedId(null), 1500)
   }
 
@@ -131,23 +133,31 @@ export function EmailChannelsPanel({ workspaceId }: { workspaceId: string | null
         <CardHeader>
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
-              <CardTitle>Add Email Connection</CardTitle>
+              <CardTitle>
+                <Trans>Add Email Connection</Trans>
+              </CardTitle>
               <CardDescription>
-                Connect Resend, Postmark, Mailgun, SES, Emailit webhooks, or self-hosted IMAP/SMTP.
-                Credentials are encrypted per-workspace with AES-256-GCM.
+                <Trans>
+                  Connect Resend, Postmark, Mailgun, SES, Emailit webhooks, or self-hosted
+                  IMAP/SMTP. Credentials are encrypted per-workspace with AES-256-GCM.
+                </Trans>
               </CardDescription>
             </div>
             <Badge dot pill tone="accent">
-              AES-256-GCM Encrypted
+              <Trans>AES-256-GCM Encrypted</Trans>
             </Badge>
           </div>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="rounded-xl border border-border/80 bg-background/60 p-3.5">
-            <p className="text-xs font-semibold text-foreground">Recommended mailbox OAuth</p>
+            <p className="text-xs font-semibold text-foreground">
+              <Trans>Recommended mailbox OAuth</Trans>
+            </p>
             <p className="mt-1 type-caption text-muted-foreground">
-              Gmail and Microsoft 365 use provider consent, encrypted refresh tokens, and automatic
-              token rotation.
+              <Trans>
+                Gmail and Microsoft 365 use provider consent, encrypted refresh tokens, and
+                automatic token rotation.
+              </Trans>
             </p>
             <div className="mt-3 flex flex-wrap gap-2">
               {(['gmail', 'microsoft'] as const).map((provider) => (
@@ -162,7 +172,11 @@ export function EmailChannelsPanel({ workspaceId }: { workspaceId: string | null
                   }}
                 >
                   <Mail className="h-3.5 w-3.5" />
-                  Connect {provider === 'gmail' ? 'Gmail' : 'Microsoft 365'}
+                  {provider === 'gmail' ? (
+                    <Trans>Connect Gmail</Trans>
+                  ) : (
+                    <Trans>Connect Microsoft 365</Trans>
+                  )}
                 </Button>
               ))}
             </div>
@@ -181,7 +195,9 @@ export function EmailChannelsPanel({ workspaceId }: { workspaceId: string | null
             >
               <Webhook className="mt-0.5 h-4 w-4 shrink-0 text-primary-text" />
               <div>
-                <p className="text-xs font-semibold text-foreground">Webhook &amp; API Provider</p>
+                <p className="text-xs font-semibold text-foreground">
+                  <Trans>Webhook &amp; API Provider</Trans>
+                </p>
                 <p className="mt-0.5 type-caption text-muted-foreground">
                   Resend, Postmark, Mailgun, SES, or Emailit
                 </p>
@@ -199,9 +215,11 @@ export function EmailChannelsPanel({ workspaceId }: { workspaceId: string | null
             >
               <Server className="mt-0.5 h-4 w-4 shrink-0 text-primary-text" />
               <div>
-                <p className="text-xs font-semibold text-foreground">Self-Hosted IMAP / SMTP</p>
+                <p className="text-xs font-semibold text-foreground">
+                  <Trans>Self-Hosted IMAP / SMTP</Trans>
+                </p>
                 <p className="mt-0.5 type-caption text-muted-foreground">
-                  Connect any standard mailbox server directly
+                  <Trans>Connect any standard mailbox server directly</Trans>
                 </p>
               </div>
             </button>
@@ -210,17 +228,21 @@ export function EmailChannelsPanel({ workspaceId }: { workspaceId: string | null
           <form onSubmit={handleSubmit} className="space-y-4">
             <div className="grid gap-3 sm:grid-cols-2">
               <div>
-                <Label htmlFor="conn-name">Connection Name</Label>
+                <Label htmlFor="conn-name">
+                  <Trans>Connection Name</Trans>
+                </Label>
                 <Input
                   id="conn-name"
                   required
-                  placeholder="Primary Support Email"
+                  placeholder={t`Primary Support Email`}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
                 />
               </div>
               <div>
-                <Label htmlFor="conn-from-name">Sender Display Name</Label>
+                <Label htmlFor="conn-from-name">
+                  <Trans>Sender Display Name</Trans>
+                </Label>
                 <Input
                   id="conn-from-name"
                   required
@@ -229,7 +251,9 @@ export function EmailChannelsPanel({ workspaceId }: { workspaceId: string | null
                 />
               </div>
               <div>
-                <Label htmlFor="conn-from-email">From Email</Label>
+                <Label htmlFor="conn-from-email">
+                  <Trans>From Email</Trans>
+                </Label>
                 <Input
                   id="conn-from-email"
                   type="email"
@@ -240,7 +264,9 @@ export function EmailChannelsPanel({ workspaceId }: { workspaceId: string | null
                 />
               </div>
               <div>
-                <Label htmlFor="conn-reply-domain">Reply Subaddress Domain</Label>
+                <Label htmlFor="conn-reply-domain">
+                  <Trans>Reply Subaddress Domain</Trans>
+                </Label>
                 <Input
                   id="conn-reply-domain"
                   required
@@ -254,7 +280,9 @@ export function EmailChannelsPanel({ workspaceId }: { workspaceId: string | null
             {mode === 'email_webhook' ? (
               <div className="grid gap-3 sm:grid-cols-3">
                 <div>
-                  <Label htmlFor="conn-provider">Provider</Label>
+                  <Label htmlFor="conn-provider">
+                    <Trans comment="Select label for the email webhook provider">Provider</Trans>
+                  </Label>
                   <Select
                     id="conn-provider"
                     value={webhookProvider}
@@ -268,7 +296,9 @@ export function EmailChannelsPanel({ workspaceId }: { workspaceId: string | null
                   </Select>
                 </div>
                 <div>
-                  <Label htmlFor="conn-api-key">API Key</Label>
+                  <Label htmlFor="conn-api-key">
+                    <Trans>API Key</Trans>
+                  </Label>
                   <Input
                     id="conn-api-key"
                     type="password"
@@ -278,7 +308,9 @@ export function EmailChannelsPanel({ workspaceId }: { workspaceId: string | null
                   />
                 </div>
                 <div>
-                  <Label htmlFor="conn-webhook-secret">Webhook Signing Secret</Label>
+                  <Label htmlFor="conn-webhook-secret">
+                    <Trans>Webhook Signing Secret</Trans>
+                  </Label>
                   <Input
                     id="conn-webhook-secret"
                     type="password"
@@ -291,7 +323,9 @@ export function EmailChannelsPanel({ workspaceId }: { workspaceId: string | null
             ) : (
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <div>
-                  <Label htmlFor="smtp-host">SMTP Host</Label>
+                  <Label htmlFor="smtp-host">
+                    <Trans>SMTP Host</Trans>
+                  </Label>
                   <Input
                     id="smtp-host"
                     required
@@ -300,7 +334,9 @@ export function EmailChannelsPanel({ workspaceId }: { workspaceId: string | null
                   />
                 </div>
                 <div>
-                  <Label htmlFor="smtp-port">SMTP Port</Label>
+                  <Label htmlFor="smtp-port">
+                    <Trans>SMTP Port</Trans>
+                  </Label>
                   <Input
                     id="smtp-port"
                     type="number"
@@ -310,7 +346,9 @@ export function EmailChannelsPanel({ workspaceId }: { workspaceId: string | null
                   />
                 </div>
                 <div>
-                  <Label htmlFor="smtp-user">SMTP User</Label>
+                  <Label htmlFor="smtp-user">
+                    <Trans>SMTP User</Trans>
+                  </Label>
                   <Input
                     id="smtp-user"
                     required
@@ -319,7 +357,9 @@ export function EmailChannelsPanel({ workspaceId }: { workspaceId: string | null
                   />
                 </div>
                 <div>
-                  <Label htmlFor="smtp-pass">SMTP Password</Label>
+                  <Label htmlFor="smtp-pass">
+                    <Trans>SMTP Password</Trans>
+                  </Label>
                   <Input
                     id="smtp-pass"
                     type="password"
@@ -329,7 +369,9 @@ export function EmailChannelsPanel({ workspaceId }: { workspaceId: string | null
                   />
                 </div>
                 <div>
-                  <Label htmlFor="imap-host">IMAP Host</Label>
+                  <Label htmlFor="imap-host">
+                    <Trans>IMAP Host</Trans>
+                  </Label>
                   <Input
                     id="imap-host"
                     required
@@ -338,7 +380,9 @@ export function EmailChannelsPanel({ workspaceId }: { workspaceId: string | null
                   />
                 </div>
                 <div>
-                  <Label htmlFor="imap-port">IMAP Port</Label>
+                  <Label htmlFor="imap-port">
+                    <Trans>IMAP Port</Trans>
+                  </Label>
                   <Input
                     id="imap-port"
                     type="number"
@@ -348,7 +392,9 @@ export function EmailChannelsPanel({ workspaceId }: { workspaceId: string | null
                   />
                 </div>
                 <div>
-                  <Label htmlFor="imap-user">IMAP User</Label>
+                  <Label htmlFor="imap-user">
+                    <Trans>IMAP User</Trans>
+                  </Label>
                   <Input
                     id="imap-user"
                     required
@@ -357,7 +403,9 @@ export function EmailChannelsPanel({ workspaceId }: { workspaceId: string | null
                   />
                 </div>
                 <div>
-                  <Label htmlFor="imap-pass">IMAP Password</Label>
+                  <Label htmlFor="imap-pass">
+                    <Trans>IMAP Password</Trans>
+                  </Label>
                   <Input
                     id="imap-pass"
                     type="password"
@@ -375,7 +423,13 @@ export function EmailChannelsPanel({ workspaceId }: { workspaceId: string | null
 
             <Button type="submit" size="md" disabled={!workspaceId || createMutation.isPending}>
               <Plus className="h-3.5 w-3.5" />
-              {createMutation.isPending ? 'Saving...' : 'Save Email Connection'}
+              {createMutation.isPending ? (
+                <Trans comment="Submit button loading state while saving email connection">
+                  Saving...
+                </Trans>
+              ) : (
+                <Trans>Save Email Connection</Trans>
+              )}
             </Button>
           </form>
         </CardContent>
@@ -383,17 +437,19 @@ export function EmailChannelsPanel({ workspaceId }: { workspaceId: string | null
 
       <Card>
         <CardHeader>
-          <CardTitle>Configured Email Connections</CardTitle>
+          <CardTitle>
+            <Trans>Configured Email Connections</Trans>
+          </CardTitle>
           <CardDescription>
-            Active inbound and outbound email channels for this workspace.
+            <Trans>Active inbound and outbound email channels for this workspace.</Trans>
           </CardDescription>
         </CardHeader>
         <CardContent>
           {connections.length === 0 ? (
             <EmptyState
               icon={<Mail className="h-4 w-4" />}
-              title="No email connections configured"
-              description="Add a webhook provider or IMAP/SMTP mailbox above to ingest and reply to support emails."
+              title={t`No email connections configured`}
+              description={t`Add a webhook provider or IMAP/SMTP mailbox above to ingest and reply to support emails.`}
             />
           ) : (
             <div className="divide-y divide-border/70 rounded-xl border border-border/80 bg-background/60">
@@ -416,15 +472,20 @@ export function EmailChannelsPanel({ workspaceId }: { workspaceId: string | null
                       size="icon"
                       disabled={deleteMutation.isPending}
                       onClick={() => deleteMutation.mutate(conn.id)}
-                      aria-label={`Delete ${conn.name}`}
+                      aria-label={t({
+                        message: `Delete ${conn.name}`,
+                        comment: 'Aria label for button that deletes an email connection'
+                      })}
                       className="h-7 w-7 text-subtle-foreground hover:text-destructive"
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </Button>
                   </div>
                   <p className="type-caption text-muted-foreground">
-                    From: {conn.fromName} &lt;{conn.fromEmail}&gt; · Reply domain:{' '}
-                    <code className="font-mono text-foreground/90">{conn.replyDomain}</code>
+                    <Trans>
+                      From: {conn.fromName} &lt;{conn.fromEmail}&gt; · Reply domain:{' '}
+                      <code className="font-mono text-foreground/90">{conn.replyDomain}</code>
+                    </Trans>
                   </p>
                   {conn.webhookUrl ? (
                     <div className="flex items-center gap-2 rounded-lg border border-border/70 bg-card px-2.5 py-1.5">
@@ -441,7 +502,13 @@ export function EmailChannelsPanel({ workspaceId }: { workspaceId: string | null
                         ) : (
                           <Copy className="h-3 w-3" />
                         )}
-                        {copiedId === conn.id ? 'Copied' : 'Copy'}
+                        {copiedId === conn.id ? (
+                          <Trans comment="Label shown after copying email webhook URL">
+                            Copied
+                          </Trans>
+                        ) : (
+                          <Trans comment="Button that copies email webhook URL">Copy</Trans>
+                        )}
                       </button>
                     </div>
                   ) : null}

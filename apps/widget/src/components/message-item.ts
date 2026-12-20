@@ -27,7 +27,9 @@ export function createMessageItem(opts: {
   const { message: msg, apiUrl, sessionToken, shadowRoot, moduleBaseUrl, isGrouped, strings } = opts
   const isContact = msg.actorType === 'contact'
   const isAi = msg.actorType === 'ai_agent'
-  const author = msg.actorName ?? (isContact ? 'You' : isAi ? 'Subiza AI' : 'Support')
+  const author =
+    msg.actorName ??
+    (isContact ? (strings.you ?? 'You') : isAi ? 'Subiza AI' : (strings.support ?? 'Support'))
   const hasBody = msg.bodyMarkdown.trim().length > 0
   const cleanups: Array<() => void> = []
   let disposed = false
@@ -42,11 +44,13 @@ export function createMessageItem(opts: {
       el(
         'div',
         { class: 'sbz-quote' },
-        el('strong', { text: quoted?.actorName ?? 'Message' }),
+        el('strong', { text: quoted?.actorName ?? strings.message ?? 'Message' }),
         el('span', {
           text:
             quoted?.bodyMarkdown.replace(/\s+/g, ' ').trim().slice(0, 120) ||
-            (quoted?.attachments[0]?.filename ?? 'Original message unavailable')
+            (quoted?.attachments[0]?.filename ??
+              strings.originalUnavailable ??
+              'Original message unavailable')
         })
       )
     )
@@ -74,6 +78,7 @@ export function createMessageItem(opts: {
         onAction: (value: string) => void
         onFormSubmit?: (formId: string, values: Record<string, string>) => void
         shadowRoot?: ShadowRoot | undefined
+        strings?: Partial<WidgetStrings>
       }) => HTMLElement | null
     }>(moduleBaseUrl, 'interactive.js').then((mod) => {
       if (!disposed) {
@@ -81,7 +86,8 @@ export function createMessageItem(opts: {
           payload: msg.interactivePayload ?? {},
           onAction: opts.onInteractiveAction ?? (() => undefined),
           onFormSubmit: opts.onInteractiveFormSubmit ?? (() => undefined),
-          shadowRoot
+          shadowRoot,
+          strings
         })
         if (rendered) host.replaceChildren(rendered)
       }
@@ -99,12 +105,16 @@ export function createMessageItem(opts: {
         mountAudioPlayer: (
           c: HTMLElement,
           sr: ShadowRoot,
-          o: { src: string; seed: string }
+          o: { src: string; seed: string; strings?: Partial<WidgetStrings> }
         ) => () => void
       }>(moduleBaseUrl, 'voice.js').then((mod) => {
         if (!disposed) {
           cleanups.push(
-            mod.mountAudioPlayer(audioHost, shadowRoot, { src: inlineUrl, seed: att.id })
+            mod.mountAudioPlayer(audioHost, shadowRoot, {
+              src: inlineUrl,
+              seed: att.id,
+              strings
+            })
           )
         }
       })
@@ -169,20 +179,20 @@ export function createMessageItem(opts: {
   const statusText = !isContact
     ? null
     : msg.deliveryStatus === 'read' || msg.readAt
-      ? 'Read'
+      ? (strings.statusRead ?? 'Read')
       : msg.deliveryStatus === 'delivered' || msg.deliveredAt
-        ? 'Delivered'
+        ? (strings.statusDelivered ?? 'Delivered')
         : msg.deliveryStatus === 'failed'
-          ? 'Failed'
+          ? (strings.statusFailed ?? 'Failed')
           : msg.deliveryStatus === 'sent'
-            ? 'Sent'
+            ? (strings.statusSent ?? 'Sent')
             : null
 
   const replyBtn = opts.onReply
     ? el('button', {
         type: 'button',
         class: 'sbz-copy-btn',
-        ariaLabel: 'Reply',
+        ariaLabel: strings.reply ?? 'Reply',
         text: '↩',
         on: { click: () => opts.onReply?.(msg) }
       })

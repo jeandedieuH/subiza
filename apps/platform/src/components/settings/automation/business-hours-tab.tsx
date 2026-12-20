@@ -1,3 +1,6 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import type { BusinessHoursConfig } from '@subiza/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Clock, Save } from 'lucide-react'
@@ -11,14 +14,35 @@ import { Textarea } from '@/components/ui/textarea'
 import { fetchWorkspaceDetail, updateWorkspace } from '@/lib/api'
 import { toast } from '@/stores/toast-store'
 
-const DAYS: Array<{ key: keyof BusinessHoursConfig['schedule']; label: string }> = [
-  { key: 'mon', label: 'Monday' },
-  { key: 'tue', label: 'Tuesday' },
-  { key: 'wed', label: 'Wednesday' },
-  { key: 'thu', label: 'Thursday' },
-  { key: 'fri', label: 'Friday' },
-  { key: 'sat', label: 'Saturday' },
-  { key: 'sun', label: 'Sunday' }
+const DAYS: Array<{ key: keyof BusinessHoursConfig['schedule']; label: MessageDescriptor }> = [
+  {
+    key: 'mon',
+    label: msg({ message: 'Monday', comment: 'Day of week in business hours schedule' })
+  },
+  {
+    key: 'tue',
+    label: msg({ message: 'Tuesday', comment: 'Day of week in business hours schedule' })
+  },
+  {
+    key: 'wed',
+    label: msg({ message: 'Wednesday', comment: 'Day of week in business hours schedule' })
+  },
+  {
+    key: 'thu',
+    label: msg({ message: 'Thursday', comment: 'Day of week in business hours schedule' })
+  },
+  {
+    key: 'fri',
+    label: msg({ message: 'Friday', comment: 'Day of week in business hours schedule' })
+  },
+  {
+    key: 'sat',
+    label: msg({ message: 'Saturday', comment: 'Day of week in business hours schedule' })
+  },
+  {
+    key: 'sun',
+    label: msg({ message: 'Sunday', comment: 'Day of week in business hours schedule' })
+  }
 ]
 
 const DEFAULT_HOURS: BusinessHoursConfig = {
@@ -36,6 +60,7 @@ const DEFAULT_HOURS: BusinessHoursConfig = {
 }
 
 export function BusinessHoursTab({ workspaceId }: { workspaceId: string }) {
+  const { t } = useLingui()
   const queryClient = useQueryClient()
   const detailQuery = useQuery({
     queryKey: ['workspace-detail', workspaceId],
@@ -72,10 +97,18 @@ export function BusinessHoursTab({ workspaceId }: { workspaceId: string }) {
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['workspace-detail', workspaceId] })
-      toast.success('Business hours & OOO saved')
+      toast.success(t`Business hours & OOO saved`)
     },
     onError: (err) => {
-      toast.error('Failed to save settings', err instanceof Error ? err.message : 'Error')
+      toast.error(
+        t`Failed to save settings`,
+        err instanceof Error
+          ? err.message
+          : t({
+              message: 'Error',
+              comment: 'Fallback error message when saving business hours fails'
+            })
+      )
     }
   })
 
@@ -84,11 +117,13 @@ export function BusinessHoursTab({ workspaceId }: { workspaceId: string }) {
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Clock className="h-4 w-4 text-primary-text" />
-          Business Hours, Out-of-Office &amp; Auto-Resolve
+          <Trans>Business Hours, Out-of-Office &amp; Auto-Resolve</Trans>
         </CardTitle>
         <CardDescription>
-          Control off-hours automatic replies (when autonomous AI is off) and idle conversation
-          auto-resolution.
+          <Trans>
+            Control off-hours automatic replies (when autonomous AI is off) and idle conversation
+            auto-resolution.
+          </Trans>
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -101,7 +136,9 @@ export function BusinessHoursTab({ workspaceId }: { workspaceId: string }) {
         >
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor="bh-timezone">Workspace Business Hours Timezone (IANA)</Label>
+              <Label htmlFor="bh-timezone">
+                <Trans>Workspace Business Hours Timezone (IANA)</Trans>
+              </Label>
               <Input
                 id="bh-timezone"
                 value={hours.timezone}
@@ -112,7 +149,7 @@ export function BusinessHoursTab({ workspaceId }: { workspaceId: string }) {
 
             <div className="space-y-1.5">
               <Label htmlFor="auto-resolve-mins">
-                Auto-Resolve Idle Open Threads (minutes, optional)
+                <Trans>Auto-Resolve Idle Open Threads (minutes, optional)</Trans>
               </Label>
               <Input
                 id="auto-resolve-mins"
@@ -121,13 +158,15 @@ export function BusinessHoursTab({ workspaceId }: { workspaceId: string }) {
                 max={43200}
                 value={autoResolveMinutes}
                 onChange={(e) => setAutoResolveMinutes(e.target.value)}
-                placeholder="e.g. 2880 (48 hours)"
+                placeholder={t`e.g. 2880 (48 hours)`}
               />
             </div>
           </div>
 
           <div className="space-y-2 rounded-xl border border-border/80 bg-background/50 p-3">
-            <Label>Weekly Schedule</Label>
+            <Label>
+              <Trans>Weekly Schedule</Trans>
+            </Label>
             <div className="grid gap-2">
               {DAYS.map(({ key, label }) => {
                 const activePeriod = hours.schedule[key][0]
@@ -152,7 +191,7 @@ export function BusinessHoursTab({ workspaceId }: { workspaceId: string }) {
                         htmlFor={`bh-day-${key}`}
                         className="cursor-pointer font-medium text-foreground"
                       >
-                        {label}
+                        {t(label)}
                       </label>
                     </div>
                     {activePeriod ? (
@@ -171,7 +210,11 @@ export function BusinessHoursTab({ workspaceId }: { workspaceId: string }) {
                           }
                           className="h-8 w-28"
                         />
-                        <span className="text-subtle-foreground">to</span>
+                        <span className="text-subtle-foreground">
+                          <Trans comment="Range separator between opening and closing times">
+                            to
+                          </Trans>
+                        </span>
                         <Input
                           type="time"
                           value={activePeriod.end}
@@ -188,7 +231,11 @@ export function BusinessHoursTab({ workspaceId }: { workspaceId: string }) {
                         />
                       </div>
                     ) : (
-                      <span className="text-subtle-foreground">Closed</span>
+                      <span className="text-subtle-foreground">
+                        <Trans comment="Label indicating a weekday has no business hours">
+                          Closed
+                        </Trans>
+                      </span>
                     )}
                   </div>
                 )
@@ -199,10 +246,14 @@ export function BusinessHoursTab({ workspaceId }: { workspaceId: string }) {
           <div className="space-y-2 rounded-xl border border-border/80 bg-background/50 p-3">
             <div className="flex items-center justify-between">
               <label htmlFor="bh-ooo-enabled" className="cursor-pointer">
-                <p className="font-medium text-foreground">Out-of-Office Auto-Responder</p>
+                <p className="font-medium text-foreground">
+                  <Trans>Out-of-Office Auto-Responder</Trans>
+                </p>
                 <p className="type-micro text-subtle-foreground">
-                  Replies automatically to new conversations outside business hours unless
-                  autonomous AI handles them.
+                  <Trans>
+                    Replies automatically to new conversations outside business hours unless
+                    autonomous AI handles them.
+                  </Trans>
                 </p>
               </label>
               <Switch id="bh-ooo-enabled" checked={oooEnabled} onCheckedChange={setOooEnabled} />
@@ -212,14 +263,20 @@ export function BusinessHoursTab({ workspaceId }: { workspaceId: string }) {
                 value={oooMessage}
                 onChange={(e) => setOooMessage(e.target.value)}
                 rows={3}
-                placeholder="Write your out-of-office message..."
+                placeholder={t`Write your out-of-office message...`}
               />
             ) : null}
           </div>
 
           <Button type="submit" disabled={saveMutation.isPending}>
             <Save className="h-3.5 w-3.5" />
-            {saveMutation.isPending ? 'Saving...' : 'Save Business Hours & OOO'}
+            {saveMutation.isPending ? (
+              <Trans comment="Submit button loading state while saving business hours">
+                Saving...
+              </Trans>
+            ) : (
+              <Trans>Save Business Hours &amp; OOO</Trans>
+            )}
           </Button>
         </form>
       </CardContent>

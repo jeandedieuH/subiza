@@ -80,9 +80,9 @@ export function PrimaryRail({
           trigger={
             <button
               type="button"
-              aria-label="Switch workspace"
+              aria-label={t`Switch workspace`}
               title={
-                currentWorkspace ? `${currentWorkspace.name} (${wsBadgeText})` : 'Switch workspace'
+                currentWorkspace ? `${currentWorkspace.name} (${wsBadgeText})` : t`Switch workspace`
               }
               className="group relative flex h-10 w-10 cursor-pointer items-center justify-center rounded-xl border border-border/80 bg-muted/60 transition-[border-color,background-color,transform] duration-150 hover:border-primary/45 hover:bg-accent active:scale-[0.97]"
             >
@@ -251,8 +251,8 @@ export function PrimaryRail({
           <button
             type="button"
             onClick={toggleSidebar}
-            aria-label="Expand sidebar"
-            title="Expand sidebar (Cmd/Ctrl+B)"
+            aria-label={t`Expand sidebar`}
+            title={t`Expand sidebar (Cmd/Ctrl+B)`}
             className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-accent/70 hover:text-foreground"
           >
             <PanelLeftOpen className="h-4 w-4" />
@@ -262,8 +262,8 @@ export function PrimaryRail({
         <button
           type="button"
           onClick={() => setCommandPaletteOpen(true)}
-          aria-label="Open command palette"
-          title="Command Palette (Cmd/Ctrl+K)"
+          aria-label={t`Open command palette`}
+          title={t`Command Palette (Cmd/Ctrl+K)`}
           className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-accent/70 hover:text-foreground"
         >
           <Search className="h-4 w-4" />
@@ -274,8 +274,8 @@ export function PrimaryRail({
         <button
           type="button"
           onClick={toggleTheme}
-          aria-label="Toggle color theme"
-          title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+          aria-label={t`Toggle color theme`}
+          title={theme === 'dark' ? t`Switch to light mode` : t`Switch to dark mode`}
           className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-accent/70 hover:text-foreground"
         >
           {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
@@ -284,8 +284,8 @@ export function PrimaryRail({
         <button
           type="button"
           onClick={() => setShortcutsModalOpen(true)}
-          aria-label="Keyboard shortcuts"
-          title="Keyboard Shortcuts (?)"
+          aria-label={t`Keyboard shortcuts`}
+          title={t`Keyboard Shortcuts (?)`}
           className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl text-muted-foreground transition-colors hover:bg-accent/70 hover:text-foreground"
         >
           <Keyboard className="h-4 w-4" />
@@ -303,7 +303,7 @@ export function PrimaryRail({
           trigger={
             <button
               type="button"
-              aria-label="Account menu"
+              aria-label={t`Account menu`}
               title={`${userName} (${userEmail})`}
               className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-full transition-transform duration-150 hover:scale-105 active:scale-95"
             >

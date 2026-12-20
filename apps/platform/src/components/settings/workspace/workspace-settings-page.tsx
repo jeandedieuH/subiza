@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { hasMinimumRole } from '@subiza/shared'
 import { useQuery } from '@tanstack/react-query'
 import { Check, Copy } from 'lucide-react'
@@ -18,6 +19,7 @@ import { useWorkspace } from '@/lib/workspace-context'
 import { toast } from '@/stores/toast-store'
 
 export function WorkspaceSettingsPage() {
+  const { t } = useLingui()
   const { workspaceId, currentWorkspace } = useWorkspace()
   const [copiedId, setCopiedId] = useState(false)
 
@@ -36,15 +38,15 @@ export function WorkspaceSettingsPage() {
     if (!workspaceId) return
     void navigator.clipboard.writeText(workspaceId)
     setCopiedId(true)
-    toast.success('Workspace ID copied')
+    toast.success(t`Workspace ID copied`)
     window.setTimeout(() => setCopiedId(false), 1600)
   }
 
   return (
     <PageShell>
       <PageHeader
-        title="Workspace Settings"
-        description="View workspace identity, edit profile & branding, and manage widget security."
+        title={t`Workspace Settings`}
+        description={t`View workspace identity, edit profile & branding, and manage widget security.`}
         badge={
           workspace ? (
             <Badge pill tone="accent">

@@ -1,3 +1,5 @@
+import { plural } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import {
   type KbArticleSummaryDto,
   type KbCollectionDto,
@@ -44,6 +46,7 @@ export function ArticlesCard({
   selectedCollectionId,
   onChanged
 }: ArticlesCardProps) {
+  const { t } = useLingui()
   const [editingId, setEditingId] = useState<string | null>(null)
   const [title, setTitle] = useState('')
   const [markdown, setMarkdown] = useState('')
@@ -104,22 +107,34 @@ export function ArticlesCard({
       })
     },
     onSuccess: async () => {
-      toast.success(status === 'published' ? 'Article published' : 'Article saved', title.trim())
+      toast.success(status === 'published' ? t`Article published` : t`Article saved`, title.trim())
       resetForm()
       await onChanged()
     },
-    onError: (err) => toast.error('Failed to save article', err.message)
+    onError: (err) => toast.error(t`Failed to save article`, err.message)
   })
 
   const bulkMutation = useMutation({
     mutationFn: (action: 'publish' | 'archive' | 'delete') =>
       bulkKbArticles({ workspaceId: workspaceId ?? '', articleIds: [...selectedIds], action }),
     onSuccess: async (result, action) => {
-      toast.success(`Bulk ${action} complete`, `${result.affected} article(s) affected`)
+      const heading =
+        action === 'publish'
+          ? t`Bulk publish complete`
+          : action === 'archive'
+            ? t`Bulk archive complete`
+            : t`Bulk delete complete`
+      toast.success(
+        heading,
+        plural(result.affected, {
+          one: '# article affected',
+          other: '# articles affected'
+        })
+      )
       setSelectedIds(new Set())
       await onChanged()
     },
-    onError: (err) => toast.error('Bulk operation failed', err.message)
+    onError: (err) => toast.error(t`Bulk operation failed`, err.message)
   })
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -147,37 +162,56 @@ export function ArticlesCard({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Articles</CardTitle>
+        <CardTitle>
+          <Trans comment="Card heading for Knowledge Base articles">Articles</Trans>
+        </CardTitle>
         <CardDescription>
-          Block-edited canonical Markdown, rendered and indexed asynchronously for AI retrieval.
+          <Trans>
+            Block-edited canonical Markdown, rendered and indexed asynchronously for AI retrieval.
+          </Trans>
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-5">
         <form className="space-y-3" onSubmit={handleSubmit}>
           <div className="grid gap-3 lg:grid-cols-[1fr_150px_130px]">
             <div>
-              <Label htmlFor="kb-article-title">Title</Label>
+              <Label htmlFor="kb-article-title">
+                <Trans comment="Form label for article title">Title</Trans>
+              </Label>
               <Input
                 id="kb-article-title"
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
-                placeholder="Getting started"
+                placeholder={t({
+                  message: 'Getting started',
+                  comment: 'Example article title placeholder'
+                })}
               />
             </div>
             <div>
-              <Label htmlFor="kb-article-status">Status</Label>
+              <Label htmlFor="kb-article-status">
+                <Trans comment="Form label for article publication status">Status</Trans>
+              </Label>
               <Select
                 id="kb-article-status"
                 value={status}
                 onChange={(event) => setStatus(event.target.value as ArticleStatus)}
               >
-                <option value="published">Published</option>
-                <option value="draft">Draft</option>
-                <option value="archived">Archived</option>
+                <option value="published">
+                  {t({ message: 'Published', comment: 'Article status option for published' })}
+                </option>
+                <option value="draft">
+                  {t({ message: 'Draft', comment: 'Article status option for unpublished draft' })}
+                </option>
+                <option value="archived">
+                  {t({ message: 'Archived', comment: 'Article status option for archived' })}
+                </option>
               </Select>
             </div>
             <div>
-              <Label htmlFor="kb-article-locale">Locale</Label>
+              <Label htmlFor="kb-article-locale">
+                <Trans comment="Form label for article language/locale code">Locale</Trans>
+              </Label>
               <Input
                 id="kb-article-locale"
                 value={locale}
@@ -189,13 +223,20 @@ export function ArticlesCard({
 
           <div className="grid gap-3 lg:grid-cols-[1fr_1fr_auto]">
             <div>
-              <Label htmlFor="kb-article-portal">Portal</Label>
+              <Label htmlFor="kb-article-portal">
+                <Trans comment="Form label for help center portal selector">Portal</Trans>
+              </Label>
               <Select
                 id="kb-article-portal"
                 value={portalId}
                 onChange={(event) => setPortalId(event.target.value)}
               >
-                <option value="">Collection portal</option>
+                <option value="">
+                  {t({
+                    message: 'Collection portal',
+                    comment: 'Dropdown option to inherit portal from the collection'
+                  })}
+                </option>
                 {portals.map((portal) => (
                   <option key={portal.id} value={portal.id}>
                     {portal.name}
@@ -204,12 +245,14 @@ export function ArticlesCard({
               </Select>
             </div>
             <div>
-              <Label htmlFor="kb-translation-group">Translation group ID</Label>
+              <Label htmlFor="kb-translation-group">
+                <Trans>Translation group ID</Trans>
+              </Label>
               <Input
                 id="kb-translation-group"
                 value={translationGroupId}
                 onChange={(event) => setTranslationGroupId(event.target.value)}
-                placeholder="Shared across translations"
+                placeholder={t`Shared across translations`}
               />
             </div>
             <label className="flex items-end gap-2 pb-2 text-xs text-muted-foreground">
@@ -224,7 +267,9 @@ export function ArticlesCard({
           </div>
 
           <div>
-            <Label>Content</Label>
+            <Label>
+              <Trans comment="Form label for article body content editor">Content</Trans>
+            </Label>
             {workspaceId && editorReady ? (
               <KbBlockEditor
                 key={`${editingId ?? 'new'}:${markdown.length}`}
@@ -244,17 +289,19 @@ export function ArticlesCard({
           <div className="flex items-center gap-2">
             <Button type="submit" disabled={!canSubmit}>
               <Send className="h-3.5 w-3.5" />
-              {saveMutation.isPending
-                ? 'Saving...'
-                : editingId
-                  ? 'Save changes'
-                  : status === 'published'
-                    ? 'Publish Article'
-                    : 'Save Draft'}
+              {saveMutation.isPending ? (
+                <Trans comment="Submit button while saving an article">Saving...</Trans>
+              ) : editingId ? (
+                <Trans>Save changes</Trans>
+              ) : status === 'published' ? (
+                <Trans>Publish Article</Trans>
+              ) : (
+                <Trans>Save Draft</Trans>
+              )}
             </Button>
             {editingId ? (
               <Button type="button" variant="outline" onClick={resetForm}>
-                <X className="h-3.5 w-3.5" /> Cancel editing
+                <X className="h-3.5 w-3.5" /> <Trans>Cancel editing</Trans>
               </Button>
             ) : null}
           </div>
@@ -262,7 +309,9 @@ export function ArticlesCard({
 
         <div className="space-y-2.5 border-t border-border/70 pt-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <p className="text-xs font-semibold text-foreground">Latest articles</p>
+            <p className="text-xs font-semibold text-foreground">
+              <Trans>Latest articles</Trans>
+            </p>
             <div className="flex items-center gap-1.5">
               <Badge pill>{articles.length}</Badge>
               {selectedIds.size > 0 ? (
@@ -273,7 +322,9 @@ export function ArticlesCard({
                     disabled={bulkMutation.isPending}
                     onClick={() => bulkMutation.mutate('publish')}
                   >
-                    Publish {selectedIds.size}
+                    <Trans comment="Bulk action button to publish selected articles; count is number selected">
+                      Publish {selectedIds.size}
+                    </Trans>
                   </Button>
                   <Button
                     size="xs"
@@ -281,7 +332,7 @@ export function ArticlesCard({
                     disabled={bulkMutation.isPending}
                     onClick={() => bulkMutation.mutate('archive')}
                   >
-                    Archive
+                    <Trans comment="Bulk action button to archive selected articles">Archive</Trans>
                   </Button>
                   <Button
                     size="xs"
@@ -289,7 +340,7 @@ export function ArticlesCard({
                     disabled={bulkMutation.isPending}
                     onClick={() => bulkMutation.mutate('delete')}
                   >
-                    Delete
+                    <Trans comment="Bulk action button to delete selected articles">Delete</Trans>
                   </Button>
                 </>
               ) : null}
@@ -306,8 +357,8 @@ export function ArticlesCard({
             ) : articles.length === 0 ? (
               <EmptyState
                 icon={<FileText className="h-4 w-4" />}
-                title="No articles yet"
-                description="Write an article above or ingest a GitHub / URL / PDF source."
+                title={t`No articles yet`}
+                description={t`Write an article above or ingest a GitHub / URL / PDF source.`}
                 className="py-6"
               />
             ) : (
@@ -325,7 +376,10 @@ export function ArticlesCard({
                       <div className="flex min-w-0 items-start gap-2">
                         <input
                           type="checkbox"
-                          aria-label={`Select ${article.title}`}
+                          aria-label={t({
+                            message: `Select ${article.title}`,
+                            comment: 'Accessible label for checkbox selecting an article row'
+                          })}
                           checked={selectedIds.has(article.id)}
                           onChange={() => toggleSelected(article.id)}
                           className="mt-1 h-3.5 w-3.5 rounded border-border"
@@ -336,7 +390,7 @@ export function ArticlesCard({
                             <span className="truncate">{article.title}</span>
                           </p>
                           <p className="mt-0.5 truncate type-caption text-subtle-foreground">
-                            {collection?.title ?? 'Unknown collection'} ·{' '}
+                            {collection?.title ?? t`Unknown collection`} ·{' '}
                             <span className="font-mono">{article.slug}</span> · {article.locale}
                           </p>
                         </div>
@@ -348,7 +402,10 @@ export function ArticlesCard({
                         <button
                           type="button"
                           className="inline-flex h-7 w-7 items-center justify-center rounded-md text-subtle-foreground hover:bg-accent hover:text-foreground"
-                          aria-label={`Edit ${article.title}`}
+                          aria-label={t({
+                            message: `Edit ${article.title}`,
+                            comment: 'Accessible label for button editing an article'
+                          })}
                           onClick={() => setEditingId(article.id)}
                         >
                           <Pencil className="h-3.5 w-3.5" />
@@ -359,7 +416,10 @@ export function ArticlesCard({
                             target="_blank"
                             rel="noopener noreferrer"
                             className="inline-flex h-7 w-7 items-center justify-center rounded-md text-subtle-foreground hover:bg-accent hover:text-foreground"
-                            aria-label={`Preview ${article.title}`}
+                            aria-label={t({
+                              message: `Preview ${article.title}`,
+                              comment: 'Accessible label for link opening published article preview'
+                            })}
                           >
                             <ExternalLink className="h-3.5 w-3.5" />
                           </a>

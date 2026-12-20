@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import type { WorkspaceSummary } from '@subiza/shared'
 import { Building2, LogOut, MailWarning } from 'lucide-react'
 import { useState } from 'react'
@@ -21,12 +22,15 @@ export function WorkspaceOnboardingFlow({
   onComplete,
   onSignOut
 }: WorkspaceOnboardingFlowProps) {
+  const { t } = useLingui()
   const [createdWorkspace, setCreatedWorkspace] = useState<WorkspaceSummary | null>(null)
 
   const signOutButton = (
     <Button type="button" variant="ghost" size="sm" onClick={onSignOut}>
       <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-      <span>Sign out</span>
+      <span>
+        <Trans>Sign out</Trans>
+      </span>
     </Button>
   )
 
@@ -34,11 +38,11 @@ export function WorkspaceOnboardingFlow({
     return (
       <AuthShell
         align="center"
-        title="No workspace yet"
+        title={t`No workspace yet`}
         description={
-          ineligibleReason ?? 'Ask a workspace administrator to send you an invitation link.'
+          ineligibleReason ?? t`Ask a workspace administrator to send you an invitation link.`
         }
-        nextStepHint="Once you open an invitation link from your email, you'll join that workspace automatically."
+        nextStepHint={t`Once you open an invitation link from your email, you'll join that workspace automatically.`}
         topAction={signOutButton}
         headerIcon={
           <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-muted text-muted-foreground">
@@ -53,7 +57,9 @@ export function WorkspaceOnboardingFlow({
           onClick={onSignOut}
         >
           <LogOut className="h-4 w-4" aria-hidden="true" />
-          <span>Sign out</span>
+          <span>
+            <Trans>Sign out</Trans>
+          </span>
         </Button>
       </AuthShell>
     )
@@ -63,19 +69,25 @@ export function WorkspaceOnboardingFlow({
     return (
       <AuthShell
         maxWidth="md"
-        title="Invite your team"
+        title={t`Invite your team`}
         description={
-          <>
+          <Trans>
             Bring support agents and admins into{' '}
             <span className="font-medium text-foreground">{createdWorkspace.name}</span>.
-          </>
+          </Trans>
         }
         steps={[
-          { label: 'Account', status: 'complete' },
-          { label: 'Workspace', status: 'complete' },
-          { label: 'Invite team', status: 'current' }
+          {
+            label: t({ message: 'Account', comment: 'Onboarding progress step label' }),
+            status: 'complete'
+          },
+          {
+            label: t({ message: 'Workspace', comment: 'Onboarding progress step label' }),
+            status: 'complete'
+          },
+          { label: t`Invite team`, status: 'current' }
         ]}
-        nextStepHint="Invitations expire in 7 days. You can always add or manage teammates later in Teams."
+        nextStepHint={t`Invitations expire in 7 days. You can always add or manage teammates later in Teams.`}
         topAction={signOutButton}
       >
         <InviteTeammatesStep
@@ -90,19 +102,25 @@ export function WorkspaceOnboardingFlow({
   return (
     <AuthShell
       maxWidth="md"
-      title="Create your workspace"
+      title={t`Create your workspace`}
       description={
-        <>
+        <Trans>
           Signed in as <span className="font-medium text-foreground">{userEmail}</span>. Workspaces
           isolate your inbox, knowledge base, and channels.
-        </>
+        </Trans>
       }
       steps={[
-        { label: 'Account', status: 'complete' },
-        { label: 'Workspace', status: 'current' },
-        { label: 'Invite team', status: 'upcoming' }
+        {
+          label: t({ message: 'Account', comment: 'Onboarding progress step label' }),
+          status: 'complete'
+        },
+        {
+          label: t({ message: 'Workspace', comment: 'Onboarding progress step label' }),
+          status: 'current'
+        },
+        { label: t`Invite team`, status: 'upcoming' }
       ]}
-      nextStepHint="Next: You can invite teammates or jump straight into your inbox."
+      nextStepHint={t`Next: You can invite teammates or jump straight into your inbox.`}
       topAction={signOutButton}
       headerIcon={
         <div className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-primary/30 bg-primary-subtle text-primary-text">
@@ -111,7 +129,7 @@ export function WorkspaceOnboardingFlow({
       }
     >
       <CreateWorkspaceForm
-        submitLabel="Create & Continue"
+        submitLabel={t`Create & Continue`}
         onCreated={(ws) => setCreatedWorkspace(ws)}
       />
     </AuthShell>

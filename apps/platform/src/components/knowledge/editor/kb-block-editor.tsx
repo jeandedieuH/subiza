@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { Placeholder } from '@tiptap/extensions'
 import { type Editor, EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
@@ -102,6 +103,7 @@ export function KbBlockEditor({
   initialMarkdown: string
   onChange: (markdown: string) => void
 }) {
+  const { t } = useLingui()
   const imageInputRef = useRef<HTMLInputElement | null>(null)
   const videoInputRef = useRef<HTMLInputElement | null>(null)
   const [slash, setSlash] = useState<SlashState | null>(null)
@@ -111,7 +113,7 @@ export function KbBlockEditor({
     extensions: [
       StarterKit.configure({ heading: { levels: [1, 2, 3, 4] } }),
       Placeholder.configure({
-        placeholder: 'Write the article… Type / for blocks, or drag the resize handle on an image.'
+        placeholder: t`Write the article… Type / for blocks, or drag the resize handle on an image.`
       }),
       KbTableKit,
       ResizableImage,
@@ -148,15 +150,15 @@ export function KbBlockEditor({
     async (file: File, kind: 'image' | 'video') => {
       if (!workspaceId) return
       if (file.size > MAX_MEDIA_BYTES) {
-        toast.error('Media exceeds 40 MB', 'Choose a smaller file before uploading.')
+        toast.error(t`Media exceeds 40 MB`, t`Choose a smaller file before uploading.`)
         return
       }
       if (kind === 'video' && file.type !== 'video/mp4') {
-        toast.error('Only MP4 videos are supported', 'Convert the video to MP4 and retry.')
+        toast.error(t`Only MP4 videos are supported`, t`Convert the video to MP4 and retry.`)
         return
       }
       if (kind === 'image' && !file.type.startsWith('image/')) {
-        toast.error('Only image files are supported')
+        toast.error(t`Only image files are supported`)
         return
       }
 
@@ -175,47 +177,50 @@ export function KbBlockEditor({
       } catch (error) {
         setUpload((current) =>
           current?.file === file
-            ? { ...current, error: error instanceof Error ? error.message : 'Upload failed' }
+            ? { ...current, error: error instanceof Error ? error.message : t`Upload failed` }
             : current
         )
       }
     },
-    [insertUpload, portalId, workspaceId]
+    [insertUpload, portalId, t, workspaceId]
   )
 
   const insertEmbed = useCallback(() => {
-    const value = window.prompt('Paste a YouTube, Vimeo, or Loom URL')
+    const value = window.prompt(t`Paste a YouTube, Vimeo, or Loom URL`)
     if (!value || !editor) return
     const embed = normalizeVideoEmbedUrl(value)
     if (!embed) {
-      toast.error('Unsupported video URL', 'Use a YouTube, Vimeo, or Loom share/embed URL.')
+      toast.error(t`Unsupported video URL`, t`Use a YouTube, Vimeo, or Loom share/embed URL.`)
       return
     }
     editor.chain().focus().insertContent({ type: 'kbEmbed', attrs: embed }).run()
-  }, [editor])
+  }, [editor, t])
 
   const insertLink = useCallback(() => {
     if (!editor) return
     const previous = String(editor.getAttributes('link').href ?? '')
-    const href = window.prompt('Link URL', previous)
+    const href = window.prompt(t`Link URL`, previous)
     if (href === null) return
     if (!href.trim()) editor.chain().focus().unsetLink().run()
     else editor.chain().focus().setLink({ href: href.trim() }).run()
-  }, [editor])
+  }, [editor, t])
 
   const commands = useMemo(
     () => [
       {
         id: 'table',
-        label: 'Table',
-        description: 'Insert a 3 × 2 table',
+        label: t({ message: 'Table', comment: 'Slash command label for inserting a table' }),
+        description: t`Insert a 3 × 2 table`,
         run: () =>
           editor?.chain().focus().insertTable({ rows: 2, cols: 3, withHeaderRow: true }).run()
       },
       {
         id: 'callout',
-        label: 'Callout',
-        description: 'Highlight an important note',
+        label: t({
+          message: 'Callout',
+          comment: 'Slash command label for inserting a callout box'
+        }),
+        description: t`Highlight an important note`,
         run: () =>
           editor
             ?.chain()
@@ -229,24 +234,24 @@ export function KbBlockEditor({
       },
       {
         id: 'code',
-        label: 'Code block',
-        description: 'Insert a fenced code block',
+        label: t`Code block`,
+        description: t`Insert a fenced code block`,
         run: () => editor?.chain().focus().toggleCodeBlock().run()
       },
       {
         id: 'image',
-        label: 'Image',
-        description: 'Upload an image',
+        label: t({ message: 'Image', comment: 'Slash command label for uploading an image' }),
+        description: t`Upload an image`,
         run: () => imageInputRef.current?.click()
       },
       {
         id: 'video',
-        label: 'Video',
-        description: 'Upload an MP4 up to 40 MB',
+        label: t({ message: 'Video', comment: 'Slash command label for uploading a video' }),
+        description: t`Upload an MP4 up to 40 MB`,
         run: () => videoInputRef.current?.click()
       }
     ],
-    [editor]
+    [editor, t]
   )
 
   const filteredCommands = useMemo(() => {
@@ -270,21 +275,21 @@ export function KbBlockEditor({
     <div className="overflow-hidden rounded-xl border border-border bg-background/70">
       <div className="flex flex-wrap items-center gap-1 border-b border-border/80 bg-muted/20 px-2 py-1.5">
         <ToolbarButton
-          label="Bold"
+          label={t({ message: 'Bold', comment: 'Editor toolbar button for bold text' })}
           active={editor.isActive('bold')}
           onClick={() => editor.chain().focus().toggleBold().run()}
         >
           <Bold className="h-3.5 w-3.5" />
         </ToolbarButton>
         <ToolbarButton
-          label="Italic"
+          label={t({ message: 'Italic', comment: 'Editor toolbar button for italic text' })}
           active={editor.isActive('italic')}
           onClick={() => editor.chain().focus().toggleItalic().run()}
         >
           <Italic className="h-3.5 w-3.5" />
         </ToolbarButton>
         <ToolbarButton
-          label="Inline code"
+          label={t`Inline code`}
           active={editor.isActive('code')}
           onClick={() => editor.chain().focus().toggleCode().run()}
         >
@@ -292,32 +297,36 @@ export function KbBlockEditor({
         </ToolbarButton>
         <span className="mx-1 h-5 w-px bg-border" />
         <ToolbarButton
-          label="Bulleted list"
+          label={t`Bulleted list`}
           active={editor.isActive('bulletList')}
           onClick={() => editor.chain().focus().toggleBulletList().run()}
         >
           <List className="h-3.5 w-3.5" />
         </ToolbarButton>
         <ToolbarButton
-          label="Numbered list"
+          label={t`Numbered list`}
           active={editor.isActive('orderedList')}
           onClick={() => editor.chain().focus().toggleOrderedList().run()}
         >
           <ListOrdered className="h-3.5 w-3.5" />
         </ToolbarButton>
         <ToolbarButton
-          label="Quote"
+          label={t({ message: 'Quote', comment: 'Editor toolbar button for blockquote' })}
           active={editor.isActive('blockquote')}
           onClick={() => editor.chain().focus().toggleBlockquote().run()}
         >
           <Quote className="h-3.5 w-3.5" />
         </ToolbarButton>
-        <ToolbarButton label="Link" active={editor.isActive('link')} onClick={insertLink}>
+        <ToolbarButton
+          label={t({ message: 'Link', comment: 'Editor toolbar button for inserting a link' })}
+          active={editor.isActive('link')}
+          onClick={insertLink}
+        >
           <LinkIcon className="h-3.5 w-3.5" />
         </ToolbarButton>
         <span className="mx-1 h-5 w-px bg-border" />
         <ToolbarButton
-          label="Insert table"
+          label={t`Insert table`}
           active={editor.isActive('table')}
           onClick={() =>
             editor.chain().focus().insertTable({ rows: 2, cols: 3, withHeaderRow: true }).run()
@@ -325,33 +334,36 @@ export function KbBlockEditor({
         >
           <TableIcon className="h-3.5 w-3.5" />
         </ToolbarButton>
-        <ToolbarButton label="Add row" onClick={() => editor.chain().focus().addRowAfter().run()}>
+        <ToolbarButton
+          label={t`Add row`}
+          onClick={() => editor.chain().focus().addRowAfter().run()}
+        >
           <Rows3 className="h-3.5 w-3.5" />
         </ToolbarButton>
         <ToolbarButton
-          label="Add column"
+          label={t`Add column`}
           onClick={() => editor.chain().focus().addColumnAfter().run()}
         >
           <Columns3 className="h-3.5 w-3.5" />
         </ToolbarButton>
         <ToolbarButton
-          label="Delete table"
+          label={t`Delete table`}
           onClick={() => editor.chain().focus().deleteTable().run()}
         >
           <Trash2 className="h-3.5 w-3.5" />
         </ToolbarButton>
         <span className="mx-1 h-5 w-px bg-border" />
-        <ToolbarButton label="Upload image" onClick={() => imageInputRef.current?.click()}>
+        <ToolbarButton label={t`Upload image`} onClick={() => imageInputRef.current?.click()}>
           <ImageIcon className="h-3.5 w-3.5" />
         </ToolbarButton>
-        <ToolbarButton label="Upload MP4" onClick={() => videoInputRef.current?.click()}>
+        <ToolbarButton label={t`Upload MP4`} onClick={() => videoInputRef.current?.click()}>
           <Video className="h-3.5 w-3.5" />
         </ToolbarButton>
-        <ToolbarButton label="Embed YouTube, Vimeo, or Loom" onClick={insertEmbed}>
+        <ToolbarButton label={t`Embed YouTube, Vimeo, or Loom`} onClick={insertEmbed}>
           <PanelTop className="h-3.5 w-3.5" />
         </ToolbarButton>
         <ToolbarButton
-          label="Code block"
+          label={t`Code block`}
           active={editor.isActive('codeBlock')}
           onClick={() => editor.chain().focus().toggleCodeBlock().run()}
         >
@@ -381,7 +393,15 @@ export function KbBlockEditor({
       {upload ? (
         <div className="flex items-center gap-3 border-t border-border/80 px-3 py-2 text-xs">
           <span className="min-w-0 flex-1 truncate text-muted-foreground">
-            {upload.error ? 'Upload failed:' : 'Uploading'} {upload.file.name}
+            {upload.error ? (
+              <Trans comment="Prefix before filename when media upload fails">
+                Upload failed: {upload.file.name}
+              </Trans>
+            ) : (
+              <Trans comment="Prefix before filename while media upload is in progress">
+                Uploading {upload.file.name}
+              </Trans>
+            )}
           </span>
           {upload.error ? (
             <>
@@ -391,10 +411,10 @@ export function KbBlockEditor({
                 variant="outline"
                 onClick={() => void startUpload(upload.file, upload.kind)}
               >
-                Retry
+                <Trans comment="Button to retry a failed media upload">Retry</Trans>
               </Button>
               <Button size="xs" variant="ghost" onClick={() => setUpload(null)}>
-                Dismiss
+                <Trans comment="Button to dismiss a failed media upload banner">Dismiss</Trans>
               </Button>
             </>
           ) : (

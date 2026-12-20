@@ -1,3 +1,4 @@
+import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { getBrandForeground, resolveBrandColor } from '@subiza/shared'
 import { ShieldCheck } from 'lucide-react'
 import { useState } from 'react'
@@ -40,25 +41,34 @@ export function PrechatPreview({
   privacyNotice,
   fields
 }: PrechatPreviewProps) {
+  const { t } = useLingui()
   const [simulateOffline, setSimulateOffline] = useState(displayMode === 'offline')
   const accent = resolveBrandColor(brandColor)
   const accentFg = getBrandForeground(accent)
 
   const formVisible = enabled && (displayMode === 'always' || simulateOffline)
   const activeTitle = simulateOffline
-    ? offlineTitle.trim() || "We're currently offline"
-    : title.trim() || 'Before we start'
+    ? offlineTitle.trim() || t`We're currently offline`
+    : title.trim() || t`Before we start`
   const activeIntro = simulateOffline
-    ? offlineIntro.trim() || "Leave your details and we'll follow up by email."
+    ? offlineIntro.trim() || t`Leave your details and we'll follow up by email.`
     : introMarkdown.trim()
 
   return (
     <div className="space-y-2.5 rounded-xl border border-border/80 bg-background/40 p-3.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          <span className="text-xs font-medium text-foreground">Widget Preview</span>
+          <span className="text-xs font-medium text-foreground">
+            <Trans>Widget Preview</Trans>
+          </span>
           <Badge pill tone={formVisible ? 'accent' : 'neutral'}>
-            {formVisible ? 'Form visible' : enabled ? 'Hidden when online' : 'Disabled'}
+            {formVisible ? (
+              <Trans>Form visible</Trans>
+            ) : enabled ? (
+              <Trans>Hidden when online</Trans>
+            ) : (
+              <Trans comment="Pre-chat preview badge when the form is turned off">Disabled</Trans>
+            )}
           </Badge>
         </div>
         <div className="inline-flex rounded-lg border border-border/80 bg-background p-0.5">
@@ -69,7 +79,7 @@ export function PrechatPreview({
             className="h-6 px-2 text-[11px]"
             onClick={() => setSimulateOffline(false)}
           >
-            Online
+            <Trans comment="Preview toggle for simulated online agent status">Online</Trans>
           </Button>
           <Button
             type="button"
@@ -78,7 +88,7 @@ export function PrechatPreview({
             className="h-6 px-2 text-[11px]"
             onClick={() => setSimulateOffline(true)}
           >
-            Offline
+            <Trans comment="Preview toggle for simulated offline agent status">Offline</Trans>
           </Button>
         </div>
       </div>
@@ -96,7 +106,11 @@ export function PrechatPreview({
                 simulateOffline ? 'bg-slate-300' : 'bg-emerald-400'
               )}
             />
-            {simulateOffline ? 'Offline' : 'Online'}
+            {simulateOffline ? (
+              <Trans comment="Simulated agent presence badge in preview header">Offline</Trans>
+            ) : (
+              <Trans comment="Simulated agent presence badge in preview header">Online</Trans>
+            )}
           </span>
         </div>
 
@@ -113,17 +127,19 @@ export function PrechatPreview({
               {collectName ? (
                 <div className="space-y-1">
                   <p className="text-[11px] font-medium text-muted-foreground">
-                    Name{requireName ? ' *' : ''}
+                    <Trans comment="Visitor name field label in pre-chat preview">Name</Trans>
+                    {requireName ? ' *' : ''}
                   </p>
                   <div className="h-7 rounded-md border border-input bg-background px-2 text-[11px] leading-7 text-subtle-foreground">
-                    Jane Doe
+                    <Trans comment="Sample visitor name shown in pre-chat preview">Jane Doe</Trans>
                   </div>
                 </div>
               ) : null}
 
               <div className="space-y-1">
                 <p className="text-[11px] font-medium text-muted-foreground">
-                  Email{collectEmail ? ' *' : ''}
+                  <Trans comment="Visitor email field label in pre-chat preview">Email</Trans>
+                  {collectEmail ? ' *' : ''}
                 </p>
                 <div className="h-7 rounded-md border border-input bg-background px-2 text-[11px] leading-7 text-subtle-foreground">
                   you@company.com
@@ -132,23 +148,29 @@ export function PrechatPreview({
 
               {fields.slice(0, 4).map((field) => {
                 const options = field.type === 'select' ? parseSelectOptions(field.optionsText) : []
+                const fieldLabel = field.label || field.type
                 return (
                   <div key={field.id} className="space-y-1">
                     <p className="text-[11px] font-medium text-muted-foreground">
-                      {field.label.trim() || field.key || 'Custom field'}
+                      {field.label.trim() || field.key || t`Custom field`}
                       {field.required ? ' *' : ''}
                     </p>
                     <div className="h-7 truncate rounded-md border border-input bg-background px-2 text-[11px] leading-7 text-subtle-foreground">
                       {field.type === 'select'
-                        ? (options[0] ?? 'Select an option…')
-                        : field.placeholder.trim() || `Enter ${field.label || field.type}…`}
+                        ? (options[0] ?? t`Select an option…`)
+                        : field.placeholder.trim() || t`Enter ${fieldLabel}…`}
                     </div>
                   </div>
                 )
               })}
               {fields.length > 4 ? (
                 <p className="text-[11px] text-subtle-foreground">
-                  +{fields.length - 4} more field(s)
+                  <Plural
+                    value={fields.length - 4}
+                    one="+# more field"
+                    other="+# more fields"
+                    comment="Overflow count of additional pre-chat fields not shown in preview"
+                  />
                 </p>
               ) : null}
 
@@ -164,20 +186,24 @@ export function PrechatPreview({
                   style={{ backgroundColor: accent, color: accentFg }}
                   className="flex h-8 items-center justify-center rounded-lg text-xs font-medium"
                 >
-                  {submitLabel.trim() || 'Start chat'}
+                  {submitLabel.trim() || t`Start chat`}
                 </div>
                 <div className="flex h-7 items-center justify-center rounded-lg text-[11px] font-medium text-muted-foreground">
-                  Skip &amp; chat anonymously
+                  <Trans>Skip &amp; chat anonymously</Trans>
                 </div>
               </div>
             </div>
           ) : (
             <div className="rounded-xl border border-border/80 bg-background/70 p-3 text-center">
-              <p className="text-xs font-medium text-foreground">Hi there! How can we help?</p>
+              <p className="text-xs font-medium text-foreground">
+                <Trans>Hi there! How can we help?</Trans>
+              </p>
               <p className="mt-0.5 text-[11px] text-subtle-foreground">
-                {enabled
-                  ? 'Pre-chat form is skipped automatically while agents are online.'
-                  : 'Visitors start chatting immediately without a form.'}
+                {enabled ? (
+                  <Trans>Pre-chat form is skipped automatically while agents are online.</Trans>
+                ) : (
+                  <Trans>Visitors start chatting immediately without a form.</Trans>
+                )}
               </p>
             </div>
           )}

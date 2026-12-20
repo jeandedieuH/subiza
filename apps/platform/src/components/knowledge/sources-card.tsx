@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import type { CreateKbSourceInput, KbCollectionDto } from '@subiza/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { FileUp, GitBranch, Globe, Plug, RefreshCw } from 'lucide-react'
@@ -22,6 +23,7 @@ interface SourcesCardProps {
 type SourceType = 'github' | 'url_crawler'
 
 export function SourcesCard({ workspaceId, collections, onArticlesChanged }: SourcesCardProps) {
+  const { t } = useLingui()
   const queryClient = useQueryClient()
   const [sourceType, setSourceType] = useState<SourceType>('github')
   const [name, setName] = useState('')
@@ -53,22 +55,22 @@ export function SourcesCard({ workspaceId, collections, onArticlesChanged }: Sou
     mutationFn: (data: CreateKbSourceInput) =>
       createKbSource({ workspaceId: workspaceId ?? '', data }),
     onSuccess: async () => {
-      toast.success('Ingestion source added', name.trim())
+      toast.success(t`Ingestion source added`, name.trim())
       setName('')
       setToken('')
       setWebhookSecret('')
       await invalidateSources()
     },
-    onError: (err) => toast.error('Source creation failed', err.message)
+    onError: (err) => toast.error(t`Source creation failed`, err.message)
   })
 
   const syncMutation = useMutation({
     mutationFn: (sourceId: string) => syncKbSource({ workspaceId: workspaceId ?? '', sourceId }),
     onSuccess: async () => {
-      toast.success('Source sync triggered')
+      toast.success(t`Source sync triggered`)
       await invalidateSources()
     },
-    onError: (err) => toast.error('Sync failed', err.message)
+    onError: (err) => toast.error(t`Sync failed`, err.message)
   })
 
   const uploadMutation = useMutation({
@@ -79,11 +81,11 @@ export function SourcesCard({ workspaceId, collections, onArticlesChanged }: Sou
         ...(pdfCollectionId ? { collectionId: pdfCollectionId } : {})
       }),
     onSuccess: async () => {
-      toast.success('PDF uploaded for ingestion')
+      toast.success(t`PDF uploaded for ingestion`)
       setPdfFile(null)
       await Promise.all([invalidateSources(), onArticlesChanged()])
     },
-    onError: (err) => toast.error('PDF upload failed', err.message)
+    onError: (err) => toast.error(t`PDF upload failed`, err.message)
   })
 
   function buildSourceInput(): CreateKbSourceInput | null {
@@ -127,32 +129,43 @@ export function SourcesCard({ workspaceId, collections, onArticlesChanged }: Sou
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Ingestion Sources</CardTitle>
+        <CardTitle>
+          <Trans>Ingestion Sources</Trans>
+        </CardTitle>
         <CardDescription>
-          Sync GitHub Markdown repositories, crawl public documentation URLs, or upload PDFs.
+          <Trans>
+            Sync GitHub Markdown repositories, crawl public documentation URLs, or upload PDFs.
+          </Trans>
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-5">
         <form className="space-y-3" onSubmit={handleCreateSource}>
           <div className="grid gap-3 sm:grid-cols-2">
             <div>
-              <Label htmlFor="kb-source-type">Source Type</Label>
+              <Label htmlFor="kb-source-type">
+                <Trans>Source Type</Trans>
+              </Label>
               <Select
                 id="kb-source-type"
                 value={sourceType}
                 onChange={(event) => setSourceType(event.target.value as SourceType)}
               >
-                <option value="github">GitHub Markdown</option>
-                <option value="url_crawler">URL Crawler</option>
+                <option value="github">{t`GitHub Markdown`}</option>
+                <option value="url_crawler">{t`URL Crawler`}</option>
               </Select>
             </div>
             <div>
-              <Label htmlFor="kb-source-name">Name</Label>
+              <Label htmlFor="kb-source-name">
+                <Trans comment="Form label for ingestion source name">Name</Trans>
+              </Label>
               <Input
                 id="kb-source-name"
                 value={name}
                 onChange={(event) => setName(event.target.value)}
-                placeholder="Product Docs"
+                placeholder={t({
+                  message: 'Product Docs',
+                  comment: 'Example ingestion source name placeholder'
+                })}
               />
             </div>
           </div>
@@ -163,26 +176,32 @@ export function SourcesCard({ workspaceId, collections, onArticlesChanged }: Sou
                 <Input
                   value={owner}
                   onChange={(event) => setOwner(event.target.value)}
-                  placeholder="GitHub owner"
-                  aria-label="GitHub owner"
+                  placeholder={t`GitHub owner`}
+                  aria-label={t`GitHub owner`}
                 />
                 <Input
                   value={repo}
                   onChange={(event) => setRepo(event.target.value)}
-                  placeholder="Repository"
-                  aria-label="GitHub repository"
+                  placeholder={t({
+                    message: 'Repository',
+                    comment: 'Placeholder for GitHub repository name'
+                  })}
+                  aria-label={t`GitHub repository`}
                 />
                 <Input
                   value={branch}
                   onChange={(event) => setBranch(event.target.value)}
-                  placeholder="Branch"
-                  aria-label="GitHub branch"
+                  placeholder={t({
+                    message: 'Branch',
+                    comment: 'Placeholder for Git branch name'
+                  })}
+                  aria-label={t`GitHub branch`}
                 />
                 <Input
                   value={docsPath}
                   onChange={(event) => setDocsPath(event.target.value)}
-                  placeholder="Docs path"
-                  aria-label="Docs path"
+                  placeholder={t`Docs path`}
+                  aria-label={t`Docs path`}
                 />
               </div>
               <div className="grid gap-2.5 sm:grid-cols-2">
@@ -190,15 +209,15 @@ export function SourcesCard({ workspaceId, collections, onArticlesChanged }: Sou
                   type="password"
                   value={token}
                   onChange={(event) => setToken(event.target.value)}
-                  placeholder="Token (optional)"
-                  aria-label="GitHub token"
+                  placeholder={t`Token (optional)`}
+                  aria-label={t`GitHub token`}
                 />
                 <Input
                   type="password"
                   value={webhookSecret}
                   onChange={(event) => setWebhookSecret(event.target.value)}
-                  placeholder="Webhook secret (optional)"
-                  aria-label="GitHub webhook secret"
+                  placeholder={t`Webhook secret (optional)`}
+                  aria-label={t`GitHub webhook secret`}
                 />
               </div>
             </div>
@@ -208,14 +227,14 @@ export function SourcesCard({ workspaceId, collections, onArticlesChanged }: Sou
                 value={startUrl}
                 onChange={(event) => setStartUrl(event.target.value)}
                 placeholder="https://docs.example.com"
-                aria-label="Crawler start URL"
+                aria-label={t`Crawler start URL`}
               />
               <div className="grid grid-cols-3 gap-2.5">
                 <Input
                   value={includePathPrefix}
                   onChange={(event) => setIncludePathPrefix(event.target.value)}
                   placeholder="/docs"
-                  aria-label="Included path prefix"
+                  aria-label={t`Included path prefix`}
                 />
                 <Input
                   type="number"
@@ -223,7 +242,7 @@ export function SourcesCard({ workspaceId, collections, onArticlesChanged }: Sou
                   max="250"
                   value={maxPages}
                   onChange={(event) => setMaxPages(event.target.value)}
-                  aria-label="Maximum pages"
+                  aria-label={t`Maximum pages`}
                 />
                 <Input
                   type="number"
@@ -231,7 +250,7 @@ export function SourcesCard({ workspaceId, collections, onArticlesChanged }: Sou
                   max="6"
                   value={maxDepth}
                   onChange={(event) => setMaxDepth(event.target.value)}
-                  aria-label="Maximum depth"
+                  aria-label={t`Maximum depth`}
                 />
               </div>
             </div>
@@ -249,12 +268,18 @@ export function SourcesCard({ workspaceId, collections, onArticlesChanged }: Sou
             ) : (
               <Globe className="h-3.5 w-3.5" />
             )}
-            {createSourceMutation.isPending ? 'Creating...' : 'Create Source'}
+            {createSourceMutation.isPending ? (
+              <Trans comment="Submit button while creating an ingestion source">Creating...</Trans>
+            ) : (
+              <Trans>Create Source</Trans>
+            )}
           </Button>
         </form>
 
         <div className="space-y-2.5 border-t border-border/70 pt-4">
-          <p className="text-xs font-semibold text-foreground">Configured sources</p>
+          <p className="text-xs font-semibold text-foreground">
+            <Trans>Configured sources</Trans>
+          </p>
           {sourcesQuery.isLoading ? (
             <div className="space-y-2">
               <Skeleton className="h-14 w-full rounded-lg" />
@@ -263,8 +288,8 @@ export function SourcesCard({ workspaceId, collections, onArticlesChanged }: Sou
           ) : sources.length === 0 ? (
             <EmptyState
               icon={<Plug className="h-4 w-4" />}
-              title="No external sources configured"
-              description="Connect a GitHub repository or URL crawler above to ingest documentation."
+              title={t`No external sources configured`}
+              description={t`Connect a GitHub repository or URL crawler above to ingest documentation.`}
               className="py-6"
             />
           ) : (
@@ -300,7 +325,10 @@ export function SourcesCard({ workspaceId, collections, onArticlesChanged }: Sou
                         className="h-7 w-7"
                         disabled={syncMutation.isPending}
                         onClick={() => syncMutation.mutate(source.id)}
-                        aria-label={`Sync ${source.name}`}
+                        aria-label={t({
+                          message: `Sync ${source.name}`,
+                          comment: 'Accessible label for button triggering source sync'
+                        })}
                       >
                         <RefreshCw className="h-3.5 w-3.5" />
                       </Button>
@@ -319,7 +347,9 @@ export function SourcesCard({ workspaceId, collections, onArticlesChanged }: Sou
         </div>
 
         <div className="space-y-2.5 border-t border-border/70 pt-4">
-          <Label htmlFor="kb-pdf-upload">PDF document ingestion</Label>
+          <Label htmlFor="kb-pdf-upload">
+            <Trans>PDF document ingestion</Trans>
+          </Label>
           <div className="grid gap-2.5 sm:grid-cols-[1fr_180px]">
             <Input
               id="kb-pdf-upload"
@@ -330,9 +360,15 @@ export function SourcesCard({ workspaceId, collections, onArticlesChanged }: Sou
             <Select
               value={pdfCollectionId}
               onChange={(event) => setPdfCollectionId(event.target.value)}
-              aria-label="PDF target collection"
+              aria-label={t`PDF target collection`}
             >
-              <option value="">Auto collection</option>
+              <option value="">
+                {t({
+                  message: 'Auto collection',
+                  comment:
+                    'Dropdown option to automatically select target collection for PDF upload'
+                })}
+              </option>
               {collections.map((collection) => (
                 <option key={collection.id} value={collection.id}>
                   {collection.title}
@@ -350,7 +386,11 @@ export function SourcesCard({ workspaceId, collections, onArticlesChanged }: Sou
             onClick={() => uploadMutation.mutate()}
           >
             <FileUp className="h-3.5 w-3.5" />
-            {uploadMutation.isPending ? 'Uploading...' : 'Upload PDF'}
+            {uploadMutation.isPending ? (
+              <Trans comment="Button while uploading a PDF document">Uploading...</Trans>
+            ) : (
+              <Trans>Upload PDF</Trans>
+            )}
           </Button>
         </div>
       </CardContent>

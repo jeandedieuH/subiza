@@ -1,3 +1,6 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import {
   CONVERSATION_PRIORITY_VALUES,
   type ConversationPriority,
@@ -92,13 +95,37 @@ interface TimelinePaneProps {
 
 const STATUS_BADGE_MAP: Record<
   ConversationStatus,
-  { label: string; tone: 'neutral' | 'success' | 'warning' | 'info' }
+  { label: MessageDescriptor; tone: 'neutral' | 'success' | 'warning' | 'info' }
 > = {
-  open: { label: 'Open', tone: 'neutral' },
-  pending_ai: { label: 'Pending AI', tone: 'info' },
-  snoozed: { label: 'Snoozed', tone: 'warning' },
-  resolved: { label: 'Resolved', tone: 'success' },
-  over_quota: { label: 'Over quota', tone: 'warning' }
+  open: {
+    label: msg({ message: 'Open', comment: 'Conversation status badge: currently active' }),
+    tone: 'neutral'
+  },
+  pending_ai: {
+    label: msg({
+      message: 'Pending AI',
+      comment: 'Conversation status badge: handled by AI assistant'
+    }),
+    tone: 'info'
+  },
+  snoozed: {
+    label: msg({
+      message: 'Snoozed',
+      comment: 'Conversation status badge: temporarily paused'
+    }),
+    tone: 'warning'
+  },
+  resolved: {
+    label: msg({ message: 'Resolved', comment: 'Conversation status badge: closed/completed' }),
+    tone: 'success'
+  },
+  over_quota: {
+    label: msg({
+      message: 'Over quota',
+      comment: 'Conversation status badge: workspace message quota exceeded'
+    }),
+    tone: 'warning'
+  }
 }
 
 const PRIORITY_DOT_MAP: Record<ConversationPriority, string> = {
@@ -116,14 +143,14 @@ function formatTimestamp(iso: string): string {
   }
 }
 
-function formatDayLabel(iso: string): string {
+function formatDayLabel(iso: string, labels: { today: string; yesterday: string }): string {
   const date = new Date(iso)
   const today = new Date()
   const yesterday = new Date()
   yesterday.setDate(today.getDate() - 1)
 
-  if (date.toDateString() === today.toDateString()) return 'Today'
-  if (date.toDateString() === yesterday.toDateString()) return 'Yesterday'
+  if (date.toDateString() === today.toDateString()) return labels.today
+  if (date.toDateString() === yesterday.toDateString()) return labels.yesterday
   return date.toLocaleDateString([], { month: 'short', day: 'numeric', year: 'numeric' })
 }
 
@@ -141,6 +168,7 @@ export function TimelinePane({
   onUpdateConversation,
   onTypingChange
 }: TimelinePaneProps) {
+  const { t } = useLingui()
   const queryClient = useQueryClient()
   const {
     isInspectorOpen,
@@ -177,7 +205,7 @@ export function TimelinePane({
       }),
     onSuccess: async () => {
       setAssignMenuOpen(false)
-      toast.success('Assigned to AI assistant')
+      toast.success(t`Assigned to AI assistant`)
       await Promise.all([
         queryClient.invalidateQueries({
           queryKey: ['conversation', workspaceId, conversation?.id]
@@ -185,7 +213,7 @@ export function TimelinePane({
         queryClient.invalidateQueries({ queryKey: ['conversations', workspaceId] })
       ])
     },
-    onError: (err) => toast.error('Could not assign to AI assistant', err.message)
+    onError: (err) => toast.error(t`Could not assign to AI assistant`, err.message)
   })
 
   const translateMutation = useMutation({
@@ -199,7 +227,7 @@ export function TimelinePane({
       setLocalTranslations((prev) => ({ ...prev, [timelineEventId]: res.translatedText }))
       setShowOriginalMap((prev) => ({ ...prev, [timelineEventId]: false }))
     },
-    onError: (err) => toast.error('Translation failed', err.message)
+    onError: (err) => toast.error(t`Translation failed`, err.message)
   })
 
   const scrollRef = useRef<HTMLDivElement | null>(null)
@@ -220,9 +248,9 @@ export function TimelinePane({
       <main className="hidden md:flex flex-1 flex-col items-center justify-center bg-background p-8">
         <EmptyState
           icon={<Inbox className="h-5 w-5" />}
-          title="Select a conversation"
+          title={t`Select a conversation`}
           description={
-            <>
+            <Trans>
               Use{' '}
               <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 font-mono type-micro">
                 J
@@ -236,7 +264,7 @@ export function TimelinePane({
                 ⌘K
               </kbd>{' '}
               for quick commands.
-            </>
+            </Trans>
           }
           className="max-w-sm border-border/60 bg-card/40"
         />
@@ -255,7 +283,14 @@ export function TimelinePane({
   )
 
   const statusMeta = STATUS_BADGE_MAP[conversation.status]
-  const contactDisplayName = conversation.contactName ?? conversation.contactEmail ?? 'Visitor'
+  const contactDisplayName =
+    conversation.contactName ??
+    conversation.contactEmail ??
+    t({ message: 'Visitor', comment: 'Fallback display name for anonymous contact' })
+  const dayLabels = {
+    today: t({ message: 'Today', comment: 'Timeline date divider label' }),
+    yesterday: t({ message: 'Yesterday', comment: 'Timeline date divider label' })
+  }
   const eventsById = new Map(events.map((event) => [event.id, event]))
   const replyTarget = replyToEventId ? eventsById.get(replyToEventId) : null
 
@@ -275,7 +310,7 @@ export function TimelinePane({
           <Link
             to="/inbox/$view/{-$conversationId}"
             params={{ view: activeView, conversationId: undefined }}
-            aria-label="Back to conversations"
+            aria-label={t`Back to conversations`}
             className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md border border-border bg-card text-muted-foreground hover:text-foreground md:hidden"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
@@ -289,12 +324,12 @@ export function TimelinePane({
                 {conversation.subject ?? contactDisplayName}
               </h2>
               <Badge dot pill tone={statusMeta.tone}>
-                {statusMeta.label}
+                {t(statusMeta.label)}
               </Badge>
               {conversation.channel === 'email' ? (
                 <Badge tone="info" pill className="hidden sm:inline-flex">
                   <Mail className="h-2.5 w-2.5" />
-                  Email
+                  <Trans comment="Badge indicating conversation channel is email">Email</Trans>
                 </Badge>
               ) : null}
             </div>
@@ -312,7 +347,9 @@ export function TimelinePane({
               title={otherViewers.map((v) => v.name).join(', ')}
             >
               <Eye className="h-3 w-3" />
-              {otherViewers.map((v) => v.name.split(' ')[0]).join(', ')} viewing
+              <Trans comment="Presence pill showing teammates viewing the conversation">
+                {otherViewers.map((v) => v.name.split(' ')[0]).join(', ')} viewing
+              </Trans>
             </span>
           ) : null}
         </div>
@@ -328,7 +365,7 @@ export function TimelinePane({
               <Button
                 variant="secondary"
                 size="xs"
-                aria-label="Conversation priority"
+                aria-label={t`Conversation priority`}
                 className="gap-1.5 capitalize aria-expanded:border-primary/50 aria-expanded:bg-accent"
               >
                 <span
@@ -340,7 +377,9 @@ export function TimelinePane({
               </Button>
             }
           >
-            <MenuLabel>Priority</MenuLabel>
+            <MenuLabel>
+              <Trans comment="Heading for conversation priority dropdown">Priority</Trans>
+            </MenuLabel>
             {CONVERSATION_PRIORITY_VALUES.map((priority) => (
               <MenuItem
                 key={priority}
@@ -371,17 +410,23 @@ export function TimelinePane({
               <Button
                 variant="secondary"
                 size="xs"
-                title="Assign (A)"
+                title={t({
+                  message: 'Assign (A)',
+                  comment: 'Tooltip for assign agent button with keyboard shortcut A'
+                })}
                 className="aria-expanded:border-primary/50 aria-expanded:bg-accent"
               >
                 <UserPlus className="h-3 w-3" />
                 <span className="hidden sm:inline max-w-24 truncate">
-                  {conversation.assigneeName ?? 'Assign'}
+                  {conversation.assigneeName ??
+                    t({ message: 'Assign', comment: 'Toolbar button to assign conversation' })}
                 </span>
               </Button>
             }
           >
-            <MenuLabel>Assign agent</MenuLabel>
+            <MenuLabel>
+              <Trans>Assign agent</Trans>
+            </MenuLabel>
             <MenuItem
               selected={!conversation.assigneeId}
               onSelect={() => {
@@ -392,7 +437,9 @@ export function TimelinePane({
                 !conversation.assigneeId ? <Check className="h-3 w-3 text-primary-text" /> : null
               }
             >
-              <span className="text-muted-foreground">Unassigned</span>
+              <span className="text-muted-foreground">
+                <Trans comment="Menu option clearing conversation assignee">Unassigned</Trans>
+              </span>
             </MenuItem>
             <MenuSeparator />
             <div className="max-h-52 overflow-y-auto">
@@ -418,7 +465,9 @@ export function TimelinePane({
             {(aiAgentsQuery.data?.agents ?? []).length > 0 ? (
               <>
                 <MenuSeparator />
-                <MenuLabel>AI Assistants</MenuLabel>
+                <MenuLabel>
+                  <Trans>AI Assistants</Trans>
+                </MenuLabel>
                 {(aiAgentsQuery.data?.agents ?? []).map((agent) => (
                   <MenuItem
                     key={agent.id}
@@ -442,19 +491,34 @@ export function TimelinePane({
               <Button
                 variant="secondary"
                 size="xs"
-                title="Snooze (H)"
+                title={t({
+                  message: 'Snooze (H)',
+                  comment: 'Tooltip for snooze button with keyboard shortcut H'
+                })}
                 className="aria-expanded:border-primary/50 aria-expanded:bg-accent"
               >
                 <Clock className="h-3 w-3" />
-                <span className="hidden sm:inline">Snooze</span>
+                <span className="hidden sm:inline">
+                  <Trans comment="Toolbar button to snooze conversation">Snooze</Trans>
+                </span>
               </Button>
             }
           >
-            <MenuLabel>Snooze thread</MenuLabel>
-            <MenuItem onSelect={() => snoozeForHours(1)}>In 1 hour</MenuItem>
-            <MenuItem onSelect={() => snoozeForHours(4)}>In 4 hours</MenuItem>
-            <MenuItem onSelect={() => snoozeForHours(24)}>Tomorrow (24h)</MenuItem>
-            <MenuItem onSelect={() => snoozeForHours(168)}>Next week</MenuItem>
+            <MenuLabel>
+              <Trans>Snooze thread</Trans>
+            </MenuLabel>
+            <MenuItem onSelect={() => snoozeForHours(1)}>
+              <Trans>In 1 hour</Trans>
+            </MenuItem>
+            <MenuItem onSelect={() => snoozeForHours(4)}>
+              <Trans>In 4 hours</Trans>
+            </MenuItem>
+            <MenuItem onSelect={() => snoozeForHours(24)}>
+              <Trans>Tomorrow (24h)</Trans>
+            </MenuItem>
+            <MenuItem onSelect={() => snoozeForHours(168)}>
+              <Trans>Next week</Trans>
+            </MenuItem>
           </PopoverMenu>
 
           <IssueLinkPopover
@@ -473,16 +537,23 @@ export function TimelinePane({
               onClick={() => onUpdateConversation({ status: 'open', snoozedUntil: null })}
             >
               <RotateCcw className="h-3 w-3" />
-              <span>Reopen</span>
+              <span>
+                <Trans comment="Button reopening a resolved conversation">Reopen</Trans>
+              </span>
             </Button>
           ) : (
             <Button
               size="xs"
               onClick={() => onUpdateConversation({ status: 'resolved', snoozedUntil: null })}
-              title="Resolve (E)"
+              title={t({
+                message: 'Resolve (E)',
+                comment: 'Tooltip for resolve button with keyboard shortcut E'
+              })}
             >
               <CheckCircle2 className="h-3 w-3" />
-              <span>Resolve</span>
+              <span>
+                <Trans comment="Button resolving the current conversation">Resolve</Trans>
+              </span>
             </Button>
           )}
 
@@ -493,18 +564,20 @@ export function TimelinePane({
               setTranscriptEmail(conversation.contactEmail ?? '')
               setTranscriptOpen(true)
             }}
-            title="Send email transcript"
+            title={t`Send email transcript`}
           >
             <Mail className="h-3 w-3" />
-            <span className="hidden lg:inline">Transcript</span>
+            <span className="hidden lg:inline">
+              <Trans comment="Toolbar button to email conversation transcript">Transcript</Trans>
+            </span>
           </Button>
 
           <Button
             variant="ghost"
             size="icon"
             onClick={toggleInspector}
-            aria-label="Toggle customer context inspector"
-            title="Toggle Inspector (Cmd/Ctrl+.)"
+            aria-label={t`Toggle customer context inspector`}
+            title={t`Toggle Inspector (Cmd/Ctrl+.)`}
             className={cn('h-7 w-7 rounded-md', isInspectorOpen && 'bg-accent text-foreground')}
           >
             <PanelRight className="h-3.5 w-3.5" />
@@ -533,8 +606,8 @@ export function TimelinePane({
           ) : events.length === 0 ? (
             <EmptyState
               icon={<Inbox className="h-4 w-4" />}
-              title="No timeline events yet"
-              description="Send a reply or internal note below to start the conversation timeline."
+              title={t`No timeline events yet`}
+              description={t`Send a reply or internal note below to start the conversation timeline.`}
             />
           ) : (
             events.map((evt) => {
@@ -575,7 +648,9 @@ export function TimelinePane({
                   <div className="flex items-center justify-center gap-3 py-1 type-caption text-subtle-foreground">
                     <span className="h-px flex-1 bg-border/70" />
                     <span className="rounded-full border border-border/70 bg-muted/60 px-2.5 py-0.5 type-micro">
-                      {evt.actorName ?? 'System'}: {evt.bodyMarkdown} ·{' '}
+                      {evt.actorName ??
+                        t({ message: 'System', comment: 'Actor label for automated system event' })}
+                      : {evt.bodyMarkdown} ·{' '}
                       <span className="font-mono">{formatTimestamp(evt.createdAt)}</span>
                     </span>
                     <span className="h-px flex-1 bg-border/70" />
@@ -594,7 +669,12 @@ export function TimelinePane({
                           : 'border-warning/40 bg-warning-subtle/60 text-warning'
                       )}
                     >
-                      {isBreach ? 'SLA Breached' : 'SLA Warning'}: {evt.bodyMarkdown} ·{' '}
+                      {isBreach ? (
+                        <Trans comment="Label for breached SLA timeline event">SLA Breached</Trans>
+                      ) : (
+                        <Trans comment="Label for SLA warning timeline event">SLA Warning</Trans>
+                      )}
+                      : {evt.bodyMarkdown} ·{' '}
                       <span className="font-mono">{formatTimestamp(evt.createdAt)}</span>
                     </span>
                     <span className="h-px flex-1 bg-border/70" />
@@ -617,7 +697,9 @@ export function TimelinePane({
                           rel="noopener noreferrer"
                           className="font-mono text-primary-text underline"
                         >
-                          Open issue
+                          <Trans comment="Link to open a linked GitHub or Linear issue">
+                            Open issue
+                          </Trans>
                         </a>
                       ) : null}
                       <span className="font-mono">· {formatTimestamp(evt.createdAt)}</span>
@@ -630,7 +712,12 @@ export function TimelinePane({
                 const isAi = evt.actorType === 'ai_agent'
                 const isInternal = evt.visibility === 'internal'
                 const authorName =
-                  evt.actorName ?? (isContact ? 'Visitor' : isAi ? 'Subiza AI' : 'Agent')
+                  evt.actorName ??
+                  (isContact
+                    ? t({ message: 'Visitor', comment: 'Fallback name for contact message author' })
+                    : isAi
+                      ? 'Subiza AI'
+                      : t({ message: 'Agent', comment: 'Fallback name for human agent author' }))
 
                 node = (
                   <div
@@ -667,13 +754,15 @@ export function TimelinePane({
                         {isInternal ? (
                           <Badge tone="warning" pill>
                             <StickyNote className="h-2.5 w-2.5" />
-                            Internal Note
+                            <Trans comment="Badge on internal agent-only note">Internal Note</Trans>
                           </Badge>
                         ) : null}
                         {evt.channelMeta?.channel === 'email' ? (
                           <span className="inline-flex items-center gap-1 font-mono type-micro text-subtle-foreground">
                             <Mail className="h-2.5 w-2.5" />
-                            Email
+                            <Trans comment="Label indicating message was sent over email">
+                              Email
+                            </Trans>
                           </span>
                         ) : null}
                         {!isContact && !isInternal && evt.deliveryStatus ? (
@@ -687,19 +776,25 @@ export function TimelinePane({
                                   : 'text-subtle-foreground'
                             )}
                           >
-                            {evt.deliveryStatus === 'read'
-                              ? 'Read'
-                              : evt.deliveryStatus === 'delivered'
-                                ? 'Delivered'
-                                : evt.deliveryStatus === 'failed'
-                                  ? 'Failed'
-                                  : 'Sent'}
+                            {evt.deliveryStatus === 'read' ? (
+                              <Trans comment="Message delivery status: read by recipient">
+                                Read
+                              </Trans>
+                            ) : evt.deliveryStatus === 'delivered' ? (
+                              <Trans comment="Message delivery status: delivered">Delivered</Trans>
+                            ) : evt.deliveryStatus === 'failed' ? (
+                              <Trans comment="Message delivery status: failed to send">
+                                Failed
+                              </Trans>
+                            ) : (
+                              <Trans comment="Message delivery status: sent">Sent</Trans>
+                            )}
                           </span>
                         ) : null}
                         <button
                           type="button"
                           onClick={() => setReplyToEventId(evt.id)}
-                          aria-label="Reply with quote"
+                          aria-label={t`Reply with quote`}
                           className="cursor-pointer rounded p-0.5 text-subtle-foreground transition-colors hover:bg-accent hover:text-foreground"
                         >
                           <Reply className="h-3 w-3" />
@@ -708,8 +803,11 @@ export function TimelinePane({
                           <button
                             type="button"
                             onClick={() => translateMutation.mutate(evt.id)}
-                            aria-label="Translate message"
-                            title={`Translate to ${agentLocale}`}
+                            aria-label={t`Translate message`}
+                            title={t({
+                              message: `Translate to ${agentLocale}`,
+                              comment: 'Tooltip showing target language code for translation'
+                            })}
                             className="cursor-pointer rounded p-0.5 text-subtle-foreground transition-colors hover:bg-accent hover:text-foreground"
                           >
                             <Languages className="h-3 w-3" />
@@ -722,7 +820,9 @@ export function TimelinePane({
 
                       {typeof evt.channelMeta?.subject === 'string' && evt.channelMeta.subject ? (
                         <p className="mb-1.5 rounded-md border border-border/60 bg-background/60 px-2 py-1 type-caption font-medium text-muted-foreground">
-                          Subject: {evt.channelMeta.subject}
+                          <Trans comment="Email subject prefix shown above message body">
+                            Subject: {evt.channelMeta.subject}
+                          </Trans>
                         </p>
                       ) : null}
 
@@ -732,12 +832,12 @@ export function TimelinePane({
                             return (
                               <div className="mb-2 rounded-lg border-s-2 border-primary/60 bg-background/65 px-2.5 py-1.5 type-caption text-muted-foreground">
                                 <div className="font-medium text-foreground/80">
-                                  {quoted?.actorName ?? 'Quoted message'}
+                                  {quoted?.actorName ?? t`Quoted message`}
                                 </div>
                                 <div className="truncate">
                                   {quoted?.bodyMarkdown.replace(/\s+/g, ' ').trim() ||
                                     quoted?.attachments[0]?.filename ||
-                                    'Original message unavailable'}
+                                    t`Original message unavailable`}
                                 </div>
                               </div>
                             )
@@ -756,9 +856,13 @@ export function TimelinePane({
                             {translatedText ? (
                               <div className="flex items-center gap-2 type-micro text-subtle-foreground">
                                 <span>
-                                  {showOriginal
-                                    ? 'Showing original'
-                                    : `Translated to ${agentLocale}`}
+                                  {showOriginal ? (
+                                    <Trans>Showing original</Trans>
+                                  ) : (
+                                    <Trans comment="Label indicating message was translated to locale code">
+                                      Translated to {agentLocale}
+                                    </Trans>
+                                  )}
                                 </span>
                                 <button
                                   type="button"
@@ -770,7 +874,11 @@ export function TimelinePane({
                                   }
                                   className="cursor-pointer font-medium text-primary-text hover:underline"
                                 >
-                                  {showOriginal ? 'View translation' : 'View original'}
+                                  {showOriginal ? (
+                                    <Trans>View translation</Trans>
+                                  ) : (
+                                    <Trans>View original</Trans>
+                                  )}
                                 </button>
                               </div>
                             ) : null}
@@ -800,7 +908,10 @@ export function TimelinePane({
                                       href={`${attUrl}?download=1`}
                                       target="_blank"
                                       rel="noopener noreferrer"
-                                      aria-label={`Download ${att.filename}`}
+                                      aria-label={t({
+                                        message: `Download ${att.filename}`,
+                                        comment: 'ARIA label for audio attachment download link'
+                                      })}
                                       className="text-muted-foreground hover:text-foreground"
                                     >
                                       <Download className="h-3 w-3" />
@@ -816,7 +927,9 @@ export function TimelinePane({
                                   </audio>
                                   {evt.transcriptText ? (
                                     <p className="max-w-56 rounded-md bg-muted/60 px-2 py-1 type-micro text-muted-foreground">
-                                      Transcript: {evt.transcriptText}
+                                      <Trans comment="Prefix before audio message transcription">
+                                        Transcript: {evt.transcriptText}
+                                      </Trans>
                                     </p>
                                   ) : null}
                                 </div>
@@ -866,7 +979,7 @@ export function TimelinePane({
                     <div className="flex items-center justify-center gap-3 py-1">
                       <span className="h-px flex-1 bg-border/60" />
                       <span className="rounded-full border border-border/70 bg-card px-2.5 py-0.5 font-mono type-micro text-subtle-foreground">
-                        {formatDayLabel(evt.createdAt)}
+                        {formatDayLabel(evt.createdAt, dayLabels)}
                       </span>
                       <span className="h-px flex-1 bg-border/60" />
                     </div>
@@ -884,7 +997,11 @@ export function TimelinePane({
                 <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-primary [animation-delay:150ms]" />
                 <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-primary [animation-delay:300ms]" />
               </span>
-              <span>{typers.map((t) => t.name).join(', ')} typing...</span>
+              <span>
+                <Trans comment="Typing indicator showing names of people currently typing">
+                  {typers.map((t) => t.name).join(', ')} typing...
+                </Trans>
+              </span>
             </div>
           ) : null}
         </div>
@@ -908,10 +1025,16 @@ export function TimelinePane({
           replyTarget
             ? {
                 id: replyTarget.id,
-                author: replyTarget.actorName ?? 'Message',
+                author:
+                  replyTarget.actorName ??
+                  t({ message: 'Message', comment: 'Fallback author label for quoted message' }),
                 excerpt:
                   replyTarget.bodyMarkdown.replace(/\s+/g, ' ').trim().slice(0, 120) ||
-                  (replyTarget.attachments[0]?.filename ?? 'Attachment')
+                  (replyTarget.attachments[0]?.filename ??
+                    t({
+                      message: 'Attachment',
+                      comment: 'Fallback excerpt for quoted attachment-only message'
+                    }))
               }
             : null
         }
@@ -927,8 +1050,8 @@ export function TimelinePane({
       <Dialog
         open={transcriptOpen}
         onClose={() => setTranscriptOpen(false)}
-        title="Send Conversation Transcript"
-        description="Email a formatted transcript of this conversation."
+        title={t`Send Conversation Transcript`}
+        description={t`Email a formatted transcript of this conversation.`}
         maxWidth="sm"
       >
         <form
@@ -941,13 +1064,13 @@ export function TimelinePane({
               includeInternalNotes
             })
               .then(() => {
-                toast.success('Transcript sent', transcriptEmail.trim())
+                toast.success(t`Transcript sent`, transcriptEmail.trim())
                 setTranscriptOpen(false)
               })
               .catch((err) => {
                 toast.error(
-                  'Failed to send transcript',
-                  err instanceof Error ? err.message : 'Request failed'
+                  t`Failed to send transcript`,
+                  err instanceof Error ? err.message : t`Request failed`
                 )
               })
               .finally(() => setIsSendingTranscript(false))
@@ -955,7 +1078,9 @@ export function TimelinePane({
           className="space-y-4 text-xs"
         >
           <div className="space-y-1.5">
-            <Label htmlFor="transcript-recipient">Recipient Email</Label>
+            <Label htmlFor="transcript-recipient">
+              <Trans>Recipient Email</Trans>
+            </Label>
             <Input
               id="transcript-recipient"
               type="email"
@@ -967,7 +1092,7 @@ export function TimelinePane({
           </div>
           <div className="flex items-center justify-between rounded-lg border border-border/80 bg-background/60 px-3 py-2">
             <label htmlFor="transcript-internal-notes" className="cursor-pointer">
-              Include internal notes
+              <Trans>Include internal notes</Trans>
             </label>
             <Switch
               id="transcript-internal-notes"
@@ -982,10 +1107,14 @@ export function TimelinePane({
               size="sm"
               onClick={() => setTranscriptOpen(false)}
             >
-              Cancel
+              <Trans comment="Button canceling transcript email dialog">Cancel</Trans>
             </Button>
             <Button type="submit" size="sm" disabled={isSendingTranscript}>
-              {isSendingTranscript ? 'Sending...' : 'Send Transcript'}
+              {isSendingTranscript ? (
+                <Trans comment="Button label while emailing transcript">Sending...</Trans>
+              ) : (
+                <Trans>Send Transcript</Trans>
+              )}
             </Button>
           </div>
         </form>

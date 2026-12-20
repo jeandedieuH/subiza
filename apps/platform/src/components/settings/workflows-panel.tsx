@@ -1,4 +1,5 @@
 /* biome-ignore-all lint/suspicious/noExplicitAny: Admin panels render newly added dynamic Eden routes before generated route types stabilize. */
+import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import type { SlaPolicyDto } from '@subiza/shared'
 import {
   Activity,
@@ -30,6 +31,7 @@ interface PanelProps {
 }
 
 export function WorkflowsPanel({ workspaceId }: PanelProps) {
+  const { t } = useLingui()
   const { data, error, reload } = useAsyncData(
     () => fetchAutomationData(workspaceId),
     [workspaceId]
@@ -40,9 +42,13 @@ export function WorkflowsPanel({ workspaceId }: PanelProps) {
   return (
     <PageShell>
       <PageHeader
-        title="Workflows, SLA & Macros"
-        description="Declarative YAML workflow automation with deterministic branching, SLA policies, and reusable macros."
-        badge={<Badge pill>Automation Engine</Badge>}
+        title={t`Workflows, SLA & Macros`}
+        description={t`Declarative YAML workflow automation with deterministic branching, SLA policies, and reusable macros.`}
+        badge={
+          <Badge pill>
+            <Trans>Automation Engine</Trans>
+          </Badge>
+        }
       />
 
       <PageContent maxWidth="xl">
@@ -55,22 +61,22 @@ export function WorkflowsPanel({ workspaceId }: PanelProps) {
         <Tabs defaultValue="builder">
           <TabsList>
             <TabsTrigger value="builder" icon={<Workflow className="h-3.5 w-3.5" />}>
-              Builder &amp; Workflows
+              <Trans>Builder &amp; Workflows</Trans>
             </TabsTrigger>
             <TabsTrigger value="macros" icon={<MessageSquare className="h-3.5 w-3.5" />}>
-              Canned Macros
+              <Trans>Canned Macros</Trans>
             </TabsTrigger>
             <TabsTrigger value="sla" icon={<Clock className="h-3.5 w-3.5" />}>
-              SLA Policies
+              <Trans>SLA Policies</Trans>
             </TabsTrigger>
             <TabsTrigger value="assignment" icon={<Users className="h-3.5 w-3.5" />}>
-              Assignment Policies
+              <Trans>Assignment Policies</Trans>
             </TabsTrigger>
             <TabsTrigger value="hours" icon={<CalendarClock className="h-3.5 w-3.5" />}>
-              Business Hours &amp; OOO
+              <Trans>Business Hours &amp; OOO</Trans>
             </TabsTrigger>
             <TabsTrigger value="runs" icon={<Activity className="h-3.5 w-3.5" />}>
-              Execution History
+              <Trans>Execution History</Trans>
             </TabsTrigger>
           </TabsList>
 
@@ -78,9 +84,13 @@ export function WorkflowsPanel({ workspaceId }: PanelProps) {
             <div className="grid gap-5 xl:grid-cols-[1.35fr_0.65fr]">
               <Card>
                 <CardHeader>
-                  <CardTitle>Workflow Builder</CardTitle>
+                  <CardTitle>
+                    <Trans>Workflow Builder</Trans>
+                  </CardTitle>
                   <CardDescription>
-                    Visual nodes stay authoritative in memory with exact YAML round-trip editing.
+                    <Trans>
+                      Visual nodes stay authoritative in memory with exact YAML round-trip editing.
+                    </Trans>
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -94,8 +104,12 @@ export function WorkflowsPanel({ workspaceId }: PanelProps) {
 
               <Card className="h-fit">
                 <CardHeader>
-                  <CardTitle>Saved Workflows</CardTitle>
-                  <CardDescription>Active and draft automation definitions.</CardDescription>
+                  <CardTitle>
+                    <Trans>Saved Workflows</Trans>
+                  </CardTitle>
+                  <CardDescription>
+                    <Trans>Active and draft automation definitions.</Trans>
+                  </CardDescription>
                 </CardHeader>
                 <CardContent>
                   {data?.workflows.length ? (
@@ -120,8 +134,8 @@ export function WorkflowsPanel({ workspaceId }: PanelProps) {
                   ) : (
                     <EmptyState
                       icon={<Workflow className="h-4 w-4" />}
-                      title="No workflows saved"
-                      description="Build your first trigger-to-action workflow on the left."
+                      title={t`No workflows saved`}
+                      description={t`Build your first trigger-to-action workflow on the left.`}
                       className="py-6"
                     />
                   )}
@@ -136,8 +150,12 @@ export function WorkflowsPanel({ workspaceId }: PanelProps) {
 
               <Card>
                 <CardHeader>
-                  <CardTitle>Saved Macros</CardTitle>
-                  <CardDescription>Available workspace response templates.</CardDescription>
+                  <CardTitle>
+                    <Trans>Saved Macros</Trans>
+                  </CardTitle>
+                  <CardDescription>
+                    <Trans>Available workspace response templates.</Trans>
+                  </CardDescription>
                 </CardHeader>
                 <CardContent>
                   {data?.macros.length ? (
@@ -150,7 +168,14 @@ export function WorkflowsPanel({ workspaceId }: PanelProps) {
                           <div className="flex items-center justify-between gap-2">
                             <p className="font-semibold text-foreground">{macro.title}</p>
                             {macro.actions?.length ? (
-                              <Badge pill>{macro.actions.length} action(s)</Badge>
+                              <Badge pill>
+                                <Plural
+                                  value={macro.actions.length}
+                                  one="# action"
+                                  other="# actions"
+                                  comment="Count of follow-up actions attached to a macro"
+                                />
+                              </Badge>
                             ) : null}
                           </div>
                           <p className="mt-1 text-muted-foreground">{macro.bodyMarkdown}</p>
@@ -160,8 +185,8 @@ export function WorkflowsPanel({ workspaceId }: PanelProps) {
                   ) : (
                     <EmptyState
                       icon={<MessageSquare className="h-4 w-4" />}
-                      title="No macros yet"
-                      description="Create a canned response template to speed up repetitive replies."
+                      title={t`No macros yet`}
+                      description={t`Create a canned response template to speed up repetitive replies.`}
                     />
                   )}
                 </CardContent>
@@ -173,9 +198,13 @@ export function WorkflowsPanel({ workspaceId }: PanelProps) {
             <Card>
               <CardHeader className="flex flex-row items-center justify-between gap-2">
                 <div>
-                  <CardTitle>SLA Policies</CardTitle>
+                  <CardTitle>
+                    <Trans>SLA Policies</Trans>
+                  </CardTitle>
                   <CardDescription>
-                    Response and resolution targets evaluated with workspace business hours.
+                    <Trans>
+                      Response and resolution targets evaluated with workspace business hours.
+                    </Trans>
                   </CardDescription>
                 </div>
                 <Button
@@ -187,42 +216,49 @@ export function WorkflowsPanel({ workspaceId }: PanelProps) {
                   }}
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  New SLA Policy
+                  <Trans>New SLA Policy</Trans>
                 </Button>
               </CardHeader>
               <CardContent>
                 {data?.slaPolicies.length ? (
                   <div className="space-y-2.5">
-                    {data.slaPolicies.map((policy: any) => (
-                      <div
-                        key={policy.id}
-                        className="flex items-center justify-between rounded-xl border border-border/80 bg-background/60 px-4 py-3 text-xs"
-                      >
-                        <span className="font-semibold text-foreground">{policy.name}</span>
-                        <div className="flex items-center gap-2">
-                          <Badge pill tone="warning">
-                            Warning at {Math.round(policy.warningThreshold * 100)}%
-                          </Badge>
-                          <Button
-                            type="button"
-                            variant="secondary"
-                            size="xs"
-                            onClick={() => {
-                              setEditingSla(policy)
-                              setSlaModalOpen(true)
-                            }}
-                          >
-                            Edit
-                          </Button>
+                    {data.slaPolicies.map((policy: any) => {
+                      const thresholdPct = Math.round(policy.warningThreshold * 100)
+                      return (
+                        <div
+                          key={policy.id}
+                          className="flex items-center justify-between rounded-xl border border-border/80 bg-background/60 px-4 py-3 text-xs"
+                        >
+                          <span className="font-semibold text-foreground">{policy.name}</span>
+                          <div className="flex items-center gap-2">
+                            <Badge pill tone="warning">
+                              <Trans comment="SLA policy warning threshold percentage badge">
+                                Warning at {thresholdPct}%
+                              </Trans>
+                            </Badge>
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              size="xs"
+                              onClick={() => {
+                                setEditingSla(policy)
+                                setSlaModalOpen(true)
+                              }}
+                            >
+                              <Trans comment="Button that opens the SLA policy edit modal">
+                                Edit
+                              </Trans>
+                            </Button>
+                          </div>
                         </div>
-                      </div>
-                    ))}
+                      )
+                    })}
                   </div>
                 ) : (
                   <EmptyState
                     icon={<ShieldCheck className="h-4 w-4" />}
-                    title="No custom SLA policies yet"
-                    description="The automation engine evaluates matching policies with business hours when conversations are created."
+                    title={t`No custom SLA policies yet`}
+                    description={t`The automation engine evaluates matching policies with business hours when conversations are created.`}
                   />
                 )}
               </CardContent>
@@ -247,8 +283,12 @@ export function WorkflowsPanel({ workspaceId }: PanelProps) {
           <TabsContent value="runs">
             <Card>
               <CardHeader>
-                <CardTitle>Execution History</CardTitle>
-                <CardDescription>Recent deterministic workflow evaluations.</CardDescription>
+                <CardTitle>
+                  <Trans>Execution History</Trans>
+                </CardTitle>
+                <CardDescription>
+                  <Trans>Recent deterministic workflow evaluations.</Trans>
+                </CardDescription>
               </CardHeader>
               <CardContent>
                 {data?.runs.length ? (
@@ -277,8 +317,8 @@ export function WorkflowsPanel({ workspaceId }: PanelProps) {
                 ) : (
                   <EmptyState
                     icon={<Activity className="h-4 w-4" />}
-                    title="No workflow runs yet"
-                    description="Executions will stream here whenever triggers fire."
+                    title={t`No workflow runs yet`}
+                    description={t`Executions will stream here whenever triggers fire.`}
                   />
                 )}
               </CardContent>

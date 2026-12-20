@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
 import type { InstanceInfo, SsoDiscoverResponseDto } from '@subiza/shared'
 import { ArrowRight, Info, Loader2, Lock } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { Button } from '@/components/ui/button'
@@ -16,12 +16,10 @@ import { AuthShell } from './auth-shell'
 import { PasswordInput } from './password-input'
 import { SocialLoginButtons } from './social-login-buttons'
 
-const loginSchema = z.object({
-  email: z.string().trim().email('Enter a valid email address'),
-  password: z.string().min(1, 'Password is required')
-})
-
-type LoginValues = z.infer<typeof loginSchema>
+interface LoginValues {
+  email: string
+  password: string
+}
 
 export interface LoginFormProps {
   instanceInfo?: InstanceInfo | undefined
@@ -42,6 +40,15 @@ export function LoginForm({ instanceInfo, notice, onSuccess, onSwitchToSignup }:
   const [useBackupCode, setUseBackupCode] = useState(false)
   const [ssoMode, setSsoMode] = useState(false)
   const [ssoEmail, setSsoEmail] = useState('')
+
+  const loginSchema = useMemo(
+    () =>
+      z.object({
+        email: z.string().trim().email(t`Enter a valid email address`),
+        password: z.string().min(1, t`Password is required`)
+      }),
+    [t]
+  )
 
   const form = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),
@@ -76,13 +83,13 @@ export function LoginForm({ instanceInfo, notice, onSuccess, onSwitchToSignup }:
         password: values.password
       })
       if (result.error) {
-        const message = result.error.message ?? 'Invalid credentials'
+        const message = result.error.message ?? t`Invalid credentials`
         setServerError(message)
         if (result.error.status === 403 || message.toLowerCase().includes('verif')) {
           setUnverifiedEmail(values.email)
-          toast.warning('Verify your email first', 'Check your inbox or resend the link below.')
+          toast.warning(t`Verify your email first`, t`Check your inbox or resend the link below.`)
         } else {
-          toast.error('Could not sign in', message)
+          toast.error(t`Could not sign in`, message)
         }
         return
       }
@@ -91,12 +98,12 @@ export function LoginForm({ instanceInfo, notice, onSuccess, onSwitchToSignup }:
         setNeedsTwoFactor(true)
         return
       }
-      toast.success('Welcome back', 'Opening your workspace...')
+      toast.success(t`Welcome back`, t`Opening your workspace...`)
       onSuccess()
     } catch {
-      const message = 'Unable to sign in. Check server connectivity.'
+      const message = t`Unable to sign in. Check server connectivity.`
       setServerError(message)
-      toast.error('Connection failed', message)
+      toast.error(t`Connection failed`, message)
     } finally {
       setIsSubmitting(false)
     }
@@ -110,14 +117,14 @@ export function LoginForm({ instanceInfo, notice, onSuccess, onSwitchToSignup }:
       callbackURL: window.location.origin
     })
     if (res.error) {
-      const msg = res.error.message ?? 'Could not resend verification email'
-      setServerError(msg)
-      toast.error('Could not resend email', msg)
+      const errorMessage = res.error.message ?? t`Could not resend verification email`
+      setServerError(errorMessage)
+      toast.error(t`Could not resend email`, errorMessage)
       return
     }
     setResendCooldown(30)
-    setResendMessage('Verification email sent. Open the link in your inbox, then sign in.')
-    toast.success('Verification email sent', 'Open the link in your inbox, then sign in.')
+    setResendMessage(t`Verification email sent. Open the link in your inbox, then sign in.`)
+    toast.success(t`Verification email sent`, t`Open the link in your inbox, then sign in.`)
   }
 
   async function handleVerifyTwoFactor(e: React.FormEvent) {
@@ -131,15 +138,18 @@ export function LoginForm({ instanceInfo, notice, onSuccess, onSwitchToSignup }:
         ? await authClient.twoFactor.verifyBackupCode({ code })
         : await authClient.twoFactor.verifyTotp({ code })
       if (res.error) {
-        const message = res.error.message ?? 'Invalid verification code'
+        const message = res.error.message ?? t`Invalid verification code`
         setServerError(message)
-        toast.error('Verification failed', message)
+        toast.error(t`Verification failed`, message)
         return
       }
-      toast.success('Verified', 'Opening your workspace...')
+      toast.success(
+        t({ message: 'Verified', comment: 'Toast title after successful 2FA verification' }),
+        t`Opening your workspace...`
+      )
       onSuccess()
     } catch {
-      setServerError('Unable to verify two-factor code.')
+      setServerError(t`Unable to verify two-factor code.`)
     } finally {
       setIsSubmitting(false)
     }
@@ -246,17 +256,17 @@ export function LoginForm({ instanceInfo, notice, onSuccess, onSwitchToSignup }:
   if (needsTwoFactor) {
     return (
       <AuthShell
-        title="Two-factor authentication"
+        title={t`Two-factor authentication`}
         description={
           useBackupCode
-            ? 'Enter one of your 10 recovery backup codes.'
-            : 'Enter the 6-digit code from your authenticator app.'
+            ? t`Enter one of your 10 recovery backup codes.`
+            : t`Enter the 6-digit code from your authenticator app.`
         }
       >
         <form onSubmit={(e) => void handleVerifyTwoFactor(e)} className="space-y-4">
           <div className="space-y-1.5">
             <Label htmlFor="two-factor-code">
-              {useBackupCode ? 'Backup Code' : 'Authenticator Code'}
+              {useBackupCode ? <Trans>Backup Code</Trans> : <Trans>Authenticator Code</Trans>}
             </Label>
             <Input
               id="two-factor-code"
@@ -280,11 +290,15 @@ export function LoginForm({ instanceInfo, notice, onSuccess, onSwitchToSignup }:
             {isSubmitting ? (
               <>
                 <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                <span>Verifying...</span>
+                <span>
+                  <Trans>Verifying...</Trans>
+                </span>
               </>
             ) : (
               <>
-                <span>Verify &amp; Sign in</span>
+                <span>
+                  <Trans>Verify &amp; Sign in</Trans>
+                </span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </>
             )}
@@ -300,7 +314,11 @@ export function LoginForm({ instanceInfo, notice, onSuccess, onSwitchToSignup }:
               }}
               className="cursor-pointer font-medium text-primary-text hover:underline"
             >
-              {useBackupCode ? 'Use authenticator app instead' : 'Use a recovery backup code'}
+              {useBackupCode ? (
+                <Trans>Use authenticator app instead</Trans>
+              ) : (
+                <Trans>Use a recovery backup code</Trans>
+              )}
             </button>
             <button
               type="button"
@@ -311,7 +329,7 @@ export function LoginForm({ instanceInfo, notice, onSuccess, onSwitchToSignup }:
               }}
               className="cursor-pointer text-muted-foreground hover:text-foreground"
             >
-              Back to sign in
+              <Trans>Back to sign in</Trans>
             </button>
           </div>
         </form>
@@ -321,26 +339,28 @@ export function LoginForm({ instanceInfo, notice, onSuccess, onSwitchToSignup }:
 
   return (
     <AuthShell
-      title="Sign in to Subiza"
-      description="Enter your credentials to open your workspace."
+      title={t`Sign in to Subiza`}
+      description={t`Enter your credentials to open your workspace.`}
       topAction={
         instanceInfo?.signupEnabled && onSwitchToSignup ? (
           <Button type="button" variant="ghost" size="sm" onClick={onSwitchToSignup}>
-            Create account
+            <Trans>Create account</Trans>
           </Button>
         ) : undefined
       }
       footer={
         instanceInfo?.signupEnabled && onSwitchToSignup ? (
           <p>
-            New to Subiza?{' '}
-            <button
-              type="button"
-              onClick={onSwitchToSignup}
-              className="font-medium text-primary-text transition-colors hover:underline cursor-pointer"
-            >
-              Create an account
-            </button>
+            <Trans>
+              New to Subiza?{' '}
+              <button
+                type="button"
+                onClick={onSwitchToSignup}
+                className="font-medium text-primary-text transition-colors hover:underline cursor-pointer"
+              >
+                Create an account
+              </button>
+            </Trans>
           </p>
         ) : undefined
       }
@@ -362,7 +382,9 @@ export function LoginForm({ instanceInfo, notice, onSuccess, onSwitchToSignup }:
             <div className="relative flex items-center py-0.5">
               <div className="flex-grow border-t border-border/80" />
               <span className="mx-3 shrink font-mono type-caption uppercase tracking-wider text-subtle-foreground">
-                or
+                <Trans comment="Divider between social login buttons and email/password form">
+                  or
+                </Trans>
               </span>
               <div className="flex-grow border-t border-border/80" />
             </div>
@@ -371,7 +393,9 @@ export function LoginForm({ instanceInfo, notice, onSuccess, onSwitchToSignup }:
 
         <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
           <div className="space-y-1.5">
-            <Label htmlFor="login-email">Email</Label>
+            <Label htmlFor="login-email">
+              <Trans>Email</Trans>
+            </Label>
             <Input
               id="login-email"
               type="email"
@@ -387,7 +411,9 @@ export function LoginForm({ instanceInfo, notice, onSuccess, onSwitchToSignup }:
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="login-password">Password</Label>
+            <Label htmlFor="login-password">
+              <Trans>Password</Trans>
+            </Label>
             <PasswordInput
               id="login-password"
               autoComplete="current-password"
@@ -412,8 +438,8 @@ export function LoginForm({ instanceInfo, notice, onSuccess, onSwitchToSignup }:
                     className="font-medium underline underline-offset-2 disabled:opacity-60 cursor-pointer"
                   >
                     {resendCooldown > 0
-                      ? `Resend available in ${resendCooldown}s`
-                      : 'Resend verification email'}
+                      ? t`Resend available in ${resendCooldown}s`
+                      : t`Resend verification email`}
                   </button>
                 ) : undefined
               }

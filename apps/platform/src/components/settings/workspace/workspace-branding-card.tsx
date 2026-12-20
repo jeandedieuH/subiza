@@ -1,3 +1,6 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import {
   DEFAULT_BRAND_COLOR,
   getBrandForeground,
@@ -21,21 +24,69 @@ import { toast } from '@/stores/toast-store'
 
 const PRESET_SWATCHES = ['#D6A829', '#2563EB', '#059669', '#7C3AED', '#DC2626', '#0F172A']
 
-const LOCALE_OPTIONS = [
-  { value: 'en', label: 'English (en)' },
-  { value: 'en-US', label: 'English — US (en-US)' },
-  { value: 'en-GB', label: 'English — UK (en-GB)' },
-  { value: 'fr', label: 'French (fr)' },
-  { value: 'es', label: 'Spanish (es)' },
-  { value: 'de', label: 'German (de)' },
-  { value: 'pt', label: 'Portuguese (pt)' },
-  { value: 'it', label: 'Italian (it)' },
-  { value: 'nl', label: 'Dutch (nl)' },
-  { value: 'ja', label: 'Japanese (ja)' },
-  { value: 'ko', label: 'Korean (ko)' },
-  { value: 'zh', label: 'Chinese (zh)' },
-  { value: 'ar', label: 'Arabic (ar)' },
-  { value: 'rw', label: 'Kinyarwanda (rw)' }
+const LOCALE_OPTIONS: Array<{ value: string; label: MessageDescriptor }> = [
+  {
+    value: 'en',
+    label: msg({ message: 'English (en)', comment: 'Language option in default locale select' })
+  },
+  {
+    value: 'en-US',
+    label: msg({
+      message: 'English — US (en-US)',
+      comment: 'Language option in default locale select'
+    })
+  },
+  {
+    value: 'en-GB',
+    label: msg({
+      message: 'English — UK (en-GB)',
+      comment: 'Language option in default locale select'
+    })
+  },
+  {
+    value: 'fr',
+    label: msg({ message: 'French (fr)', comment: 'Language option in default locale select' })
+  },
+  {
+    value: 'es',
+    label: msg({ message: 'Spanish (es)', comment: 'Language option in default locale select' })
+  },
+  {
+    value: 'de',
+    label: msg({ message: 'German (de)', comment: 'Language option in default locale select' })
+  },
+  {
+    value: 'pt',
+    label: msg({ message: 'Portuguese (pt)', comment: 'Language option in default locale select' })
+  },
+  {
+    value: 'it',
+    label: msg({ message: 'Italian (it)', comment: 'Language option in default locale select' })
+  },
+  {
+    value: 'nl',
+    label: msg({ message: 'Dutch (nl)', comment: 'Language option in default locale select' })
+  },
+  {
+    value: 'ja',
+    label: msg({ message: 'Japanese (ja)', comment: 'Language option in default locale select' })
+  },
+  {
+    value: 'ko',
+    label: msg({ message: 'Korean (ko)', comment: 'Language option in default locale select' })
+  },
+  {
+    value: 'zh',
+    label: msg({ message: 'Chinese (zh)', comment: 'Language option in default locale select' })
+  },
+  {
+    value: 'ar',
+    label: msg({ message: 'Arabic (ar)', comment: 'Language option in default locale select' })
+  },
+  {
+    value: 'rw',
+    label: msg({ message: 'Kinyarwanda (rw)', comment: 'Language option in default locale select' })
+  }
 ]
 
 const FALLBACK_TIMEZONES = [
@@ -76,6 +127,7 @@ export interface WorkspaceBrandingCardProps {
 }
 
 export function WorkspaceBrandingCard({ workspace, isAdmin }: WorkspaceBrandingCardProps) {
+  const { t } = useLingui()
   const queryClient = useQueryClient()
   const [brandColor, setBrandColor] = useState(workspace.settings.brandColor)
   const [defaultLocale, setDefaultLocale] = useState(workspace.settings.defaultLocale)
@@ -97,9 +149,10 @@ export function WorkspaceBrandingCard({ workspace, isAdmin }: WorkspaceBrandingC
 
   const timezoneOptions = useMemo(() => getSupportedTimezones(timezone), [timezone])
   const localeOptions = useMemo(() => {
-    if (LOCALE_OPTIONS.some((opt) => opt.value === defaultLocale)) return LOCALE_OPTIONS
-    return [{ value: defaultLocale, label: defaultLocale }, ...LOCALE_OPTIONS]
-  }, [defaultLocale])
+    const mapped = LOCALE_OPTIONS.map((opt) => ({ value: opt.value, label: t(opt.label) }))
+    if (mapped.some((opt) => opt.value === defaultLocale)) return mapped
+    return [{ value: defaultLocale, label: defaultLocale }, ...mapped]
+  }, [defaultLocale, t])
 
   const normalizedColor = normalizeHexColor(brandColor)
   const previewColor = resolveBrandColor(brandColor)
@@ -110,7 +163,7 @@ export function WorkspaceBrandingCard({ workspace, isAdmin }: WorkspaceBrandingC
     mutationFn: () => {
       const validHex = normalizeHexColor(brandColor)
       if (!validHex) {
-        throw new Error('Brand color must be a valid 3- or 6-digit hex color')
+        throw new Error(t`Brand color must be a valid 3- or 6-digit hex color`)
       }
       return updateWorkspace({
         workspaceId: workspace.id,
@@ -125,10 +178,10 @@ export function WorkspaceBrandingCard({ workspace, isAdmin }: WorkspaceBrandingC
       })
     },
     onSuccess: async () => {
-      toast.success('Branding & localization saved')
+      toast.success(t`Branding & localization saved`)
       await queryClient.invalidateQueries({ queryKey: ['workspace-detail', workspace.id] })
     },
-    onError: (err) => toast.error('Failed to save branding', err.message)
+    onError: (err) => toast.error(t`Failed to save branding`, err.message)
   })
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -141,10 +194,12 @@ export function WorkspaceBrandingCard({ workspace, isAdmin }: WorkspaceBrandingC
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Palette className="h-4 w-4 text-primary-text" />
-          Branding &amp; Localization
+          <Trans>Branding &amp; Localization</Trans>
         </CardTitle>
         <CardDescription>
-          Customize widget accent colors, default visitor language, and workspace timezone.
+          <Trans>
+            Customize widget accent colors, default visitor language, and workspace timezone.
+          </Trans>
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -152,7 +207,9 @@ export function WorkspaceBrandingCard({ workspace, isAdmin }: WorkspaceBrandingC
           {/* Brand color picker + live contrast preview */}
           <div className="grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end">
             <div className="space-y-2">
-              <Label htmlFor="ws-brand-color">Widget Brand Color</Label>
+              <Label htmlFor="ws-brand-color">
+                <Trans>Widget Brand Color</Trans>
+              </Label>
               <div className="flex flex-wrap items-center gap-2">
                 <ColorPicker
                   id="ws-brand-color"
@@ -170,13 +227,15 @@ export function WorkspaceBrandingCard({ workspace, isAdmin }: WorkspaceBrandingC
                     onClick={() => setBrandColor(DEFAULT_BRAND_COLOR)}
                   >
                     <RotateCcw className="h-3 w-3" />
-                    Reset
+                    <Trans comment="Button that resets the brand color to the default value">
+                      Reset
+                    </Trans>
                   </Button>
                 ) : null}
               </div>
               {!normalizedColor ? (
                 <p className="text-xs text-destructive">
-                  Enter a valid 3- or 6-digit hex value (e.g. #D6A829).
+                  <Trans>Enter a valid 3- or 6-digit hex value (e.g. #D6A829).</Trans>
                 </p>
               ) : null}
             </div>
@@ -187,10 +246,14 @@ export function WorkspaceBrandingCard({ workspace, isAdmin }: WorkspaceBrandingC
                 className="flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-semibold shadow-sm"
               >
                 <MessageSquare className="h-3.5 w-3.5" />
-                {launcherText.trim() || 'Chat with us'}
+                {launcherText.trim() || t`Chat with us`}
               </div>
               <div className="text-right">
-                <p className="type-micro text-subtle-foreground">WCAG Contrast</p>
+                <p className="type-micro text-subtle-foreground">
+                  <Trans comment="Label for the WCAG color contrast ratio readout">
+                    WCAG Contrast
+                  </Trans>
+                </p>
                 <Badge pill tone={contrastRatio >= 4.5 ? 'success' : 'warning'}>
                   {contrastRatio.toFixed(1)}:1
                 </Badge>
@@ -200,25 +263,34 @@ export function WorkspaceBrandingCard({ workspace, isAdmin }: WorkspaceBrandingC
 
           {/* Launcher label shown inside the widget bubble next to the chat icon */}
           <div className="space-y-2">
-            <Label htmlFor="ws-launcher-text">Launcher Text</Label>
+            <Label htmlFor="ws-launcher-text">
+              <Trans comment="Label for the widget launcher button text input">Launcher Text</Trans>
+            </Label>
             <Input
               id="ws-launcher-text"
               disabled={!isAdmin || saveMutation.isPending}
               maxLength={48}
-              placeholder="Chat with us"
+              placeholder={t({
+                message: 'Chat with us',
+                comment: 'Placeholder for widget launcher button text'
+              })}
               value={launcherText}
               onChange={(e) => setLauncherText(e.target.value)}
               className="max-w-xs"
             />
             <p className="text-xs text-subtle-foreground">
-              Shown inside the chat bubble on your site. Leave empty to use a localized default.
+              <Trans>
+                Shown inside the chat bubble on your site. Leave empty to use a localized default.
+              </Trans>
             </p>
           </div>
 
           {/* Locale and Timezone */}
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <Label htmlFor="ws-default-locale">Default Locale</Label>
+              <Label htmlFor="ws-default-locale">
+                <Trans>Default Locale</Trans>
+              </Label>
               <Select
                 id="ws-default-locale"
                 disabled={!isAdmin || saveMutation.isPending}
@@ -236,7 +308,7 @@ export function WorkspaceBrandingCard({ workspace, isAdmin }: WorkspaceBrandingC
             <div>
               <div className="flex items-center justify-between gap-2">
                 <Label htmlFor="ws-timezone" className="mb-1.5">
-                  Timezone
+                  <Trans comment="Label for the workspace timezone selector">Timezone</Trans>
                 </Label>
                 {isAdmin ? (
                   <button
@@ -247,7 +319,7 @@ export function WorkspaceBrandingCard({ workspace, isAdmin }: WorkspaceBrandingC
                     }}
                     className="mb-1.5 cursor-pointer type-micro font-medium text-primary-text hover:underline"
                   >
-                    Use browser timezone
+                    <Trans>Use browser timezone</Trans>
                   </button>
                 ) : null}
               </div>
@@ -273,7 +345,13 @@ export function WorkspaceBrandingCard({ workspace, isAdmin }: WorkspaceBrandingC
           {isAdmin ? (
             <div className="flex justify-end">
               <Button type="submit" size="md" disabled={saveMutation.isPending || !normalizedColor}>
-                {saveMutation.isPending ? 'Saving...' : 'Save Branding'}
+                {saveMutation.isPending ? (
+                  <Trans comment="Submit button loading state while saving branding settings">
+                    Saving...
+                  </Trans>
+                ) : (
+                  <Trans>Save Branding</Trans>
+                )}
               </Button>
             </div>
           ) : null}

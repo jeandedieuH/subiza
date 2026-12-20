@@ -1,3 +1,6 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { Check, Eye, EyeOff, Lock } from 'lucide-react'
 import { type ComponentPropsWithRef, useState } from 'react'
 import { Input } from '@/components/ui/input'
@@ -11,7 +14,7 @@ export interface PasswordInputProps extends Omit<ComponentPropsWithRef<'input'>,
 
 interface StrengthMeta {
   score: 1 | 2 | 3 | 4
-  label: string
+  label: MessageDescriptor
   textClass: string
   barClass: string
 }
@@ -24,7 +27,10 @@ function evaluateStrength(value: string): StrengthMeta {
   if (value.length < 10) {
     return {
       score: 1,
-      label: 'Too short',
+      label: msg({
+        message: 'Too short',
+        comment: 'Password strength label for passwords under 10 characters'
+      }),
       textClass: 'text-destructive',
       barClass: 'bg-destructive'
     }
@@ -38,7 +44,10 @@ function evaluateStrength(value: string): StrengthMeta {
   if (checks <= 2) {
     return {
       score: 2,
-      label: 'Fair',
+      label: msg({
+        message: 'Fair',
+        comment: 'Password strength rating: weak-to-moderate'
+      }),
       textClass: 'text-warning',
       barClass: 'bg-warning'
     }
@@ -46,14 +55,20 @@ function evaluateStrength(value: string): StrengthMeta {
   if (checks === 3) {
     return {
       score: 3,
-      label: 'Good',
+      label: msg({
+        message: 'Good',
+        comment: 'Password strength rating: acceptable'
+      }),
       textClass: 'text-primary-text',
       barClass: 'bg-primary'
     }
   }
   return {
     score: 4,
-    label: 'Strong',
+    label: msg({
+      message: 'Strong',
+      comment: 'Password strength rating: high complexity'
+    }),
     textClass: 'text-success',
     barClass: 'bg-success'
   }
@@ -66,6 +81,7 @@ export function PasswordInput({
   leadingIcon = false,
   ...props
 }: PasswordInputProps) {
+  const { t } = useLingui()
   const [isVisible, setIsVisible] = useState(false)
   const strength = showStrength && strengthValue.length > 0 ? evaluateStrength(strengthValue) : null
   const meetsMinLength = strengthValue.length >= 10
@@ -91,7 +107,7 @@ export function PasswordInput({
         <button
           type="button"
           onClick={() => setIsVisible((prev) => !prev)}
-          aria-label={isVisible ? 'Hide password' : 'Show password'}
+          aria-label={isVisible ? t`Hide password` : t`Show password`}
           className="absolute end-2 top-1/2 inline-flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-md text-subtle-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring cursor-pointer"
         >
           {isVisible ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
@@ -112,7 +128,7 @@ export function PasswordInput({
             ))}
           </div>
           <div className="flex items-center justify-between font-mono type-caption">
-            <span className={strength.textClass}>{strength.label}</span>
+            <span className={strength.textClass}>{t(strength.label)}</span>
             <span
               className={cn(
                 'inline-flex items-center gap-1',
@@ -120,7 +136,9 @@ export function PasswordInput({
               )}
             >
               {meetsMinLength && <Check className="h-3 w-3" aria-hidden="true" />}
-              <span>10+ chars</span>
+              <span>
+                <Trans>10+ chars</Trans>
+              </span>
             </span>
           </div>
         </div>

@@ -249,8 +249,16 @@ export async function createVoiceRecorder(
 export function mountAudioPlayer(
   container: HTMLElement,
   shadowRoot: ShadowRoot,
-  opts: { src: string; seed: string; durationHint?: number; peaks?: number[]; compact?: boolean }
+  opts: {
+    src: string
+    seed: string
+    durationHint?: number
+    peaks?: number[]
+    compact?: boolean
+    strings?: Partial<WidgetStrings>
+  }
 ): () => void {
+  const s = opts.strings ?? {}
   appendSheet(shadowRoot, VOICE_CSS, 'voice')
   const wrap = document.createElement('div')
   wrap.className = opts.compact ? 'sbz-audio sbz-audio-sm' : 'sbz-audio'
@@ -262,13 +270,13 @@ export function mountAudioPlayer(
   const playBtn = document.createElement('button')
   playBtn.type = 'button'
   playBtn.className = 'sbz-audio-play'
-  playBtn.setAttribute('aria-label', 'Play voice note')
+  playBtn.setAttribute('aria-label', s.playVoice ?? 'Play voice note')
   playBtn.textContent = '▶'
 
   const wave = document.createElement('div')
   wave.className = 'sbz-wave'
   wave.setAttribute('role', 'slider')
-  wave.setAttribute('aria-label', 'Voice progress')
+  wave.setAttribute('aria-label', s.voiceProgress ?? 'Voice progress')
   const barHeights = buildBars(opts.seed, opts.peaks)
   const barEls = barHeights.map((h) => {
     const span = document.createElement('span')
@@ -327,11 +335,11 @@ export function mountAudioPlayer(
 
   audio.addEventListener('play', () => {
     playBtn.textContent = '⏸'
-    playBtn.setAttribute('aria-label', 'Pause voice note')
+    playBtn.setAttribute('aria-label', s.pauseVoice ?? 'Pause voice note')
   })
   audio.addEventListener('pause', () => {
     playBtn.textContent = '▶'
-    playBtn.setAttribute('aria-label', 'Play voice note')
+    playBtn.setAttribute('aria-label', s.playVoice ?? 'Play voice note')
   })
   audio.addEventListener('ended', () => {
     playBtn.textContent = '▶'
@@ -402,6 +410,7 @@ export function mountVoiceRecorderBar(
   const pauseBtn = document.createElement('button')
   pauseBtn.type = 'button'
   pauseBtn.className = 'sbz-icon-btn'
+  pauseBtn.setAttribute('aria-label', opts.strings.pause ?? 'Pause')
   pauseBtn.textContent = '⏸'
 
   const stopBtn = document.createElement('button')
@@ -438,7 +447,8 @@ export function mountVoiceRecorderBar(
       seed: res.file.name,
       durationHint: res.durationMs / 1000,
       peaks: res.peaks,
-      compact: true
+      compact: true,
+      strings: opts.strings
     })
     const sendBtn = document.createElement('button')
     sendBtn.type = 'button'
@@ -465,11 +475,13 @@ export function mountVoiceRecorderBar(
       controller.resume()
       paused = false
       pauseBtn.textContent = '⏸'
+      pauseBtn.setAttribute('aria-label', opts.strings.pause ?? 'Pause')
       dot.classList.remove('sbz-rec-paused')
     } else {
       controller.pause()
       paused = true
       pauseBtn.textContent = '▶'
+      pauseBtn.setAttribute('aria-label', opts.strings.resume ?? 'Resume')
       dot.classList.add('sbz-rec-paused')
     }
   })

@@ -1,3 +1,6 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import type { ContactSummaryDto } from '@subiza/shared'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { Ban, Download, Loader2, Search, Upload, UserPlus, Users } from 'lucide-react'
@@ -17,6 +20,12 @@ import { exportContactsCsv, fetchContacts } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { toast } from '@/stores/toast-store'
 
+const BLOCKED_FILTER_LABELS: Record<'all' | 'unblocked' | 'blocked', MessageDescriptor> = {
+  all: msg({ message: 'All', comment: 'Filter option showing all contacts' }),
+  unblocked: msg({ message: 'Unblocked', comment: 'Filter option showing unblocked contacts' }),
+  blocked: msg({ message: 'Blocked', comment: 'Filter option showing blocked contacts' })
+}
+
 export interface ContactsPageProps {
   workspaceId: string | null
   currentRole: string | null
@@ -34,6 +43,7 @@ export function ContactsPage({
   currentRole,
   initialContactId
 }: ContactsPageProps) {
+  const { t, i18n } = useLingui()
   const workspaceId = workspaceIdProp ?? ''
   const canWrite = currentRole === 'owner' || currentRole === 'admin' || currentRole === 'agent'
 
@@ -97,9 +107,9 @@ export function ContactsPage({
       anchor.download = `contacts-export-${new Date().toISOString().slice(0, 10)}.csv`
       anchor.click()
       URL.revokeObjectURL(url)
-      toast.success('Export downloaded')
+      toast.success(t`Export downloaded`)
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'Export failed')
+      toast.error(error instanceof Error ? error.message : t`Export failed`)
     } finally {
       setExporting(false)
     }
@@ -108,8 +118,8 @@ export function ContactsPage({
   return (
     <PageShell>
       <PageHeader
-        title="Contacts"
-        description="CRM directory — people your workspace has talked to."
+        title={t({ message: 'Contacts', comment: 'Page title for the CRM contacts directory' })}
+        description={t`CRM directory — people your workspace has talked to.`}
         actions={
           canWrite ? (
             <div className="flex items-center gap-2">
@@ -125,10 +135,10 @@ export function ContactsPage({
                 ) : (
                   <Download className="h-3.5 w-3.5" />
                 )}
-                Export CSV
+                <Trans>Export CSV</Trans>
               </Button>
               <Button type="button" variant="outline" size="sm" onClick={() => setImportOpen(true)}>
-                <Upload className="h-3.5 w-3.5" /> Import CSV
+                <Upload className="h-3.5 w-3.5" /> <Trans>Import CSV</Trans>
               </Button>
               <Button
                 type="button"
@@ -138,7 +148,7 @@ export function ContactsPage({
                   setFormOpen(true)
                 }}
               >
-                <UserPlus className="h-3.5 w-3.5" /> New contact
+                <UserPlus className="h-3.5 w-3.5" /> <Trans>New contact</Trans>
               </Button>
             </div>
           ) : undefined
@@ -171,9 +181,9 @@ export function ContactsPage({
               <Input
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
-                placeholder="Search name, email or phone…"
+                placeholder={t`Search name, email or phone…`}
                 className="pl-8"
-                aria-label="Search contacts"
+                aria-label={t`Search contacts`}
               />
             </form>
             <div className="flex shrink-0 overflow-hidden rounded-md border border-border/70">
@@ -183,7 +193,7 @@ export function ContactsPage({
                   type="button"
                   onClick={() => setShowBlocked(option)}
                   className={cn(
-                    'cursor-pointer px-2 py-1.5 type-micro capitalize transition-colors',
+                    'cursor-pointer px-2 py-1.5 type-micro transition-colors',
                     showBlocked === option
                       ? 'bg-accent/15 font-medium text-foreground'
                       : 'text-subtle-foreground hover:text-foreground'
@@ -191,10 +201,10 @@ export function ContactsPage({
                 >
                   {option === 'blocked' ? (
                     <span className="flex items-center gap-1">
-                      <Ban className="h-3 w-3" /> Blocked
+                      <Ban className="h-3 w-3" /> {i18n._(BLOCKED_FILTER_LABELS[option])}
                     </span>
                   ) : (
-                    option
+                    i18n._(BLOCKED_FILTER_LABELS[option])
                   )}
                 </button>
               ))}
@@ -204,7 +214,12 @@ export function ContactsPage({
           {canWrite && checkedIds.size >= 2 ? (
             <div className="flex items-center justify-between border-b border-border/70 bg-accent/5 px-4 py-2">
               <span className="type-micro text-foreground">
-                {checkedIds.size} contacts selected
+                <Plural
+                  value={checkedIds.size}
+                  comment="Count of contacts selected for bulk action"
+                  one="# contact selected"
+                  other="# contacts selected"
+                />
               </span>
               <div className="flex items-center gap-2">
                 <Button
@@ -215,11 +230,11 @@ export function ContactsPage({
                   onClick={() => setBulkMergeOpen(true)}
                   title={
                     checkedIds.size === 2
-                      ? 'Merge the two selected contacts'
-                      : 'Select exactly two contacts to merge'
+                      ? t`Merge the two selected contacts`
+                      : t`Select exactly two contacts to merge`
                   }
                 >
-                  Merge selected
+                  <Trans>Merge selected</Trans>
                 </Button>
                 <Button
                   type="button"
@@ -227,7 +242,7 @@ export function ContactsPage({
                   size="sm"
                   onClick={() => setCheckedIds(new Set())}
                 >
-                  Clear
+                  <Trans comment="Button that clears selected contacts">Clear</Trans>
                 </Button>
               </div>
             </div>
@@ -235,68 +250,98 @@ export function ContactsPage({
 
           <div className="min-h-0 flex-1 overflow-y-auto">
             {contactsQuery.isLoading ? (
-              <p className="p-6 type-micro text-subtle-foreground">Loading contacts…</p>
+              <p className="p-6 type-micro text-subtle-foreground">
+                <Trans>Loading contacts…</Trans>
+              </p>
             ) : contacts.length === 0 ? (
               <div className="p-6">
                 <EmptyState
                   icon={<Users className="h-4 w-4" />}
-                  title="No contacts found"
+                  title={t`No contacts found`}
                   description={
                     search || segmentId
-                      ? 'Try widening the search or picking a different segment.'
-                      : 'Contacts appear here when visitors write in, or import them from a CSV.'
+                      ? t`Try widening the search or picking a different segment.`
+                      : t`Contacts appear here when visitors write in, or import them from a CSV.`
                   }
                 />
               </div>
             ) : (
               <ul className="divide-y divide-border/60">
-                {contacts.map((contact) => (
-                  <li key={contact.id} className="flex items-center">
-                    {canWrite ? (
-                      <input
-                        type="checkbox"
-                        checked={checkedIds.has(contact.id)}
-                        onChange={() => toggleChecked(contact.id)}
-                        onClick={(e) => e.stopPropagation()}
-                        className="ml-3 h-3.5 w-3.5 shrink-0 cursor-pointer accent-primary"
-                        aria-label={`Select ${contact.name ?? contact.primaryEmail ?? 'contact'}`}
-                      />
-                    ) : null}
-                    <button
-                      type="button"
-                      onClick={() => setSelectedContactId(contact.id)}
-                      className={cn(
-                        'flex w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left transition-colors',
-                        selectedContactId === contact.id ? 'bg-accent/10' : 'hover:bg-muted/50'
-                      )}
-                    >
-                      <Avatar name={contact.name ?? contact.primaryEmail ?? 'Visitor'} size="md" />
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2">
-                          <p className="truncate text-xs font-medium text-foreground">
-                            {contact.name ?? 'Unnamed'}
-                          </p>
-                          {contact.blockedAt ? (
-                            <Badge tone="destructive" className="px-1 py-0">
-                              Blocked
-                            </Badge>
-                          ) : null}
-                        </div>
-                        <p className="truncate type-micro text-subtle-foreground">
-                          {contact.primaryEmail ?? contact.phone ?? '—'}
-                        </p>
-                      </div>
-                      {contact.companyName ? (
-                        <span className="hidden shrink-0 type-micro text-muted-foreground sm:block">
-                          {contact.companyName}
-                        </span>
+                {contacts.map((contact) => {
+                  const contactLabel =
+                    contact.name ??
+                    contact.primaryEmail ??
+                    t({
+                      message: 'contact',
+                      comment: 'Fallback noun in checkbox aria-label when contact has no name'
+                    })
+                  return (
+                    <li key={contact.id} className="flex items-center">
+                      {canWrite ? (
+                        <input
+                          type="checkbox"
+                          checked={checkedIds.has(contact.id)}
+                          onChange={() => toggleChecked(contact.id)}
+                          onClick={(e) => e.stopPropagation()}
+                          className="ml-3 h-3.5 w-3.5 shrink-0 cursor-pointer accent-primary"
+                          aria-label={t({
+                            message: `Select ${contactLabel}`,
+                            comment: 'Accessible label for checkbox selecting a contact row'
+                          })}
+                        />
                       ) : null}
-                      <span className="shrink-0 type-micro text-subtle-foreground">
-                        {formatRelative(contact.lastSeenAt)}
-                      </span>
-                    </button>
-                  </li>
-                ))}
+                      <button
+                        type="button"
+                        onClick={() => setSelectedContactId(contact.id)}
+                        className={cn(
+                          'flex w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left transition-colors',
+                          selectedContactId === contact.id ? 'bg-accent/10' : 'hover:bg-muted/50'
+                        )}
+                      >
+                        <Avatar
+                          name={
+                            contact.name ??
+                            contact.primaryEmail ??
+                            t({
+                              message: 'Visitor',
+                              comment: 'Fallback display name for an anonymous contact'
+                            })
+                          }
+                          size="md"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <p className="truncate text-xs font-medium text-foreground">
+                              {contact.name ??
+                                t({
+                                  message: 'Unnamed',
+                                  comment: 'Fallback label for a contact without a name'
+                                })}
+                            </p>
+                            {contact.blockedAt ? (
+                              <Badge tone="destructive" className="px-1 py-0">
+                                <Trans comment="Badge indicating a contact is blocked">
+                                  Blocked
+                                </Trans>
+                              </Badge>
+                            ) : null}
+                          </div>
+                          <p className="truncate type-micro text-subtle-foreground">
+                            {contact.primaryEmail ?? contact.phone ?? '—'}
+                          </p>
+                        </div>
+                        {contact.companyName ? (
+                          <span className="hidden shrink-0 type-micro text-muted-foreground sm:block">
+                            {contact.companyName}
+                          </span>
+                        ) : null}
+                        <span className="shrink-0 type-micro text-subtle-foreground">
+                          {formatRelative(contact.lastSeenAt, i18n)}
+                        </span>
+                      </button>
+                    </li>
+                  )
+                })}
               </ul>
             )}
 
@@ -312,7 +357,7 @@ export function ContactsPage({
                   {contactsQuery.isFetchingNextPage ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   ) : null}
-                  Load more
+                  <Trans comment="Pagination button to load more contacts">Load more</Trans>
                 </Button>
               </div>
             ) : null}
@@ -367,16 +412,42 @@ export function ContactsPage({
   )
 }
 
-function formatRelative(iso: string): string {
+function formatRelative(
+  iso: string,
+  i18n: { _: (descriptor: MessageDescriptor) => string; locale: string }
+): string {
   const date = new Date(iso)
   if (Number.isNaN(date.getTime())) return ''
   const diffMs = Date.now() - date.getTime()
   const minutes = Math.floor(diffMs / 60_000)
-  if (minutes < 1) return 'now'
-  if (minutes < 60) return `${minutes}m`
+  if (minutes < 1) {
+    return i18n._(msg({ message: 'now', comment: 'Compact relative timestamp meaning just now' }))
+  }
+  if (minutes < 60) {
+    return i18n._(
+      msg({
+        message: `${minutes}m`,
+        comment: 'Compact relative timestamp in minutes, e.g. 5m'
+      })
+    )
+  }
   const hours = Math.floor(minutes / 60)
-  if (hours < 24) return `${hours}h`
+  if (hours < 24) {
+    return i18n._(
+      msg({
+        message: `${hours}h`,
+        comment: 'Compact relative timestamp in hours, e.g. 3h'
+      })
+    )
+  }
   const days = Math.floor(hours / 24)
-  if (days < 30) return `${days}d`
-  return date.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
+  if (days < 30) {
+    return i18n._(
+      msg({
+        message: `${days}d`,
+        comment: 'Compact relative timestamp in days, e.g. 4d'
+      })
+    )
+  }
+  return date.toLocaleDateString(i18n.locale || undefined, { month: 'short', day: 'numeric' })
 }

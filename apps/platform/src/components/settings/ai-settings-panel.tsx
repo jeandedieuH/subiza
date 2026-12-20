@@ -1,3 +1,6 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import type { AiProvider, UpsertAiAgentInput } from '@subiza/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -40,23 +43,32 @@ const PROVIDERS: AiProvider[] = [
 
 const AUTONOMY_MODES: ReadonlyArray<{
   value: UpsertAiAgentInput['autonomyMode']
-  label: string
-  description: string
+  label: MessageDescriptor
+  description: MessageDescriptor
 }> = [
   {
     value: 'off',
-    label: 'Off',
-    description: 'AI routing and automated replies are paused for this workspace.'
+    label: msg({ message: 'Off', comment: 'AI autonomy mode label when disabled' }),
+    description: msg({
+      message: 'AI routing and automated replies are paused for this workspace.'
+    })
   },
   {
     value: 'copilot_only',
-    label: 'Copilot Only',
-    description: 'Draft suggested replies on demand inside the agent composer.'
+    label: msg({
+      message: 'Copilot Only',
+      comment: 'AI autonomy mode label for human-approved drafts'
+    }),
+    description: msg({
+      message: 'Draft suggested replies on demand inside the agent composer.'
+    })
   },
   {
     value: 'autonomous',
-    label: 'Autonomous',
-    description: 'Auto-respond when grounded confidence meets your threshold.'
+    label: msg({ message: 'Autonomous', comment: 'AI autonomy mode label for automatic replies' }),
+    description: msg({
+      message: 'Auto-respond when grounded confidence meets your threshold.'
+    })
   }
 ]
 
@@ -77,6 +89,7 @@ const EMPTY_PROVIDER_STATE: Record<AiProvider, ProviderFormState> = {
 }
 
 export function AiSettingsPanel({ workspaceId }: { workspaceId: string | null }) {
+  const { t } = useLingui()
   const queryClient = useQueryClient()
   const [providers, setProviders] = useState(EMPTY_PROVIDER_STATE)
   const [agentForm, setAgentForm] = useState<UpsertAiAgentInput>({
@@ -148,7 +161,7 @@ export function AiSettingsPanel({ workspaceId }: { workspaceId: string | null })
 
   const saveProvidersMutation = useMutation({
     mutationFn: () => {
-      if (!workspaceId) throw new Error('Workspace not selected')
+      if (!workspaceId) throw new Error(t`Workspace not selected`)
       const payload: Record<string, { enabled: boolean; apiKey?: string; baseUrl?: string }> = {}
       for (const provider of PROVIDERS) {
         const state = providers[provider]
@@ -161,22 +174,22 @@ export function AiSettingsPanel({ workspaceId }: { workspaceId: string | null })
       return saveAiProviderConfig({ workspaceId, data: { providers: payload as never } })
     },
     onSuccess: async () => {
-      toast.success('AI provider credentials saved')
+      toast.success(t`AI provider credentials saved`)
       await queryClient.invalidateQueries({ queryKey: ['ai-config', workspaceId] })
     },
-    onError: (err) => toast.error('Failed to save providers', err.message)
+    onError: (err) => toast.error(t`Failed to save providers`, err.message)
   })
 
   const saveAgentMutation = useMutation({
     mutationFn: () => {
-      if (!workspaceId) throw new Error('Workspace not selected')
+      if (!workspaceId) throw new Error(t`Workspace not selected`)
       return saveAiAgent({ workspaceId, data: agentForm })
     },
     onSuccess: async () => {
-      toast.success('AI agent settings updated')
+      toast.success(t`AI agent settings updated`)
       await queryClient.invalidateQueries({ queryKey: ['ai-config', workspaceId] })
     },
-    onError: (err) => toast.error('Failed to save AI agent', err.message)
+    onError: (err) => toast.error(t`Failed to save AI agent`, err.message)
   })
 
   function updateProvider(provider: AiProvider, patch: Partial<ProviderFormState>) {
@@ -205,19 +218,21 @@ export function AiSettingsPanel({ workspaceId }: { workspaceId: string | null })
   return (
     <PageShell>
       <PageHeader
-        title="AI Engine"
+        title={t`AI Engine`}
         description={
           isManagedLocked
-            ? 'Configure Subiza Cloud AI autonomy rules, confidence thresholds, PII redaction, and inspect usage.'
-            : 'Configure workspace-owned BYOK providers, autonomy rules, PII redaction, and inspect token spend.'
+            ? t`Configure Subiza Cloud AI autonomy rules, confidence thresholds, PII redaction, and inspect usage.`
+            : t`Configure workspace-owned BYOK providers, autonomy rules, PII redaction, and inspect token spend.`
         }
         badge={
           <Badge dot pill tone="accent">
-            {isManagedLocked
-              ? 'Subiza Cloud AI'
-              : managed?.enabled
-                ? 'Enterprise BYOK Opt-in'
-                : '$0 BYOK Markup'}
+            {isManagedLocked ? (
+              'Subiza Cloud AI'
+            ) : managed?.enabled ? (
+              <Trans>Enterprise BYOK Opt-in</Trans>
+            ) : (
+              <Trans>$0 BYOK Markup</Trans>
+            )}
           </Badge>
         }
       />
@@ -228,21 +243,27 @@ export function AiSettingsPanel({ workspaceId }: { workspaceId: string | null })
             <CardHeader>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
-                  <CardTitle>Managed by Subiza Cloud</CardTitle>
+                  <CardTitle>
+                    <Trans>Managed by Subiza Cloud</Trans>
+                  </CardTitle>
                   <CardDescription>
-                    Models and routing are orchestrated via Vercel AI Gateway for your{' '}
-                    <span className="font-medium capitalize text-foreground">
-                      {managed.planTier}
-                    </span>{' '}
-                    plan.
+                    <Trans>
+                      Models and routing are orchestrated via Vercel AI Gateway for your{' '}
+                      <span className="font-medium capitalize text-foreground">
+                        {managed.planTier}
+                      </span>{' '}
+                      plan.
+                    </Trans>
                   </CardDescription>
                 </div>
                 <Badge dot pill tone={managed.killSwitchMode === 'active' ? 'success' : 'warning'}>
-                  {managed.killSwitchMode === 'active'
-                    ? 'Engine Active'
-                    : managed.killSwitchMode === 'copilot_only'
-                      ? 'Copilot-Only Guard'
-                      : 'Paused'}
+                  {managed.killSwitchMode === 'active' ? (
+                    <Trans>Engine Active</Trans>
+                  ) : managed.killSwitchMode === 'copilot_only' ? (
+                    <Trans>Copilot-Only Guard</Trans>
+                  ) : (
+                    <Trans comment="Status badge when managed AI engine is paused">Paused</Trans>
+                  )}
                 </Badge>
               </div>
             </CardHeader>
@@ -250,7 +271,7 @@ export function AiSettingsPanel({ workspaceId }: { workspaceId: string | null })
               <div className="grid gap-3 sm:grid-cols-3">
                 <div className="rounded-lg border border-border/70 bg-background/60 px-3 py-2">
                   <p className="type-micro uppercase tracking-wider text-subtle-foreground">
-                    Router
+                    <Trans comment="Label for the AI routing model card">Router</Trans>
                   </p>
                   <p className="mt-1 truncate font-mono text-xs text-foreground">
                     {managed.effectiveModels.router}
@@ -258,7 +279,7 @@ export function AiSettingsPanel({ workspaceId }: { workspaceId: string | null })
                 </div>
                 <div className="rounded-lg border border-border/70 bg-background/60 px-3 py-2">
                   <p className="type-micro uppercase tracking-wider text-subtle-foreground">
-                    Support Agent
+                    <Trans>Support Agent</Trans>
                   </p>
                   <p className="mt-1 truncate font-mono text-xs text-foreground">
                     {managed.effectiveModels.supportAgent}
@@ -266,7 +287,7 @@ export function AiSettingsPanel({ workspaceId }: { workspaceId: string | null })
                 </div>
                 <div className="rounded-lg border border-border/70 bg-background/60 px-3 py-2">
                   <p className="type-micro uppercase tracking-wider text-subtle-foreground">
-                    Copilot
+                    <Trans comment="Label for the AI copilot drafting model card">Copilot</Trans>
                   </p>
                   <p className="mt-1 truncate font-mono text-xs text-foreground">
                     {managed.effectiveModels.copilot}
@@ -276,7 +297,9 @@ export function AiSettingsPanel({ workspaceId }: { workspaceId: string | null })
               {managed.monthlyBudgetUsd !== null ? (
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between text-xs">
-                    <span className="text-muted-foreground">Monthly Cloud AI budget</span>
+                    <span className="text-muted-foreground">
+                      <Trans>Monthly Cloud AI budget</Trans>
+                    </span>
                     <span className="font-mono tabular-nums text-foreground">
                       ${managed.monthlySpendUsd.toFixed(4)} / ${managed.monthlyBudgetUsd.toFixed(2)}{' '}
                       ({budgetPct}%)
@@ -300,37 +323,43 @@ export function AiSettingsPanel({ workspaceId }: { workspaceId: string | null })
         <Tabs defaultValue="agent">
           <TabsList>
             <TabsTrigger value="agent" icon={<Bot className="h-3.5 w-3.5" />}>
-              Agent &amp; Autonomy
+              <Trans>Agent &amp; Autonomy</Trans>
             </TabsTrigger>
             <TabsTrigger value="assistants" icon={<Users className="h-3.5 w-3.5" />}>
-              Assistants &amp; Bindings
+              <Trans>Assistants &amp; Bindings</Trans>
             </TabsTrigger>
             <TabsTrigger value="monitors" icon={<BarChart3 className="h-3.5 w-3.5" />}>
-              Semantic Monitors
+              <Trans>Semantic Monitors</Trans>
             </TabsTrigger>
             {!isManagedLocked ? (
               <TabsTrigger value="providers" icon={<KeyRound className="h-3.5 w-3.5" />}>
-                BYOK Providers
+                <Trans>BYOK Providers</Trans>
               </TabsTrigger>
             ) : null}
             <TabsTrigger value="usage" icon={<Activity className="h-3.5 w-3.5" />}>
-              Usage &amp; Spend
+              <Trans>Usage &amp; Spend</Trans>
             </TabsTrigger>
           </TabsList>
 
           <TabsContent value="agent">
             <Card>
               <CardHeader>
-                <CardTitle>Routing &amp; Autonomy</CardTitle>
+                <CardTitle>
+                  <Trans>Routing &amp; Autonomy</Trans>
+                </CardTitle>
                 <CardDescription>
-                  Router and support-agent outputs use Zod structured contracts. Low confidence
-                  automatically escalates to a human agent.
+                  <Trans>
+                    Router and support-agent outputs use Zod structured contracts. Low confidence
+                    automatically escalates to a human agent.
+                  </Trans>
                 </CardDescription>
               </CardHeader>
               <CardContent>
                 <form onSubmit={submitAgent} className="space-y-5">
                   <div>
-                    <Label>Autonomy mode</Label>
+                    <Label>
+                      <Trans>Autonomy mode</Trans>
+                    </Label>
                     <div className="grid gap-2.5 sm:grid-cols-3">
                       {AUTONOMY_MODES.map((mode) => {
                         const isSelected = agentForm.autonomyMode === mode.value
@@ -353,7 +382,7 @@ export function AiSettingsPanel({ workspaceId }: { workspaceId: string | null })
                           >
                             <div className="flex items-center justify-between">
                               <span className="text-xs font-semibold text-foreground">
-                                {mode.label}
+                                {t(mode.label)}
                               </span>
                               <span
                                 className={cn(
@@ -363,7 +392,7 @@ export function AiSettingsPanel({ workspaceId }: { workspaceId: string | null })
                               />
                             </div>
                             <p className="mt-1 type-caption leading-relaxed text-muted-foreground">
-                              {mode.description}
+                              {t(mode.description)}
                             </p>
                           </button>
                         )
@@ -374,7 +403,9 @@ export function AiSettingsPanel({ workspaceId }: { workspaceId: string | null })
                   <div className="grid gap-4 md:grid-cols-2">
                     <div>
                       <div className="mb-1.5 flex items-center justify-between">
-                        <Label className="mb-0">Confidence threshold</Label>
+                        <Label className="mb-0">
+                          <Trans>Confidence threshold</Trans>
+                        </Label>
                         <span className="font-mono type-caption font-semibold text-primary-text tabular-nums">
                           {Math.round(agentForm.confidenceThreshold * 100)}%
                         </span>
@@ -393,7 +424,7 @@ export function AiSettingsPanel({ workspaceId }: { workspaceId: string | null })
                             }))
                           }
                           className="w-full accent-[var(--primary)] cursor-pointer"
-                          aria-label="Confidence threshold slider"
+                          aria-label={t`Confidence threshold slider`}
                         />
                         <Input
                           type="number"
@@ -416,14 +447,16 @@ export function AiSettingsPanel({ workspaceId }: { workspaceId: string | null })
                       <div className="pr-3">
                         <div className="flex items-center gap-1.5 text-xs font-medium text-foreground">
                           <ShieldCheck className="h-3.5 w-3.5 text-success" />
-                          PII Redaction
+                          <Trans>PII Redaction</Trans>
                         </div>
                         <p className="mt-0.5 type-caption text-muted-foreground">
-                          Scrub emails, phones &amp; tokens before external LLM calls.
+                          <Trans>
+                            Scrub emails, phones &amp; tokens before external LLM calls.
+                          </Trans>
                         </p>
                       </div>
                       <Switch
-                        aria-label="Redact PII before external LLM calls"
+                        aria-label={t`Redact PII before external LLM calls`}
                         checked={agentForm.piiRedactionEnabled}
                         onCheckedChange={(checked) =>
                           setAgentForm((current) => ({
@@ -439,9 +472,9 @@ export function AiSettingsPanel({ workspaceId }: { workspaceId: string | null })
                     <div className="grid gap-4 md:grid-cols-3">
                       {(
                         [
-                          ['routerModel', 'Router model'],
-                          ['agentModel', 'Support agent model'],
-                          ['copilotModel', 'Copilot model']
+                          ['routerModel', t`Router model`],
+                          ['agentModel', t`Support agent model`],
+                          ['copilotModel', t`Copilot model`]
                         ] as const
                       ).map(([key, label]) => (
                         <div key={key}>
@@ -460,7 +493,9 @@ export function AiSettingsPanel({ workspaceId }: { workspaceId: string | null })
                   ) : null}
 
                   <div>
-                    <Label>Workspace system prompt</Label>
+                    <Label>
+                      <Trans>Workspace system prompt</Trans>
+                    </Label>
                     <Textarea
                       value={agentForm.systemPrompt}
                       onChange={(event) =>
@@ -470,7 +505,7 @@ export function AiSettingsPanel({ workspaceId }: { workspaceId: string | null })
                         }))
                       }
                       className="min-h-28"
-                      placeholder="Tone, escalation topics, prohibited claims, locale guidance..."
+                      placeholder={t`Tone, escalation topics, prohibited claims, locale guidance...`}
                     />
                   </div>
 
@@ -480,7 +515,13 @@ export function AiSettingsPanel({ workspaceId }: { workspaceId: string | null })
 
                   <Button type="submit" disabled={saveAgentMutation.isPending}>
                     <Sparkles className="h-3.5 w-3.5" />
-                    {saveAgentMutation.isPending ? 'Saving...' : 'Save AI Agent'}
+                    {saveAgentMutation.isPending ? (
+                      <Trans comment="Submit button loading state while saving AI agent settings">
+                        Saving...
+                      </Trans>
+                    ) : (
+                      <Trans>Save AI Agent</Trans>
+                    )}
                   </Button>
                 </form>
               </CardContent>
@@ -501,10 +542,14 @@ export function AiSettingsPanel({ workspaceId }: { workspaceId: string | null })
             <TabsContent value="providers">
               <Card>
                 <CardHeader>
-                  <CardTitle>BYOK Providers</CardTitle>
+                  <CardTitle>
+                    <Trans>BYOK Providers</Trans>
+                  </CardTitle>
                   <CardDescription>
-                    Keys are encrypted with AES-GCM and workspace AAD binding. Leave key fields
-                    blank to preserve existing credentials.
+                    <Trans>
+                      Keys are encrypted with AES-GCM and workspace AAD binding. Leave key fields
+                      blank to preserve existing credentials.
+                    </Trans>
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -533,13 +578,22 @@ export function AiSettingsPanel({ workspaceId }: { workspaceId: string | null })
                               <div className="flex items-center gap-2.5">
                                 {publicState?.configured ? (
                                   <Badge dot pill tone="success">
-                                    Configured
+                                    <Trans comment="Badge indicating an AI provider has saved credentials">
+                                      Configured
+                                    </Trans>
                                   </Badge>
                                 ) : (
-                                  <Badge pill>Unconfigured</Badge>
+                                  <Badge pill>
+                                    <Trans comment="Badge indicating an AI provider has no credentials saved">
+                                      Unconfigured
+                                    </Trans>
+                                  </Badge>
                                 )}
                                 <Switch
-                                  aria-label={`Enable ${provider}`}
+                                  aria-label={t({
+                                    message: `Enable ${provider}`,
+                                    comment: 'Aria label for switch that enables an AI provider'
+                                  })}
                                   checked={state.enabled}
                                   onCheckedChange={(checked) =>
                                     updateProvider(provider, { enabled: checked })
@@ -556,8 +610,8 @@ export function AiSettingsPanel({ workspaceId }: { workspaceId: string | null })
                                 }
                                 placeholder={
                                   publicState?.configured
-                                    ? 'API key saved — enter to rotate'
-                                    : 'API key (optional for local providers)'
+                                    ? t`API key saved — enter to rotate`
+                                    : t`API key (optional for local providers)`
                                 }
                               />
                               <Input
@@ -565,7 +619,7 @@ export function AiSettingsPanel({ workspaceId }: { workspaceId: string | null })
                                 onChange={(event) =>
                                   updateProvider(provider, { baseUrl: event.target.value })
                                 }
-                                placeholder="Custom base URL (optional)"
+                                placeholder={t`Custom base URL (optional)`}
                               />
                             </div>
                           </div>
@@ -579,9 +633,13 @@ export function AiSettingsPanel({ workspaceId }: { workspaceId: string | null })
                     ) : null}
                     <Button type="submit" disabled={saveProvidersMutation.isPending}>
                       <Save className="h-3.5 w-3.5" />
-                      {saveProvidersMutation.isPending
-                        ? 'Saving...'
-                        : 'Save Provider Configuration'}
+                      {saveProvidersMutation.isPending ? (
+                        <Trans comment="Submit button loading state while saving provider config">
+                          Saving...
+                        </Trans>
+                      ) : (
+                        <Trans>Save Provider Configuration</Trans>
+                      )}
                     </Button>
                   </form>
                 </CardContent>
@@ -592,9 +650,13 @@ export function AiSettingsPanel({ workspaceId }: { workspaceId: string | null })
           <TabsContent value="usage">
             <Card>
               <CardHeader>
-                <CardTitle>Usage Ledger</CardTitle>
+                <CardTitle>
+                  <Trans>Usage Ledger</Trans>
+                </CardTitle>
                 <CardDescription>
-                  Latest provider, model, token, cost, and latency telemetry for this workspace.
+                  <Trans>
+                    Latest provider, model, token, cost, and latency telemetry for this workspace.
+                  </Trans>
                 </CardDescription>
               </CardHeader>
               <CardContent>
@@ -603,12 +665,36 @@ export function AiSettingsPanel({ workspaceId }: { workspaceId: string | null })
                     <table className="w-full text-left text-xs">
                       <thead className="border-b border-border/80 bg-muted/60 text-subtle-foreground">
                         <tr>
-                          <th className="px-3.5 py-2.5 font-medium">Tier</th>
-                          <th className="px-3.5 py-2.5 font-medium">Model</th>
-                          <th className="px-3.5 py-2.5 font-medium">Tokens</th>
-                          <th className="px-3.5 py-2.5 font-medium">Cost</th>
-                          <th className="px-3.5 py-2.5 font-medium">Latency</th>
-                          <th className="px-3.5 py-2.5 font-medium">Time</th>
+                          <th className="px-3.5 py-2.5 font-medium">
+                            <Trans comment="Usage table column header for AI model tier">
+                              Tier
+                            </Trans>
+                          </th>
+                          <th className="px-3.5 py-2.5 font-medium">
+                            <Trans comment="Usage table column header for AI model identifier">
+                              Model
+                            </Trans>
+                          </th>
+                          <th className="px-3.5 py-2.5 font-medium">
+                            <Trans comment="Usage table column header for LLM token count">
+                              Tokens
+                            </Trans>
+                          </th>
+                          <th className="px-3.5 py-2.5 font-medium">
+                            <Trans comment="Usage table column header for estimated USD cost">
+                              Cost
+                            </Trans>
+                          </th>
+                          <th className="px-3.5 py-2.5 font-medium">
+                            <Trans comment="Usage table column header for request latency in ms">
+                              Latency
+                            </Trans>
+                          </th>
+                          <th className="px-3.5 py-2.5 font-medium">
+                            <Trans comment="Usage table column header for request timestamp">
+                              Time
+                            </Trans>
+                          </th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-border/70 bg-background/50">
@@ -642,8 +728,8 @@ export function AiSettingsPanel({ workspaceId }: { workspaceId: string | null })
                 ) : (
                   <EmptyState
                     icon={<Activity className="h-4 w-4" />}
-                    title="No AI usage recorded yet"
-                    description="Token and latency telemetry will appear here once Copilot or autonomous turns run."
+                    title={t`No AI usage recorded yet`}
+                    description={t`Token and latency telemetry will appear here once Copilot or autonomous turns run.`}
                   />
                 )}
               </CardContent>

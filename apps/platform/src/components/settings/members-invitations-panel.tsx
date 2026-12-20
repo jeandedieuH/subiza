@@ -1,4 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { plural } from '@lingui/core/macro'
+import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import {
   type CreateInvitationInput,
   hasMinimumRole,
@@ -43,6 +45,7 @@ export function MembersInvitationsPanel({
   workspaceId,
   currentRole
 }: MembersInvitationsPanelProps) {
+  const { t } = useLingui()
   const queryClient = useQueryClient()
   const { userId: currentUserId } = useAppAuth()
   const isAdmin = currentRole ? hasMinimumRole({ role: currentRole, required: 'admin' }) : false
@@ -73,31 +76,31 @@ export function MembersInvitationsPanel({
     mutationFn: (data: CreateInvitationInput) =>
       createWorkspaceInvitation({ workspaceId: workspaceId ?? '', data }),
     onSuccess: async (_data, variables) => {
-      toast.success('Invitation sent', variables.email)
+      toast.success(t`Invitation sent`, variables.email)
       inviteForm.reset({ email: '', role: 'agent' })
       await queryClient.invalidateQueries({ queryKey: ['workspace-invitations', workspaceId] })
     },
-    onError: (err) => toast.error('Invitation failed', err.message)
+    onError: (err) => toast.error(t`Invitation failed`, err.message)
   })
 
   const resendMutation = useMutation({
     mutationFn: (invitationId: string) =>
       resendWorkspaceInvitation({ workspaceId: workspaceId ?? '', invitationId }),
     onSuccess: async (_data) => {
-      toast.success('Invitation resent')
+      toast.success(t`Invitation resent`)
       await queryClient.invalidateQueries({ queryKey: ['workspace-invitations', workspaceId] })
     },
-    onError: (err) => toast.error('Failed to resend invitation', err.message)
+    onError: (err) => toast.error(t`Failed to resend invitation`, err.message)
   })
 
   const revokeMutation = useMutation({
     mutationFn: (invitationId: string) =>
       revokeWorkspaceInvitation({ workspaceId: workspaceId ?? '', invitationId }),
     onSuccess: async () => {
-      toast.info('Invitation revoked')
+      toast.info(t`Invitation revoked`)
       await queryClient.invalidateQueries({ queryKey: ['workspace-invitations', workspaceId] })
     },
-    onError: (err) => toast.error('Failed to revoke invitation', err.message)
+    onError: (err) => toast.error(t`Failed to revoke invitation`, err.message)
   })
 
   const updateMemberMutation = useMutation({
@@ -117,14 +120,14 @@ export function MembersInvitationsPanel({
         }
       }),
     onSuccess: async () => {
-      toast.success('Member updated')
+      toast.success(t`Member updated`)
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['workspace-members', workspaceId] }),
         queryClient.invalidateQueries({ queryKey: ['workspaces'] }),
         queryClient.invalidateQueries({ queryKey: ['workspace-detail', workspaceId] })
       ])
     },
-    onError: (err) => toast.error('Failed to update member', err.message)
+    onError: (err) => toast.error(t`Failed to update member`, err.message)
   })
 
   const removeMemberMutation = useMutation({
@@ -133,7 +136,7 @@ export function MembersInvitationsPanel({
     onSuccess: async (_data, memberUserId) => {
       const normalizedTarget = safeParsePublicId('user', memberUserId) ?? memberUserId
       const isSelf = normalizedTarget === currentUserId.toLowerCase()
-      toast.info(isSelf ? 'Left workspace' : 'Member removed')
+      toast.info(isSelf ? t`Left workspace` : t`Member removed`)
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['workspace-members', workspaceId] }),
         queryClient.invalidateQueries({ queryKey: ['teams', workspaceId] }),
@@ -141,7 +144,7 @@ export function MembersInvitationsPanel({
         queryClient.invalidateQueries({ queryKey: ['workspace-detail', workspaceId] })
       ])
     },
-    onError: (err) => toast.error('Failed to remove member', err.message)
+    onError: (err) => toast.error(t`Failed to remove member`, err.message)
   })
 
   const members = membersQuery.data?.members ?? []
@@ -154,12 +157,23 @@ export function MembersInvitationsPanel({
       <CardHeader>
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
-            <CardTitle>Members &amp; Invitations</CardTitle>
+            <CardTitle>
+              <Trans>Members &amp; Invitations</Trans>
+            </CardTitle>
             <CardDescription>
-              Manage people, roles, chat concurrency limits, and role-scoped email invitations.
+              <Trans>
+                Manage people, roles, chat concurrency limits, and role-scoped email invitations.
+              </Trans>
             </CardDescription>
           </div>
-          <Badge pill>{members.length} Members</Badge>
+          <Badge pill>
+            <Plural
+              value={members.length}
+              one="# Member"
+              other="# Members"
+              comment="Badge showing the number of workspace members"
+            />
+          </Badge>
         </div>
       </CardHeader>
       <CardContent className="space-y-4">
@@ -170,12 +184,12 @@ export function MembersInvitationsPanel({
           >
             <Input
               type="email"
-              placeholder="Invite teammate by email (e.g. grace@acme.dev)"
+              placeholder={t`Invite teammate by email (e.g. grace@acme.dev)`}
               className="min-w-52 flex-1"
               {...inviteForm.register('email')}
             />
             <div className="w-28">
-              <Select aria-label="Invite role" {...inviteForm.register('role')}>
+              <Select aria-label={t`Invite role`} {...inviteForm.register('role')}>
                 {INVITABLE_ROLE_VALUES.map((role) => (
                   <option key={role} value={role}>
                     {role}
@@ -185,7 +199,13 @@ export function MembersInvitationsPanel({
             </div>
             <Button type="submit" size="md" disabled={!workspaceId || createMutation.isPending}>
               <MailPlus className="h-3.5 w-3.5" />
-              {createMutation.isPending ? 'Sending...' : 'Invite'}
+              {createMutation.isPending ? (
+                <Trans comment="Submit button loading state while sending workspace invitation">
+                  Sending...
+                </Trans>
+              ) : (
+                <Trans comment="Button that sends a workspace invitation email">Invite</Trans>
+              )}
             </Button>
           </form>
         )}
@@ -225,7 +245,13 @@ export function MembersInvitationsPanel({
                       <p className="truncate text-xs font-semibold text-foreground">
                         {member.name}
                       </p>
-                      {isSelf ? <Badge pill>You</Badge> : null}
+                      {isSelf ? (
+                        <Badge pill>
+                          <Trans comment="Badge marking the current signed-in user in the members list">
+                            You
+                          </Trans>
+                        </Badge>
+                      ) : null}
                     </div>
                     <p className="truncate text-xs text-subtle-foreground">{member.email}</p>
                   </div>
@@ -233,9 +259,12 @@ export function MembersInvitationsPanel({
 
                 <div className="flex flex-wrap items-center gap-2">
                   {isAdmin ? (
-                    <div className="w-24" title="Max concurrent chats">
+                    <div className="w-24" title={t`Max concurrent chats`}>
                       <Select
-                        aria-label={`Max concurrent chats for ${member.name}`}
+                        aria-label={t({
+                          message: `Max concurrent chats for ${member.name}`,
+                          comment: 'Aria label for select setting max concurrent chats for a member'
+                        })}
                         value={String(member.maxConcurrentChats)}
                         disabled={updateMemberMutation.isPending}
                         onChange={(e) =>
@@ -247,21 +276,29 @@ export function MembersInvitationsPanel({
                       >
                         {chatCapOptions.map((cap) => (
                           <option key={cap} value={String(cap)}>
-                            {cap} chats
+                            {plural(cap, { one: '# chat', other: '# chats' })}
                           </option>
                         ))}
                       </Select>
                     </div>
                   ) : (
                     <span className="type-micro text-subtle-foreground">
-                      {member.maxConcurrentChats} chats
+                      <Plural
+                        value={member.maxConcurrentChats}
+                        one="# chat"
+                        other="# chats"
+                        comment="Read-only max concurrent chats capacity for a workspace member"
+                      />
                     </span>
                   )}
 
                   {canEditRole ? (
                     <div className="w-26">
                       <Select
-                        aria-label={`Role for ${member.name}`}
+                        aria-label={t({
+                          message: `Role for ${member.name}`,
+                          comment: 'Aria label for role select of a workspace member'
+                        })}
                         value={member.role}
                         disabled={updateMemberMutation.isPending}
                         onChange={(e) =>
@@ -290,8 +327,22 @@ export function MembersInvitationsPanel({
                       variant="ghost"
                       size="icon"
                       className="h-7 w-7 text-subtle-foreground hover:text-destructive"
-                      aria-label={isSelf ? 'Leave workspace' : `Remove ${member.name}`}
-                      title={isSelf ? 'Leave workspace' : `Remove ${member.name}`}
+                      aria-label={
+                        isSelf
+                          ? t`Leave workspace`
+                          : t({
+                              message: `Remove ${member.name}`,
+                              comment: 'Aria label for button that removes a workspace member'
+                            })
+                      }
+                      title={
+                        isSelf
+                          ? t`Leave workspace`
+                          : t({
+                              message: `Remove ${member.name}`,
+                              comment: 'Tooltip for button that removes a workspace member'
+                            })
+                      }
                       disabled={removeMemberMutation.isPending}
                       onClick={() => setRemoveTarget({ member, isSelf })}
                     >
@@ -311,55 +362,66 @@ export function MembersInvitationsPanel({
         {isAdmin && invitations.length > 0 && (
           <div className="space-y-2 pt-1">
             <p className="type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
-              Invitations
+              <Trans>Invitations</Trans>
             </p>
             <div className="divide-y divide-border/70 rounded-xl border border-border/80 bg-background/60">
-              {invitations.map((invite) => (
-                <div
-                  key={invite.id}
-                  className="flex items-center justify-between gap-2 px-4 py-2.5"
-                >
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-medium text-foreground">{invite.email}</p>
-                    <p className="type-micro text-subtle-foreground">
-                      Expires {new Date(invite.expiresAt).toLocaleDateString()}
-                    </p>
+              {invitations.map((invite) => {
+                const expiryDate = new Date(invite.expiresAt).toLocaleDateString()
+                return (
+                  <div
+                    key={invite.id}
+                    className="flex items-center justify-between gap-2 px-4 py-2.5"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-medium text-foreground">{invite.email}</p>
+                      <p className="type-micro text-subtle-foreground">
+                        <Trans comment="Expiration date shown below a pending workspace invitation">
+                          Expires {expiryDate}
+                        </Trans>
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      <Badge pill tone={invite.status === 'pending' ? 'accent' : 'neutral'}>
+                        {invite.role} · {invite.status}
+                      </Badge>
+                      {invite.status === 'pending' && (
+                        <>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7 text-subtle-foreground hover:text-foreground"
+                            aria-label={t({
+                              message: `Resend invitation for ${invite.email}`,
+                              comment: 'Aria label for button that resends an invitation email'
+                            })}
+                            title={t`Resend invitation`}
+                            disabled={resendMutation.isPending}
+                            onClick={() => resendMutation.mutate(invite.id)}
+                          >
+                            <RefreshCw className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="ghost"
+                            size="icon"
+                            className="h-7 w-7 text-subtle-foreground hover:text-destructive"
+                            aria-label={t({
+                              message: `Revoke invitation for ${invite.email}`,
+                              comment: 'Aria label for button that revokes a pending invitation'
+                            })}
+                            title={t`Revoke invitation`}
+                            disabled={revokeMutation.isPending}
+                            onClick={() => revokeMutation.mutate(invite.id)}
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </>
+                      )}
+                    </div>
                   </div>
-                  <div className="flex items-center gap-1.5">
-                    <Badge pill tone={invite.status === 'pending' ? 'accent' : 'neutral'}>
-                      {invite.role} · {invite.status}
-                    </Badge>
-                    {invite.status === 'pending' && (
-                      <>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="h-7 w-7 text-subtle-foreground hover:text-foreground"
-                          aria-label={`Resend invitation for ${invite.email}`}
-                          title="Resend invitation"
-                          disabled={resendMutation.isPending}
-                          onClick={() => resendMutation.mutate(invite.id)}
-                        >
-                          <RefreshCw className="h-3.5 w-3.5" />
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon"
-                          className="h-7 w-7 text-subtle-foreground hover:text-destructive"
-                          aria-label={`Revoke invitation for ${invite.email}`}
-                          title="Revoke invitation"
-                          disabled={revokeMutation.isPending}
-                          onClick={() => revokeMutation.mutate(invite.id)}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
-                      </>
-                    )}
-                  </div>
-                </div>
-              ))}
+                )
+              })}
             </div>
           </div>
         )}
@@ -371,17 +433,25 @@ export function MembersInvitationsPanel({
             if (!removeTarget) return
             removeMemberMutation.mutate(removeTarget.member.userId)
           }}
-          title={
-            removeTarget?.isSelf
-              ? 'Leave this workspace?'
-              : `Remove ${removeTarget?.member.name ?? 'member'}?`
-          }
-          description={
-            removeTarget?.isSelf
-              ? 'You will immediately lose access to this workspace unless re-invited by an admin.'
-              : `${removeTarget?.member.email ?? 'This user'} will lose access to this workspace and be removed from all routing teams.`
-          }
-          confirmLabel={removeTarget?.isSelf ? 'Leave workspace' : 'Remove member'}
+          title={(() => {
+            if (removeTarget?.isSelf) return t`Leave this workspace?`
+            const memberName =
+              removeTarget?.member.name ??
+              t({ message: 'member', comment: 'Fallback when member name is unavailable' })
+            return t({
+              message: `Remove ${memberName}?`,
+              comment: 'Confirmation dialog title for removing a workspace member'
+            })
+          })()}
+          description={(() => {
+            if (removeTarget?.isSelf)
+              return t`You will immediately lose access to this workspace unless re-invited by an admin.`
+            const memberEmail =
+              removeTarget?.member.email ??
+              t({ message: 'This user', comment: 'Fallback when member email is unavailable' })
+            return t`${memberEmail} will lose access to this workspace and be removed from all routing teams.`
+          })()}
+          confirmLabel={removeTarget?.isSelf ? t`Leave workspace` : t`Remove member`}
           tone="destructive"
           isPending={removeMemberMutation.isPending}
         />

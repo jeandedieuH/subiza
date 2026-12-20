@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { ArrowRight, Moon, Sun } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { BrandLogo } from '@/components/brand/brand-logo'
@@ -37,8 +38,10 @@ export function AuthShell({
   footer,
   children
 }: AuthShellProps) {
+  const { t } = useLingui()
   const toggleTheme = useUiStore((state) => state.toggleTheme)
   const isCentered = align === 'center'
+  const toggleThemeLabel = t`Toggle color theme`
 
   return (
     <div className="relative flex min-h-screen flex-col overflow-hidden bg-background text-foreground">
@@ -59,8 +62,8 @@ export function AuthShell({
             variant="ghost"
             size="icon"
             onClick={toggleTheme}
-            aria-label="Toggle color theme"
-            title="Toggle color theme"
+            aria-label={toggleThemeLabel}
+            title={toggleThemeLabel}
             className="rounded-lg"
           >
             <Sun className="hidden h-4 w-4 dark:block" />

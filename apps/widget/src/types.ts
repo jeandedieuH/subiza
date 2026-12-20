@@ -153,45 +153,111 @@ export interface WidgetStrings {
   send: string
   attach: string
   typing: string
+  connecting: string
   online: string
   offline: string
   close: string
+  openChat: string
   poweredBy: string
   voiceNote: string
+  recording: string
+  stop: string
+  pause: string
+  resume: string
+  cancel: string
+  discard: string
+  sendVoice: string
+  micError: string
   formatting: string
+  preview: string
+  edit: string
   emoji: string
+  dictate: string
   copy: string
   copied: string
+  expand: string
+  compact: string
+  darkMode: string
+  lightMode: string
+  mute: string
+  unmute: string
+  exportChat: string
+  dropFiles: string
   newMessages: string
+  rateTitle: string
+  rateThanks: string
+  ratePlaceholder: string
+  submit: string
+  aiBadge: string
   today: string
   yesterday: string
   quickPrompts: string[]
-  openChat?: string
-  dropFiles?: string
-  connecting?: string
-  recording?: string
-  stop?: string
-  pause?: string
-  resume?: string
-  cancel?: string
-  discard?: string
-  sendVoice?: string
-  micError?: string
-  preview?: string
-  edit?: string
-  dictate?: string
-  expand?: string
-  compact?: string
-  darkMode?: string
-  lightMode?: string
-  mute?: string
-  unmute?: string
-  exportChat?: string
-  rateTitle?: string
-  rateThanks?: string
-  ratePlaceholder?: string
-  submit?: string
-  aiBadge?: string
+  // Help Center
+  helpSearchPlaceholder: string
+  helpSearchLabel: string
+  helpClearSearch: string
+  helpBack: string
+  helpOpen: string
+  helpLoading: string
+  helpThanks: string
+  helpWasHelpful: string
+  helpYes: string
+  helpNo: string
+  helpStillNeedHelp: string
+  helpLoadError: string
+  helpOpenCenter: string
+  helpPopular: string
+  helpSearching: string
+  helpNoResults: string
+  helpAskInstead: string
+  helpSearchResults: string
+  helpSearchError: string
+  helpRetry: string
+  // Pre-chat & follow-up
+  prechatOfflineTitle: string
+  prechatTitle: string
+  prechatOfflineIntro: string
+  prechatNamePlaceholder: string
+  prechatNameLabel: string
+  prechatEmailLabel: string
+  prechatSelectPlaceholder: string
+  prechatPrivacyFallback: string
+  prechatPrivacyLink: string
+  prechatSubmitLabel: string
+  prechatSkipLabel: string
+  followUpTitle: string
+  followUpNamePlaceholder: string
+  followUpNameLabel: string
+  followUpEmailLabel: string
+  followUpDismiss: string
+  followUpSave: string
+  // Composer / messages / voice / extras
+  cancelReply: string
+  reply: string
+  message: string
+  attachment: string
+  originalUnavailable: string
+  statusSent: string
+  statusDelivered: string
+  statusRead: string
+  statusFailed: string
+  you: string
+  support: string
+  playVoice: string
+  pauseVoice: string
+  voiceProgress: string
+  bold: string
+  italic: string
+  code: string
+  link: string
+  list: string
+  dictationUnavailable: string
+  dictationError: string
+  ratingStarLabel: string
+  uploadFailed: string
+  sendFailed: string
+  connectFailed: string
+  sessionUnavailable: string
 }
 
 export interface VoiceRecordingResult {

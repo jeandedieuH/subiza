@@ -1,3 +1,4 @@
+import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
 import { BarChart3, ExternalLink, Plus, RefreshCw, Trash2 } from 'lucide-react'
@@ -20,6 +21,7 @@ import {
 import { toast } from '@/stores/toast-store'
 
 export function MonitorsTab({ workspaceId }: { workspaceId: string }) {
+  const { t } = useLingui()
   const queryClient = useQueryClient()
   const [name, setName] = useState('')
   const [descriptionPrompt, setDescriptionPrompt] = useState('')
@@ -63,32 +65,37 @@ export function MonitorsTab({ workspaceId }: { workspaceId: string }) {
       setDescriptionPrompt('')
       setExcludePrompt('')
       setSelectedMonitorId(res.monitor.id)
-      toast.success('Monitor created')
+      toast.success(t`Monitor created`)
       await queryClient.invalidateQueries({ queryKey: ['ai-monitors', workspaceId] })
     },
-    onError: (err) => toast.error('Could not create monitor', err.message)
+    onError: (err) => toast.error(t`Could not create monitor`, err.message)
   })
 
   const deleteMutation = useMutation({
     mutationFn: (monitorId: string) => deleteAiMonitorApi({ workspaceId, monitorId }),
     onSuccess: async () => {
       setSelectedMonitorId(null)
-      toast.success('Monitor deleted')
+      toast.success(t`Monitor deleted`)
       await queryClient.invalidateQueries({ queryKey: ['ai-monitors', workspaceId] })
     },
-    onError: (err) => toast.error('Delete failed', err.message)
+    onError: (err) => toast.error(t`Delete failed`, err.message)
   })
 
   const backfillMutation = useMutation({
     mutationFn: (monitorId: string) => backfillAiMonitorApi({ workspaceId, monitorId }),
     onSuccess: async (res) => {
-      toast.success(`Backfill complete: ${res.matched} matched out of ${res.evaluated}`)
+      toast.success(
+        t({
+          message: `Backfill complete: ${res.matched} matched out of ${res.evaluated}`,
+          comment: 'Toast summarizing monitor backfill matches and evaluated conversations'
+        })
+      )
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['ai-monitors', workspaceId] }),
         queryClient.invalidateQueries({ queryKey: ['ai-monitor-matches', workspaceId] })
       ])
     },
-    onError: (err) => toast.error('Backfill failed', err.message)
+    onError: (err) => toast.error(t`Backfill failed`, err.message)
   })
 
   function handleCreate(e: FormEvent) {
@@ -99,50 +106,69 @@ export function MonitorsTab({ workspaceId }: { workspaceId: string }) {
 
   const trends = matchesQuery.data?.trends ?? []
   const matches = matchesQuery.data?.matches ?? []
-  const maxTrendCount = Math.max(1, ...trends.map((t) => t.count))
+  const maxTrendCount = Math.max(1, ...trends.map((point) => point.count))
 
   return (
     <div className="space-y-5">
       <Card>
         <CardHeader>
-          <CardTitle>Create Semantic Monitor</CardTitle>
+          <CardTitle>
+            <Trans>Create Semantic Monitor</Trans>
+          </CardTitle>
           <CardDescription>
-            Detect recurring product bugs, churn signals, or compliance topics across live and
-            recent conversations in plain English.
+            <Trans>
+              Detect recurring product bugs, churn signals, or compliance topics across live and
+              recent conversations in plain English.
+            </Trans>
           </CardDescription>
         </CardHeader>
         <CardContent>
           <form onSubmit={handleCreate} className="grid gap-3 md:grid-cols-3">
             <div>
-              <Label>Monitor title</Label>
+              <Label>
+                <Trans>Monitor title</Trans>
+              </Label>
               <Input
                 value={name}
                 onChange={(e) => setName(e.target.value)}
-                placeholder="Checkout Timeout Spike"
+                placeholder={t({
+                  message: 'Checkout Timeout Spike',
+                  comment: 'Example semantic monitor title placeholder'
+                })}
               />
             </div>
             <div>
-              <Label>Match criteria (positive prompt)</Label>
+              <Label>
+                <Trans>Match criteria (positive prompt)</Trans>
+              </Label>
               <Textarea
                 value={descriptionPrompt}
                 onChange={(e) => setDescriptionPrompt(e.target.value)}
                 className="min-h-10"
-                placeholder="Customer reports payment checkout hanging or 504 errors..."
+                placeholder={t`Customer reports payment checkout hanging or 504 errors...`}
               />
             </div>
             <div>
-              <Label>Exclude rule (optional)</Label>
+              <Label>
+                <Trans>Exclude rule (optional)</Trans>
+              </Label>
               <Textarea
                 value={excludePrompt}
                 onChange={(e) => setExcludePrompt(e.target.value)}
                 className="min-h-10"
-                placeholder="Ignore declined card or CVV errors"
+                placeholder={t`Ignore declined card or CVV errors`}
               />
             </div>
             <div className="md:col-span-3">
               <Button type="submit" disabled={createMutation.isPending}>
                 <Plus className="h-3.5 w-3.5" />
-                {createMutation.isPending ? 'Creating...' : 'Create Monitor'}
+                {createMutation.isPending ? (
+                  <Trans comment="Submit button loading state while creating a semantic monitor">
+                    Creating...
+                  </Trans>
+                ) : (
+                  <Trans>Create Monitor</Trans>
+                )}
               </Button>
             </div>
           </form>
@@ -152,11 +178,15 @@ export function MonitorsTab({ workspaceId }: { workspaceId: string }) {
       <div className="grid gap-5 xl:grid-cols-[320px_1fr]">
         <Card>
           <CardHeader>
-            <CardTitle>Active Monitors</CardTitle>
+            <CardTitle>
+              <Trans>Active Monitors</Trans>
+            </CardTitle>
           </CardHeader>
           <CardContent className="space-y-2">
             {monitors.length === 0 ? (
-              <p className="type-caption text-muted-foreground">No monitors created yet.</p>
+              <p className="type-caption text-muted-foreground">
+                <Trans>No monitors created yet.</Trans>
+              </p>
             ) : (
               monitors.map((m) => (
                 <div
@@ -178,7 +208,12 @@ export function MonitorsTab({ workspaceId }: { workspaceId: string }) {
                     </p>
                     <div className="mt-1.5 flex items-center gap-1.5">
                       <Badge pill tone="info">
-                        {m.matchCount ?? 0} matches
+                        <Plural
+                          value={m.matchCount ?? 0}
+                          one="# match"
+                          other="# matches"
+                          comment="Count of conversations matched by a semantic monitor"
+                        />
                       </Badge>
                     </div>
                   </button>
@@ -186,7 +221,10 @@ export function MonitorsTab({ workspaceId }: { workspaceId: string }) {
                     type="button"
                     size="xs"
                     variant="ghost"
-                    aria-label={`Delete ${m.name}`}
+                    aria-label={t({
+                      message: `Delete ${m.name}`,
+                      comment: 'Aria label for button that deletes a semantic monitor'
+                    })}
                     onClick={() => deleteMutation.mutate(m.id)}
                   >
                     <Trash2 className="h-3 w-3 text-destructive" />
@@ -201,23 +239,27 @@ export function MonitorsTab({ workspaceId }: { workspaceId: string }) {
           <CardHeader>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <CardTitle>{matchesQuery.data?.monitor.name ?? 'Monitor Drill-Down'}</CardTitle>
+                <CardTitle>{matchesQuery.data?.monitor.name ?? t`Monitor Drill-Down`}</CardTitle>
                 <CardDescription>
                   {matchesQuery.data?.monitor.descriptionPrompt ??
-                    'Select a monitor to view trend spikes and matched conversations.'}
+                    t`Select a monitor to view trend spikes and matched conversations.`}
                 </CardDescription>
               </div>
               {activeMonitorId ? (
                 <div className="flex items-center gap-2">
                   <Select
                     size="sm"
-                    aria-label="Trend granularity"
+                    aria-label={t`Trend granularity`}
                     value={granularity}
                     onChange={(e) => setGranularity(e.target.value as 'day' | 'hour')}
                     className="min-w-24"
                   >
-                    <option value="day">Daily</option>
-                    <option value="hour">Hourly</option>
+                    <option value="day">
+                      {t({ message: 'Daily', comment: 'Chart granularity option' })}
+                    </option>
+                    <option value="hour">
+                      {t({ message: 'Hourly', comment: 'Chart granularity option' })}
+                    </option>
                   </Select>
                   <Button
                     type="button"
@@ -227,7 +269,15 @@ export function MonitorsTab({ workspaceId }: { workspaceId: string }) {
                     onClick={() => backfillMutation.mutate(activeMonitorId)}
                   >
                     <RefreshCw className="h-3 w-3" />
-                    {backfillMutation.isPending ? 'Backfilling...' : 'Backfill 7d'}
+                    {backfillMutation.isPending ? (
+                      <Trans comment="Loading state while backfilling monitor matches">
+                        Backfilling...
+                      </Trans>
+                    ) : (
+                      <Trans comment="Button that runs a 7-day backfill for a semantic monitor">
+                        Backfill 7d
+                      </Trans>
+                    )}
                   </Button>
                 </div>
               ) : null}
@@ -237,20 +287,20 @@ export function MonitorsTab({ workspaceId }: { workspaceId: string }) {
             {trends.length > 0 ? (
               <div className="rounded-xl border border-border/80 bg-background/60 p-3">
                 <p className="mb-2 type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
-                  Trend Volume
+                  <Trans>Trend Volume</Trans>
                 </p>
                 <div className="flex h-24 items-end gap-1.5">
-                  {trends.map((t) => (
-                    <div key={t.bucket} className="flex flex-1 flex-col items-center gap-1">
+                  {trends.map((point) => (
+                    <div key={point.bucket} className="flex flex-1 flex-col items-center gap-1">
                       <div
                         className="w-full rounded-t bg-primary/80"
                         style={{
-                          height: `${Math.max(8, Math.round((t.count / maxTrendCount) * 72))}px`
+                          height: `${Math.max(8, Math.round((point.count / maxTrendCount) * 72))}px`
                         }}
-                        title={`${t.bucket}: ${t.count}`}
+                        title={`${point.bucket}: ${point.count}`}
                       />
                       <span className="truncate font-mono type-micro text-subtle-foreground">
-                        {t.bucket.slice(-5)}
+                        {point.bucket.slice(-5)}
                       </span>
                     </div>
                   ))}
@@ -261,8 +311,8 @@ export function MonitorsTab({ workspaceId }: { workspaceId: string }) {
             {matches.length === 0 ? (
               <EmptyState
                 icon={<BarChart3 className="h-4 w-4" />}
-                title="No matched conversations yet"
-                description="Run a 7-day backfill or wait for new inbound messages matching this monitor."
+                title={t`No matched conversations yet`}
+                description={t`Run a 7-day backfill or wait for new inbound messages matching this monitor.`}
               />
             ) : (
               <div className="space-y-2" data-testid="monitor-matches-list">
@@ -290,7 +340,9 @@ export function MonitorsTab({ workspaceId }: { workspaceId: string }) {
                       className="inline-flex shrink-0 items-center gap-1 rounded-lg border border-border bg-card px-2.5 py-1 text-xs font-medium text-primary-text hover:bg-accent"
                       data-testid="monitor-drilldown-link"
                     >
-                      Open
+                      <Trans comment="Link that opens the matched conversation in the inbox">
+                        Open
+                      </Trans>
                       <ExternalLink className="h-3 w-3" />
                     </Link>
                   </div>

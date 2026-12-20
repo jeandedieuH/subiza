@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useLingui } from '@lingui/react/macro'
 import {
   type SlugAvailabilityResponse,
   type UpdateWorkspaceInput,
@@ -8,7 +9,7 @@ import {
 } from '@subiza/shared'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Building2, Check, Loader2, X } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
 import { Button } from '@/components/ui/button'
@@ -21,19 +22,11 @@ import { toast } from '@/stores/toast-store'
 const hostnamePattern =
   /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/
 
-const profileFormSchema = z.object({
-  name: workspaceNameSchema,
-  slug: workspaceSlugSchema,
-  customDomain: z
-    .string()
-    .trim()
-    .toLowerCase()
-    .refine((value) => value === '' || hostnamePattern.test(value), {
-      message: 'Enter a valid hostname (e.g. help.acme.com)'
-    })
-})
-
-type ProfileFormValues = z.infer<typeof profileFormSchema>
+interface ProfileFormValues {
+  name: string
+  slug: string
+  customDomain: string
+}
 
 export interface WorkspaceProfileCardProps {
   workspace: WorkspaceDetail
@@ -41,11 +34,28 @@ export interface WorkspaceProfileCardProps {
 }
 
 export function WorkspaceProfileCard({ workspace, isAdmin }: WorkspaceProfileCardProps) {
+  const { t } = useLingui()
   const queryClient = useQueryClient()
   const [slugCheck, setSlugCheck] = useState<{
     checking: boolean
     result: SlugAvailabilityResponse | null
   }>({ checking: false, result: null })
+
+  const profileFormSchema = useMemo(
+    () =>
+      z.object({
+        name: workspaceNameSchema,
+        slug: workspaceSlugSchema,
+        customDomain: z
+          .string()
+          .trim()
+          .toLowerCase()
+          .refine((value) => value === '' || hostnamePattern.test(value), {
+            message: t`Enter a valid hostname (e.g. help.acme.com)`
+          })
+      }),
+    [t]
+  )
 
   const form = useForm<ProfileFormValues>({
     resolver: zodResolver(profileFormSchema),
@@ -104,13 +114,13 @@ export function WorkspaceProfileCard({ workspace, isAdmin }: WorkspaceProfileCar
       return updateWorkspace({ workspaceId: workspace.id, data: payload })
     },
     onSuccess: async () => {
-      toast.success('Workspace profile updated')
+      toast.success(t`Workspace profile updated`)
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['workspaces'] }),
         queryClient.invalidateQueries({ queryKey: ['workspace-detail', workspace.id] })
       ])
     },
-    onError: (err) => toast.error('Failed to update workspace', err.message)
+    onError: (err) => toast.error(t`Failed to update workspace`, err.message)
   })
 
   const slugUnavailable =
@@ -124,10 +134,12 @@ export function WorkspaceProfileCard({ workspace, isAdmin }: WorkspaceProfileCar
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Building2 className="h-4 w-4 text-primary-text" />
-          Workspace Profile
+          <Trans>Workspace Profile</Trans>
         </CardTitle>
         <CardDescription>
-          Manage your workspace display name, URL slug, and custom Help Center hostname.
+          <Trans>
+            Manage your workspace display name, URL slug, and custom Help Center hostname.
+          </Trans>
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -137,7 +149,9 @@ export function WorkspaceProfileCard({ workspace, isAdmin }: WorkspaceProfileCar
         >
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <Label htmlFor="ws-profile-name">Workspace Name</Label>
+              <Label htmlFor="ws-profile-name">
+                <Trans>Workspace Name</Trans>
+              </Label>
               <Input
                 id="ws-profile-name"
                 disabled={!isAdmin || saveMutation.isPending}
@@ -151,7 +165,9 @@ export function WorkspaceProfileCard({ workspace, isAdmin }: WorkspaceProfileCar
             </div>
 
             <div>
-              <Label htmlFor="ws-profile-slug">Workspace Slug</Label>
+              <Label htmlFor="ws-profile-slug">
+                <Trans>Workspace Slug</Trans>
+              </Label>
               <div className="relative">
                 <Input
                   id="ws-profile-slug"
@@ -181,15 +197,19 @@ export function WorkspaceProfileCard({ workspace, isAdmin }: WorkspaceProfileCar
                 <p className="mt-1 text-xs text-destructive">{slugCheck.result?.reason}</p>
               ) : (
                 <p className="mt-1 type-micro text-subtle-foreground">
-                  Used in <code className="font-mono">/help/{watchedSlug || workspace.slug}</code>{' '}
-                  URLs.
+                  <Trans>
+                    Used in <code className="font-mono">/help/{watchedSlug || workspace.slug}</code>{' '}
+                    URLs.
+                  </Trans>
                 </p>
               )}
             </div>
           </div>
 
           <div>
-            <Label htmlFor="ws-profile-domain">Custom Help Center Domain (optional)</Label>
+            <Label htmlFor="ws-profile-domain">
+              <Trans>Custom Help Center Domain (optional)</Trans>
+            </Label>
             <Input
               id="ws-profile-domain"
               disabled={!isAdmin || saveMutation.isPending}
@@ -203,7 +223,9 @@ export function WorkspaceProfileCard({ workspace, isAdmin }: WorkspaceProfileCar
               </p>
             ) : (
               <p className="mt-1 type-micro text-subtle-foreground">
-                Leave empty to serve the Help Center only on the workspace slug route.
+                <Trans>
+                  Leave empty to serve the Help Center only on the workspace slug route.
+                </Trans>
               </p>
             )}
           </div>
@@ -219,12 +241,18 @@ export function WorkspaceProfileCard({ workspace, isAdmin }: WorkspaceProfileCar
                 size="md"
                 disabled={saveMutation.isPending || slugUnavailable || !form.formState.isDirty}
               >
-                {saveMutation.isPending ? 'Saving...' : 'Save Profile'}
+                {saveMutation.isPending ? (
+                  <Trans comment="Submit button loading state while saving workspace profile">
+                    Saving...
+                  </Trans>
+                ) : (
+                  <Trans>Save Profile</Trans>
+                )}
               </Button>
             </div>
           ) : (
             <p className="text-xs text-subtle-foreground">
-              Only workspace admins or owners can edit profile settings.
+              <Trans>Only workspace admins or owners can edit profile settings.</Trans>
             </p>
           )}
         </form>

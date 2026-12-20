@@ -1,3 +1,4 @@
+import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import type { SsoProviderDto, SsoProviderType } from '@subiza/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -12,6 +13,7 @@ import { Label } from '@/components/ui/label'
 import { PageContent, PageHeader, PageShell } from '@/components/ui/page-shell'
 import { Select } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
+import { i18n } from '@/i18n'
 import { buildApiUrl } from '@/lib/api'
 import { useWorkspace } from '@/lib/workspace-context'
 import { toast } from '@/stores/toast-store'
@@ -21,7 +23,10 @@ async function fetchSsoProviders(workspaceId: string) {
     credentials: 'include'
   })
   if (res.status === 404) return { eeEnabled: false as const, providers: [] as SsoProviderDto[] }
-  if (!res.ok) throw new Error(`Failed to load SSO providers (${res.status})`)
+  if (!res.ok) {
+    const status = res.status
+    throw new Error(i18n._(msg`Failed to load SSO providers (${status})`))
+  }
   const data = (await res.json()) as { providers: SsoProviderDto[] }
   return { eeEnabled: true as const, providers: data.providers }
 }
@@ -64,7 +69,7 @@ export function SsoSettingsPage() {
       })
       if (!res.ok) {
         const err = (await res.json().catch(() => ({}))) as { error?: string }
-        throw new Error(err.error ?? 'Could not save SSO provider')
+        throw new Error(err.error ?? t`Could not save SSO provider`)
       }
       return res.json()
     },
@@ -86,7 +91,7 @@ export function SsoSettingsPage() {
         buildApiUrl(`/api/v1/workspaces/${workspaceId}/ee/sso/providers/${providerId}`),
         { method: 'DELETE', credentials: 'include' }
       )
-      if (!res.ok) throw new Error('Could not delete SSO provider')
+      if (!res.ok) throw new Error(t`Could not delete SSO provider`)
     },
     onSuccess: async () => {
       toast.success(t`SSO provider removed`)
@@ -266,7 +271,9 @@ export function SsoSettingsPage() {
                           </Badge>
                         </div>
                         <p className="font-mono type-micro text-muted-foreground">
-                          Callback: {p.callbackUrl}
+                          <Trans comment="Label preceding the SSO callback redirect URL">
+                            Callback: {p.callbackUrl}
+                          </Trans>
                         </p>
                       </div>
                       <div className="flex items-center gap-2">

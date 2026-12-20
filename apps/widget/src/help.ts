@@ -1,6 +1,7 @@
 import { el, iconSvg } from './lib/dom'
 import { loadWidgetChunk } from './lib/helpers'
 import { appendSheet } from './lib/sheet'
+import type { WidgetStrings } from './types'
 
 export interface HelpSearchResult {
   articleId: string
@@ -73,6 +74,7 @@ export function createHelpSearch({
   articleBaseUrl,
   shadowRoot,
   moduleBaseUrl,
+  strings,
   onStartChat
 }: {
   apiUrl: string
@@ -81,8 +83,10 @@ export function createHelpSearch({
   articleBaseUrl: string
   shadowRoot: ShadowRoot
   moduleBaseUrl?: string
+  strings?: Partial<WidgetStrings>
   onStartChat?: (prefill?: string) => void
 }): HTMLElement {
+  const s = strings ?? {}
   appendSheet(shadowRoot, HELP_CSS, 'help')
   helpSearchCount += 1
   const inputId = `sbz-help-search-${helpSearchCount}`
@@ -93,7 +97,7 @@ export function createHelpSearch({
       id: inputId,
       type: 'search',
       name: 'q',
-      placeholder: 'Search help articles…',
+      placeholder: s.helpSearchPlaceholder ?? 'Search help articles…',
       autocomplete: 'off',
       autocorrect: 'off',
       autocapitalize: 'none',
@@ -121,7 +125,7 @@ export function createHelpSearch({
       type: 'button',
       class: 'sbz-help-clear',
       hidden: true,
-      ariaLabel: 'Clear search',
+      ariaLabel: s.helpClearSearch ?? 'Clear search',
       on: {
         click: () => {
           input.value = ''
@@ -148,7 +152,7 @@ export function createHelpSearch({
     { class: 'sbz-help' },
     el('label', {
       class: 'sbz-visually-hidden',
-      text: 'Search help articles',
+      text: s.helpSearchLabel ?? 'Search help articles',
       attrs: { for: inputId }
     }),
     searchBar,
@@ -182,7 +186,7 @@ export function createHelpSearch({
               on: { click: () => showBrowseMode() }
             },
             iconSvg(BACK_ICON, 14),
-            'Back'
+            s.helpBack ?? 'Back'
           ),
           el(
             'a',
@@ -194,12 +198,12 @@ export function createHelpSearch({
                 rel: 'noopener noreferrer'
               }
             },
-            'Open',
+            s.helpOpen ?? 'Open',
             iconSvg(EXT_ICON, 12)
           )
         ),
         el('h4', { class: 'sbz-help-title', text: summary.title }),
-        el('p', { class: 'sbz-help-label', text: 'Loading article…' })
+        el('p', { class: 'sbz-help-label', text: s.helpLoading ?? 'Loading article…' })
       )
     )
 
@@ -224,7 +228,9 @@ export function createHelpSearch({
 
       const feedbackBox = el('div', { class: 'sbz-help-fb' })
       const sendFeedback = async (helpful: boolean) => {
-        feedbackBox.replaceChildren(el('span', { text: 'Thanks for your feedback!' }))
+        feedbackBox.replaceChildren(
+          el('span', { text: s.helpThanks ?? 'Thanks for your feedback!' })
+        )
         try {
           await fetch(
             `${apiUrl}/api/v1/public/help-center/articles/${encodeURIComponent(article.slug)}/feedback`,
@@ -240,20 +246,20 @@ export function createHelpSearch({
       }
 
       feedbackBox.append(
-        el('span', { text: 'Was this helpful?' }),
+        el('span', { text: s.helpWasHelpful ?? 'Was this helpful?' }),
         el(
           'div',
           { class: 'sbz-help-fb-btns' },
           el('button', {
             type: 'button',
             class: 'sbz-help-action',
-            text: 'Yes',
+            text: s.helpYes ?? 'Yes',
             on: { click: () => void sendFeedback(true) }
           }),
           el('button', {
             type: 'button',
             class: 'sbz-help-action',
-            text: 'No',
+            text: s.helpNo ?? 'No',
             on: { click: () => void sendFeedback(false) }
           })
         )
@@ -274,7 +280,7 @@ export function createHelpSearch({
                 on: { click: () => showBrowseMode() }
               },
               iconSvg(BACK_ICON, 14),
-              'Back'
+              s.helpBack ?? 'Back'
             ),
             el(
               'a',
@@ -286,7 +292,7 @@ export function createHelpSearch({
                   rel: 'noopener noreferrer'
                 }
               },
-              'Open',
+              s.helpOpen ?? 'Open',
               iconSvg(EXT_ICON, 12)
             )
           ),
@@ -300,7 +306,7 @@ export function createHelpSearch({
             ? el('button', {
                 type: 'button',
                 class: 'sbz-help-action',
-                text: 'Still need help? Ask us',
+                text: s.helpStillNeedHelp ?? 'Still need help? Ask us',
                 on: {
                   click: () => {
                     showBrowseMode()
@@ -316,7 +322,9 @@ export function createHelpSearch({
         el(
           'div',
           { class: 'sbz-help-state' },
-          el('span', { text: 'Could not load this article inside the widget.' }),
+          el('span', {
+            text: s.helpLoadError ?? 'Could not load this article inside the widget.'
+          }),
           el(
             'a',
             {
@@ -327,12 +335,12 @@ export function createHelpSearch({
                 rel: 'noopener noreferrer'
               }
             },
-            'Open in Help Center'
+            s.helpOpenCenter ?? 'Open in Help Center'
           ),
           el('button', {
             type: 'button',
             class: 'sbz-help-action',
-            text: 'Back',
+            text: s.helpBack ?? 'Back',
             on: { click: () => showBrowseMode() }
           })
         )
@@ -365,13 +373,15 @@ export function createHelpSearch({
       list.replaceChildren()
       return
     }
-    renderArticleCards(popularArticles, 'Popular articles')
+    renderArticleCards(popularArticles, s.helpPopular ?? 'Popular articles')
   }
 
   const runSearch = async (q: string) => {
     const request = new AbortController()
     controller = request
-    list.replaceChildren(el('p', { class: 'sbz-help-label', text: 'Searching…' }))
+    list.replaceChildren(
+      el('p', { class: 'sbz-help-label', text: s.helpSearching ?? 'Searching…' })
+    )
     try {
       const params = new URLSearchParams({ workspace, q, locale })
       const res = await fetch(`${apiUrl}/api/v1/public/help-center/search?${params}`, {
@@ -381,16 +391,20 @@ export function createHelpSearch({
       const data = (await res.json()) as { results: HelpSearchResult[] }
       if (controller !== request) return
       if (data.results.length === 0) {
+        const emptyMsg = (s.helpNoResults ?? 'No articles found for "{query}".').replace(
+          '{query}',
+          q
+        )
         list.replaceChildren(
           el(
             'div',
             { class: 'sbz-help-state' },
-            el('span', { text: `No articles found for "${q}".` }),
+            el('span', { text: emptyMsg }),
             onStartChat
               ? el('button', {
                   type: 'button',
                   class: 'sbz-help-action',
-                  text: 'Ask support instead',
+                  text: s.helpAskInstead ?? 'Ask support instead',
                   on: { click: () => onStartChat(q) }
                 })
               : null
@@ -398,7 +412,7 @@ export function createHelpSearch({
         )
         return
       }
-      renderArticleCards(data.results, 'Search results')
+      renderArticleCards(data.results, s.helpSearchResults ?? 'Search results')
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') return
       if (controller !== request) return
@@ -406,11 +420,11 @@ export function createHelpSearch({
         el(
           'div',
           { class: 'sbz-help-state' },
-          el('span', { text: "Couldn't search articles right now." }),
+          el('span', { text: s.helpSearchError ?? "Couldn't search articles right now." }),
           el('button', {
             type: 'button',
             class: 'sbz-help-action',
-            text: 'Retry',
+            text: s.helpRetry ?? 'Retry',
             on: { click: () => void runSearch(q) }
           })
         )

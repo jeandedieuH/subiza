@@ -1,4 +1,4 @@
-import { useLingui } from '@lingui/react/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import type { InboxView, InboxViewCountsDto, WorkspaceSummary } from '@subiza/shared'
 import { Link, useMatchRoute } from '@tanstack/react-router'
 import { LogOut, Menu, Moon, Plus, Search, Sun, X } from 'lucide-react'
@@ -40,7 +40,7 @@ export function MobileNavBar({
   const [drawerOpen, setDrawerOpen] = useState(false)
   const { theme, toggleTheme, setActiveWorkspaceId } = useUiStore()
   const { setCommandPaletteOpen, wsStatus } = useInboxStore()
-  const { i18n } = useLingui()
+  const { t, i18n } = useLingui()
   const matchRoute = useMatchRoute()
 
   return (
@@ -52,7 +52,7 @@ export function MobileNavBar({
             variant="ghost"
             size="icon"
             onClick={() => setDrawerOpen(true)}
-            aria-label="Open navigation menu"
+            aria-label={t`Open navigation menu`}
             className="h-8 w-8"
           >
             <Menu className="h-4 w-4" />
@@ -76,7 +76,7 @@ export function MobileNavBar({
             variant="ghost"
             size="icon"
             onClick={() => setCommandPaletteOpen(true)}
-            aria-label="Open command palette"
+            aria-label={t`Open command palette`}
             className="h-8 w-8"
           >
             <Search className="h-4 w-4" />
@@ -86,7 +86,7 @@ export function MobileNavBar({
             variant="ghost"
             size="icon"
             onClick={toggleTheme}
-            aria-label="Toggle color theme"
+            aria-label={t`Toggle color theme`}
             className="h-8 w-8"
           >
             {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
@@ -98,7 +98,7 @@ export function MobileNavBar({
         <div className="fixed inset-0 z-50 flex lg:hidden">
           <button
             type="button"
-            aria-label="Close navigation menu"
+            aria-label={t`Close navigation menu`}
             onClick={() => setDrawerOpen(false)}
             className="fixed inset-0 bg-black/60 backdrop-blur-xs"
           />
@@ -110,7 +110,10 @@ export function MobileNavBar({
                 variant="ghost"
                 size="icon"
                 onClick={() => setDrawerOpen(false)}
-                aria-label="Close menu"
+                aria-label={t({
+                  message: 'Close menu',
+                  comment: 'Aria label for mobile navigation drawer close button'
+                })}
                 className="h-7 w-7"
               >
                 <X className="h-4 w-4" />
@@ -119,11 +122,13 @@ export function MobileNavBar({
 
             <div className="border-b border-border p-3 space-y-2">
               <p className="type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
-                Workspace
+                <Trans comment="Section heading for workspace switcher in mobile nav">
+                  Workspace
+                </Trans>
               </p>
               {currentWorkspace ? (
                 <Select
-                  aria-label="Select workspace"
+                  aria-label={t`Select workspace`}
                   value={currentWorkspace.id}
                   onChange={(e) => setActiveWorkspaceId(e.target.value)}
                 >
@@ -146,7 +151,7 @@ export function MobileNavBar({
                   }}
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  New Workspace
+                  <Trans>New Workspace</Trans>
                 </Button>
               ) : null}
             </div>
@@ -154,7 +159,7 @@ export function MobileNavBar({
             <nav className="flex-1 space-y-5 overflow-y-auto p-3">
               <div>
                 <p className="px-2 pb-1.5 type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
-                  Inbox Views
+                  <Trans>Inbox Views</Trans>
                 </p>
                 <div className="space-y-0.5">
                   {INBOX_VIEW_ITEMS.map((item) => {
@@ -246,7 +251,7 @@ export function MobileNavBar({
                 variant="ghost"
                 size="icon"
                 onClick={onSignedOut}
-                aria-label="Sign out"
+                aria-label={t`Sign out`}
               >
                 <LogOut className="h-3.5 w-3.5" />
               </Button>

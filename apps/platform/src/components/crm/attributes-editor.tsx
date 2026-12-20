@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import type { CustomAttributeDefinitionDto } from '@subiza/shared'
 import { X } from 'lucide-react'
 import { Input } from '@/components/ui/input'
@@ -75,6 +76,7 @@ function AttributeInput({
   disabled?: boolean | undefined
   onChange: (value: unknown) => void
 }) {
+  const { t } = useLingui()
   const id = `attr-${definition.key}`
 
   switch (definition.dataType) {
@@ -90,8 +92,12 @@ function AttributeInput({
           }}
         >
           <option value="">—</option>
-          <option value="true">Yes</option>
-          <option value="false">No</option>
+          <option value="true">
+            {t({ message: 'Yes', comment: 'Boolean custom attribute option meaning true' })}
+          </option>
+          <option value="false">
+            {t({ message: 'No', comment: 'Boolean custom attribute option meaning false' })}
+          </option>
         </Select>
       )
     case 'list':
@@ -165,6 +171,7 @@ export function AttributeValueBadges({
   definitions: CustomAttributeDefinitionDto[]
   values: Record<string, unknown>
 }) {
+  const { t } = useLingui()
   const defined = definitions.filter((d) => values[d.key] !== undefined && values[d.key] !== null)
   if (defined.length === 0) return null
   return (
@@ -172,7 +179,13 @@ export function AttributeValueBadges({
       {defined.map((definition) => {
         const raw = values[definition.key]
         const display =
-          raw === true ? 'Yes' : raw === false ? 'No' : typeof raw === 'string' ? raw : String(raw)
+          raw === true
+            ? t({ message: 'Yes', comment: 'Boolean custom attribute value meaning true' })
+            : raw === false
+              ? t({ message: 'No', comment: 'Boolean custom attribute value meaning false' })
+              : typeof raw === 'string'
+                ? raw
+                : String(raw)
         return (
           <span
             key={definition.id}
@@ -200,6 +213,7 @@ export function FreeformAttributesEditor({
   onChange: (values: Record<string, unknown>) => void
   disabled?: boolean | undefined
 }) {
+  const { t } = useLingui()
   const freeKeys = Object.keys(values).filter((key) => !definitionKeys.has(key))
 
   function updateEntry(oldKey: string | null, newKey: string, newValue: string) {
@@ -223,7 +237,10 @@ export function FreeformAttributesEditor({
             value={key}
             disabled
             className="w-36 shrink-0 font-mono type-micro"
-            aria-label="Attribute key"
+            aria-label={t({
+              message: 'Attribute key',
+              comment: 'Accessible label for a custom attribute key input'
+            })}
           />
           <Input
             value={
@@ -233,14 +250,20 @@ export function FreeformAttributesEditor({
             }
             disabled={disabled}
             onChange={(e) => updateEntry(key, key, e.target.value)}
-            aria-label={`Value for ${key}`}
+            aria-label={t({
+              message: `Value for ${key}`,
+              comment: 'Accessible label for a custom attribute value input; key is attribute name'
+            })}
           />
           {!disabled ? (
             <button
               type="button"
               onClick={() => removeEntry(key)}
               className="cursor-pointer text-subtle-foreground transition-colors hover:text-destructive"
-              aria-label={`Remove ${key}`}
+              aria-label={t({
+                message: `Remove ${key}`,
+                comment: 'Accessible label for button removing a custom attribute; key is name'
+              })}
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -261,6 +284,7 @@ function AddFreeformRow({
   onAdd: (key: string, value: string) => void
   existing: Record<string, unknown>
 }) {
+  const { t } = useLingui()
   return (
     <form
       className="flex items-center gap-2"
@@ -276,13 +300,26 @@ function AddFreeformRow({
         valueInput.value = ''
       }}
     >
-      <Input name="newKey" placeholder="key" className="w-36 shrink-0 font-mono type-micro" />
-      <Input name="newValue" placeholder="value" />
+      <Input
+        name="newKey"
+        placeholder={t({
+          message: 'key',
+          comment: 'Placeholder for new custom attribute key input'
+        })}
+        className="w-36 shrink-0 font-mono type-micro"
+      />
+      <Input
+        name="newValue"
+        placeholder={t({
+          message: 'value',
+          comment: 'Placeholder for new custom attribute value input'
+        })}
+      />
       <button
         type="submit"
         className="shrink-0 cursor-pointer rounded-md border border-border/70 px-2 py-1 type-micro text-subtle-foreground transition-colors hover:text-foreground"
       >
-        Add
+        <Trans comment="Button that adds a new free-form custom attribute row">Add</Trans>
       </button>
     </form>
   )

@@ -1,3 +1,5 @@
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import type { WhatsappConnectionSummaryDto } from '@subiza/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, Copy, MessageCircle, Plus } from 'lucide-react'
@@ -8,16 +10,21 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { EmptyState } from '@/components/ui/empty-state'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { i18n } from '@/i18n'
 import { buildApiUrl } from '@/lib/api'
 import { toast } from '@/stores/toast-store'
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(buildApiUrl(path), { credentials: 'include', ...init })
-  if (!response.ok) throw new Error(`Request failed (${response.status})`)
+  if (!response.ok) {
+    const status = response.status
+    throw new Error(i18n._(msg`Request failed (${status})`))
+  }
   return (await response.json()) as T
 }
 
 export function WhatsappChannelsPanel({ workspaceId }: { workspaceId: string | null }) {
+  const { t } = useLingui()
   const queryClient = useQueryClient()
   const [name, setName] = useState('WhatsApp Support')
   const [accessToken, setAccessToken] = useState('')
@@ -58,13 +65,13 @@ export function WhatsappChannelsPanel({ workspaceId }: { workspaceId: string | n
         })
       }),
     onSuccess: async () => {
-      toast.success('WhatsApp channel connected', name)
+      toast.success(t`WhatsApp channel connected`, name)
       setAccessToken('')
       setAppSecret('')
       setVerifyToken('')
       await queryClient.invalidateQueries({ queryKey: ['whatsapp-connections', workspaceId] })
     },
-    onError: (err) => toast.error('WhatsApp setup failed', err.message)
+    onError: (err) => toast.error(t`WhatsApp setup failed`, err.message)
   })
 
   function submit(event: FormEvent) {
@@ -82,18 +89,24 @@ export function WhatsappChannelsPanel({ workspaceId }: { workspaceId: string | n
             <MessageCircle className="h-4 w-4 text-success" /> WhatsApp Cloud API
           </CardTitle>
           <CardDescription>
-            Connect Meta webhook ingestion, media sync, 24-hour messaging windows, and approved
-            template fallback.
+            <Trans>
+              Connect Meta webhook ingestion, media sync, 24-hour messaging windows, and approved
+              template fallback.
+            </Trans>
           </CardDescription>
         </CardHeader>
         <CardContent>
           <form className="grid gap-3.5 md:grid-cols-2" onSubmit={submit}>
             <div>
-              <Label>Name</Label>
+              <Label>
+                <Trans comment="Input label for the WhatsApp channel display name">Name</Trans>
+              </Label>
               <Input value={name} onChange={(e) => setName(e.target.value)} required />
             </div>
             <div>
-              <Label>Phone number ID</Label>
+              <Label>
+                <Trans>Phone number ID</Trans>
+              </Label>
               <Input
                 value={phoneNumberId}
                 onChange={(e) => setPhoneNumberId(e.target.value)}
@@ -101,7 +114,9 @@ export function WhatsappChannelsPanel({ workspaceId }: { workspaceId: string | n
               />
             </div>
             <div>
-              <Label>Business account ID</Label>
+              <Label>
+                <Trans>Business account ID</Trans>
+              </Label>
               <Input
                 value={businessAccountId}
                 onChange={(e) => setBusinessAccountId(e.target.value)}
@@ -109,7 +124,9 @@ export function WhatsappChannelsPanel({ workspaceId }: { workspaceId: string | n
               />
             </div>
             <div>
-              <Label>Webhook verify token</Label>
+              <Label>
+                <Trans>Webhook verify token</Trans>
+              </Label>
               <Input
                 value={verifyToken}
                 onChange={(e) => setVerifyToken(e.target.value)}
@@ -118,7 +135,9 @@ export function WhatsappChannelsPanel({ workspaceId }: { workspaceId: string | n
               />
             </div>
             <div>
-              <Label>Access token</Label>
+              <Label>
+                <Trans>Access token</Trans>
+              </Label>
               <Input
                 type="password"
                 value={accessToken}
@@ -127,7 +146,9 @@ export function WhatsappChannelsPanel({ workspaceId }: { workspaceId: string | n
               />
             </div>
             <div>
-              <Label>App secret</Label>
+              <Label>
+                <Trans>App secret</Trans>
+              </Label>
               <Input
                 type="password"
                 value={appSecret}
@@ -136,7 +157,9 @@ export function WhatsappChannelsPanel({ workspaceId }: { workspaceId: string | n
               />
             </div>
             <div className="md:col-span-2">
-              <Label>Default approved template (outside 24h window)</Label>
+              <Label>
+                <Trans>Default approved template (outside 24h window)</Trans>
+              </Label>
               <Input
                 value={defaultTemplate}
                 onChange={(e) => setDefaultTemplate(e.target.value)}
@@ -146,7 +169,13 @@ export function WhatsappChannelsPanel({ workspaceId }: { workspaceId: string | n
             <div className="md:col-span-2">
               <Button type="submit" disabled={createMutation.isPending}>
                 <Plus className="h-3.5 w-3.5" />
-                {createMutation.isPending ? 'Connecting...' : 'Connect WhatsApp'}
+                {createMutation.isPending ? (
+                  <Trans comment="Submit button loading state while connecting WhatsApp">
+                    Connecting...
+                  </Trans>
+                ) : (
+                  <Trans>Connect WhatsApp</Trans>
+                )}
               </Button>
             </div>
           </form>
@@ -158,17 +187,19 @@ export function WhatsappChannelsPanel({ workspaceId }: { workspaceId: string | n
 
       <Card>
         <CardHeader>
-          <CardTitle>Connected WhatsApp Numbers</CardTitle>
+          <CardTitle>
+            <Trans>Connected WhatsApp Numbers</Trans>
+          </CardTitle>
           <CardDescription>
-            Paste the webhook URL below into your Meta App Dashboard configuration.
+            <Trans>Paste the webhook URL below into your Meta App Dashboard configuration.</Trans>
           </CardDescription>
         </CardHeader>
         <CardContent>
           {connections.length === 0 ? (
             <EmptyState
               icon={<MessageCircle className="h-4 w-4" />}
-              title="No WhatsApp channels connected"
-              description="Add your Meta Cloud API credentials above to receive WhatsApp conversations in the unified inbox."
+              title={t`No WhatsApp channels connected`}
+              description={t`Add your Meta Cloud API credentials above to receive WhatsApp conversations in the unified inbox.`}
             />
           ) : (
             <div className="space-y-3">
@@ -185,8 +216,10 @@ export function WhatsappChannelsPanel({ workspaceId }: { workspaceId: string | n
                       </Badge>
                     </div>
                     <p className="mt-1 text-xs text-muted-foreground">
-                      Phone <span className="font-mono">{connection.phoneNumberId}</span> · Business{' '}
-                      <span className="font-mono">{connection.businessAccountId}</span>
+                      <Trans>
+                        Phone <span className="font-mono">{connection.phoneNumberId}</span> ·
+                        Business <span className="font-mono">{connection.businessAccountId}</span>
+                      </Trans>
                     </p>
                     <p className="mt-1 truncate font-mono type-micro text-subtle-foreground">
                       {connection.webhookUrl}
@@ -199,7 +232,7 @@ export function WhatsappChannelsPanel({ workspaceId }: { workspaceId: string | n
                     onClick={() => {
                       void navigator.clipboard.writeText(connection.webhookUrl)
                       setCopiedId(connection.id)
-                      toast.success('WhatsApp webhook URL copied')
+                      toast.success(t`WhatsApp webhook URL copied`)
                       window.setTimeout(() => setCopiedId(null), 1600)
                     }}
                   >
@@ -208,7 +241,11 @@ export function WhatsappChannelsPanel({ workspaceId }: { workspaceId: string | n
                     ) : (
                       <Copy className="h-3.5 w-3.5" />
                     )}
-                    {copiedId === connection.id ? 'Copied' : 'Copy webhook'}
+                    {copiedId === connection.id ? (
+                      <Trans comment="Label shown after copying WhatsApp webhook URL">Copied</Trans>
+                    ) : (
+                      <Trans>Copy webhook</Trans>
+                    )}
                   </Button>
                 </div>
               ))}

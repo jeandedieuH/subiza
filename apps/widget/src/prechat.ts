@@ -1,6 +1,6 @@
 import { el } from './lib/dom'
 import { appendSheet } from './lib/sheet'
-import type { PrechatConfig, SubizaWidgetSettings } from './types'
+import type { PrechatConfig, SubizaWidgetSettings, WidgetStrings } from './types'
 
 export interface PrechatValues {
   name?: string
@@ -73,6 +73,7 @@ export function createPrechatForm({
   supportOnline = true,
   shadowRoot,
   initialValues,
+  strings,
   onSubmit,
   onSkip
 }: {
@@ -80,24 +81,30 @@ export function createPrechatForm({
   supportOnline?: boolean
   shadowRoot?: ShadowRoot
   initialValues?: { name?: string | undefined; email?: string | undefined }
+  strings?: Partial<WidgetStrings> | undefined
   onSubmit: (values: PrechatValues) => void
   onSkip?: () => void
 }): HTMLElement {
+  const s = strings ?? {}
   if (shadowRoot) appendSheet(shadowRoot, PRECHAT_CSS, 'prechat')
 
   const values: PrechatValues = { attributes: {} }
   const form = el('form', { class: 'sbz-prechat' })
   const titleText = !supportOnline
-    ? config.offlineTitle?.trim() || "We're currently offline"
-    : config.title?.trim() || 'Before we start'
+    ? config.offlineTitle?.trim() || s.prechatOfflineTitle || "We're currently offline"
+    : config.title?.trim() || s.prechatTitle || 'Before we start'
   const introText = !supportOnline
-    ? config.offlineIntro?.trim() || "Leave your details and we'll follow up by email."
+    ? config.offlineIntro?.trim() ||
+      s.prechatOfflineIntro ||
+      "Leave your details and we'll follow up by email."
     : config.introMarkdown?.trim() || ''
 
   const head = el(
     'div',
     { class: 'sbz-prechat-head' },
-    !supportOnline ? el('span', { class: 'sbz-prechat-badge', text: 'Offline' }) : null,
+    !supportOnline
+      ? el('span', { class: 'sbz-prechat-badge', text: s.offline ?? 'Offline' })
+      : null,
     el('h3', { class: 'sbz-prechat-title', text: titleText }),
     introText ? el('p', { class: 'sbz-prechat-intro', text: introText }) : null
   )
@@ -128,12 +135,12 @@ export function createPrechatForm({
       attrs: {
         type: 'text',
         autocomplete: 'name',
-        placeholder: 'Your name',
+        placeholder: s.prechatNamePlaceholder ?? 'Your name',
         ...(initialValues?.name ? { value: initialValues.name } : {}),
         ...(config.requireName ? { required: 'required' } : {})
       }
     }) as HTMLInputElement
-    addField('Name', nameInput, Boolean(config.requireName))
+    addField(s.prechatNameLabel ?? 'Name', nameInput, Boolean(config.requireName))
   }
 
   const emailInput = el('input', {
@@ -146,7 +153,7 @@ export function createPrechatForm({
       ...(config.collectEmail ? { required: 'required' } : {})
     }
   }) as HTMLInputElement
-  addField('Email', emailInput, Boolean(config.collectEmail))
+  addField(s.prechatEmailLabel ?? 'Email', emailInput, Boolean(config.collectEmail))
 
   for (const field of config.fields ?? []) {
     let input: HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement
@@ -159,7 +166,10 @@ export function createPrechatForm({
       input = el(
         'select',
         { class: 'sbz-prechat-input' },
-        el('option', { text: 'Select…', attrs: { value: '' } }),
+        el('option', {
+          text: s.prechatSelectPlaceholder ?? 'Select…',
+          attrs: { value: '' }
+        }),
         ...(field.options ?? []).map((option) =>
           el('option', { text: option, attrs: { value: option } })
         )
@@ -190,10 +200,10 @@ export function createPrechatForm({
       el(
         'p',
         { class: 'sbz-prechat-privacy' },
-        noticeText || 'Your details stay private.',
+        noticeText || s.prechatPrivacyFallback || 'Your details stay private.',
         safePrivacyUrl
           ? el('a', {
-              text: 'Privacy policy',
+              text: s.prechatPrivacyLink ?? 'Privacy policy',
               attrs: {
                 href: safePrivacyUrl,
                 target: '_blank',
@@ -211,14 +221,14 @@ export function createPrechatForm({
       { class: 'sbz-prechat-actions' },
       el('button', {
         class: 'sbz-prechat-submit',
-        text: config.submitLabel?.trim() || 'Start chat',
+        text: config.submitLabel?.trim() || s.prechatSubmitLabel || 'Start chat',
         attrs: { type: 'submit' }
       }),
       onSkip
         ? el('button', {
             type: 'button',
             class: 'sbz-prechat-skip',
-            text: 'Skip & chat anonymously',
+            text: s.prechatSkipLabel ?? 'Skip & chat anonymously',
             on: { click: () => onSkip() }
           })
         : null
@@ -257,14 +267,17 @@ export function createPrechatForm({
 export function createFollowUpEmailCard({
   shadowRoot,
   initialName,
+  strings,
   onSubmit,
   onDismiss
 }: {
   shadowRoot?: ShadowRoot
   initialName?: string | undefined
+  strings?: Partial<WidgetStrings> | undefined
   onSubmit: (values: { name?: string; email: string }) => void
   onDismiss: () => void
 }): HTMLElement {
+  const s = strings ?? {}
   if (shadowRoot) appendSheet(shadowRoot, PRECHAT_CSS, 'prechat')
 
   const nameInput = el('input', {
@@ -272,8 +285,8 @@ export function createFollowUpEmailCard({
     attrs: {
       type: 'text',
       autocomplete: 'name',
-      placeholder: 'Your name (optional)',
-      'aria-label': 'Your name',
+      placeholder: s.followUpNamePlaceholder ?? 'Your name (optional)',
+      'aria-label': s.followUpNameLabel ?? 'Your name',
       ...(initialName ? { value: initialName } : {})
     }
   }) as HTMLInputElement
@@ -285,7 +298,7 @@ export function createFollowUpEmailCard({
       required: 'required',
       autocomplete: 'email',
       placeholder: 'you@example.com',
-      'aria-label': 'Email for offline reply'
+      'aria-label': s.followUpEmailLabel ?? 'Email for offline reply'
     }
   }) as HTMLInputElement
 
@@ -297,13 +310,13 @@ export function createFollowUpEmailCard({
       { class: 'sbz-followup-head' },
       el('p', {
         class: 'sbz-followup-title',
-        text: "We're offline — leave your details for a reply"
+        text: s.followUpTitle ?? "We're offline — leave your details for a reply"
       }),
       el('button', {
         type: 'button',
         class: 'sbz-followup-close',
         text: '×',
-        ariaLabel: 'Dismiss contact prompt',
+        ariaLabel: s.followUpDismiss ?? 'Dismiss contact prompt',
         on: { click: () => onDismiss() }
       })
     ),
@@ -312,7 +325,11 @@ export function createFollowUpEmailCard({
       'div',
       { class: 'sbz-followup-row' },
       input,
-      el('button', { class: 'sbz-followup-btn', text: 'Save', attrs: { type: 'submit' } })
+      el('button', {
+        class: 'sbz-followup-btn',
+        text: s.followUpSave ?? 'Save',
+        attrs: { type: 'submit' }
+      })
     )
   )
 
@@ -377,6 +394,7 @@ export function syncPrechatSlots({
   shadowRoot,
   prechatHost,
   followUpHost,
+  strings,
   onUpdateSettings,
   onRerender
 }: {
@@ -387,6 +405,7 @@ export function syncPrechatSlots({
   shadowRoot: ShadowRoot
   prechatHost: HTMLElement
   followUpHost: HTMLElement
+  strings?: Partial<WidgetStrings> | undefined
   onUpdateSettings: (next: SubizaWidgetSettings) => void
   onRerender: () => void
 }): void {
@@ -419,7 +438,7 @@ export function syncPrechatSlots({
       state.key = undefined
       return
     }
-    const renderKey = `${supportOnline}:${JSON.stringify(config)}`
+    const renderKey = `${supportOnline}:${strings?.prechatTitle ?? ''}:${JSON.stringify(config)}`
     if (state.key !== renderKey || !prechatHost.firstChild) {
       state.key = renderKey
       prechatHost.hidden = false
@@ -429,6 +448,7 @@ export function syncPrechatSlots({
           supportOnline,
           shadowRoot,
           initialValues,
+          strings,
           onSubmit: (values) => {
             persistPrechatDismissed(workspaceId, state)
             if (values.email) persistFollowUpDismissed(workspaceId, state)
@@ -470,6 +490,7 @@ export function syncPrechatSlots({
       createFollowUpEmailCard({
         shadowRoot,
         initialName: settings.name,
+        strings,
         onSubmit: (values) => {
           persistFollowUpDismissed(workspaceId, state)
           followUpHost.hidden = true

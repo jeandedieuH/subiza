@@ -1,3 +1,4 @@
+import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import {
   type AiCreditLedgerEntryDto,
@@ -21,6 +22,7 @@ import { Label } from '@/components/ui/label'
 import { PageContent, PageHeader, PageShell, StatCard } from '@/components/ui/page-shell'
 import { Select } from '@/components/ui/select'
 import { Skeleton } from '@/components/ui/skeleton'
+import { i18n } from '@/i18n'
 import { buildApiUrl } from '@/lib/api'
 import { useWorkspace } from '@/lib/workspace-context'
 import { toast } from '@/stores/toast-store'
@@ -76,7 +78,10 @@ async function fetchBilling(workspaceId: string) {
     credentials: 'include'
   })
   if (res.status === 404) return { eeEnabled: false as const, data: null }
-  if (!res.ok) throw new Error(`Failed to load billing (${res.status})`)
+  if (!res.ok) {
+    const status = res.status
+    throw new Error(i18n._(msg`Failed to load billing (${status})`))
+  }
   const data = (await res.json()) as BillingResponse
   return { eeEnabled: true as const, data }
 }
@@ -90,7 +95,8 @@ async function postBilling<T>(workspaceId: string, path: string, body?: unknown)
   const res = await fetch(buildApiUrl(`/api/v1/workspaces/${workspaceId}/ee/billing${path}`), init)
   if (!res.ok) {
     const err = (await res.json().catch(() => ({}))) as { error?: string }
-    throw new Error(err.error ?? `Billing request failed (${res.status})`)
+    const status = res.status
+    throw new Error(err.error ?? i18n._(msg`Billing request failed (${status})`))
   }
   return (await res.json()) as T
 }
@@ -504,12 +510,12 @@ export function BillingSettingsPage() {
                             setMobilePurchase(event.target.value as typeof mobilePurchase)
                           }
                         >
-                          <option value="starter">Starter plan</option>
-                          <option value="growth">Growth plan</option>
-                          <option value="scale">Scale plan</option>
-                          <option value="500">500 AI credits</option>
-                          <option value="1000">1,000 AI credits</option>
-                          <option value="2500">2,500 AI credits</option>
+                          <option value="starter">{t`Starter plan`}</option>
+                          <option value="growth">{t`Growth plan`}</option>
+                          <option value="scale">{t`Scale plan`}</option>
+                          <option value="500">{t`500 AI credits`}</option>
+                          <option value="1000">{t`1,000 AI credits`}</option>
+                          <option value="2500">{t`2,500 AI credits`}</option>
                         </Select>
                       </div>
                       <Button
@@ -594,7 +600,7 @@ export function BillingSettingsPage() {
                         <div className="font-medium">
                           {intent.kind === 'plan_subscription'
                             ? intent.planTier
-                            : `${intent.creditPack} credits`}{' '}
+                            : t`${intent.creditPack} credits`}{' '}
                           · {intent.amount.toLocaleString()} {intent.currency}
                         </div>
                         <div className="text-muted-foreground">

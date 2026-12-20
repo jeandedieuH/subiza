@@ -1,5 +1,6 @@
 import { el } from './lib/dom'
 import { appendSheet } from './lib/sheet'
+import type { WidgetStrings } from './types'
 
 /** Interactive payload styles live in the lazy chunk so the core chat bundle stays lean. */
 export const INTERACTIVE_CSS = `
@@ -18,12 +19,14 @@ export function renderInteractivePayload({
   payload,
   onAction,
   onFormSubmit,
-  shadowRoot
+  shadowRoot,
+  strings
 }: {
   payload: Record<string, unknown>
   onAction: (value: string) => void
   onFormSubmit?: ((formId: string, values: Record<string, string>) => void) | undefined
   shadowRoot?: ShadowRoot | undefined
+  strings?: Partial<WidgetStrings>
 }): HTMLElement | null {
   if (shadowRoot) appendSheet(shadowRoot, INTERACTIVE_CSS, 'interactive')
   const root = el('div', { class: 'sbz-interactive' })
@@ -143,7 +146,11 @@ export function renderInteractivePayload({
           input
         )
       }),
-      el('button', { class: 'sbz-interactive-submit', type: 'submit', text: 'Submit' })
+      el('button', {
+        class: 'sbz-interactive-submit',
+        type: 'submit',
+        text: strings?.submit ?? 'Submit'
+      })
     )
     formEl.addEventListener('submit', (event) => {
       event.preventDefault()

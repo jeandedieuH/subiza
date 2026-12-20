@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useLingui } from '@lingui/react/macro'
 import {
   type CreateInvitationInput,
   INVITABLE_ROLE_VALUES,
@@ -29,6 +30,7 @@ export function InviteTeammatesStep({
   workspaceName,
   onDone
 }: InviteTeammatesStepProps) {
+  const { t } = useLingui()
   const [sentInvites, setSentInvites] = useState<InvitationSummary[]>([])
 
   const form = useForm<CreateInvitationInput>({
@@ -41,23 +43,27 @@ export function InviteTeammatesStep({
     onSuccess: ({ invitation }) => {
       setSentInvites((prev) => [invitation, ...prev])
       form.reset({ email: '', role: 'agent' })
-      toast.success(`Invitation sent to ${invitation.email}`, `Invited as ${invitation.role}.`)
+      toast.success(t`Invitation sent to ${invitation.email}`, t`Invited as ${invitation.role}.`)
     },
     onError: (err: Error) => {
-      toast.error('Could not send invitation', err.message)
+      toast.error(t`Could not send invitation`, err.message)
     }
   })
 
   return (
     <div className="space-y-4">
       <p className="text-xs leading-relaxed text-muted-foreground">
-        Invite teammates to <span className="font-medium text-foreground">{workspaceName}</span> or
-        skip this step and add them later from Workspace Teams.
+        <Trans>
+          Invite teammates to <span className="font-medium text-foreground">{workspaceName}</span>{' '}
+          or skip this step and add them later from Workspace Teams.
+        </Trans>
       </p>
 
       <form onSubmit={form.handleSubmit((values) => mutation.mutate(values))} className="space-y-3">
         <div className="space-y-1.5">
-          <Label htmlFor="onboarding-invite-email">Teammate Email</Label>
+          <Label htmlFor="onboarding-invite-email">
+            <Trans>Teammate Email</Trans>
+          </Label>
           <div className="flex gap-2">
             <Input
               id="onboarding-invite-email"
@@ -68,7 +74,7 @@ export function InviteTeammatesStep({
             />
             <Select
               size="lg"
-              aria-label="Invitation role"
+              aria-label={t`Invitation role`}
               wrapperClassName="w-32 shrink-0"
               className="bg-card/80"
               {...form.register('role')}
@@ -96,12 +102,16 @@ export function InviteTeammatesStep({
           {mutation.isPending ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              <span>Sending invite...</span>
+              <span>
+                <Trans>Sending invite...</Trans>
+              </span>
             </>
           ) : (
             <>
               <MailPlus className="h-4 w-4" aria-hidden="true" />
-              <span>Send Invitation</span>
+              <span>
+                <Trans>Send Invitation</Trans>
+              </span>
             </>
           )}
         </Button>
@@ -122,7 +132,9 @@ export function InviteTeammatesStep({
       )}
 
       <Button type="button" size="lg" className="h-10 w-full rounded-lg" onClick={onDone}>
-        <span>{sentInvites.length > 0 ? 'Continue to Inbox' : 'Skip for now'}</span>
+        <span>
+          {sentInvites.length > 0 ? <Trans>Continue to Inbox</Trans> : <Trans>Skip for now</Trans>}
+        </span>
         <ArrowRight className="h-4 w-4" aria-hidden="true" />
       </Button>
     </div>

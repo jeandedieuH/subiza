@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import type { CompanyDto } from '@subiza/shared'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Building2, Loader2, Pencil, Plus, Search, Trash2, Users } from 'lucide-react'
@@ -40,6 +41,7 @@ export function CompaniesPage({
   currentRole,
   initialCompanyId
 }: CompaniesPageProps) {
+  const { t } = useLingui()
   const workspaceId = workspaceIdProp ?? ''
   const canWrite = currentRole === 'owner' || currentRole === 'admin' || currentRole === 'agent'
   const canDelete = currentRole === 'owner' || currentRole === 'admin'
@@ -72,8 +74,8 @@ export function CompaniesPage({
   return (
     <PageShell>
       <PageHeader
-        title="Companies"
-        description="Accounts built from your contacts — grouped by domain or created manually."
+        title={t({ message: 'Companies', comment: 'Page title for the CRM companies directory' })}
+        description={t`Accounts built from your contacts — grouped by domain or created manually.`}
         actions={
           canWrite ? (
             <Button
@@ -84,7 +86,7 @@ export function CompaniesPage({
                 setFormOpen(true)
               }}
             >
-              <Plus className="h-3.5 w-3.5" /> New company
+              <Plus className="h-3.5 w-3.5" /> <Trans>New company</Trans>
             </Button>
           ) : undefined
         }
@@ -114,22 +116,24 @@ export function CompaniesPage({
               <Input
                 value={searchInput}
                 onChange={(e) => setSearchInput(e.target.value)}
-                placeholder="Search name or domain…"
+                placeholder={t`Search name or domain…`}
                 className="pl-8"
-                aria-label="Search companies"
+                aria-label={t`Search companies`}
               />
             </form>
           </div>
 
           <div className="min-h-0 flex-1 overflow-y-auto">
             {companiesQuery.isLoading ? (
-              <p className="p-6 type-micro text-subtle-foreground">Loading companies…</p>
+              <p className="p-6 type-micro text-subtle-foreground">
+                <Trans>Loading companies…</Trans>
+              </p>
             ) : companies.length === 0 ? (
               <div className="p-6">
                 <EmptyState
                   icon={<Building2 className="h-4 w-4" />}
-                  title="No companies yet"
-                  description="Create companies manually or link contacts whose email domain matches."
+                  title={t`No companies yet`}
+                  description={t`Create companies manually or link contacts whose email domain matches.`}
                 />
               </div>
             ) : (
@@ -177,7 +181,7 @@ export function CompaniesPage({
                   {companiesQuery.isFetchingNextPage ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
                   ) : null}
-                  Load more
+                  <Trans comment="Pagination button to load more companies">Load more</Trans>
                 </Button>
               </div>
             ) : null}
@@ -227,6 +231,7 @@ function CompanyDetailPanel({
   onEdit: (company: CompanyDto) => void
   onDeleted: () => void
 }) {
+  const { t } = useLingui()
   const queryClient = useQueryClient()
   const [confirmingDelete, setConfirmingDelete] = useState(false)
 
@@ -249,19 +254,27 @@ function CompanyDetailPanel({
     mutationFn: () => deleteCompany({ workspaceId, companyId }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['companies', workspaceId] })
-      toast.success('Company deleted')
+      toast.success(t`Company deleted`)
       onDeleted()
     },
     onError: (error) =>
-      toast.error(error instanceof Error ? error.message : 'Failed to delete company')
+      toast.error(error instanceof Error ? error.message : t`Failed to delete company`)
   })
 
   const detail = detailQuery.data
   if (detailQuery.isLoading) {
-    return <p className="p-6 type-micro text-subtle-foreground">Loading company…</p>
+    return (
+      <p className="p-6 type-micro text-subtle-foreground">
+        <Trans>Loading company…</Trans>
+      </p>
+    )
   }
   if (!detail) {
-    return <p className="p-6 type-micro text-subtle-foreground">Company not found.</p>
+    return (
+      <p className="p-6 type-micro text-subtle-foreground">
+        <Trans>Company not found.</Trans>
+      </p>
+    )
   }
 
   const { company, contacts, conversations } = detail
@@ -283,26 +296,37 @@ function CompanyDetailPanel({
         </div>
         {canWrite ? (
           <Button type="button" variant="ghost" size="sm" onClick={() => onEdit(company)}>
-            <Pencil className="h-3.5 w-3.5" /> Edit
+            <Pencil className="h-3.5 w-3.5" />{' '}
+            <Trans comment="Button to edit the selected company">Edit</Trans>
           </Button>
         ) : null}
       </div>
 
       <div className="space-y-5 p-4">
         <section className="space-y-1.5">
-          <h3 className="text-xs font-semibold text-foreground">Attributes</h3>
+          <h3 className="text-xs font-semibold text-foreground">
+            <Trans comment="Section heading for company custom attributes">Attributes</Trans>
+          </h3>
           {Object.keys(company.attributes).length === 0 ? (
-            <p className="type-micro text-subtle-foreground">No attributes set.</p>
+            <p className="type-micro text-subtle-foreground">
+              <Trans>No attributes set.</Trans>
+            </p>
           ) : (
             <AttributeValueBadges definitions={companyDefinitions} values={company.attributes} />
           )}
         </section>
 
         <section className="space-y-1.5">
-          <h3 className="text-xs font-semibold text-foreground">Contacts ({contacts.length})</h3>
+          <h3 className="text-xs font-semibold text-foreground">
+            <Trans comment="Section heading showing count of linked contacts">
+              Contacts ({contacts.length})
+            </Trans>
+          </h3>
           {contacts.length === 0 ? (
             <p className="type-micro text-subtle-foreground">
-              No linked contacts. Link contacts from their profile or by matching email domain.
+              <Trans>
+                No linked contacts. Link contacts from their profile or by matching email domain.
+              </Trans>
             </p>
           ) : (
             <ul className="space-y-1">
@@ -311,10 +335,24 @@ function CompanyDetailPanel({
                   key={contact.id}
                   className="flex items-center gap-2 rounded-lg border border-border/70 px-2.5 py-1.5"
                 >
-                  <Avatar name={contact.name ?? contact.primaryEmail ?? 'Visitor'} size="xs" />
+                  <Avatar
+                    name={
+                      contact.name ??
+                      contact.primaryEmail ??
+                      t({
+                        message: 'Visitor',
+                        comment: 'Fallback display name for an anonymous contact'
+                      })
+                    }
+                    size="xs"
+                  />
                   <div className="min-w-0 flex-1">
                     <p className="truncate type-micro font-medium text-foreground">
-                      {contact.name ?? 'Unnamed'}
+                      {contact.name ??
+                        t({
+                          message: 'Unnamed',
+                          comment: 'Fallback label for a contact without a name'
+                        })}
                     </p>
                     <p className="truncate type-micro text-subtle-foreground">
                       {contact.primaryEmail ?? contact.phone ?? '—'}
@@ -322,7 +360,7 @@ function CompanyDetailPanel({
                   </div>
                   {contact.blockedAt ? (
                     <Badge tone="destructive" className="px-1 py-0">
-                      Blocked
+                      <Trans comment="Badge indicating a contact is blocked">Blocked</Trans>
                     </Badge>
                   ) : null}
                 </li>
@@ -333,10 +371,14 @@ function CompanyDetailPanel({
 
         <section className="space-y-1.5">
           <h3 className="text-xs font-semibold text-foreground">
-            Conversations ({conversations.length})
+            <Trans comment="Section heading showing count of company conversations">
+              Conversations ({conversations.length})
+            </Trans>
           </h3>
           {conversations.length === 0 ? (
-            <p className="type-micro text-subtle-foreground">No conversations yet.</p>
+            <p className="type-micro text-subtle-foreground">
+              <Trans>No conversations yet.</Trans>
+            </p>
           ) : (
             <ul className="space-y-1">
               {conversations.slice(0, 20).map((conversation) => (
@@ -347,7 +389,11 @@ function CompanyDetailPanel({
                   <Badge>{conversation.channel}</Badge>
                   <div className="min-w-0 flex-1">
                     <p className="truncate type-micro font-medium text-foreground">
-                      {conversation.subject ?? '(No subject)'}
+                      {conversation.subject ??
+                        t({
+                          message: '(No subject)',
+                          comment: 'Fallback title for a conversation without a subject'
+                        })}
                     </p>
                     <p className="truncate type-micro text-subtle-foreground">
                       {conversation.contactName ?? conversation.contactEmail ?? ''}
@@ -367,7 +413,7 @@ function CompanyDetailPanel({
             {confirmingDelete ? (
               <div className="flex items-center gap-2">
                 <span className="type-micro text-destructive">
-                  Delete this company? Contacts are kept.
+                  <Trans>Delete this company? Contacts are kept.</Trans>
                 </span>
                 <Button
                   type="button"
@@ -376,7 +422,7 @@ function CompanyDetailPanel({
                   disabled={deleteMutation.isPending}
                   onClick={() => deleteMutation.mutate()}
                 >
-                  Confirm
+                  <Trans comment="Button to confirm deleting a company">Confirm</Trans>
                 </Button>
                 <Button
                   type="button"
@@ -384,7 +430,7 @@ function CompanyDetailPanel({
                   size="sm"
                   onClick={() => setConfirmingDelete(false)}
                 >
-                  Cancel
+                  <Trans comment="Button to cancel company deletion">Cancel</Trans>
                 </Button>
               </div>
             ) : (
@@ -395,7 +441,9 @@ function CompanyDetailPanel({
                 onClick={() => setConfirmingDelete(true)}
               >
                 <Trash2 className="h-3.5 w-3.5 text-destructive" />
-                <span className="text-destructive">Delete company</span>
+                <span className="text-destructive">
+                  <Trans>Delete company</Trans>
+                </span>
               </Button>
             )}
           </section>
@@ -414,6 +462,7 @@ function CompanyFormDialog({
   company: CompanyDto | null
   onClose: () => void
 }) {
+  const { t } = useLingui()
   const queryClient = useQueryClient()
   const [name, setName] = useState(company?.name ?? '')
   const [domain, setDomain] = useState(company?.domain ?? '')
@@ -454,15 +503,15 @@ function CompanyFormDialog({
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['companies', workspaceId] })
       void queryClient.invalidateQueries({ queryKey: ['company-detail', workspaceId] })
-      toast.success(company ? 'Company updated' : 'Company created')
+      toast.success(company ? t`Company updated` : t`Company created`)
       onClose()
     },
     onError: (error) =>
-      toast.error(error instanceof Error ? error.message : 'Failed to save company')
+      toast.error(error instanceof Error ? error.message : t`Failed to save company`)
   })
 
   return (
-    <Dialog open onClose={onClose} title={company ? 'Edit company' : 'New company'} maxWidth="lg">
+    <Dialog open onClose={onClose} title={company ? t`Edit company` : t`New company`} maxWidth="lg">
       <form
         className="space-y-4"
         onSubmit={(e) => {
@@ -473,20 +522,23 @@ function CompanyFormDialog({
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1">
             <label htmlFor="company-name" className="text-xs font-medium text-foreground">
-              Name
+              <Trans comment="Form label for company name">Name</Trans>
             </label>
             <Input
               id="company-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Acme Inc."
+              placeholder={t({
+                message: 'Acme Inc.',
+                comment: 'Example company name placeholder'
+              })}
               required
               maxLength={200}
             />
           </div>
           <div className="space-y-1">
             <label htmlFor="company-domain" className="text-xs font-medium text-foreground">
-              Domain
+              <Trans comment="Form label for company domain">Domain</Trans>
             </label>
             <Input
               id="company-domain"
@@ -496,13 +548,13 @@ function CompanyFormDialog({
               maxLength={255}
             />
             <p className="type-micro text-subtle-foreground">
-              Contacts with matching email domains can be auto-linked.
+              <Trans>Contacts with matching email domains can be auto-linked.</Trans>
             </p>
           </div>
         </div>
         <div className="space-y-1">
           <label htmlFor="company-description" className="text-xs font-medium text-foreground">
-            Description
+            <Trans comment="Form label for company description">Description</Trans>
           </label>
           <Textarea
             id="company-description"
@@ -515,7 +567,9 @@ function CompanyFormDialog({
 
         {companyDefinitions.length > 0 ? (
           <div className="space-y-2 border-t border-border/70 pt-3">
-            <span className="text-xs font-semibold text-foreground">Custom attributes</span>
+            <span className="text-xs font-semibold text-foreground">
+              <Trans>Custom attributes</Trans>
+            </span>
             <AttributesEditor
               definitions={companyDefinitions}
               values={attributes}
@@ -526,11 +580,11 @@ function CompanyFormDialog({
 
         <div className="flex justify-end gap-2">
           <Button type="button" variant="ghost" onClick={onClose}>
-            Cancel
+            <Trans comment="Button to cancel closing the company form dialog">Cancel</Trans>
           </Button>
           <Button type="submit" disabled={!name.trim() || saveMutation.isPending}>
             {saveMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-            {company ? 'Save changes' : 'Create company'}
+            {company ? <Trans>Save changes</Trans> : <Trans>Create company</Trans>}
           </Button>
         </div>
       </form>

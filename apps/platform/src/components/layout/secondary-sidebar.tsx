@@ -153,7 +153,10 @@ export function SecondarySidebar({
                       <span className="ms-auto flex items-center gap-1">
                         {(unreadByView?.[item.id] ?? 0) > 0 ? (
                           <span
-                            title={`${unreadByView?.[item.id]} unread`}
+                            title={t({
+                              message: `${unreadByView?.[item.id] ?? 0} unread`,
+                              comment: 'Tooltip showing unread conversation count for an inbox view'
+                            })}
                             className="h-1.5 w-1.5 rounded-full bg-primary"
                           />
                         ) : null}
@@ -220,7 +223,10 @@ export function SecondarySidebar({
                       </button>
                       <button
                         type="button"
-                        aria-label={`Delete view ${sv.name}`}
+                        aria-label={t({
+                          message: `Delete view ${sv.name}`,
+                          comment: 'Aria label for button that deletes a saved inbox view'
+                        })}
                         onClick={() => deleteViewMutation.mutate(sv.id)}
                         className="hidden cursor-pointer rounded p-0.5 text-subtle-foreground hover:text-destructive group-hover:inline-flex"
                       >

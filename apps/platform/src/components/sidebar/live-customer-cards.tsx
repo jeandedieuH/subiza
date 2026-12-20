@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { type LiveCardBlock, type LiveCardResultDto, safeHref } from '@subiza/shared'
 import { ExternalLink, RefreshCw } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -78,6 +79,7 @@ function LiveCard({
   conversationId: string
   onRefresh: () => void
 }) {
+  const { t } = useLingui()
   const [confirmAction, setConfirmAction] = useState<Extract<
     LiveCardBlock,
     { type: 'action_button' }
@@ -94,10 +96,10 @@ function LiveCard({
         block.action,
         block.payload
       )
-      toast.success('Action completed', block.label)
+      toast.success(t`Action completed`, block.label)
       onRefresh()
     } catch (error) {
-      toast.error('Action failed', error instanceof Error ? error.message : 'Request failed')
+      toast.error(t`Action failed`, error instanceof Error ? error.message : t`Request failed`)
     } finally {
       setIsRunning(false)
     }
@@ -154,9 +156,12 @@ function LiveCard({
         onConfirm={() => {
           if (confirmAction) void executeAction(confirmAction)
         }}
-        title={confirmAction?.label ?? 'Confirm action'}
-        description={confirmAction?.confirm ?? 'Are you sure you want to perform this action?'}
-        confirmLabel={confirmAction?.label ?? 'Confirm'}
+        title={confirmAction?.label ?? t`Confirm action`}
+        description={confirmAction?.confirm ?? t`Are you sure you want to perform this action?`}
+        confirmLabel={
+          confirmAction?.label ??
+          t({ message: 'Confirm', comment: 'Default confirmation button label' })
+        }
         tone="primary"
         isPending={isRunning}
       />
@@ -171,6 +176,7 @@ export function LiveCustomerCards({
   workspaceId: string
   conversationId: string
 }) {
+  const { t } = useLingui()
   const [cards, setCards] = useState<LiveCardResultDto[]>([])
   const [loading, setLoading] = useState(true)
   const [version, setVersion] = useState(0)
@@ -199,7 +205,7 @@ export function LiveCustomerCards({
     return (
       <section className="space-y-2">
         <p className="type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
-          Live Customer Cards
+          <Trans>Live Customer Cards</Trans>
         </p>
         <div className="rounded-xl border border-border/80 bg-card p-3 space-y-2">
           <Skeleton className="h-3.5 w-28" />
@@ -215,12 +221,12 @@ export function LiveCustomerCards({
     <section className="space-y-2">
       <div className="flex items-center justify-between">
         <p className="type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
-          Live Customer Cards
+          <Trans>Live Customer Cards</Trans>
         </p>
         <button
           type="button"
           onClick={() => setVersion((value) => value + 1)}
-          aria-label="Refresh live cards"
+          aria-label={t`Refresh live cards`}
           className="cursor-pointer rounded p-0.5 text-subtle-foreground hover:bg-accent hover:text-foreground"
         >
           <RefreshCw className="h-3 w-3" />

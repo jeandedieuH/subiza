@@ -1,3 +1,4 @@
+import { Trans } from '@lingui/react/macro'
 import type { InboxView } from '@subiza/shared'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
@@ -216,7 +217,7 @@ export function InboxPage({
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              Details
+              <Trans comment="Right sidebar tab showing contact and thread details">Details</Trans>
             </button>
             <button
               type="button"
@@ -228,7 +229,7 @@ export function InboxPage({
                   : 'text-muted-foreground hover:text-foreground'
               }`}
             >
-              Copilot
+              <Trans comment="Right sidebar tab for AI Copilot assistant">Copilot</Trans>
             </button>
           </div>
           {rightSidebarTab === 'copilot' ? (

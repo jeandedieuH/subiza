@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useQuery } from '@tanstack/react-query'
 import { useState } from 'react'
 import { previewEmailReply } from '@/lib/api'
@@ -10,6 +11,7 @@ interface EmailPreviewPaneProps {
 }
 
 export function EmailPreviewPane({ workspaceId, subject, bodyMarkdown }: EmailPreviewPaneProps) {
+  const { t } = useLingui()
   const [format, setFormat] = useState<'html' | 'text'>('html')
 
   const previewQuery = useQuery({
@@ -25,7 +27,7 @@ export function EmailPreviewPane({ workspaceId, subject, bodyMarkdown }: EmailPr
   if (!bodyMarkdown.trim()) {
     return (
       <div className="flex h-44 items-center justify-center px-3 text-xs text-subtle-foreground">
-        Write a message to preview the React Email layout.
+        <Trans>Write a message to preview the React Email layout.</Trans>
       </div>
     )
   }
@@ -34,7 +36,7 @@ export function EmailPreviewPane({ workspaceId, subject, bodyMarkdown }: EmailPr
     <div className="flex flex-col">
       <div className="flex items-center justify-between border-b border-border/70 bg-muted/50 px-3.5 py-1.5">
         <span className="type-micro font-medium text-subtle-foreground">
-          React Email Render Preview
+          <Trans>React Email Render Preview</Trans>
         </span>
         <div className="flex items-center gap-1 rounded-md border border-border/70 bg-background p-0.5">
           <button
@@ -55,24 +57,24 @@ export function EmailPreviewPane({ workspaceId, subject, bodyMarkdown }: EmailPr
               format === 'text' ? 'bg-accent text-foreground' : 'text-subtle-foreground'
             )}
           >
-            Markdown / Text
+            <Trans>Markdown / Text</Trans>
           </button>
         </div>
       </div>
 
       {previewQuery.isLoading ? (
         <div className="flex h-44 items-center justify-center text-xs text-subtle-foreground">
-          Rendering React Email preview...
+          <Trans>Rendering React Email preview...</Trans>
         </div>
       ) : previewQuery.error ? (
         <div className="p-3 text-xs text-destructive">
           {previewQuery.error instanceof Error
             ? previewQuery.error.message
-            : 'Preview failed to render'}
+            : t`Preview failed to render`}
         </div>
       ) : format === 'html' ? (
         <iframe
-          title="React Email HTML Preview"
+          title={t`React Email HTML Preview`}
           srcDoc={previewQuery.data?.html ?? ''}
           sandbox=""
           className="h-52 w-full border-0 bg-white"

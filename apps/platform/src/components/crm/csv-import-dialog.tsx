@@ -1,3 +1,6 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { CheckCircle2, FileUp, Loader2, XCircle } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
@@ -16,17 +19,32 @@ export interface CsvImportDialogProps {
 type WizardStep = 'upload' | 'mapping' | 'progress'
 
 // Fields the importer understands — keys match csvColumnMappingSchema on the server.
-const MAPPING_TARGETS = [
-  { key: 'name', label: 'Name' },
-  { key: 'email', label: 'Email' },
-  { key: 'phone', label: 'Phone' },
-  { key: 'externalId', label: 'External ID' },
-  { key: 'companyName', label: 'Company name' },
-  { key: 'companyDomain', label: 'Company domain' },
-  { key: 'locale', label: 'Locale' },
-  { key: 'timezone', label: 'Timezone' },
-  { key: 'location', label: 'Location' }
-] as const
+const MAPPING_TARGETS: ReadonlyArray<{ key: string; label: MessageDescriptor }> = [
+  {
+    key: 'name',
+    label: msg({ message: 'Name', comment: 'CSV import target field for contact name' })
+  },
+  { key: 'email', label: msg({ message: 'Email', comment: 'CSV import target field for email' }) },
+  { key: 'phone', label: msg({ message: 'Phone', comment: 'CSV import target field for phone' }) },
+  {
+    key: 'externalId',
+    label: msg({ message: 'External ID', comment: 'CSV import target field for external ID' })
+  },
+  { key: 'companyName', label: msg`Company name` },
+  { key: 'companyDomain', label: msg`Company domain` },
+  {
+    key: 'locale',
+    label: msg({ message: 'Locale', comment: 'CSV import target field for preferred locale' })
+  },
+  {
+    key: 'timezone',
+    label: msg({ message: 'Timezone', comment: 'CSV import target field for timezone' })
+  },
+  {
+    key: 'location',
+    label: msg({ message: 'Location', comment: 'CSV import target field for location' })
+  }
+]
 
 /**
  * Three-step CSV import wizard: upload → map columns → background progress.
@@ -34,6 +52,7 @@ const MAPPING_TARGETS = [
  * this dialog polls the import status endpoint until completion.
  */
 export function CsvImportDialog({ workspaceId, onClose, onFinished }: CsvImportDialogProps) {
+  const { t, i18n } = useLingui()
   const [step, setStep] = useState<WizardStep>('upload')
   const [file, setFile] = useState<File | null>(null)
   const [headers, setHeaders] = useState<string[]>([])
@@ -68,7 +87,7 @@ export function CsvImportDialog({ workspaceId, onClose, onFinished }: CsvImportD
 
   const importMutation = useMutation({
     mutationFn: () => {
-      if (!file) throw new Error('No file selected')
+      if (!file) throw new Error(t`No file selected`)
       // Columns headed `attributes.<key>` map into custom attributes server-side.
       const attributeMapping: Record<string, string> = {}
       for (const header of headers) {
@@ -84,11 +103,11 @@ export function CsvImportDialog({ workspaceId, onClose, onFinished }: CsvImportD
       setStep('progress')
     },
     onError: (error) =>
-      toast.error(error instanceof Error ? error.message : 'Failed to start import')
+      toast.error(error instanceof Error ? error.message : t`Failed to start import`)
   })
 
   return (
-    <Dialog open onClose={onClose} title="Import contacts from CSV" maxWidth="lg">
+    <Dialog open onClose={onClose} title={t`Import contacts from CSV`} maxWidth="lg">
       {step === 'upload' ? (
         <div className="space-y-4">
           <button
@@ -98,10 +117,10 @@ export function CsvImportDialog({ workspaceId, onClose, onFinished }: CsvImportD
           >
             <FileUp className="h-6 w-6 text-subtle-foreground" />
             <span className="text-xs font-medium text-foreground">
-              {file ? file.name : 'Choose a CSV file'}
+              {file ? file.name : t`Choose a CSV file`}
             </span>
             <span className="type-micro text-subtle-foreground">
-              Up to 20MB. The first row must be a header row.
+              <Trans>Up to 20MB. The first row must be a header row.</Trans>
             </span>
           </button>
           <input
@@ -126,43 +145,58 @@ export function CsvImportDialog({ workspaceId, onClose, onFinished }: CsvImportD
           }}
         >
           <p className="type-micro text-subtle-foreground">
-            Map your CSV columns to contact fields. Unmapped columns are ignored — use columns
-            headed <code>attributes.&lt;key&gt;</code>
-            (e.g. attributes.plan) import into custom attributes automatically.
+            <Trans>
+              Map your CSV columns to contact fields. Unmapped columns are ignored — use columns
+              headed <code>attributes.&lt;key&gt;</code> (e.g. attributes.plan) import into custom
+              attributes automatically.
+            </Trans>
           </p>
           <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-            {MAPPING_TARGETS.map((target) => (
-              <div key={target.key} className="flex items-center gap-2">
-                <span className="w-32 shrink-0 text-xs text-foreground">{target.label}</span>
-                <Select
-                  value={mapping[target.key] ?? ''}
-                  onChange={(e) =>
-                    setMapping((current) => {
-                      const next = { ...current }
-                      if (e.target.value) next[target.key] = e.target.value
-                      else delete next[target.key]
-                      return next
-                    })
-                  }
-                  aria-label={`Column for ${target.label}`}
-                >
-                  <option value="">— skip —</option>
-                  {headers.map((header) => (
-                    <option key={header} value={header}>
-                      {header}
+            {MAPPING_TARGETS.map((target) => {
+              const targetLabel = i18n._(target.label)
+              return (
+                <div key={target.key} className="flex items-center gap-2">
+                  <span className="w-32 shrink-0 text-xs text-foreground">{targetLabel}</span>
+                  <Select
+                    value={mapping[target.key] ?? ''}
+                    onChange={(e) =>
+                      setMapping((current) => {
+                        const next = { ...current }
+                        if (e.target.value) next[target.key] = e.target.value
+                        else delete next[target.key]
+                        return next
+                      })
+                    }
+                    aria-label={t({
+                      message: `Column for ${targetLabel}`,
+                      comment: 'Accessible label for CSV column mapping dropdown'
+                    })}
+                  >
+                    <option value="">
+                      {t({
+                        message: '— skip —',
+                        comment: 'Dropdown option to skip importing a CSV column'
+                      })}
                     </option>
-                  ))}
-                </Select>
-              </div>
-            ))}
+                    {headers.map((header) => (
+                      <option key={header} value={header}>
+                        {header}
+                      </option>
+                    ))}
+                  </Select>
+                </div>
+              )
+            })}
           </div>
           <div className="flex justify-between">
             <Button type="button" variant="ghost" onClick={() => setStep('upload')}>
-              Back
+              <Trans comment="Button returning to the previous step in the CSV import wizard">
+                Back
+              </Trans>
             </Button>
             <Button type="submit" disabled={importMutation.isPending}>
               {importMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-              Start import
+              <Trans>Start import</Trans>
             </Button>
           </div>
         </form>
@@ -191,6 +225,7 @@ function ImportProgress({
   jobId: string
   onDone: () => void
 }) {
+  const { t } = useLingui()
   const statusQuery = useQuery({
     queryKey: ['contact-import-status', workspaceId, jobId],
     queryFn: () => fetchContactImportStatus({ workspaceId, jobId }),
@@ -215,7 +250,7 @@ function ImportProgress({
   if (!job) {
     return (
       <div className="flex items-center gap-2 py-6 type-micro text-subtle-foreground">
-        <Loader2 className="h-4 w-4 animate-spin" /> Starting import…
+        <Loader2 className="h-4 w-4 animate-spin" /> <Trans>Starting import…</Trans>
       </div>
     )
   }
@@ -234,7 +269,9 @@ function ImportProgress({
         )}
         <span className="text-xs font-medium capitalize text-foreground">{job.status}</span>
         <span className="type-micro text-subtle-foreground">
-          {job.processedRows}/{job.totalRows || '…'} rows
+          <Trans comment="CSV import progress showing processed rows out of total rows">
+            {job.processedRows}/{job.totalRows || '…'} rows
+          </Trans>
         </span>
       </div>
 
@@ -246,21 +283,40 @@ function ImportProgress({
       </div>
 
       <div className="grid grid-cols-4 gap-2 text-center">
-        <ProgressStat label="Created" value={job.createdCount} />
-        <ProgressStat label="Updated" value={job.updatedCount} />
-        <ProgressStat label="Skipped" value={job.skippedCount} />
-        <ProgressStat label="Errors" value={job.errorCount} destructive={job.errorCount > 0} />
+        <ProgressStat
+          label={t({ message: 'Created', comment: 'CSV import stat for newly created contacts' })}
+          value={job.createdCount}
+        />
+        <ProgressStat
+          label={t({ message: 'Updated', comment: 'CSV import stat for updated contacts' })}
+          value={job.updatedCount}
+        />
+        <ProgressStat
+          label={t({ message: 'Skipped', comment: 'CSV import stat for skipped CSV rows' })}
+          value={job.skippedCount}
+        />
+        <ProgressStat
+          label={t({ message: 'Errors', comment: 'CSV import stat for failed CSV rows' })}
+          value={job.errorCount}
+          destructive={job.errorCount > 0}
+        />
       </div>
 
       {job.errors.length > 0 ? (
         <div className="max-h-32 space-y-1 overflow-y-auto rounded-lg border border-border/70 bg-muted/40 p-2">
           {job.errors.slice(0, 20).map((error) => (
             <p key={`row-${error.row}`} className="type-micro text-destructive">
-              Row {error.row}: {error.message}
+              <Trans comment="CSV import error line with 1-based row number">
+                Row {error.row}: {error.message}
+              </Trans>
             </p>
           ))}
           {job.errors.length > 20 ? (
-            <p className="type-micro text-subtle-foreground">…and {job.errors.length - 20} more</p>
+            <p className="type-micro text-subtle-foreground">
+              <Trans comment="Indicator that additional CSV import errors are hidden">
+                …and {job.errors.length - 20} more
+              </Trans>
+            </p>
           ) : null}
         </div>
       ) : null}
@@ -268,7 +324,7 @@ function ImportProgress({
       {finished ? (
         <div className="flex justify-end">
           <Button type="button" onClick={onDone}>
-            Done
+            <Trans comment="Button closing the finished CSV import dialog">Done</Trans>
           </Button>
         </div>
       ) : null}

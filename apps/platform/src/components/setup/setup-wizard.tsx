@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import { Trans, useLingui } from '@lingui/react/macro'
 import {
   type InitializeSetupInput,
   initializeSetupSchema,
@@ -20,6 +21,7 @@ import { toast } from '@/stores/toast-store'
 import { useUiStore } from '@/stores/ui-store'
 
 export function SetupWizard({ onComplete }: { onComplete: () => void }) {
+  const { t } = useLingui()
   const queryClient = useQueryClient()
   const setActiveWorkspaceId = useUiStore((state) => state.setActiveWorkspaceId)
 
@@ -54,13 +56,13 @@ export function SetupWizard({ onComplete }: { onComplete: () => void }) {
       await queryClient.invalidateQueries({ queryKey: ['instance-info'] })
       await queryClient.invalidateQueries({ queryKey: ['workspaces'] })
       toast.success(
-        `${data.workspace.name} initialized`,
-        'Owner account ready. Opening your workspace...'
+        t`${data.workspace.name} initialized`,
+        t`Owner account ready. Opening your workspace...`
       )
       onComplete()
     },
     onError: (err: Error) => {
-      toast.error('Initialization failed', err.message)
+      toast.error(t`Initialization failed`, err.message)
     }
   })
 
@@ -71,24 +73,32 @@ export function SetupWizard({ onComplete }: { onComplete: () => void }) {
   return (
     <AuthShell
       maxWidth="md"
-      title="Initialize Subiza"
-      headerBadge={<Badge tone="accent">First-run</Badge>}
+      title={t`Initialize Subiza`}
+      headerBadge={
+        <Badge tone="accent">
+          <Trans comment="Badge indicating initial instance setup">First-run</Trans>
+        </Badge>
+      }
       steps={[
-        { label: 'Owner & Workspace', status: 'current' },
-        { label: 'Open Inbox', status: 'upcoming' }
+        { label: t`Owner & Workspace`, status: 'current' },
+        { label: t`Open Inbox`, status: 'upcoming' }
       ]}
-      description="Create the primary owner account and provision your first RLS-isolated workspace."
-      nextStepHint="Next: Your owner account and first RLS-isolated workspace will be provisioned and opened automatically."
+      description={t`Create the primary owner account and provision your first RLS-isolated workspace.`}
+      nextStepHint={t`Next: Your owner account and first RLS-isolated workspace will be provisioned and opened automatically.`}
     >
       <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-5">
         <div className="space-y-3.5">
           <div className="flex items-center gap-2 font-mono type-caption font-medium uppercase tracking-wider text-subtle-foreground">
-            <span>Owner Account</span>
+            <span>
+              <Trans>Owner Account</Trans>
+            </span>
             <span className="h-px flex-1 bg-border/80" />
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="ownerName">Your Name</Label>
+            <Label htmlFor="ownerName">
+              <Trans>Your Name</Trans>
+            </Label>
             <Input
               id="ownerName"
               autoComplete="name"
@@ -103,7 +113,9 @@ export function SetupWizard({ onComplete }: { onComplete: () => void }) {
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="ownerEmail">Work Email</Label>
+            <Label htmlFor="ownerEmail">
+              <Trans>Work Email</Trans>
+            </Label>
             <Input
               id="ownerEmail"
               type="email"
@@ -118,7 +130,9 @@ export function SetupWizard({ onComplete }: { onComplete: () => void }) {
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="ownerPassword">Password</Label>
+            <Label htmlFor="ownerPassword">
+              <Trans>Password</Trans>
+            </Label>
             <PasswordInput
               id="ownerPassword"
               autoComplete="new-password"
@@ -137,13 +151,17 @@ export function SetupWizard({ onComplete }: { onComplete: () => void }) {
 
         <div className="space-y-3.5">
           <div className="flex items-center gap-2 font-mono type-caption font-medium uppercase tracking-wider text-subtle-foreground">
-            <span>First Workspace</span>
+            <span>
+              <Trans>First Workspace</Trans>
+            </span>
             <span className="h-px flex-1 bg-border/80" />
           </div>
 
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div className="space-y-1.5">
-              <Label htmlFor="workspaceName">Workspace Name</Label>
+              <Label htmlFor="workspaceName">
+                <Trans>Workspace Name</Trans>
+              </Label>
               <Input
                 id="workspaceName"
                 placeholder="Acme Support"
@@ -158,7 +176,9 @@ export function SetupWizard({ onComplete }: { onComplete: () => void }) {
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="workspaceSlug">Slug</Label>
+              <Label htmlFor="workspaceSlug">
+                <Trans comment="URL-safe identifier for the workspace">Slug</Trans>
+              </Label>
               <Input
                 id="workspaceSlug"
                 placeholder="acme-support"
@@ -185,12 +205,16 @@ export function SetupWizard({ onComplete }: { onComplete: () => void }) {
           {mutation.isPending ? (
             <>
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              <span>Provisioning workspace...</span>
+              <span>
+                <Trans>Provisioning workspace...</Trans>
+              </span>
             </>
           ) : (
             <>
               <ShieldCheck className="h-4 w-4" aria-hidden="true" />
-              <span>Create Owner &amp; Workspace</span>
+              <span>
+                <Trans>Create Owner &amp; Workspace</Trans>
+              </span>
             </>
           )}
         </Button>

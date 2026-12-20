@@ -1,3 +1,4 @@
+import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import {
   type AgentNotificationDto,
   EMAIL_DIGEST_MODE_VALUES,
@@ -52,6 +53,7 @@ function arrayBufferToBase64Url(buffer: ArrayBuffer | null): string | null {
 }
 
 export function NotificationsPage() {
+  const { t } = useLingui()
   const { workspaceId } = useWorkspace()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -83,7 +85,7 @@ export function NotificationsPage() {
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['notifications', workspaceId] })
       void queryClient.invalidateQueries({ queryKey: ['inbox-unread-counts', workspaceId] })
-      toast.success('All notifications marked as read')
+      toast.success(t`All notifications marked as read`)
     }
   })
 
@@ -92,7 +94,7 @@ export function NotificationsPage() {
       updateNotificationPreferences(workspaceId ?? '', patch),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['notification-preferences', workspaceId] })
-      toast.success('Notification preferences updated')
+      toast.success(t`Notification preferences updated`)
     }
   })
 
@@ -101,12 +103,12 @@ export function NotificationsPage() {
     setIsSubscribingPush(true)
     try {
       if (typeof Notification === 'undefined') {
-        toast.error('Notifications unavailable', 'This browser does not support notifications.')
+        toast.error(t`Notifications unavailable`, t`This browser does not support notifications.`)
         return
       }
       const permission = await Notification.requestPermission()
       if (permission !== 'granted') {
-        toast.warning('Permission denied', 'Allow notifications in your browser settings.')
+        toast.warning(t`Permission denied`, t`Allow notifications in your browser settings.`)
         return
       }
 
@@ -126,19 +128,19 @@ export function NotificationsPage() {
             authSecret: arrayBufferToBase64Url(subscription.getKey('auth')),
             deviceName: navigator.userAgent.slice(0, 80)
           })
-          toast.success('Web Push enabled', 'Desktop notifications will arrive even when closed.')
+          toast.success(t`Web Push enabled`, t`Desktop notifications will arrive even when closed.`)
           return
         }
       }
 
       toast.success(
-        'Desktop alerts enabled',
-        'Browser notifications active while workspace is open.'
+        t`Desktop alerts enabled`,
+        t`Browser notifications active while workspace is open.`
       )
     } catch (error) {
       toast.error(
-        'Push setup failed',
-        error instanceof Error ? error.message : 'Unable to register push subscription'
+        t`Push setup failed`,
+        error instanceof Error ? error.message : t`Unable to register push subscription`
       )
     } finally {
       setIsSubscribingPush(false)
@@ -162,9 +164,15 @@ export function NotificationsPage() {
   return (
     <PageShell>
       <PageHeader
-        title="Notification Center"
-        description="Stay on top of @mentions, assignments, SLA warnings, and tool approvals."
-        badge={unreadCount > 0 ? <Badge pill>{unreadCount} unread</Badge> : undefined}
+        title={t`Notification Center`}
+        description={t`Stay on top of @mentions, assignments, SLA warnings, and tool approvals.`}
+        badge={
+          unreadCount > 0 ? (
+            <Badge pill>
+              <Plural value={unreadCount} one="# unread" other="# unread" />
+            </Badge>
+          ) : undefined
+        }
         actions={
           unreadCount > 0 ? (
             <Button
@@ -174,7 +182,7 @@ export function NotificationsPage() {
               onClick={() => markAllMutation.mutate()}
             >
               <CheckCheck className="h-3.5 w-3.5" />
-              Mark all read
+              <Trans>Mark all read</Trans>
             </Button>
           ) : null
         }
@@ -185,13 +193,23 @@ export function NotificationsPage() {
           <Card>
             <CardHeader className="flex flex-row items-center justify-between gap-3">
               <div>
-                <CardTitle>Activity Feed</CardTitle>
-                <CardDescription>Real-time alerts across your workspace.</CardDescription>
+                <CardTitle>
+                  <Trans>Activity Feed</Trans>
+                </CardTitle>
+                <CardDescription>
+                  <Trans>Real-time alerts across your workspace.</Trans>
+                </CardDescription>
               </div>
               <Tabs value={filterTab} onValueChange={(v) => setFilterTab(v as 'all' | 'unread')}>
                 <TabsList>
-                  <TabsTrigger value="all">All</TabsTrigger>
-                  <TabsTrigger value="unread">Unread</TabsTrigger>
+                  <TabsTrigger value="all">
+                    <Trans comment="Notification filter tab showing all notifications">All</Trans>
+                  </TabsTrigger>
+                  <TabsTrigger value="unread">
+                    <Trans comment="Notification filter tab showing only unread notifications">
+                      Unread
+                    </Trans>
+                  </TabsTrigger>
                 </TabsList>
               </Tabs>
             </CardHeader>
@@ -200,9 +218,9 @@ export function NotificationsPage() {
                 <EmptyState
                   icon={<Bell className="h-4 w-4" />}
                   title={
-                    filterTab === 'unread' ? 'No unread notifications' : 'No notifications yet'
+                    filterTab === 'unread' ? t`No unread notifications` : t`No notifications yet`
                   }
-                  description="Mentions, assignments, and SLA alerts will show up here."
+                  description={t`Mentions, assignments, and SLA alerts will show up here.`}
                 />
               ) : (
                 <div className="divide-y divide-border/70 rounded-xl border border-border/80">
@@ -241,15 +259,21 @@ export function NotificationsPage() {
 
           <Card className="h-fit">
             <CardHeader>
-              <CardTitle>Delivery Preferences</CardTitle>
-              <CardDescription>Configure desktop push, chimes, and email digests.</CardDescription>
+              <CardTitle>
+                <Trans>Delivery Preferences</Trans>
+              </CardTitle>
+              <CardDescription>
+                <Trans>Configure desktop push, chimes, and email digests.</Trans>
+              </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4 text-xs">
               <div className="flex items-center justify-between gap-2">
                 <div>
-                  <p className="font-medium text-foreground">Desktop notifications</p>
+                  <p className="font-medium text-foreground">
+                    <Trans>Desktop notifications</Trans>
+                  </p>
                   <p className="type-micro text-subtle-foreground">
-                    Show Web Push &amp; background tab alerts
+                    <Trans>Show Web Push &amp; background tab alerts</Trans>
                   </p>
                 </div>
                 <Switch
@@ -268,14 +292,22 @@ export function NotificationsPage() {
                 onClick={() => void enableBrowserPush()}
               >
                 <Bell className="h-3.5 w-3.5" />
-                {isSubscribingPush ? 'Subscribing...' : 'Enable browser push'}
+                {isSubscribingPush ? (
+                  <Trans comment="Loading state while subscribing to browser push notifications">
+                    Subscribing...
+                  </Trans>
+                ) : (
+                  <Trans>Enable browser push</Trans>
+                )}
               </Button>
 
               <div className="flex items-center justify-between gap-2 border-t border-border/70 pt-3">
                 <div>
-                  <p className="font-medium text-foreground">Notification chime</p>
+                  <p className="font-medium text-foreground">
+                    <Trans>Notification chime</Trans>
+                  </p>
                   <p className="type-micro text-subtle-foreground">
-                    Play subtle audio cue on new alert
+                    <Trans>Play subtle audio cue on new alert</Trans>
                   </p>
                 </div>
                 <div className="flex items-center gap-2">
@@ -284,7 +316,7 @@ export function NotificationsPage() {
                     variant="ghost"
                     size="xs"
                     onClick={() => playNotificationChime()}
-                    title="Test chime"
+                    title={t`Test chime`}
                   >
                     <Volume2 className="h-3.5 w-3.5" />
                   </Button>
@@ -298,7 +330,9 @@ export function NotificationsPage() {
               </div>
 
               <div className="space-y-1.5 border-t border-border/70 pt-3">
-                <Label htmlFor="digest-mode">Email alert mode</Label>
+                <Label htmlFor="digest-mode">
+                  <Trans>Email alert mode</Trans>
+                </Label>
                 <Select
                   id="digest-mode"
                   value={prefs?.emailDigestMode ?? 'off'}
@@ -317,7 +351,9 @@ export function NotificationsPage() {
               </div>
 
               <div className="space-y-2 border-t border-border/70 pt-3">
-                <Label>Subscribed Events</Label>
+                <Label>
+                  <Trans>Subscribed Events</Trans>
+                </Label>
                 <div className="space-y-1.5">
                   {NOTIFICATION_KIND_VALUES.map((kind: NotificationKind) => {
                     const enabled = (prefs?.subscribedEvents ?? []).includes(kind)

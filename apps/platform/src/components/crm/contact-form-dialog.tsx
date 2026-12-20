@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import type { ContactSummaryDto, UpsertContactInput } from '@subiza/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
@@ -22,6 +23,7 @@ export interface ContactFormDialogProps {
  * definitions are rendered below the standard fields.
  */
 export function ContactFormDialog({ workspaceId, contact, onClose }: ContactFormDialogProps) {
+  const { t } = useLingui()
   const queryClient = useQueryClient()
   const [name, setName] = useState(contact?.name ?? '')
   const [email, setEmail] = useState(contact?.primaryEmail ?? '')
@@ -55,15 +57,15 @@ export function ContactFormDialog({ workspaceId, contact, onClose }: ContactForm
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['contacts', workspaceId] })
       void queryClient.invalidateQueries({ queryKey: ['contact-detail', workspaceId] })
-      toast.success(contact ? 'Contact updated' : 'Contact created')
+      toast.success(contact ? t`Contact updated` : t`Contact created`)
       onClose()
     },
     onError: (error) =>
-      toast.error(error instanceof Error ? error.message : 'Failed to save contact')
+      toast.error(error instanceof Error ? error.message : t`Failed to save contact`)
   })
 
   return (
-    <Dialog open onClose={onClose} title={contact ? 'Edit contact' : 'New contact'} maxWidth="lg">
+    <Dialog open onClose={onClose} title={contact ? t`Edit contact` : t`New contact`} maxWidth="lg">
       <form
         className="space-y-4"
         onSubmit={(e) => {
@@ -82,19 +84,19 @@ export function ContactFormDialog({ workspaceId, contact, onClose }: ContactForm
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <div className="space-y-1">
             <label htmlFor="contact-name" className="text-xs font-medium text-foreground">
-              Name
+              <Trans comment="Form label for contact full name">Name</Trans>
             </label>
             <Input
               id="contact-name"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Jane Doe"
+              placeholder={t({ message: 'Jane Doe', comment: 'Example contact name placeholder' })}
               maxLength={200}
             />
           </div>
           <div className="space-y-1">
             <label htmlFor="contact-email" className="text-xs font-medium text-foreground">
-              Email
+              <Trans comment="Form label for contact email address">Email</Trans>
             </label>
             <Input
               id="contact-email"
@@ -107,7 +109,7 @@ export function ContactFormDialog({ workspaceId, contact, onClose }: ContactForm
           </div>
           <div className="space-y-1">
             <label htmlFor="contact-phone" className="text-xs font-medium text-foreground">
-              Phone
+              <Trans comment="Form label for contact phone number">Phone</Trans>
             </label>
             <Input
               id="contact-phone"
@@ -119,19 +121,19 @@ export function ContactFormDialog({ workspaceId, contact, onClose }: ContactForm
           </div>
           <div className="space-y-1">
             <label htmlFor="contact-location" className="text-xs font-medium text-foreground">
-              Location
+              <Trans comment="Form label for contact location">Location</Trans>
             </label>
             <Input
               id="contact-location"
               value={location}
               onChange={(e) => setLocation(e.target.value)}
-              placeholder="Berlin, DE"
+              placeholder={t({ message: 'Berlin, DE', comment: 'Example location placeholder' })}
               maxLength={200}
             />
           </div>
           <div className="space-y-1">
             <label htmlFor="contact-timezone" className="text-xs font-medium text-foreground">
-              Timezone
+              <Trans comment="Form label for contact timezone">Timezone</Trans>
             </label>
             <Input
               id="contact-timezone"
@@ -143,7 +145,7 @@ export function ContactFormDialog({ workspaceId, contact, onClose }: ContactForm
           </div>
           <div className="space-y-1">
             <label htmlFor="contact-company" className="text-xs font-medium text-foreground">
-              Company
+              <Trans comment="Form label for contact company">Company</Trans>
             </label>
             <Select
               id="contact-company"
@@ -162,7 +164,9 @@ export function ContactFormDialog({ workspaceId, contact, onClose }: ContactForm
 
         {contactDefinitions.length > 0 ? (
           <div className="space-y-2 border-t border-border/70 pt-3">
-            <span className="text-xs font-semibold text-foreground">Custom attributes</span>
+            <span className="text-xs font-semibold text-foreground">
+              <Trans>Custom attributes</Trans>
+            </span>
             <AttributesEditor
               definitions={contactDefinitions}
               values={attributes}
@@ -173,11 +177,11 @@ export function ContactFormDialog({ workspaceId, contact, onClose }: ContactForm
 
         <div className="flex justify-end gap-2">
           <Button type="button" variant="ghost" onClick={onClose}>
-            Cancel
+            <Trans comment="Button to cancel closing the contact form dialog">Cancel</Trans>
           </Button>
           <Button type="submit" disabled={saveMutation.isPending}>
             {saveMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-            {contact ? 'Save changes' : 'Create contact'}
+            {contact ? <Trans>Save changes</Trans> : <Trans>Create contact</Trans>}
           </Button>
         </div>
       </form>

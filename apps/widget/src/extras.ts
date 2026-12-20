@@ -215,13 +215,15 @@ export function mountFormatToolbar(
     return b
   }
 
-  const bBtn = mkBtn('B', 'Bold (Ctrl+B)', () => apply('**', '**', 'bold'))
+  const bBtn = mkBtn('B', opts.strings.bold ?? 'Bold (Ctrl+B)', () => apply('**', '**', 'bold'))
   bBtn.style.fontWeight = '700'
-  const iBtn = mkBtn('I', 'Italic (Ctrl+I)', () => apply('*', '*', 'italic'))
+  const iBtn = mkBtn('I', opts.strings.italic ?? 'Italic (Ctrl+I)', () => apply('*', '*', 'italic'))
   iBtn.style.fontStyle = 'italic'
-  const cBtn = mkBtn('</>', 'Code (Ctrl+E)', () => apply('`', '`', 'code'))
-  const lBtn = mkBtn('🔗', 'Link (Ctrl+K)', () => apply('[', '](https://)', 'link'))
-  const ulBtn = mkBtn('•≡', 'List', () => apply('', '', 'item', '- '))
+  const cBtn = mkBtn('</>', opts.strings.code ?? 'Code (Ctrl+E)', () => apply('`', '`', 'code'))
+  const lBtn = mkBtn('🔗', opts.strings.link ?? 'Link (Ctrl+K)', () =>
+    apply('[', '](https://)', 'link')
+  )
+  const ulBtn = mkBtn('•≡', opts.strings.list ?? 'List', () => apply('', '', 'item', '- '))
 
   bar.append(bBtn, iBtn, cBtn, lBtn, ulBtn)
 
@@ -240,6 +242,7 @@ export function mountFormatToolbar(
         dBtn.classList.add('sbz-fmt-on')
         dictation = startSpeechDictation({
           locale: opts.locale,
+          strings: opts.strings,
           onResult: (t) => {
             const cur = opts.getDraft()
             opts.onDraft(cur ? `${cur.trimEnd()} ${t}` : t)
@@ -367,7 +370,10 @@ export function mountCsatCard(
     const b = document.createElement('button')
     b.type = 'button'
     b.className = 'sbz-star'
-    b.setAttribute('aria-label', `${n} of 5`)
+    b.setAttribute(
+      'aria-label',
+      (opts.strings.ratingStarLabel ?? '{n} of 5').replace('{n}', String(n))
+    )
     b.textContent = '★'
     b.addEventListener('click', () => {
       score = n
@@ -504,18 +510,20 @@ export function isSpeechDictationSupported(): boolean {
 
 export function startSpeechDictation({
   locale,
+  strings,
   onResult,
   onEnd,
   onError
 }: {
   locale: string
+  strings?: Partial<WidgetStrings>
   onResult: (transcript: string) => void
   onEnd: () => void
   onError: (msg: string) => void
 }): { stop: () => void } {
   const Ctor = getSpeechCtor()
   if (!Ctor) {
-    onError('Speech dictation unavailable')
+    onError(strings?.dictationUnavailable ?? 'Speech dictation unavailable')
     return { stop: () => undefined }
   }
   const rec = new Ctor()
@@ -532,7 +540,7 @@ export function startSpeechDictation({
     }
     if (text.trim()) onResult(text.trim())
   }
-  rec.onerror = (ev) => onError(ev.error || 'Dictation error')
+  rec.onerror = (ev) => onError(ev.error || (strings?.dictationError ?? 'Dictation error'))
   rec.onend = onEnd
   rec.start()
   return {

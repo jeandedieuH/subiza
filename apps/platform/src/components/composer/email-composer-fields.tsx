@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { ChevronDown, ChevronRight, X } from 'lucide-react'
 import { type KeyboardEvent, useState } from 'react'
 
@@ -23,6 +24,7 @@ function EmailChipInput({
   values: string[]
   onChange: (next: string[]) => void
 }) {
+  const { t } = useLingui()
   const [draft, setDraft] = useState('')
 
   function commitDraft() {
@@ -57,7 +59,10 @@ function EmailChipInput({
           <button
             type="button"
             onClick={() => onChange(values.filter((item) => item !== email))}
-            aria-label={`Remove ${email}`}
+            aria-label={t({
+              message: `Remove ${email}`,
+              comment: 'ARIA label for button removing an email recipient chip'
+            })}
             className="cursor-pointer text-subtle-foreground hover:text-foreground"
           >
             <X className="h-2.5 w-2.5" />
@@ -70,7 +75,10 @@ function EmailChipInput({
         onChange={(e) => setDraft(e.target.value)}
         onKeyDown={handleKeyDown}
         onBlur={commitDraft}
-        placeholder={`Add ${label} email...`}
+        placeholder={t({
+          message: `Add ${label} email...`,
+          comment: 'Placeholder for CC/BCC email input; label is CC or BCC'
+        })}
         className="min-w-[140px] flex-1 bg-transparent py-0.5 text-xs text-foreground placeholder:text-subtle-foreground focus:outline-none"
       />
     </div>
@@ -85,19 +93,20 @@ export function EmailComposerFields({
   onCcChange,
   onBccChange
 }: EmailComposerFieldsProps) {
+  const { t } = useLingui()
   const [showCcBcc, setShowCcBcc] = useState(cc.length > 0 || bcc.length > 0)
 
   return (
     <div className="border-b border-border/70 bg-background/40">
       <div className="flex items-center gap-2 border-b border-border/70 px-3.5 py-2">
         <span className="w-12 shrink-0 type-caption font-medium text-subtle-foreground">
-          Subject
+          <Trans comment="Label for email subject input in composer">Subject</Trans>
         </span>
         <input
           type="text"
           value={subject}
           onChange={(e) => onSubjectChange(e.target.value)}
-          placeholder="Email subject..."
+          placeholder={t`Email subject...`}
           className="flex-1 bg-transparent text-xs font-medium text-foreground placeholder:text-subtle-foreground focus:outline-none"
         />
         <button

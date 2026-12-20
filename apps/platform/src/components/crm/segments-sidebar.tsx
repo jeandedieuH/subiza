@@ -1,3 +1,6 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import type { SavedSegmentDto, SegmentFilter, UpsertSavedSegmentInput } from '@subiza/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Filter, Loader2, Pencil, Plus, Trash2, Users } from 'lucide-react'
@@ -23,15 +26,18 @@ export interface SegmentsSidebarProps {
   readOnly?: boolean
 }
 
-const OPERATOR_LABELS: Record<SegmentFilter['operator'], string> = {
-  equals: 'equals',
-  not_equals: 'does not equal',
-  contains: 'contains',
-  not_contains: 'does not contain',
-  exists: 'exists',
-  not_exists: 'does not exist',
-  in: 'is one of',
-  not_in: 'is not one of',
+const OPERATOR_LABELS: Record<SegmentFilter['operator'], MessageDescriptor | string> = {
+  equals: msg({ message: 'equals', comment: 'Segment filter comparison operator' }),
+  not_equals: msg({ message: 'does not equal', comment: 'Segment filter comparison operator' }),
+  contains: msg({ message: 'contains', comment: 'Segment filter comparison operator' }),
+  not_contains: msg({
+    message: 'does not contain',
+    comment: 'Segment filter comparison operator'
+  }),
+  exists: msg({ message: 'exists', comment: 'Segment filter comparison operator' }),
+  not_exists: msg({ message: 'does not exist', comment: 'Segment filter comparison operator' }),
+  in: msg({ message: 'is one of', comment: 'Segment filter comparison operator' }),
+  not_in: msg({ message: 'is not one of', comment: 'Segment filter comparison operator' }),
   gt: '>',
   gte: '≥',
   lt: '<',
@@ -73,6 +79,7 @@ export function SegmentsSidebar({
   onSelectSegment,
   readOnly
 }: SegmentsSidebarProps) {
+  const { t } = useLingui()
   const queryClient = useQueryClient()
   const [editorOpen, setEditorOpen] = useState(false)
   const [editingSegment, setEditingSegment] = useState<SavedSegmentDto | null>(null)
@@ -90,7 +97,7 @@ export function SegmentsSidebar({
       void queryClient.invalidateQueries({ queryKey: ['saved-segments', workspaceId] })
     },
     onError: (error) =>
-      toast.error(error instanceof Error ? error.message : 'Failed to delete segment')
+      toast.error(error instanceof Error ? error.message : t`Failed to delete segment`)
   })
 
   const segments = (segmentsQuery.data?.segments ?? []).filter((segment) => segment.scope === scope)
@@ -99,7 +106,7 @@ export function SegmentsSidebar({
     <div className="space-y-1">
       <div className="flex items-center justify-between px-2 pb-1">
         <span className="type-micro font-semibold uppercase tracking-wide text-subtle-foreground">
-          Segments
+          <Trans comment="Heading for saved filter segments sidebar">Segments</Trans>
         </span>
         {!readOnly ? (
           <button
@@ -109,7 +116,7 @@ export function SegmentsSidebar({
               setEditorOpen(true)
             }}
             className="cursor-pointer rounded p-0.5 text-subtle-foreground transition-colors hover:text-foreground"
-            aria-label="Create segment"
+            aria-label={t`Create segment`}
           >
             <Plus className="h-3.5 w-3.5" />
           </button>
@@ -127,7 +134,7 @@ export function SegmentsSidebar({
         )}
       >
         <Users className="h-3.5 w-3.5 shrink-0" />
-        All {scope === 'contact' ? 'contacts' : 'companies'}
+        {scope === 'contact' ? <Trans>All contacts</Trans> : <Trans>All companies</Trans>}
       </button>
 
       {segments.map((segment) => (
@@ -154,7 +161,10 @@ export function SegmentsSidebar({
                   setEditorOpen(true)
                 }}
                 className="cursor-pointer rounded p-0.5 text-subtle-foreground hover:text-foreground"
-                aria-label={`Edit ${segment.name}`}
+                aria-label={t({
+                  message: `Edit ${segment.name}`,
+                  comment: 'Accessible label for button editing a saved segment'
+                })}
               >
                 <Pencil className="h-3 w-3" />
               </button>
@@ -162,7 +172,10 @@ export function SegmentsSidebar({
                 type="button"
                 onClick={() => deleteMutation.mutate(segment.id)}
                 className="cursor-pointer rounded p-0.5 text-subtle-foreground hover:text-destructive"
-                aria-label={`Delete ${segment.name}`}
+                aria-label={t({
+                  message: `Delete ${segment.name}`,
+                  comment: 'Accessible label for button deleting a saved segment'
+                })}
               >
                 <Trash2 className="h-3 w-3" />
               </button>
@@ -172,7 +185,9 @@ export function SegmentsSidebar({
       ))}
 
       {segmentsQuery.isLoading ? (
-        <p className="px-2 type-micro text-subtle-foreground">Loading…</p>
+        <p className="px-2 type-micro text-subtle-foreground">
+          <Trans comment="Loading state in the saved segments sidebar">Loading…</Trans>
+        </p>
       ) : null}
 
       {editorOpen ? (
@@ -198,6 +213,7 @@ function SegmentEditorDialog({
   segment: SavedSegmentDto | null
   onClose: () => void
 }) {
+  const { t, i18n } = useLingui()
   const queryClient = useQueryClient()
   const [name, setName] = useState(segment?.name ?? '')
   const [filters, setFilters] = useState<Array<SegmentFilter & { rowId: string }>>(
@@ -212,11 +228,11 @@ function SegmentEditorDialog({
         : createSavedSegment({ workspaceId, data: input }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['saved-segments', workspaceId] })
-      toast.success(segment ? 'Segment updated' : 'Segment created')
+      toast.success(segment ? t`Segment updated` : t`Segment created`)
       onClose()
     },
     onError: (error) =>
-      toast.error(error instanceof Error ? error.message : 'Failed to save segment')
+      toast.error(error instanceof Error ? error.message : t`Failed to save segment`)
   })
 
   const suggestions = scope === 'contact' ? CONTACT_FIELD_SUGGESTIONS : COMPANY_FIELD_SUGGESTIONS
@@ -231,8 +247,8 @@ function SegmentEditorDialog({
     <Dialog
       open
       onClose={onClose}
-      title={segment ? 'Edit segment' : 'New segment'}
-      description="Filters are combined with AND. Use attributes.<key> for custom attributes."
+      title={segment ? t`Edit segment` : t`New segment`}
+      description={t`Filters are combined with AND. Use attributes.<key> for custom attributes.`}
       maxWidth="lg"
     >
       <form
@@ -254,13 +270,13 @@ function SegmentEditorDialog({
       >
         <div className="space-y-1">
           <label htmlFor="segment-name" className="text-xs font-medium text-foreground">
-            Name
+            <Trans comment="Form label for saved segment name">Name</Trans>
           </label>
           <Input
             id="segment-name"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="e.g. VIP customers"
+            placeholder={t`e.g. VIP customers`}
             required
             maxLength={120}
           />
@@ -268,7 +284,9 @@ function SegmentEditorDialog({
 
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-medium text-foreground">Filters</span>
+            <span className="text-xs font-medium text-foreground">
+              <Trans comment="Heading for segment filter rules">Filters</Trans>
+            </span>
             <Button
               type="button"
               variant="ghost"
@@ -280,13 +298,17 @@ function SegmentEditorDialog({
                 ])
               }
             >
-              <Plus className="h-3.5 w-3.5" /> Add filter
+              <Plus className="h-3.5 w-3.5" /> <Trans>Add filter</Trans>
             </Button>
           </div>
 
           {filters.length === 0 ? (
             <p className="type-micro text-subtle-foreground">
-              No filters — this segment matches every {scope}.
+              {scope === 'contact' ? (
+                <Trans>No filters — this segment matches every contact.</Trans>
+              ) : (
+                <Trans>No filters — this segment matches every company.</Trans>
+              )}
             </p>
           ) : (
             <div className="space-y-2">
@@ -301,10 +323,16 @@ function SegmentEditorDialog({
                     <Input
                       value={filter.field}
                       onChange={(e) => updateFilter(index, { field: e.target.value })}
-                      placeholder="field"
+                      placeholder={t({
+                        message: 'field',
+                        comment: 'Placeholder for segment filter field input'
+                      })}
                       list={`segment-fields-${scope}`}
                       className="w-40 font-mono type-micro"
-                      aria-label="Field"
+                      aria-label={t({
+                        message: 'Field',
+                        comment: 'Accessible label for segment filter field input'
+                      })}
                     />
                     <Select
                       value={filter.operator}
@@ -314,13 +342,19 @@ function SegmentEditorDialog({
                         })
                       }
                       className="w-36"
-                      aria-label="Operator"
+                      aria-label={t({
+                        message: 'Operator',
+                        comment: 'Accessible label for segment filter operator dropdown'
+                      })}
                     >
-                      {(Object.keys(OPERATOR_LABELS) as SegmentFilter['operator'][]).map((op) => (
-                        <option key={op} value={op}>
-                          {OPERATOR_LABELS[op]}
-                        </option>
-                      ))}
+                      {(Object.keys(OPERATOR_LABELS) as SegmentFilter['operator'][]).map((op) => {
+                        const label = OPERATOR_LABELS[op]
+                        return (
+                          <option key={op} value={op}>
+                            {typeof label === 'string' ? label : i18n._(label)}
+                          </option>
+                        )
+                      })}
                     </Select>
                     {needsValue ? (
                       <Input
@@ -342,16 +376,26 @@ function SegmentEditorDialog({
                               : raw
                           })
                         }}
-                        placeholder={isList ? 'comma, separated, values' : 'value'}
+                        placeholder={
+                          isList
+                            ? t`comma, separated, values`
+                            : t({
+                                message: 'value',
+                                comment: 'Placeholder for segment filter value input'
+                              })
+                        }
                         className="min-w-32 flex-1"
-                        aria-label="Value"
+                        aria-label={t({
+                          message: 'Value',
+                          comment: 'Accessible label for segment filter value input'
+                        })}
                       />
                     ) : null}
                     <button
                       type="button"
                       onClick={() => setFilters((current) => current.filter((_, i) => i !== index))}
                       className="cursor-pointer text-subtle-foreground hover:text-destructive"
-                      aria-label="Remove filter"
+                      aria-label={t`Remove filter`}
                     >
                       <Trash2 className="h-3.5 w-3.5" />
                     </button>
@@ -369,11 +413,11 @@ function SegmentEditorDialog({
 
         <div className="flex justify-end gap-2">
           <Button type="button" variant="ghost" onClick={onClose}>
-            Cancel
+            <Trans comment="Button to cancel closing the segment editor dialog">Cancel</Trans>
           </Button>
           <Button type="submit" disabled={!name.trim() || saveMutation.isPending}>
             {saveMutation.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-            {segment ? 'Save changes' : 'Create segment'}
+            {segment ? <Trans>Save changes</Trans> : <Trans>Create segment</Trans>}
           </Button>
         </div>
       </form>

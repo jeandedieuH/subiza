@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import { safeHref, type WorkspaceDetail } from '@subiza/shared'
 import { Check, Copy, ExternalLink, Fingerprint, Layers, Shield, Users } from 'lucide-react'
 import { useState } from 'react'
@@ -11,6 +12,7 @@ export interface WorkspaceIdentityCardProps {
 }
 
 export function WorkspaceIdentityCard({ workspace }: WorkspaceIdentityCardProps) {
+  const { t } = useLingui()
   const [copiedField, setCopiedField] = useState<'id' | 'helpUrl' | 'domainUrl' | null>(null)
   const origin = typeof window !== 'undefined' ? window.location.origin : ''
   const helpCenterUrl = `${origin}/help/${workspace.slug}`
@@ -19,7 +21,12 @@ export function WorkspaceIdentityCard({ workspace }: WorkspaceIdentityCardProps)
   function copyValue(field: 'id' | 'helpUrl' | 'domainUrl', value: string, label: string) {
     void navigator.clipboard.writeText(value)
     setCopiedField(field)
-    toast.success(`${label} copied`)
+    toast.success(
+      t({
+        message: `${label} copied`,
+        comment: 'Toast after copying a workspace identifier or URL'
+      })
+    )
     window.setTimeout(() => setCopiedField((prev) => (prev === field ? null : prev)), 1600)
   }
 
@@ -30,10 +37,12 @@ export function WorkspaceIdentityCard({ workspace }: WorkspaceIdentityCardProps)
           <div>
             <CardTitle className="flex items-center gap-2">
               <Fingerprint className="h-4 w-4 text-primary-text" />
-              Workspace Identity &amp; Overview
+              <Trans>Workspace Identity &amp; Overview</Trans>
             </CardTitle>
             <CardDescription>
-              Use your Workspace ID when configuring the web widget, REST API, CLI, or webhooks.
+              <Trans>
+                Use your Workspace ID when configuring the web widget, REST API, CLI, or webhooks.
+              </Trans>
             </CardDescription>
           </div>
           <div className="flex items-center gap-1.5">
@@ -48,7 +57,7 @@ export function WorkspaceIdentityCard({ workspace }: WorkspaceIdentityCardProps)
         {/* Workspace ID copy row */}
         <div className="space-y-1.5">
           <p className="type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
-            Workspace ID
+            <Trans>Workspace ID</Trans>
           </p>
           <div className="flex items-center gap-2 rounded-xl border border-border/80 bg-background/70 px-3 py-2">
             <code className="min-w-0 flex-1 truncate font-mono text-xs text-foreground">
@@ -58,15 +67,19 @@ export function WorkspaceIdentityCard({ workspace }: WorkspaceIdentityCardProps)
               type="button"
               variant="secondary"
               size="xs"
-              aria-label="Copy workspace ID"
-              onClick={() => copyValue('id', workspace.id, 'Workspace ID')}
+              aria-label={t`Copy workspace ID`}
+              onClick={() => copyValue('id', workspace.id, t`Workspace ID`)}
             >
               {copiedField === 'id' ? (
                 <Check className="h-3 w-3 text-success" />
               ) : (
                 <Copy className="h-3 w-3" />
               )}
-              {copiedField === 'id' ? 'Copied' : 'Copy'}
+              {copiedField === 'id' ? (
+                <Trans comment="Label shown after copying the workspace ID">Copied</Trans>
+              ) : (
+                <Trans comment="Button that copies the workspace ID">Copy</Trans>
+              )}
             </Button>
           </div>
         </div>
@@ -74,7 +87,7 @@ export function WorkspaceIdentityCard({ workspace }: WorkspaceIdentityCardProps)
         {/* Public Help Center URL */}
         <div className="space-y-1.5">
           <p className="type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
-            Help Center URL
+            <Trans>Help Center URL</Trans>
           </p>
           <div className="flex items-center gap-2 rounded-xl border border-border/80 bg-background/70 px-3 py-2">
             <code className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">
@@ -84,8 +97,8 @@ export function WorkspaceIdentityCard({ workspace }: WorkspaceIdentityCardProps)
               type="button"
               variant="ghost"
               size="xs"
-              aria-label="Copy Help Center URL"
-              onClick={() => copyValue('helpUrl', helpCenterUrl, 'Help Center URL')}
+              aria-label={t`Copy Help Center URL`}
+              onClick={() => copyValue('helpUrl', helpCenterUrl, t`Help Center URL`)}
             >
               {copiedField === 'helpUrl' ? (
                 <Check className="h-3 w-3 text-success" />
@@ -97,11 +110,11 @@ export function WorkspaceIdentityCard({ workspace }: WorkspaceIdentityCardProps)
               href={safeHref(helpCenterUrl) ?? '#'}
               target="_blank"
               rel="noopener noreferrer"
-              aria-label="Open Help Center in new tab"
+              aria-label={t`Open Help Center in new tab`}
               className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
             >
               <ExternalLink className="h-3 w-3" />
-              Open
+              <Trans comment="Link that opens the Help Center URL in a new tab">Open</Trans>
             </a>
           </div>
           {customDomainUrl ? (
@@ -113,8 +126,8 @@ export function WorkspaceIdentityCard({ workspace }: WorkspaceIdentityCardProps)
                 type="button"
                 variant="ghost"
                 size="xs"
-                aria-label="Copy custom domain URL"
-                onClick={() => copyValue('domainUrl', customDomainUrl, 'Custom domain URL')}
+                aria-label={t`Copy custom domain URL`}
+                onClick={() => copyValue('domainUrl', customDomainUrl, t`Custom domain URL`)}
               >
                 {copiedField === 'domainUrl' ? (
                   <Check className="h-3 w-3 text-success" />
@@ -126,11 +139,13 @@ export function WorkspaceIdentityCard({ workspace }: WorkspaceIdentityCardProps)
                 href={safeHref(customDomainUrl) ?? '#'}
                 target="_blank"
                 rel="noopener noreferrer"
-                aria-label="Open custom domain Help Center"
+                aria-label={t`Open custom domain Help Center`}
                 className="inline-flex h-7 items-center gap-1 rounded-md px-2 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
               >
                 <ExternalLink className="h-3 w-3" />
-                Open
+                <Trans comment="Link that opens the custom domain Help Center in a new tab">
+                  Open
+                </Trans>
               </a>
             </div>
           ) : null}
@@ -141,7 +156,7 @@ export function WorkspaceIdentityCard({ workspace }: WorkspaceIdentityCardProps)
           <div className="rounded-xl border border-border/70 bg-background/50 px-3 py-2.5">
             <p className="flex items-center gap-1.5 type-micro font-medium text-subtle-foreground">
               <Users className="h-3 w-3" />
-              Members
+              <Trans comment="Stat label for the number of workspace members">Members</Trans>
             </p>
             <p className="mt-1 text-sm font-semibold tabular-nums text-foreground">
               {workspace.memberCount}
@@ -150,7 +165,7 @@ export function WorkspaceIdentityCard({ workspace }: WorkspaceIdentityCardProps)
           <div className="rounded-xl border border-border/70 bg-background/50 px-3 py-2.5">
             <p className="flex items-center gap-1.5 type-micro font-medium text-subtle-foreground">
               <Layers className="h-3 w-3" />
-              Routing Teams
+              <Trans>Routing Teams</Trans>
             </p>
             <p className="mt-1 text-sm font-semibold tabular-nums text-foreground">
               {workspace.teamCount}
@@ -159,14 +174,16 @@ export function WorkspaceIdentityCard({ workspace }: WorkspaceIdentityCardProps)
           <div className="rounded-xl border border-border/70 bg-background/50 px-3 py-2.5">
             <p className="flex items-center gap-1.5 type-micro font-medium text-subtle-foreground">
               <Shield className="h-3 w-3" />
-              Retention
+              <Trans comment="Stat label for data retention period in days">Retention</Trans>
             </p>
             <p className="mt-1 text-sm font-semibold tabular-nums text-foreground">
-              {workspace.retentionDays}d
+              <Trans comment="Number of data retention days">{workspace.retentionDays}d</Trans>
             </p>
           </div>
           <div className="rounded-xl border border-border/70 bg-background/50 px-3 py-2.5">
-            <p className="type-micro font-medium text-subtle-foreground">Created</p>
+            <p className="type-micro font-medium text-subtle-foreground">
+              <Trans comment="Stat label for workspace creation date">Created</Trans>
+            </p>
             <p className="mt-1 text-sm font-semibold tabular-nums text-foreground">
               {new Date(workspace.createdAt).toLocaleDateString()}
             </p>

@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import type { WorkspaceDetail } from '@subiza/shared'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNavigate } from '@tanstack/react-router'
@@ -17,6 +18,7 @@ export interface WorkspaceDangerZoneCardProps {
 }
 
 export function WorkspaceDangerZoneCard({ workspace }: WorkspaceDangerZoneCardProps) {
+  const { t } = useLingui()
   const queryClient = useQueryClient()
   const navigate = useNavigate()
   const setActiveWorkspaceId = useUiStore((state) => state.setActiveWorkspaceId)
@@ -28,7 +30,7 @@ export function WorkspaceDangerZoneCard({ workspace }: WorkspaceDangerZoneCardPr
     onSuccess: async () => {
       setConfirmOpen(false)
       setActiveWorkspaceId(null)
-      toast.success('Workspace deleted', workspace.name)
+      toast.success(t`Workspace deleted`, workspace.name)
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['workspaces'] }),
         queryClient.invalidateQueries({ queryKey: ['workspace-creation-eligibility'] })
@@ -38,7 +40,7 @@ export function WorkspaceDangerZoneCard({ workspace }: WorkspaceDangerZoneCardPr
         params: { view: 'my_inbox', conversationId: undefined }
       })
     },
-    onError: (err) => toast.error('Could not delete workspace', err.message)
+    onError: (err) => toast.error(t`Could not delete workspace`, err.message)
   })
 
   const canDelete = typedSlug.trim() === workspace.slug && !deleteMutation.isPending
@@ -48,16 +50,20 @@ export function WorkspaceDangerZoneCard({ workspace }: WorkspaceDangerZoneCardPr
       <CardHeader>
         <CardTitle className="flex items-center gap-2 text-destructive">
           <AlertTriangle className="h-4 w-4" />
-          Danger Zone
+          <Trans comment="Heading for the section containing destructive workspace actions">
+            Danger Zone
+          </Trans>
         </CardTitle>
         <CardDescription>
-          Permanently delete this workspace and all conversations, contacts, knowledge articles, API
-          keys, and integrations inside it.
+          <Trans>
+            Permanently delete this workspace and all conversations, contacts, knowledge articles,
+            API keys, and integrations inside it.
+          </Trans>
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-wrap items-center justify-between gap-3">
         <div className="text-xs text-muted-foreground">
-          This action is irreversible. Only workspace owners can delete a workspace.
+          <Trans>This action is irreversible. Only workspace owners can delete a workspace.</Trans>
         </div>
         <Button
           type="button"
@@ -69,20 +75,26 @@ export function WorkspaceDangerZoneCard({ workspace }: WorkspaceDangerZoneCardPr
           }}
         >
           <Trash2 className="h-3.5 w-3.5" />
-          Delete Workspace
+          <Trans>Delete Workspace</Trans>
         </Button>
 
         <Dialog
           open={confirmOpen}
           onClose={() => setConfirmOpen(false)}
-          title={`Delete "${workspace.name}"?`}
-          description="All workspace data will be permanently erased and cannot be recovered."
+          title={t({
+            message: `Delete "${workspace.name}"?`,
+            comment: 'Confirmation dialog title for deleting the named workspace'
+          })}
+          description={t`All workspace data will be permanently erased and cannot be recovered.`}
           maxWidth="sm"
         >
           <div className="space-y-4">
             <div>
               <Label htmlFor="confirm-delete-slug">
-                Type <code className="font-mono text-foreground">{workspace.slug}</code> to confirm
+                <Trans>
+                  Type <code className="font-mono text-foreground">{workspace.slug}</code> to
+                  confirm
+                </Trans>
               </Label>
               <Input
                 id="confirm-delete-slug"
@@ -103,7 +115,7 @@ export function WorkspaceDangerZoneCard({ workspace }: WorkspaceDangerZoneCardPr
                 onClick={() => setConfirmOpen(false)}
                 disabled={deleteMutation.isPending}
               >
-                Cancel
+                <Trans comment="Cancel button in delete workspace dialog">Cancel</Trans>
               </Button>
               <Button
                 type="button"
@@ -112,7 +124,11 @@ export function WorkspaceDangerZoneCard({ workspace }: WorkspaceDangerZoneCardPr
                 disabled={!canDelete}
                 onClick={() => deleteMutation.mutate()}
               >
-                {deleteMutation.isPending ? 'Deleting...' : 'Delete permanently'}
+                {deleteMutation.isPending ? (
+                  <Trans comment="Loading state while deleting a workspace">Deleting...</Trans>
+                ) : (
+                  <Trans>Delete permanently</Trans>
+                )}
               </Button>
             </div>
           </div>

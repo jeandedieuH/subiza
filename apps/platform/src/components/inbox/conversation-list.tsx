@@ -1,6 +1,6 @@
 import type { MessageDescriptor } from '@lingui/core'
-import { msg } from '@lingui/core/macro'
-import { useLingui } from '@lingui/react/macro'
+import { msg, plural } from '@lingui/core/macro'
+import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import {
   CONVERSATION_PRIORITY_VALUES,
   CONVERSATION_STATUS_VALUES,
@@ -123,10 +123,15 @@ export function ConversationList({
     onSuccess: (res) => {
       clearConversationSelection()
       void queryClient.invalidateQueries({ queryKey: ['conversations', workspaceId] })
-      toast.success(`Updated ${res.updatedCount} conversation(s)`)
+      toast.success(
+        plural(res.updatedCount, {
+          one: 'Updated # conversation',
+          other: 'Updated # conversations'
+        })
+      )
     },
     onError: (err) => {
-      toast.error('Bulk update failed', err instanceof Error ? err.message : 'Request failed')
+      toast.error(t`Bulk update failed`, err instanceof Error ? err.message : t`Request failed`)
     }
   })
 
@@ -179,7 +184,10 @@ export function ConversationList({
 
   return (
     <section
-      aria-label="Conversations"
+      aria-label={t({
+        message: 'Conversations',
+        comment: 'ARIA label for the inbox conversation list pane'
+      })}
       className={cn(
         'shrink-0 flex-col border-e border-border/80 bg-background',
         selectedConversationId ? 'hidden md:flex md:w-82' : 'flex w-full md:w-82'
@@ -191,7 +199,7 @@ export function ConversationList({
             {filteredConversations.length > 0 ? (
               <input
                 type="checkbox"
-                aria-label="Select all conversations"
+                aria-label={t`Select all conversations`}
                 checked={
                   filteredConversations.length > 0 &&
                   filteredConversations.every((c) => selectedConversationIds.includes(c.id))
@@ -217,7 +225,7 @@ export function ConversationList({
               variant={activeFilterCount > 0 ? 'primary' : 'ghost'}
               size="xs"
               onClick={() => setFilterOpen(true)}
-              aria-label="Filter conversations"
+              aria-label={t`Filter conversations`}
               className="h-6 px-1.5"
             >
               <Filter className="h-3 w-3" />
@@ -229,7 +237,7 @@ export function ConversationList({
                 onClick={clearActiveFilters}
                 className="cursor-pointer type-micro text-subtle-foreground hover:text-foreground"
               >
-                Clear
+                <Trans comment="Button clearing active inbox filters">Clear</Trans>
               </button>
             ) : null}
             <span className="font-mono type-micro text-subtle-foreground">J / K</span>
@@ -247,7 +255,7 @@ export function ConversationList({
           {draftSearch ? (
             <button
               type="button"
-              aria-label="Clear search"
+              aria-label={t`Clear search`}
               onClick={() => {
                 setDraftSearch('')
                 setSearchQuery('')
@@ -308,11 +316,11 @@ export function ConversationList({
           <div className="p-4">
             <EmptyState
               icon={<Inbox className="h-4 w-4" />}
-              title={channelFilter === 'all' ? 'No conversations here' : 'No matching threads'}
+              title={channelFilter === 'all' ? t`No conversations here` : t`No matching threads`}
               description={
                 searchQuery
-                  ? 'Try adjusting your search query or clearing active filters.'
-                  : 'Incoming widget, email, and WhatsApp threads will appear here in real time.'
+                  ? t`Try adjusting your search query or clearing active filters.`
+                  : t`Incoming widget, email, and WhatsApp threads will appear here in real time.`
               }
             />
           </div>
@@ -322,7 +330,10 @@ export function ConversationList({
             {visibleConversations.map((conv) => {
               const isSelected = conv.id === selectedConversationId
               const isChecked = selectedConversationIds.includes(conv.id)
-              const displayName = conv.contactName ?? conv.contactEmail ?? 'Visitor'
+              const displayName =
+                conv.contactName ??
+                conv.contactEmail ??
+                t({ message: 'Visitor', comment: 'Fallback display name for anonymous contact' })
               const hasSlaBreach = conv.tags.includes('sla:breached')
               const hasSlaWarning = !hasSlaBreach && conv.tags.includes('sla:warning')
 
@@ -338,7 +349,10 @@ export function ConversationList({
                 >
                   <input
                     type="checkbox"
-                    aria-label={`Select ${displayName}`}
+                    aria-label={t({
+                      message: `Select ${displayName}`,
+                      comment: 'ARIA label for checkbox selecting a conversation row'
+                    })}
                     checked={isChecked}
                     onChange={() => toggleConversationSelection(conv.id)}
                     className="mt-2 h-3.5 w-3.5 shrink-0 cursor-pointer accent-primary"
@@ -364,7 +378,10 @@ export function ConversationList({
                           {conv.unread ? (
                             <span
                               className="h-2 w-2 shrink-0 rounded-full bg-primary"
-                              title="Unread"
+                              title={t({
+                                message: 'Unread',
+                                comment: 'Tooltip for unread conversation dot indicator'
+                              })}
                             />
                           ) : (
                             <span
@@ -372,7 +389,10 @@ export function ConversationList({
                                 'h-1.5 w-1.5 shrink-0 rounded-full',
                                 priorityDotClass(conv.priority)
                               )}
-                              title={`Priority: ${conv.priority}`}
+                              title={t({
+                                message: `Priority: ${conv.priority}`,
+                                comment: 'Tooltip for conversation priority dot indicator'
+                              })}
                             />
                           )}
                           <span
@@ -390,17 +410,17 @@ export function ConversationList({
                       </div>
 
                       <p className="truncate type-caption font-medium text-muted-foreground">
-                        {conv.subject ?? 'Support conversation'}
+                        {conv.subject ?? t`Support conversation`}
                       </p>
 
                       <div className="flex items-center justify-between gap-2">
                         <p className="truncate type-caption text-subtle-foreground">
-                          {conv.lastEventPreview ?? 'No messages yet'}
+                          {conv.lastEventPreview ?? t`No messages yet`}
                         </p>
                         <div className="flex shrink-0 items-center gap-1">
                           {conv.status === 'pending_ai' ? (
                             <span
-                              title="AI active"
+                              title={t`AI active`}
                               className="inline-flex items-center gap-0.5 rounded border border-info/40 bg-info-subtle/60 px-1 py-0.5 font-mono text-[9px] text-info"
                             >
                               <Bot className="h-2.5 w-2.5" />
@@ -451,24 +471,29 @@ export function ConversationList({
 
       {selectedConversationIds.length > 0 ? (
         <section
-          aria-label="Bulk actions"
+          aria-label={t`Bulk actions`}
           className="border-t border-border/90 bg-card px-3 py-2.5 space-y-2 shadow-overlay"
         >
           <div className="flex items-center justify-between text-xs">
             <span className="font-semibold text-foreground">
-              {selectedConversationIds.length} selected
+              <Plural
+                value={selectedConversationIds.length}
+                one="# selected"
+                other="# selected"
+                comment="Count of selected conversations in bulk action bar"
+              />
             </span>
             <button
               type="button"
               onClick={clearConversationSelection}
               className="cursor-pointer type-micro text-subtle-foreground hover:text-foreground"
             >
-              Clear
+              <Trans comment="Button clearing selected conversations">Clear</Trans>
             </button>
           </div>
           <div className="grid grid-cols-2 gap-1.5">
             <Select
-              aria-label="Bulk set status"
+              aria-label={t`Bulk set status`}
               value=""
               disabled={bulkMutation.isPending}
               onChange={(e) => {
@@ -479,7 +504,12 @@ export function ConversationList({
                 })
               }}
             >
-              <option value="">Status...</option>
+              <option value="">
+                {t({
+                  message: 'Status...',
+                  comment: 'Placeholder option for bulk status select'
+                })}
+              </option>
               {CONVERSATION_STATUS_VALUES.map((s) => (
                 <option key={s} value={s}>
                   {s}
@@ -487,7 +517,7 @@ export function ConversationList({
               ))}
             </Select>
             <Select
-              aria-label="Bulk set priority"
+              aria-label={t`Bulk set priority`}
               value=""
               disabled={bulkMutation.isPending}
               onChange={(e) => {
@@ -498,7 +528,12 @@ export function ConversationList({
                 })
               }}
             >
-              <option value="">Priority...</option>
+              <option value="">
+                {t({
+                  message: 'Priority...',
+                  comment: 'Placeholder option for bulk priority select'
+                })}
+              </option>
               {CONVERSATION_PRIORITY_VALUES.map((p) => (
                 <option key={p} value={p}>
                   {p}
@@ -506,7 +541,7 @@ export function ConversationList({
               ))}
             </Select>
             <Select
-              aria-label="Bulk assign agent"
+              aria-label={t`Bulk assign agent`}
               value=""
               disabled={bulkMutation.isPending}
               onChange={(e) => {
@@ -517,8 +552,18 @@ export function ConversationList({
                 })
               }}
             >
-              <option value="">Assign...</option>
-              <option value="__unassign__">Unassigned</option>
+              <option value="">
+                {t({
+                  message: 'Assign...',
+                  comment: 'Placeholder option for bulk assign select'
+                })}
+              </option>
+              <option value="__unassign__">
+                {t({
+                  message: 'Unassigned',
+                  comment: 'Option to clear assignee on selected conversations'
+                })}
+              </option>
               {members.map((m) => (
                 <option key={m.userId} value={m.userId}>
                   {m.name}
@@ -526,7 +571,7 @@ export function ConversationList({
               ))}
             </Select>
             <Select
-              aria-label="Bulk add label"
+              aria-label={t`Bulk add label`}
               value=""
               disabled={bulkMutation.isPending}
               onChange={(e) => {
@@ -537,7 +582,7 @@ export function ConversationList({
                 })
               }}
             >
-              <option value="">Add label...</option>
+              <option value="">{t`Add label...`}</option>
               {labels.map((l) => (
                 <option key={l.id} value={l.slug}>
                   {l.title}

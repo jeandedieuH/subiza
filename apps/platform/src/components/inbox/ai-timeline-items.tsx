@@ -1,3 +1,4 @@
+import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import type { AiCitation, AiTrace, TimelineEventDto } from '@subiza/shared'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { Bot, Check, ChevronRight, FileText, Pencil, ShieldAlert, X } from 'lucide-react'
@@ -8,8 +9,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { approveMcpApproval, rejectMcpApproval } from '@/lib/api'
 import { toast } from '@/stores/toast-store'
 
-function formatUsageNumber(value: number | null): string {
-  return value === null ? 'unknown' : `$${value.toFixed(6)}`
+function formatUsageNumber(value: number | null, unknownLabel: string): string {
+  return value === null ? unknownLabel : `$${value.toFixed(6)}`
 }
 
 export function CitationList({ citations }: { citations: AiCitation[] }) {
@@ -18,7 +19,7 @@ export function CitationList({ citations }: { citations: AiCitation[] }) {
     <div className="mt-2.5 border-t border-border/60 pt-2" data-testid="ai-citations">
       <p className="mb-1.5 flex items-center gap-1 type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
         <FileText className="h-2.5 w-2.5 text-primary-text" />
-        Sources
+        <Trans comment="Heading above list of knowledge base source citations">Sources</Trans>
       </p>
       <ol className="flex flex-wrap gap-1.5">
         {citations.map((citation, index) => (
@@ -36,8 +37,14 @@ export function CitationList({ citations }: { citations: AiCitation[] }) {
 }
 
 export function AiTraceDetails({ event }: { event: TimelineEventDto }) {
+  const { t } = useLingui()
   const trace = event.channelMeta?.trace as AiTrace | undefined
   if (!trace) return null
+
+  const unknownLabel = t({
+    message: 'unknown',
+    comment: 'Fallback shown when AI usage cost is unavailable'
+  })
 
   const totalCost = trace.usage.reduce((sum, item) => sum + (item.estimatedCostUsd ?? 0), 0)
   const totalTokens = trace.usage.reduce(
@@ -56,22 +63,35 @@ export function AiTraceDetails({ event }: { event: TimelineEventDto }) {
           <span className="flex h-5 w-5 items-center justify-center rounded-md bg-primary-subtle text-primary-text">
             <Bot className="h-3 w-3" />
           </span>
-          <span className="text-foreground/90">AI trace</span>
+          <span className="text-foreground/90">
+            <Trans comment="Header label for collapsible AI execution trace">AI trace</Trans>
+          </span>
           <Badge pill>{trace.mode}</Badge>
         </span>
         <span className="flex items-center gap-2 font-mono type-micro text-subtle-foreground tabular-nums">
-          <span>{trace.usage.length} calls</span>
+          <span>
+            <Plural
+              value={trace.usage.length}
+              one="# call"
+              other="# calls"
+              comment="Number of AI model calls recorded in trace"
+            />
+          </span>
           <span>·</span>
-          <span>{totalTokens.toLocaleString()} tok</span>
+          <span>
+            <Trans comment="Abbreviated token count in AI trace summary">
+              {totalTokens.toLocaleString()} tok
+            </Trans>
+          </span>
           <span>·</span>
-          <span>{formatUsageNumber(totalCost)}</span>
+          <span>{formatUsageNumber(totalCost, unknownLabel)}</span>
         </span>
       </summary>
       <div className="mt-3 space-y-3 border-t border-border/60 pt-3 text-muted-foreground">
         {trace.router ? (
           <div>
             <p className="type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
-              Router classification
+              <Trans>Router classification</Trans>
             </p>
             <pre className="mt-1.5 overflow-x-auto rounded-lg border border-border/70 bg-background p-2.5 font-mono type-micro">
               {JSON.stringify(trace.router, null, 2)}
@@ -80,7 +100,7 @@ export function AiTraceDetails({ event }: { event: TimelineEventDto }) {
         ) : null}
         <div>
           <p className="type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
-            Usage ledger
+            <Trans>Usage ledger</Trans>
           </p>
           <div className="mt-1.5 divide-y divide-border/60 rounded-lg border border-border/70 bg-background">
             {trace.usage.map((usage) => (
@@ -96,7 +116,7 @@ export function AiTraceDetails({ event }: { event: TimelineEventDto }) {
                 </span>
                 <span className="font-mono type-micro text-subtle-foreground tabular-nums">
                   {usage.inputTokens}+{usage.outputTokens} tok · {usage.latencyMs}ms ·{' '}
-                  {formatUsageNumber(usage.estimatedCostUsd)}
+                  {formatUsageNumber(usage.estimatedCostUsd, unknownLabel)}
                 </span>
               </div>
             ))}
@@ -105,7 +125,7 @@ export function AiTraceDetails({ event }: { event: TimelineEventDto }) {
         {trace.toolCalls.length > 0 ? (
           <div>
             <p className="type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
-              Tool calls
+              <Trans>Tool calls</Trans>
             </p>
             <pre className="mt-1.5 overflow-x-auto rounded-lg border border-border/70 bg-background p-2.5 font-mono type-micro">
               {JSON.stringify(trace.toolCalls, null, 2)}
@@ -114,12 +134,29 @@ export function AiTraceDetails({ event }: { event: TimelineEventDto }) {
         ) : null}
         <div className="flex flex-wrap items-center gap-2 type-caption text-subtle-foreground">
           <Badge tone={trace.piiRedaction.enabled ? 'success' : 'neutral'}>
-            PII redaction:{' '}
-            {trace.piiRedaction.enabled
-              ? `${trace.piiRedaction.placeholders} placeholders`
-              : 'disabled'}
+            {trace.piiRedaction.enabled ? (
+              <Trans comment="Badge showing redacted PII placeholder count in AI trace">
+                PII redaction:{' '}
+                <Plural
+                  value={trace.piiRedaction.placeholders}
+                  one="# placeholder"
+                  other="# placeholders"
+                />
+              </Trans>
+            ) : (
+              <Trans comment="Badge showing PII redaction is disabled">
+                PII redaction: disabled
+              </Trans>
+            )}
           </Badge>
-          <Badge>{trace.retrievedChunkIds.length} retrieved chunks</Badge>
+          <Badge>
+            <Plural
+              value={trace.retrievedChunkIds.length}
+              one="# retrieved chunk"
+              other="# retrieved chunks"
+              comment="Badge showing number of KB chunks retrieved by AI"
+            />
+          </Badge>
         </div>
       </div>
     </details>
@@ -135,11 +172,18 @@ export function ToolApprovalCard({
   event: TimelineEventDto
   isResolved: boolean
 }) {
+  const { t } = useLingui()
   const queryClient = useQueryClient()
   const meta = event.channelMeta ?? {}
   const approvalId = typeof meta.approvalId === 'string' ? meta.approvalId : ''
-  const toolName = typeof meta.toolName === 'string' ? meta.toolName : 'unknown tool'
-  const serverName = typeof meta.serverName === 'string' ? meta.serverName : 'MCP server'
+  const toolName =
+    typeof meta.toolName === 'string'
+      ? meta.toolName
+      : t({ message: 'unknown tool', comment: 'Fallback when MCP tool name is missing' })
+  const serverName =
+    typeof meta.serverName === 'string'
+      ? meta.serverName
+      : t({ message: 'MCP server', comment: 'Fallback when MCP server name is missing' })
   const initialArguments = JSON.stringify(meta.arguments ?? {}, null, 2)
   const [isEditing, setIsEditing] = useState(false)
   const [editedArguments, setEditedArguments] = useState(initialArguments)
@@ -161,7 +205,7 @@ export function ToolApprovalCard({
         try {
           parsedArguments = JSON.parse(editedArguments) as Record<string, unknown>
         } catch {
-          throw new Error('Edited arguments must be valid JSON')
+          throw new Error(t`Edited arguments must be valid JSON`)
         }
       }
       return approveMcpApproval({
@@ -171,24 +215,30 @@ export function ToolApprovalCard({
       })
     },
     onSuccess: async () => {
-      toast.success('Tool execution approved', `${toolName} executed via ${serverName}`)
+      toast.success(
+        t`Tool execution approved`,
+        t({
+          message: `${toolName} executed via ${serverName}`,
+          comment: 'Toast description after an approved MCP tool runs'
+        })
+      )
       await invalidate()
     },
     onError: (error) => {
-      const msg = error instanceof Error ? error.message : 'Approval failed'
+      const msg = error instanceof Error ? error.message : t`Approval failed`
       setLocalError(msg)
-      toast.error('Approval failed', msg)
+      toast.error(t`Approval failed`, msg)
     }
   })
 
   const rejectMutation = useMutation({
     mutationFn: () => rejectMcpApproval({ workspaceId, approvalId, reason: 'Rejected from inbox' }),
     onSuccess: async () => {
-      toast.info('Tool execution rejected', toolName)
+      toast.info(t`Tool execution rejected`, toolName)
       await invalidate()
     },
     onError: (error) => {
-      toast.error('Rejection failed', error instanceof Error ? error.message : 'Request failed')
+      toast.error(t`Rejection failed`, error instanceof Error ? error.message : t`Request failed`)
     }
   })
 
@@ -208,14 +258,22 @@ export function ToolApprovalCard({
             <ShieldAlert className="h-4 w-4" />
           </span>
           <div>
-            <p className="font-semibold text-foreground">Approve MCP tool execution</p>
+            <p className="font-semibold text-foreground">
+              <Trans>Approve MCP tool execution</Trans>
+            </p>
             <p className="type-caption text-muted-foreground">
-              <span className="font-mono text-foreground/90">{toolName}</span> on {serverName}
+              <Trans comment="Subtitle identifying MCP tool name and host server">
+                <span className="font-mono text-foreground/90">{toolName}</span> on {serverName}
+              </Trans>
             </p>
           </div>
         </div>
         <Badge dot pill tone={isPending ? 'warning' : 'success'}>
-          {isPending ? 'Pending approval' : 'Resolved'}
+          {isPending ? (
+            <Trans comment="Badge for MCP tool approval awaiting decision">Pending approval</Trans>
+          ) : (
+            <Trans comment="Badge for completed MCP tool approval">Resolved</Trans>
+          )}
         </Badge>
       </div>
 
@@ -225,7 +283,7 @@ export function ToolApprovalCard({
           value={editedArguments}
           onChange={(event) => setEditedArguments(event.target.value)}
           className="min-h-28 bg-background/90"
-          aria-label="Edit MCP tool arguments"
+          aria-label={t`Edit MCP tool arguments`}
         />
       ) : (
         <pre className="max-h-40 overflow-auto rounded-lg border border-border/80 bg-background/90 p-2.5 font-mono type-caption text-foreground/90">
@@ -246,7 +304,11 @@ export function ToolApprovalCard({
           onClick={() => setIsEditing((value) => !value)}
         >
           <Pencil className="h-3 w-3" />
-          {isEditing ? 'Preview' : 'Edit args'}
+          {isEditing ? (
+            <Trans comment="Button switching JSON editor back to read-only preview">Preview</Trans>
+          ) : (
+            <Trans comment="Button to edit MCP tool JSON arguments">Edit args</Trans>
+          )}
         </Button>
         <Button
           variant="secondary"
@@ -255,7 +317,7 @@ export function ToolApprovalCard({
           onClick={() => rejectMutation.mutate()}
         >
           <X className="h-3 w-3" />
-          Reject
+          <Trans comment="Button rejecting a pending MCP tool call">Reject</Trans>
         </Button>
         <Button
           size="xs"
@@ -263,7 +325,11 @@ export function ToolApprovalCard({
           onClick={() => approveMutation.mutate()}
         >
           <Check className="h-3 w-3" />
-          {approveMutation.isPending ? 'Running...' : 'Approve'}
+          {approveMutation.isPending ? (
+            <Trans comment="Button label while executing an approved MCP tool">Running...</Trans>
+          ) : (
+            <Trans comment="Button approving a pending MCP tool call">Approve</Trans>
+          )}
         </Button>
       </div>
     </div>

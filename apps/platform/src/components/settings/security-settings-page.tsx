@@ -61,7 +61,7 @@ export function SecuritySettingsPage() {
     try {
       const res = await authClient.twoFactor.enable({ password })
       if (res.error) {
-        toast.error('Could not start 2FA enrollment', res.error.message ?? 'Check your password')
+        toast.error(t`Could not start 2FA enrollment`, res.error.message ?? t`Check your password`)
         return
       }
       const data = res.data as { totpURI?: string; backupCodes?: string[] } | null
@@ -80,13 +80,13 @@ export function SecuritySettingsPage() {
     try {
       const res = await authClient.twoFactor.verifyTotp({ code: verifyCode.trim() })
       if (res.error) {
-        toast.error('Invalid verification code', res.error.message ?? 'Try again')
+        toast.error(t`Invalid verification code`, res.error.message ?? t`Try again`)
         return
       }
       setTotpUri(null)
       setVerifyCode('')
       await session.refetch()
-      toast.success('Two-factor authentication enabled', 'Save your backup codes somewhere safe.')
+      toast.success(t`Two-factor authentication enabled`, t`Save your backup codes somewhere safe.`)
     } finally {
       setIsWorking(false)
     }
@@ -99,13 +99,13 @@ export function SecuritySettingsPage() {
     try {
       const res = await authClient.twoFactor.disable({ password: disablePassword })
       if (res.error) {
-        toast.error('Could not disable 2FA', res.error.message ?? 'Check your password')
+        toast.error(t`Could not disable 2FA`, res.error.message ?? t`Check your password`)
         return
       }
       setDisablePassword('')
       setBackupCodes(null)
       await session.refetch()
-      toast.success('Two-factor authentication disabled')
+      toast.success(t`Two-factor authentication disabled`)
     } finally {
       setIsWorking(false)
     }
@@ -113,19 +113,22 @@ export function SecuritySettingsPage() {
 
   async function handleRegenerateCodes() {
     if (!disablePassword) {
-      toast.warning('Password required', 'Enter your current password to regenerate backup codes.')
+      toast.warning(
+        t`Password required`,
+        t`Enter your current password to regenerate backup codes.`
+      )
       return
     }
     setIsWorking(true)
     try {
       const res = await authClient.twoFactor.generateBackupCodes({ password: disablePassword })
       if (res.error) {
-        toast.error('Could not regenerate backup codes', res.error.message ?? 'Check password')
+        toast.error(t`Could not regenerate backup codes`, res.error.message ?? t`Check password`)
         return
       }
       const data = res.data as { backupCodes?: string[] } | null
       setBackupCodes(data?.backupCodes ?? null)
-      toast.success('Generated 10 fresh backup codes')
+      toast.success(t`Generated 10 fresh backup codes`)
     } finally {
       setIsWorking(false)
     }
@@ -171,24 +174,28 @@ export function SecuritySettingsPage() {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <KeyRound className="h-4 w-4 text-primary-text" />
-              Authenticator App (TOTP)
+              <Trans>Authenticator App (TOTP)</Trans>
             </CardTitle>
             <CardDescription>
-              Protect your Subiza account with a 6-digit code from 1Password, Google Authenticator,
-              or Authy.
+              <Trans>
+                Protect your Subiza account with a 6-digit code from 1Password, Google
+                Authenticator, or Authy.
+              </Trans>
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             {!twoFactorEnabled && !totpUri ? (
               <form onSubmit={(e) => void handleStartEnable(e)} className="space-y-3">
                 <div className="space-y-1.5">
-                  <Label htmlFor="enable-2fa-password">Confirm your current password</Label>
+                  <Label htmlFor="enable-2fa-password">
+                    <Trans>Confirm your current password</Trans>
+                  </Label>
                   <Input
                     id="enable-2fa-password"
                     type="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Enter current password"
+                    placeholder={t`Enter current password`}
                     required
                   />
                 </div>
@@ -198,7 +205,7 @@ export function SecuritySettingsPage() {
                   ) : (
                     <ShieldCheck className="h-3.5 w-3.5" />
                   )}
-                  Enable Two-Factor Authentication
+                  <Trans>Enable Two-Factor Authentication</Trans>
                 </Button>
               </form>
             ) : null}
@@ -209,16 +216,16 @@ export function SecuritySettingsPage() {
                   {qrDataUrl ? (
                     <img
                       src={qrDataUrl}
-                      alt="2FA QR code"
+                      alt={t`2FA QR code`}
                       className="h-44 w-44 rounded-lg border border-border bg-white p-2"
                     />
                   ) : null}
                   <div className="min-w-0 flex-1 space-y-2">
                     <p className="text-xs font-semibold text-foreground">
-                      1. Scan this QR code with your authenticator app
+                      <Trans>1. Scan this QR code with your authenticator app</Trans>
                     </p>
                     <p className="text-xs text-muted-foreground">
-                      Or enter this setup key manually:
+                      <Trans>Or enter this setup key manually:</Trans>
                     </p>
                     <div className="flex items-center gap-2">
                       <code className="truncate rounded-md border border-border bg-card px-2.5 py-1 font-mono text-xs">
@@ -228,6 +235,7 @@ export function SecuritySettingsPage() {
                         type="button"
                         variant="secondary"
                         size="xs"
+                        aria-label={t`Copy setup key`}
                         onClick={() => {
                           void navigator.clipboard.writeText(manualSecret || totpUri)
                           setCopiedSecret(true)
@@ -246,7 +254,7 @@ export function SecuritySettingsPage() {
 
                 <form onSubmit={(e) => void handleVerifyEnrollment(e)} className="space-y-2.5">
                   <Label htmlFor="verify-totp-code">
-                    2. Enter the 6-digit code to activate 2FA
+                    <Trans>2. Enter the 6-digit code to activate 2FA</Trans>
                   </Label>
                   <div className="flex gap-2">
                     <Input
@@ -259,7 +267,7 @@ export function SecuritySettingsPage() {
                       className="max-w-44 font-mono"
                     />
                     <Button type="submit" disabled={isWorking}>
-                      Verify &amp; Activate
+                      <Trans>Verify &amp; Activate</Trans>
                     </Button>
                   </div>
                 </form>
@@ -269,13 +277,15 @@ export function SecuritySettingsPage() {
             {twoFactorEnabled ? (
               <form onSubmit={(e) => void handleDisable(e)} className="space-y-3">
                 <div className="space-y-1.5">
-                  <Label htmlFor="manage-2fa-password">Current password</Label>
+                  <Label htmlFor="manage-2fa-password">
+                    <Trans>Current password</Trans>
+                  </Label>
                   <Input
                     id="manage-2fa-password"
                     type="password"
                     value={disablePassword}
                     onChange={(e) => setDisablePassword(e.target.value)}
-                    placeholder="Enter password to manage 2FA"
+                    placeholder={t`Enter password to manage 2FA`}
                     required
                   />
                 </div>
@@ -286,11 +296,11 @@ export function SecuritySettingsPage() {
                     disabled={isWorking}
                     onClick={() => void handleRegenerateCodes()}
                   >
-                    Regenerate 10 Backup Codes
+                    <Trans>Regenerate 10 Backup Codes</Trans>
                   </Button>
                   <Button type="submit" variant="destructive" disabled={isWorking}>
                     <ShieldOff className="h-3.5 w-3.5" />
-                    Disable 2FA
+                    <Trans>Disable 2FA</Trans>
                   </Button>
                 </div>
               </form>
@@ -300,7 +310,7 @@ export function SecuritySettingsPage() {
               <div className="space-y-2 rounded-xl border border-warning/40 bg-warning-subtle/30 p-4">
                 <div className="flex items-center justify-between gap-2">
                   <p className="text-xs font-semibold text-foreground">
-                    Recovery Backup Codes (save these now)
+                    <Trans>Recovery Backup Codes (save these now)</Trans>
                   </p>
                   <Button
                     type="button"
@@ -308,11 +318,11 @@ export function SecuritySettingsPage() {
                     size="xs"
                     onClick={() => {
                       void navigator.clipboard.writeText(backupCodes.join('\n'))
-                      toast.success('Backup codes copied')
+                      toast.success(t`Backup codes copied`)
                     }}
                   >
                     <Copy className="h-3 w-3" />
-                    Copy all
+                    <Trans>Copy all</Trans>
                   </Button>
                 </div>
                 <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-5">

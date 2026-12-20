@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import type { KbCollectionDto } from '@subiza/shared'
 import { useMutation } from '@tanstack/react-query'
 import { BookOpen, Plus } from 'lucide-react'
@@ -33,6 +34,7 @@ export function CollectionsCard({
   onSelectCollection,
   onChanged
 }: CollectionsCardProps) {
+  const { t } = useLingui()
   const [title, setTitle] = useState('')
   const [visibility, setVisibility] = useState<'public' | 'private'>('public')
 
@@ -44,13 +46,13 @@ export function CollectionsCard({
         visibility
       }),
     onSuccess: async () => {
-      toast.success('Collection created', title.trim())
+      toast.success(t`Collection created`, title.trim())
       setTitle('')
       setVisibility('public')
       await onChanged()
     },
     onError: (err) => {
-      toast.error('Failed to create collection', err.message)
+      toast.error(t`Failed to create collection`, err.message)
     }
   })
 
@@ -63,29 +65,42 @@ export function CollectionsCard({
   return (
     <Card className="h-fit">
       <CardHeader>
-        <CardTitle>Collections</CardTitle>
-        <CardDescription>Public help-center and private internal sections.</CardDescription>
+        <CardTitle>
+          <Trans comment="Card heading for Knowledge Base collections">Collections</Trans>
+        </CardTitle>
+        <CardDescription>
+          <Trans>Public help-center and private internal sections.</Trans>
+        </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         <form className="space-y-2.5" onSubmit={handleSubmit}>
           <div>
-            <Label htmlFor="kb-collection-title">New collection</Label>
+            <Label htmlFor="kb-collection-title">
+              <Trans>New collection</Trans>
+            </Label>
             <Input
               id="kb-collection-title"
               value={title}
               onChange={(event) => setTitle(event.target.value)}
-              placeholder="Getting Started"
+              placeholder={t({
+                message: 'Getting Started',
+                comment: 'Example collection name placeholder'
+              })}
             />
           </div>
           <div className="flex gap-2">
             <div className="flex-1">
               <Select
-                aria-label="Collection visibility"
+                aria-label={t`Collection visibility`}
                 value={visibility}
                 onChange={(event) => setVisibility(event.target.value as 'public' | 'private')}
               >
-                <option value="public">Public</option>
-                <option value="private">Private</option>
+                <option value="public">
+                  {t({ message: 'Public', comment: 'Collection visibility option for public' })}
+                </option>
+                <option value="private">
+                  {t({ message: 'Private', comment: 'Collection visibility option for private' })}
+                </option>
               </Select>
             </div>
             <Button
@@ -94,7 +109,11 @@ export function CollectionsCard({
               disabled={!workspaceId || !title.trim() || createMutation.isPending}
             >
               <Plus className="h-3.5 w-3.5" />
-              {createMutation.isPending ? 'Adding...' : 'Add'}
+              {createMutation.isPending ? (
+                <Trans comment="Submit button while creating a collection">Adding...</Trans>
+              ) : (
+                <Trans comment="Button to create a new collection">Add</Trans>
+              )}
             </Button>
           </div>
         </form>
@@ -113,8 +132,8 @@ export function CollectionsCard({
           ) : collections.length === 0 ? (
             <EmptyState
               icon={<BookOpen className="h-4 w-4" />}
-              title="No collections yet"
-              description="Create a collection above to organize articles."
+              title={t`No collections yet`}
+              description={t`Create a collection above to organize articles.`}
               className="py-6"
             />
           ) : (

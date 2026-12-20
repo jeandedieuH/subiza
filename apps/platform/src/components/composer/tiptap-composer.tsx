@@ -1,3 +1,6 @@
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
+import { Trans, useLingui } from '@lingui/react/macro'
 import type {
   AiEditorAction,
   AttachmentDto,
@@ -62,14 +65,26 @@ const SUPPORT_EMOJIS = [
   { key: 'tada', char: '🎉' }
 ] as const
 
-const EDITOR_AI_ACTIONS: ReadonlyArray<{ action: AiEditorAction; label: string }> = [
-  { action: 'rephrase', label: 'Rephrase' },
-  { action: 'fix_grammar', label: 'Fix Grammar' },
-  { action: 'expand', label: 'Expand' },
-  { action: 'shorten', label: 'Shorten' },
-  { action: 'tone_friendly', label: 'Friendly Tone' },
-  { action: 'tone_formal', label: 'Formal Tone' },
-  { action: 'summarize_thread', label: 'Summarize Thread' }
+const EDITOR_AI_ACTIONS: ReadonlyArray<{ action: AiEditorAction; label: MessageDescriptor }> = [
+  { action: 'rephrase', label: msg({ message: 'Rephrase', comment: 'Editor AI rewrite action' }) },
+  {
+    action: 'fix_grammar',
+    label: msg({ message: 'Fix Grammar', comment: 'Editor AI rewrite action' })
+  },
+  { action: 'expand', label: msg({ message: 'Expand', comment: 'Editor AI rewrite action' }) },
+  { action: 'shorten', label: msg({ message: 'Shorten', comment: 'Editor AI rewrite action' }) },
+  {
+    action: 'tone_friendly',
+    label: msg({ message: 'Friendly Tone', comment: 'Editor AI rewrite action' })
+  },
+  {
+    action: 'tone_formal',
+    label: msg({ message: 'Formal Tone', comment: 'Editor AI rewrite action' })
+  },
+  {
+    action: 'summarize_thread',
+    label: msg({ message: 'Summarize Thread', comment: 'Editor AI action to summarize thread' })
+  }
 ] as const
 
 interface TiptapComposerProps {
@@ -185,6 +200,7 @@ export function TiptapComposer({
   onSend,
   onTypingChange
 }: TiptapComposerProps) {
+  const { t } = useLingui()
   const {
     composerMode,
     composerFocusTick,
@@ -273,14 +289,14 @@ export function TiptapComposer({
           setPendingAttachments((prev) => [...prev, res.attachment])
         }
       } catch (err) {
-        const msg = err instanceof Error ? err.message : 'Upload failed'
+        const msg = err instanceof Error ? err.message : t`Upload failed`
         setUploadError(msg)
-        toast.error('Attachment upload failed', msg)
+        toast.error(t`Attachment upload failed`, msg)
       } finally {
         setIsUploading(false)
       }
     },
-    [workspaceId]
+    [t, workspaceId]
   )
   uploadFilesRef.current = (files) => {
     void uploadFiles(files)
@@ -291,15 +307,17 @@ export function TiptapComposer({
       ? (draftsByConversation[conversationId]?.replyHtml ?? '')
       : (draftsByConversation[conversationId]?.noteHtml ?? '')
 
+  const composerPlaceholder =
+    composerMode === 'note'
+      ? t`Add an internal note... (@ to mention teammate, ⌘Enter to post)`
+      : t`Write a public reply... (/ for macros, ⌘Enter to send, ⇧⌘Enter to resolve)`
+
   const editor = useEditor(
     {
       extensions: [
         StarterKit,
         Placeholder.configure({
-          placeholder:
-            composerMode === 'note'
-              ? 'Add an internal note... (@ to mention teammate, ⌘Enter to post)'
-              : 'Write a public reply... (/ for macros, ⌘Enter to send, ⇧⌘Enter to resolve)'
+          placeholder: composerPlaceholder
         })
       ],
       content: currentDraft,
@@ -375,7 +393,7 @@ export function TiptapComposer({
         }
       }
     },
-    [conversationId, composerMode]
+    [conversationId, composerMode, composerPlaceholder]
   )
 
   useEffect(() => {
@@ -425,39 +443,39 @@ export function TiptapComposer({
     const items = [
       {
         key: 'contact.name',
-        label: 'Contact Name',
+        label: t`Contact Name`,
         value: liquidContext?.contactName ?? 'there'
       },
       {
         key: 'contact.email',
-        label: 'Contact Email',
+        label: t`Contact Email`,
         value: liquidContext?.contactEmail ?? ''
       },
       {
         key: 'conversation.id',
-        label: 'Conversation ID',
+        label: t`Conversation ID`,
         value: conversationId
       },
       {
         key: 'conversation.subject',
-        label: 'Subject',
+        label: t({ message: 'Subject', comment: 'Liquid variable label for conversation subject' }),
         value: liquidContext?.conversationSubject ?? defaultSubject ?? ''
       },
       {
         key: 'agent.name',
-        label: 'Your Name',
+        label: t`Your Name`,
         value: liquidContext?.agentName ?? ''
       },
       {
         key: 'workspace.name',
-        label: 'Workspace Name',
+        label: t`Workspace Name`,
         value: liquidContext?.workspaceName ?? ''
       }
     ]
     if (liquidQuery === null) return []
     const q = liquidQuery.toLowerCase()
     return items.filter((i) => i.key.toLowerCase().includes(q) || i.label.toLowerCase().includes(q))
-  }, [conversationId, defaultSubject, liquidContext, liquidQuery])
+  }, [conversationId, defaultSubject, liquidContext, liquidQuery, t])
 
   const filteredEmojis = useMemo(() => {
     if (emojiQuery === null) return []
@@ -489,11 +507,11 @@ export function TiptapComposer({
     insertTriggerReplacement((hashQuery?.length ?? 0) + 1, '')
     try {
       await runMacroOnConversation(workspaceId, macro.id, conversationId)
-      toast.success('Macro executed', macro.title)
+      toast.success(t`Macro executed`, macro.title)
     } catch (error) {
       toast.error(
-        'Macro failed',
-        error instanceof Error ? error.message : 'Unable to execute macro'
+        t`Macro failed`,
+        error instanceof Error ? error.message : t`Unable to execute macro`
       )
     }
   }
@@ -525,8 +543,8 @@ export function TiptapComposer({
       setIsPreviewMode(false)
     } catch (error) {
       toast.error(
-        'Failed to send message',
-        error instanceof Error ? error.message : 'Please try again.'
+        t`Failed to send message`,
+        error instanceof Error ? error.message : t`Please try again.`
       )
     }
   }
@@ -545,9 +563,9 @@ export function TiptapComposer({
       setDraft(conversationId, composerMode, editor.getHTML())
       editor.commands.focus('end')
     } catch (error) {
-      const msg = error instanceof Error ? error.message : 'Copilot draft failed'
+      const msg = error instanceof Error ? error.message : t`Copilot draft failed`
       setCopilotError(msg)
-      toast.error('Copilot draft failed', msg)
+      toast.error(t`Copilot draft failed`, msg)
     } finally {
       setIsGeneratingCopilot(false)
     }
@@ -558,7 +576,7 @@ export function TiptapComposer({
     setEditorAiOpen(false)
     const currentText = htmlToMarkdown(editor.getHTML())
     if (action !== 'summarize_thread' && !currentText.trim()) {
-      toast.error('Editor AI', 'Write a draft first before transforming it.')
+      toast.error(t`Editor AI`, t`Write a draft first before transforming it.`)
       return
     }
     setIsAssistingEditor(true)
@@ -579,7 +597,12 @@ export function TiptapComposer({
       }
       editor.commands.focus('end')
     } catch (error) {
-      toast.error('Editor AI failed', error instanceof Error ? error.message : 'Try again.')
+      toast.error(
+        t`Editor AI failed`,
+        error instanceof Error
+          ? error.message
+          : t({ message: 'Try again.', comment: 'Short retry error fallback' })
+      )
     } finally {
       setIsAssistingEditor(false)
     }
@@ -615,9 +638,19 @@ export function TiptapComposer({
       clearDraft(conversationId, composerMode)
       setPendingAttachments([])
       setIsPreviewMode(false)
-      toast.success(`Translated to ${translated.targetLocale} & sent`)
+      toast.success(
+        t({
+          message: `Translated to ${translated.targetLocale} & sent`,
+          comment: 'Toast after translating and sending message to target locale'
+        })
+      )
     } catch (error) {
-      toast.error('Translate & Send failed', error instanceof Error ? error.message : 'Try again.')
+      toast.error(
+        t`Translate & Send failed`,
+        error instanceof Error
+          ? error.message
+          : t({ message: 'Try again.', comment: 'Short retry error fallback' })
+      )
     } finally {
       setIsTranslatingSend(false)
     }
@@ -641,7 +674,7 @@ export function TiptapComposer({
     <div className="shrink-0 border-t border-border/80 bg-card/50 px-4 py-3">
       <div className="mx-auto max-w-3xl">
         <section
-          aria-label="Message composer"
+          aria-label={t`Message composer`}
           onDragOver={(e) => {
             e.preventDefault()
             setIsDraggingFile(true)
@@ -661,11 +694,11 @@ export function TiptapComposer({
           {hashQuery !== null && filteredMacros.length > 0 ? (
             <div
               role="listbox"
-              aria-label="Run macro"
+              aria-label={t`Run macro`}
               className="absolute bottom-full left-3 z-20 mb-2 w-80 overflow-hidden rounded-xl border border-border/90 bg-popover p-1 shadow-overlay"
             >
               <p className="px-2 py-1 type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
-                Run Macro (#)
+                <Trans>Run Macro (#)</Trans>
               </p>
               {filteredMacros.map((macro) => (
                 <button
@@ -675,18 +708,20 @@ export function TiptapComposer({
                   className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-foreground hover:bg-accent"
                 >
                   <span className="truncate font-medium">{macro.title}</span>
-                  <span className="font-mono type-micro text-primary-text">Run</span>
+                  <span className="font-mono type-micro text-primary-text">
+                    <Trans comment="Action badge to execute a macro">Run</Trans>
+                  </span>
                 </button>
               ))}
             </div>
           ) : slashQuery !== null && filteredMacros.length > 0 ? (
             <div
               role="listbox"
-              aria-label="Insert macro"
+              aria-label={t`Insert macro`}
               className="absolute bottom-full left-3 z-20 mb-2 w-80 overflow-hidden rounded-xl border border-border/90 bg-popover p-1 shadow-overlay"
             >
               <p className="px-2 py-1 type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
-                Insert Macro (/)
+                <Trans>Insert Macro (/)</Trans>
               </p>
               {filteredMacros.map((macro) => (
                 <button
@@ -709,11 +744,13 @@ export function TiptapComposer({
           ) : liquidQuery !== null && liquidVariables.length > 0 ? (
             <div
               role="listbox"
-              aria-label="Insert variable"
+              aria-label={t`Insert variable`}
               className="absolute bottom-full left-3 z-20 mb-2 w-80 overflow-hidden rounded-xl border border-border/90 bg-popover p-1 shadow-overlay"
             >
               <p className="px-2 py-1 type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
-                Variables (&#123;&#123;)
+                <Trans comment="Heading for Liquid template variables popover">
+                  Variables (&#123;&#123;)
+                </Trans>
               </p>
               {liquidVariables.map((item) => (
                 <button
@@ -737,11 +774,11 @@ export function TiptapComposer({
           ) : emojiQuery !== null && filteredEmojis.length > 0 ? (
             <div
               role="listbox"
-              aria-label="Insert emoji"
+              aria-label={t`Insert emoji`}
               className="absolute bottom-full left-3 z-20 mb-2 w-64 overflow-hidden rounded-xl border border-border/90 bg-popover p-1 shadow-overlay"
             >
               <p className="px-2 py-1 type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
-                Emoji
+                <Trans comment="Heading for emoji autocomplete popover">Emoji</Trans>
               </p>
               {filteredEmojis.map((em) => (
                 <button
@@ -760,11 +797,11 @@ export function TiptapComposer({
           ) : mentionQuery !== null && filteredMembers.length > 0 ? (
             <div
               role="listbox"
-              aria-label="Mention teammate"
+              aria-label={t`Mention teammate`}
               className="absolute bottom-full left-3 z-20 mb-2 w-72 overflow-hidden rounded-xl border border-border/90 bg-popover p-1 shadow-overlay"
             >
               <p className="px-2 py-1 type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
-                Mention Teammate
+                <Trans>Mention Teammate</Trans>
               </p>
               {filteredMembers.map((member) => (
                 <button
@@ -788,7 +825,7 @@ export function TiptapComposer({
           ) : emojiMenuOpen ? (
             <div
               role="listbox"
-              aria-label="Emoji picker"
+              aria-label={t`Emoji picker`}
               className="absolute bottom-full left-3 z-20 mb-2 flex flex-wrap gap-1 rounded-xl border border-border/90 bg-popover p-2 shadow-overlay"
             >
               {SUPPORT_EMOJIS.map((em) => (
@@ -809,11 +846,11 @@ export function TiptapComposer({
           ) : editorAiOpen ? (
             <div
               role="menu"
-              aria-label="Editor AI actions"
+              aria-label={t`Editor AI actions`}
               className="absolute bottom-full left-3 z-20 mb-2 w-52 overflow-hidden rounded-xl border border-border/90 bg-popover p-1 shadow-overlay"
             >
               <p className="px-2 py-1 type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
-                Editor AI
+                <Trans>Editor AI</Trans>
               </p>
               {EDITOR_AI_ACTIONS.map((item) => (
                 <button
@@ -822,7 +859,7 @@ export function TiptapComposer({
                   onClick={() => void handleEditorAssist(item.action)}
                   className="flex w-full cursor-pointer items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs text-foreground hover:bg-accent"
                 >
-                  <span>{item.label}</span>
+                  <span>{t(item.label)}</span>
                 </button>
               ))}
             </div>
@@ -841,7 +878,7 @@ export function TiptapComposer({
                     : 'text-subtle-foreground hover:text-foreground'
                 )}
               >
-                Public Reply
+                <Trans comment="Composer tab for customer-visible reply">Public Reply</Trans>
               </button>
               <button
                 type="button"
@@ -854,7 +891,7 @@ export function TiptapComposer({
                 )}
               >
                 <StickyNote className="h-3 w-3" />
-                Internal Note
+                <Trans comment="Composer tab for internal agent-only note">Internal Note</Trans>
               </button>
             </div>
 
@@ -872,7 +909,7 @@ export function TiptapComposer({
                     )}
                   >
                     <Pencil className="h-2.5 w-2.5" />
-                    Write
+                    <Trans comment="Tab to edit email reply">Write</Trans>
                   </button>
                   <button
                     type="button"
@@ -885,17 +922,19 @@ export function TiptapComposer({
                     )}
                   >
                     <Eye className="h-2.5 w-2.5" />
-                    Preview
+                    <Trans comment="Tab to preview rendered email reply">Preview</Trans>
                   </button>
                 </div>
               ) : null}
 
               <span className="hidden sm:inline type-micro text-subtle-foreground">
-                {isNote
-                  ? 'Private to workspace agents'
-                  : isEmailChannel
-                    ? 'Delivered via Email'
-                    : 'Delivered live to customer'}
+                {isNote ? (
+                  <Trans>Private to workspace agents</Trans>
+                ) : isEmailChannel ? (
+                  <Trans>Delivered via Email</Trans>
+                ) : (
+                  <Trans>Delivered live to customer</Trans>
+                )}
               </span>
             </div>
           </div>
@@ -903,13 +942,17 @@ export function TiptapComposer({
           {replyTo ? (
             <div className="mx-3 mt-2 flex items-center gap-2 rounded-lg border border-border/70 bg-muted/60 px-2.5 py-1.5 type-caption">
               <div className="min-w-0 flex-1">
-                <div className="font-medium text-foreground">Replying to {replyTo.author}</div>
+                <div className="font-medium text-foreground">
+                  <Trans comment="Banner showing who the quoted reply is addressed to">
+                    Replying to {replyTo.author}
+                  </Trans>
+                </div>
                 <div className="truncate text-subtle-foreground">{replyTo.excerpt}</div>
               </div>
               <button
                 type="button"
                 onClick={onClearReply}
-                aria-label="Cancel reply"
+                aria-label={t`Cancel reply`}
                 className="cursor-pointer text-subtle-foreground hover:text-foreground"
               >
                 <X className="h-3.5 w-3.5" />
@@ -960,7 +1003,10 @@ export function TiptapComposer({
                     onClick={() =>
                       setPendingAttachments((prev) => prev.filter((item) => item.id !== att.id))
                     }
-                    aria-label={`Remove ${att.filename}`}
+                    aria-label={t({
+                      message: `Remove ${att.filename}`,
+                      comment: 'ARIA label for button removing a pending attachment'
+                    })}
                     className="cursor-pointer text-subtle-foreground hover:text-foreground"
                   >
                     <X className="h-3 w-3" />
@@ -989,7 +1035,10 @@ export function TiptapComposer({
                 <div className="mr-1 hidden sm:flex items-center gap-0.5 border-r border-border/70 pr-2">
                   <button
                     type="button"
-                    aria-label="Bold"
+                    aria-label={t({
+                      message: 'Bold',
+                      comment: 'ARIA label for bold text formatting button'
+                    })}
                     onClick={() => editor.chain().focus().toggleBold().run()}
                     className={cn(
                       'flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-subtle-foreground transition-colors hover:bg-accent hover:text-foreground',
@@ -1000,7 +1049,10 @@ export function TiptapComposer({
                   </button>
                   <button
                     type="button"
-                    aria-label="Italic"
+                    aria-label={t({
+                      message: 'Italic',
+                      comment: 'ARIA label for italic text formatting button'
+                    })}
                     onClick={() => editor.chain().focus().toggleItalic().run()}
                     className={cn(
                       'flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-subtle-foreground transition-colors hover:bg-accent hover:text-foreground',
@@ -1011,7 +1063,7 @@ export function TiptapComposer({
                   </button>
                   <button
                     type="button"
-                    aria-label="Inline code"
+                    aria-label={t`Inline code`}
                     onClick={() => editor.chain().focus().toggleCode().run()}
                     className={cn(
                       'flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-subtle-foreground transition-colors hover:bg-accent hover:text-foreground',
@@ -1022,7 +1074,7 @@ export function TiptapComposer({
                   </button>
                   <button
                     type="button"
-                    aria-label="Bullet list"
+                    aria-label={t`Bullet list`}
                     onClick={() => editor.chain().focus().toggleBulletList().run()}
                     className={cn(
                       'flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-subtle-foreground transition-colors hover:bg-accent hover:text-foreground',
@@ -1033,7 +1085,7 @@ export function TiptapComposer({
                   </button>
                   <button
                     type="button"
-                    aria-label="Numbered list"
+                    aria-label={t`Numbered list`}
                     onClick={() => editor.chain().focus().toggleOrderedList().run()}
                     className={cn(
                       'flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-subtle-foreground transition-colors hover:bg-accent hover:text-foreground',
@@ -1044,7 +1096,10 @@ export function TiptapComposer({
                   </button>
                   <button
                     type="button"
-                    aria-label="Quote"
+                    aria-label={t({
+                      message: 'Quote',
+                      comment: 'ARIA label for blockquote formatting button'
+                    })}
                     onClick={() => editor.chain().focus().toggleBlockquote().run()}
                     className={cn(
                       'flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-subtle-foreground transition-colors hover:bg-accent hover:text-foreground',
@@ -1067,7 +1122,15 @@ export function TiptapComposer({
                   data-testid="copilot-draft-button"
                 >
                   <Sparkles className="h-3 w-3" />
-                  {isGeneratingCopilot ? 'Drafting...' : 'Copilot'}
+                  {isGeneratingCopilot ? (
+                    <Trans comment="Button state while Copilot generates a draft">
+                      Drafting...
+                    </Trans>
+                  ) : (
+                    <Trans comment="Composer button to generate AI Copilot reply draft">
+                      Copilot
+                    </Trans>
+                  )}
                 </Button>
               ) : null}
 
@@ -1077,11 +1140,15 @@ export function TiptapComposer({
                 size="xs"
                 disabled={isAssistingEditor}
                 onClick={() => setEditorAiOpen((prev) => !prev)}
-                aria-label="Editor AI"
+                aria-label={t`Editor AI`}
                 data-testid="editor-ai-button"
               >
                 <Wand2 className="h-3 w-3" />
-                {isAssistingEditor ? 'Rewriting...' : 'AI Edit'}
+                {isAssistingEditor ? (
+                  <Trans comment="Button state while Editor AI rewrites text">Rewriting...</Trans>
+                ) : (
+                  <Trans comment="Composer button opening Editor AI rewrite menu">AI Edit</Trans>
+                )}
               </Button>
 
               <Button
@@ -1089,7 +1156,7 @@ export function TiptapComposer({
                 variant="ghost"
                 size="xs"
                 onClick={() => setEmojiMenuOpen((prev) => !prev)}
-                aria-label="Insert emoji"
+                aria-label={t`Insert emoji`}
               >
                 <Smile className="h-3 w-3" />
               </Button>
@@ -1102,7 +1169,11 @@ export function TiptapComposer({
                 onClick={() => fileInputRef.current?.click()}
               >
                 <Paperclip className="h-3 w-3" />
-                {isUploading ? 'Uploading...' : 'Attach'}
+                {isUploading ? (
+                  <Trans comment="Button state while uploading file attachment">Uploading...</Trans>
+                ) : (
+                  <Trans comment="Composer button to attach a file">Attach</Trans>
+                )}
               </Button>
 
               {uploadError ? (
@@ -1122,10 +1193,19 @@ export function TiptapComposer({
                     size="xs"
                     disabled={isSending || isTranslatingSend}
                     onClick={() => void handleTranslateAndSend()}
-                    title={`Translate to ${contactLocale} and send`}
+                    title={t({
+                      message: `Translate to ${contactLocale} and send`,
+                      comment: 'Tooltip showing target language code before sending'
+                    })}
                   >
                     <Languages className="h-3 w-3" />
-                    {isTranslatingSend ? 'Translating...' : `Translate (${contactLocale})`}
+                    {isTranslatingSend ? (
+                      <Trans comment="Button state while translating reply">Translating...</Trans>
+                    ) : (
+                      <Trans comment="Button translating message into contact locale code">
+                        Translate ({contactLocale})
+                      </Trans>
+                    )}
                   </Button>
                   <Button
                     type="button"
@@ -1134,7 +1214,7 @@ export function TiptapComposer({
                     disabled={isSending}
                     onClick={() => void handleSubmit(true)}
                   >
-                    Send &amp; Resolve
+                    <Trans>Send &amp; Resolve</Trans>
                   </Button>
                 </>
               ) : null}
@@ -1145,7 +1225,11 @@ export function TiptapComposer({
                 onClick={() => void handleSubmit(false)}
               >
                 <Send className="h-3 w-3" />
-                {isNote ? 'Add Note' : 'Send'}
+                {isNote ? (
+                  <Trans>Add Note</Trans>
+                ) : (
+                  <Trans comment="Primary button sending reply in composer">Send</Trans>
+                )}
               </Button>
             </div>
           </div>

@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import type {
   AiTriageOutput,
   ContactDetailDto,
@@ -46,6 +47,7 @@ export function ContactInspector({
   onUpdateConversation,
   onUpdateTags
 }: ContactInspectorProps) {
+  const { t } = useLingui()
   const [newTag, setNewTag] = useState('')
   const [copiedKey, setCopiedKey] = useState<'snippet' | 'id' | 'email' | null>(null)
   const [isEmbedOpen, setIsEmbedOpen] = useState(false)
@@ -65,7 +67,7 @@ export function ContactInspector({
         setTriageState({ conversationId: conversation.id, suggestion: res.suggestion })
       }
     },
-    onError: (err) => toast.error('Triage suggestion failed', err.message)
+    onError: (err) => toast.error(t`Triage suggestion failed`, err.message)
   })
 
   const labelsQuery = useQuery({
@@ -89,7 +91,12 @@ export function ContactInspector({
   function copyValue(key: 'snippet' | 'id' | 'email', text: string, label: string) {
     void navigator.clipboard.writeText(text)
     setCopiedKey(key)
-    toast.success(`${label} copied`)
+    toast.success(
+      t({
+        message: `${label} copied`,
+        comment: 'Toast confirming copied value; label names the copied field'
+      })
+    )
     window.setTimeout(() => setCopiedKey(null), 1600)
   }
 
@@ -109,13 +116,13 @@ export function ContactInspector({
     <>
       <div className="flex h-12 shrink-0 items-center justify-between border-b border-border/80 px-4">
         <span className="text-xs font-semibold tracking-tight text-foreground">
-          Contact Details
+          <Trans>Contact Details</Trans>
         </span>
         {conversation ? (
           <button
             type="button"
-            onClick={() => copyValue('id', conversation.id, 'Conversation ID')}
-            title="Copy conversation ID"
+            onClick={() => copyValue('id', conversation.id, t`Conversation ID`)}
+            title={t`Copy conversation ID`}
             className="inline-flex cursor-pointer items-center gap-1 rounded-md border border-border/70 bg-background/70 px-2 py-0.5 font-mono type-micro text-subtle-foreground transition-colors hover:text-foreground"
           >
             {copiedKey === 'id' ? (
@@ -134,10 +141,17 @@ export function ContactInspector({
             {/* Contact Hero Card */}
             <section className="rounded-xl border border-border/80 bg-card p-3.5 surface-elevated space-y-3">
               <div className="flex items-center gap-3">
-                <Avatar name={contact.name ?? contact.primaryEmail ?? 'Visitor'} size="lg" />
+                <Avatar
+                  name={
+                    contact.name ??
+                    contact.primaryEmail ??
+                    t({ message: 'Visitor', comment: 'Fallback avatar name for anonymous contact' })
+                  }
+                  size="lg"
+                />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-xs font-semibold text-foreground">
-                    {contact.name ?? 'Anonymous Visitor'}
+                    {contact.name ?? t`Anonymous Visitor`}
                   </p>
                   <p className="truncate font-mono type-micro text-subtle-foreground">
                     {contact.id}
@@ -149,9 +163,9 @@ export function ContactInspector({
                 {contact.primaryEmail ? (
                   <button
                     type="button"
-                    onClick={() => copyValue('email', contact.primaryEmail ?? '', 'Contact email')}
+                    onClick={() => copyValue('email', contact.primaryEmail ?? '', t`Contact email`)}
                     className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-md px-1.5 py-1 text-left text-muted-foreground transition-colors hover:bg-accent/60 hover:text-foreground"
-                    title="Click to copy email"
+                    title={t`Click to copy email`}
                   >
                     <span className="flex min-w-0 items-center gap-2">
                       <Mail className="h-3.5 w-3.5 shrink-0 text-subtle-foreground" />
@@ -166,7 +180,9 @@ export function ContactInspector({
                 ) : null}
                 <div className="flex items-center gap-2 px-1.5 py-0.5 text-muted-foreground">
                   <Globe className="h-3.5 w-3.5 shrink-0 text-subtle-foreground" />
-                  <span>Locale: {contact.locale}</span>
+                  <span>
+                    <Trans comment="Contact language locale code">Locale: {contact.locale}</Trans>
+                  </span>
                 </div>
               </div>
             </section>
@@ -175,19 +191,27 @@ export function ContactInspector({
             {conversation ? (
               <section className="space-y-2">
                 <p className="type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
-                  Thread Summary
+                  <Trans>Thread Summary</Trans>
                 </p>
                 <div className="grid grid-cols-2 gap-2">
                   <div className="rounded-lg border border-border/70 bg-background/60 px-2.5 py-2">
-                    <p className="type-micro text-subtle-foreground">Channel</p>
+                    <p className="type-micro text-subtle-foreground">
+                      <Trans comment="Summary card label for conversation channel">Channel</Trans>
+                    </p>
                     <p className="mt-0.5 font-mono text-xs font-medium text-foreground">
                       {conversation.channel}
                     </p>
                   </div>
                   <div className="rounded-lg border border-border/70 bg-background/60 px-2.5 py-2">
-                    <p className="type-micro text-subtle-foreground">Assignee</p>
+                    <p className="type-micro text-subtle-foreground">
+                      <Trans comment="Summary card label for assigned agent">Assignee</Trans>
+                    </p>
                     <p className="mt-0.5 truncate text-xs font-medium text-foreground">
-                      {conversation.assigneeName ?? 'Unassigned'}
+                      {conversation.assigneeName ??
+                        t({
+                          message: 'Unassigned',
+                          comment: 'Shown when conversation has no assigned agent'
+                        })}
                     </p>
                   </div>
                 </div>
@@ -197,7 +221,7 @@ export function ContactInspector({
             {/* Verified & Linked Identities */}
             <section className="space-y-2">
               <p className="type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
-                Linked Identities
+                <Trans>Linked Identities</Trans>
               </p>
               <div className="space-y-1.5">
                 {contact.identities.map((identity) => (
@@ -219,7 +243,13 @@ export function ContactInspector({
                       ) : (
                         <User className="h-2.5 w-2.5" />
                       )}
-                      {identity.verifiedAt ? 'Verified' : 'Anon'}
+                      {identity.verifiedAt ? (
+                        <Trans comment="Badge for verified contact identity">Verified</Trans>
+                      ) : (
+                        <Trans comment="Badge for anonymous/unverified contact identity">
+                          Anon
+                        </Trans>
+                      )}
                     </Badge>
                   </div>
                 ))}
@@ -235,7 +265,7 @@ export function ContactInspector({
           </>
         ) : (
           <div className="rounded-xl border border-dashed border-border/80 bg-background/40 p-4 text-center text-xs text-subtle-foreground">
-            Select a conversation to inspect contact details.
+            <Trans>Select a conversation to inspect contact details.</Trans>
           </div>
         )}
 
@@ -247,7 +277,7 @@ export function ContactInspector({
           <section className="space-y-2.5">
             <div className="flex items-center justify-between gap-2">
               <p className="type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
-                Tags &amp; AI Triage
+                <Trans>Tags &amp; AI Triage</Trans>
               </p>
               <Button
                 type="button"
@@ -258,14 +288,20 @@ export function ContactInspector({
                 className="text-primary-text"
               >
                 <Sparkles className="h-3 w-3" />
-                {triageMutation.isPending ? 'Analyzing...' : 'Suggest Priority & Labels'}
+                {triageMutation.isPending ? (
+                  <Trans comment="Button state while AI triage analyzes thread">Analyzing...</Trans>
+                ) : (
+                  <Trans>Suggest Priority &amp; Labels</Trans>
+                )}
               </Button>
             </div>
             {triageSuggestion ? (
               <div className="rounded-lg border border-primary/30 bg-primary-subtle/40 p-2.5 space-y-2 text-xs">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-semibold text-foreground capitalize">
-                    Suggested: {triageSuggestion.priority}
+                    <Trans comment="Suggested conversation priority from AI triage">
+                      Suggested: {triageSuggestion.priority}
+                    </Trans>
                   </span>
                   <Button
                     type="button"
@@ -283,10 +319,10 @@ export function ContactInspector({
                         onUpdateTags(mergedTags)
                       }
                       setTriageState(null)
-                      toast.success('Applied AI triage suggestions')
+                      toast.success(t`Applied AI triage suggestions`)
                     }}
                   >
-                    Apply
+                    <Trans comment="Button applying AI triage priority and labels">Apply</Trans>
                   </Button>
                 </div>
                 {triageSuggestion.labels.length > 0 ? (
@@ -311,7 +347,7 @@ export function ContactInspector({
                       type="button"
                       onClick={() => onUpdateTags(conversation.tags.filter((t) => t !== tag))}
                       className="group inline-flex cursor-pointer items-center gap-1 rounded-md border border-border/80 bg-background/80 px-2 py-0.5 type-caption text-foreground/90 transition-colors hover:border-destructive/40 hover:bg-destructive-subtle hover:text-destructive"
-                      title="Click to remove tag"
+                      title={t`Click to remove tag`}
                     >
                       {color ? (
                         <span className="h-2 w-2 rounded-full" style={{ backgroundColor: color }} />
@@ -325,7 +361,9 @@ export function ContactInspector({
                 })}
               </div>
             ) : (
-              <p className="type-caption text-subtle-foreground">No tags applied yet.</p>
+              <p className="type-caption text-subtle-foreground">
+                <Trans>No tags applied yet.</Trans>
+              </p>
             )}
             {managedLabels.some((l) => !conversation.tags.includes(l.slug)) ? (
               <div className="flex flex-wrap gap-1">
@@ -353,12 +391,12 @@ export function ContactInspector({
                 ref={tagInputRef}
                 value={newTag}
                 onChange={(e) => setNewTag(e.target.value)}
-                placeholder="Add label..."
+                placeholder={t`Add label...`}
                 className="h-8 text-xs"
               />
               <Button type="submit" variant="secondary" size="xs" className="h-8">
                 <Plus className="h-3 w-3" />
-                Add
+                <Trans comment="Button adding a label/tag to conversation">Add</Trans>
               </Button>
             </form>
           </section>
@@ -371,7 +409,9 @@ export function ContactInspector({
             onClick={() => setIsEmbedOpen((prev) => !prev)}
             className="flex w-full cursor-pointer items-center justify-between py-1 text-left type-micro font-semibold uppercase tracking-wider text-subtle-foreground hover:text-foreground"
           >
-            <span>Embed Web Widget (&lt;16 KB)</span>
+            <span>
+              <Trans>Embed Web Widget (&lt;16 KB)</Trans>
+            </span>
             {isEmbedOpen ? (
               <ChevronDown className="h-3.5 w-3.5" />
             ) : (
@@ -388,7 +428,7 @@ export function ContactInspector({
                 type="button"
                 variant="secondary"
                 size="xs"
-                onClick={() => copyValue('snippet', widgetSnippet, 'Widget embed snippet')}
+                onClick={() => copyValue('snippet', widgetSnippet, t`Widget embed snippet`)}
                 className="w-full"
               >
                 {copiedKey === 'snippet' ? (
@@ -396,7 +436,11 @@ export function ContactInspector({
                 ) : (
                   <Copy className="h-3 w-3" />
                 )}
-                {copiedKey === 'snippet' ? 'Copied snippet' : 'Copy script tag'}
+                {copiedKey === 'snippet' ? (
+                  <Trans>Copied snippet</Trans>
+                ) : (
+                  <Trans>Copy script tag</Trans>
+                )}
               </Button>
             </div>
           ) : null}
@@ -407,7 +451,7 @@ export function ContactInspector({
 
   if (embedded) {
     return (
-      <section aria-label="Contact details" className="flex min-h-0 flex-1 flex-col">
+      <section aria-label={t`Contact details`} className="flex min-h-0 flex-1 flex-col">
         {content}
       </section>
     )
@@ -415,7 +459,7 @@ export function ContactInspector({
 
   return (
     <aside
-      aria-label="Contact details"
+      aria-label={t`Contact details`}
       className="hidden xl:flex w-78 shrink-0 flex-col border-l border-border/80 bg-card/55"
     >
       {content}

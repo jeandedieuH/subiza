@@ -226,6 +226,25 @@ describe('@subiza/widget launcher, badges & lazy-chunk CSS boundaries', () => {
       expect((LOCALES[locale] as Record<string, unknown>).openChat).toBeTruthy()
     }
   })
+
+  test('every shipped locale defines all EN_STRINGS keys with non-empty values', () => {
+    const requiredKeys = Object.keys(EN_STRINGS) as Array<keyof typeof EN_STRINGS>
+    expect(Object.keys(LOCALES).sort()).toEqual(['ar', 'de', 'es', 'fr', 'he', 'rw'])
+    for (const [locale, bundle] of Object.entries(LOCALES)) {
+      for (const key of requiredKeys) {
+        const value = bundle[key]
+        expect(value, `Missing ${locale}.${key}`).toBeDefined()
+        if (Array.isArray(value)) {
+          expect(value.length, `Empty array ${locale}.${key}`).toBeGreaterThan(0)
+          for (const item of value) {
+            expect(item.trim().length, `Empty array entry in ${locale}.${key}`).toBeGreaterThan(0)
+          }
+        } else {
+          expect(String(value).trim().length, `Empty string ${locale}.${key}`).toBeGreaterThan(0)
+        }
+      }
+    }
+  })
 })
 
 describe('@subiza/widget embed lifecycle contract', () => {

@@ -1,3 +1,4 @@
+import { useLingui } from '@lingui/react/macro'
 import { Check, ChevronRight } from 'lucide-react'
 import { Fragment } from 'react'
 import { cn } from '@/lib/utils'
@@ -17,11 +18,15 @@ export interface AuthStepIndicatorProps {
  * milestones across multi-step auth and onboarding flows.
  */
 export function AuthStepIndicator({ steps, align = 'left' }: AuthStepIndicatorProps) {
+  const { t } = useLingui()
   if (steps.length === 0) return null
 
   return (
     <nav
-      aria-label="Progress"
+      aria-label={t({
+        message: 'Progress',
+        comment: 'ARIA label for the multi-step onboarding progress trail navigation'
+      })}
       className={cn(
         'flex flex-wrap items-center gap-1.5 font-mono type-caption',
         align === 'center' ? 'justify-center' : 'justify-start'

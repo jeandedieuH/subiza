@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import type { ContactDetailDto, ConversationSummaryDto } from '@subiza/shared'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from '@tanstack/react-router'
@@ -34,6 +35,7 @@ export function InspectorCrmSections({
   contact,
   conversation
 }: InspectorCrmSectionsProps) {
+  const { t } = useLingui()
   const { currentWorkspace } = useWorkspace()
   const canWrite =
     currentWorkspace?.role === 'owner' ||
@@ -45,7 +47,7 @@ export function InspectorCrmSections({
       {contact.companyName ? (
         <section className="space-y-1.5">
           <p className="type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
-            Company
+            <Trans comment="Inspector section heading for contact's company">Company</Trans>
           </p>
           <Link
             to="/companies"
@@ -53,18 +55,23 @@ export function InspectorCrmSections({
           >
             <Building2 className="h-3.5 w-3.5 shrink-0 text-subtle-foreground" />
             <span className="min-w-0 flex-1 truncate">{contact.companyName}</span>
-            <Badge>View</Badge>
+            <Badge>
+              <Trans comment="Badge link to view company record">View</Trans>
+            </Badge>
           </Link>
         </section>
       ) : null}
 
       <InspectorAttributesSection workspaceId={workspaceId} contact={contact} canWrite={canWrite} />
 
-      <CollapsibleSection title="Notes" defaultOpen={false}>
+      <CollapsibleSection
+        title={t({ message: 'Notes', comment: 'Collapsible inspector section for contact notes' })}
+        defaultOpen={false}
+      >
         <ContactNotesPanel workspaceId={workspaceId} contactId={contact.id} readOnly={!canWrite} />
       </CollapsibleSection>
 
-      <CollapsibleSection title="Previous conversations" defaultOpen={false}>
+      <CollapsibleSection title={t`Previous conversations`} defaultOpen={false}>
         <InspectorConversationHistory
           workspaceId={workspaceId}
           contact={contact}
@@ -86,6 +93,7 @@ function InspectorAttributesSection({
   contact: ContactDetailDto
   canWrite: boolean
 }) {
+  const { t } = useLingui()
   const queryClient = useQueryClient()
   const [draft, setDraft] = useState<Record<string, unknown>>(contact.attributes)
   const [dirty, setDirty] = useState(false)
@@ -112,16 +120,22 @@ function InspectorAttributesSection({
       setDirty(false)
       void queryClient.invalidateQueries({ queryKey: ['conversation', workspaceId] })
       void queryClient.invalidateQueries({ queryKey: ['contact-detail', workspaceId, contact.id] })
-      toast.success('Attributes saved')
+      toast.success(t`Attributes saved`)
     },
     onError: (error) =>
-      toast.error(error instanceof Error ? error.message : 'Failed to save attributes')
+      toast.error(error instanceof Error ? error.message : t`Failed to save attributes`)
   })
 
   if (definitions.length === 0 && Object.keys(contact.attributes).length === 0) return null
 
   return (
-    <CollapsibleSection title="Attributes" defaultOpen={definitions.length > 0}>
+    <CollapsibleSection
+      title={t({
+        message: 'Attributes',
+        comment: 'Collapsible inspector section for custom contact attributes'
+      })}
+      defaultOpen={definitions.length > 0}
+    >
       {definitions.length > 0 ? (
         <>
           <AttributesEditor
@@ -142,14 +156,14 @@ function InspectorAttributesSection({
                 onClick={() => saveMutation.mutate()}
               >
                 {saveMutation.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
-                Save attributes
+                <Trans>Save attributes</Trans>
               </Button>
             </div>
           ) : null}
         </>
       ) : (
         <p className="type-caption text-subtle-foreground">
-          No typed attributes defined — create them in Settings → Custom Attributes.
+          <Trans>No typed attributes defined — create them in Settings → Custom Attributes.</Trans>
         </p>
       )}
     </CollapsibleSection>
@@ -165,6 +179,7 @@ function InspectorConversationHistory({
   contact: ContactDetailDto
   currentConversationId: string | null
 }) {
+  const { t } = useLingui()
   const conversationsQuery = useQuery({
     queryKey: ['contact-conversations', workspaceId, contact.id],
     queryFn: () => fetchContactConversations({ workspaceId, contactId: contact.id }),
@@ -176,10 +191,18 @@ function InspectorConversationHistory({
   )
 
   if (conversationsQuery.isLoading) {
-    return <p className="type-caption text-subtle-foreground">Loading…</p>
+    return (
+      <p className="type-caption text-subtle-foreground">
+        <Trans comment="Loading placeholder for contact conversation history">Loading…</Trans>
+      </p>
+    )
   }
   if (conversations.length === 0) {
-    return <p className="type-caption text-subtle-foreground">No other conversations.</p>
+    return (
+      <p className="type-caption text-subtle-foreground">
+        <Trans>No other conversations.</Trans>
+      </p>
+    )
   }
 
   return (
@@ -194,7 +217,7 @@ function InspectorConversationHistory({
             <Badge>{conv.channel}</Badge>
             <div className="min-w-0 flex-1">
               <p className="truncate type-caption font-medium text-foreground">
-                {conv.subject ?? '(No subject)'}
+                {conv.subject ?? t`(No subject)`}
               </p>
               <p className="truncate type-micro text-subtle-foreground">
                 {conv.lastEventPreview ?? ''}
@@ -217,6 +240,7 @@ function InspectorBlockSection({
   workspaceId: string
   contact: ContactDetailDto
 }) {
+  const { t } = useLingui()
   const queryClient = useQueryClient()
   const [confirming, setConfirming] = useState(false)
   const isBlocked = Boolean(contact.blockedAt)
@@ -230,10 +254,10 @@ function InspectorBlockSection({
       setConfirming(false)
       void queryClient.invalidateQueries({ queryKey: ['conversation', workspaceId] })
       void queryClient.invalidateQueries({ queryKey: ['contact-detail', workspaceId, contact.id] })
-      toast.success(isBlocked ? 'Contact unblocked' : 'Contact blocked')
+      toast.success(isBlocked ? t`Contact unblocked` : t`Contact blocked`)
     },
     onError: (error) =>
-      toast.error(error instanceof Error ? error.message : 'Failed to update block state')
+      toast.error(error instanceof Error ? error.message : t`Failed to update block state`)
   })
 
   return (
@@ -241,11 +265,17 @@ function InspectorBlockSection({
       {isBlocked ? (
         <div className="space-y-2">
           <div className="rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2">
-            <p className="type-caption font-medium text-destructive">Contact is blocked</p>
+            <p className="type-caption font-medium text-destructive">
+              <Trans>Contact is blocked</Trans>
+            </p>
             <p className="type-micro text-muted-foreground">
-              {contact.blockedReason
-                ? `Reason: ${contact.blockedReason}`
-                : 'Inbound messages are dropped.'}
+              {contact.blockedReason ? (
+                <Trans comment="Reason shown for why a contact is blocked">
+                  Reason: {contact.blockedReason}
+                </Trans>
+              ) : (
+                <Trans>Inbound messages are dropped.</Trans>
+              )}
             </p>
           </div>
           <Button
@@ -256,13 +286,15 @@ function InspectorBlockSection({
             disabled={blockMutation.isPending}
             onClick={() => blockMutation.mutate()}
           >
-            <CheckCircle2 className="h-3 w-3" /> Unblock contact
+            <CheckCircle2 className="h-3 w-3" /> <Trans>Unblock contact</Trans>
           </Button>
         </div>
       ) : confirming ? (
         <div className="space-y-2 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2">
           <p className="type-caption text-foreground">
-            Block this contact? Their inbound messages will be silently dropped on every channel.
+            <Trans>
+              Block this contact? Their inbound messages will be silently dropped on every channel.
+            </Trans>
           </p>
           <div className="flex gap-2">
             <Button
@@ -273,10 +305,10 @@ function InspectorBlockSection({
               onClick={() => blockMutation.mutate()}
             >
               {blockMutation.isPending ? <Loader2 className="h-3 w-3 animate-spin" /> : null}
-              Confirm block
+              <Trans>Confirm block</Trans>
             </Button>
             <Button type="button" variant="ghost" size="xs" onClick={() => setConfirming(false)}>
-              Cancel
+              <Trans comment="Button canceling block contact confirmation">Cancel</Trans>
             </Button>
           </div>
         </div>
@@ -288,7 +320,7 @@ function InspectorBlockSection({
           className="w-full text-destructive"
           onClick={() => setConfirming(true)}
         >
-          <Ban className="h-3 w-3" /> Block contact
+          <Ban className="h-3 w-3" /> <Trans>Block contact</Trans>
         </Button>
       )}
     </section>

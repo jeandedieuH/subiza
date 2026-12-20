@@ -1,3 +1,4 @@
+import { Trans, useLingui } from '@lingui/react/macro'
 import {
   ASSIGNMENT_DISTRIBUTION_MODE_VALUES,
   ASSIGNMENT_QUEUE_PRIORITY_VALUES,
@@ -22,6 +23,7 @@ import { useWorkspace } from '@/lib/workspace-context'
 import { toast } from '@/stores/toast-store'
 
 export function AssignmentPoliciesTab({ workspaceId }: { workspaceId: string }) {
+  const { t } = useLingui()
   const queryClient = useQueryClient()
   const { teams } = useWorkspace()
 
@@ -58,10 +60,18 @@ export function AssignmentPoliciesTab({ workspaceId }: { workspaceId: string }) 
       }),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['assignment-policies', workspaceId] })
-      toast.success('Assignment policy saved', name.trim())
+      toast.success(t`Assignment policy saved`, name.trim())
     },
     onError: (err) => {
-      toast.error('Failed to save policy', err instanceof Error ? err.message : 'Error')
+      toast.error(
+        t`Failed to save policy`,
+        err instanceof Error
+          ? err.message
+          : t({
+              message: 'Error',
+              comment: 'Fallback error message when saving an assignment policy fails'
+            })
+      )
     }
   })
 
@@ -69,7 +79,7 @@ export function AssignmentPoliciesTab({ workspaceId }: { workspaceId: string }) 
     mutationFn: (policyId: string) => deleteAssignmentPolicy(workspaceId, policyId),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['assignment-policies', workspaceId] })
-      toast.success('Assignment policy deleted')
+      toast.success(t`Assignment policy deleted`)
     }
   })
 
@@ -79,10 +89,14 @@ export function AssignmentPoliciesTab({ workspaceId }: { workspaceId: string }) 
     <div className="grid gap-5 lg:grid-cols-2">
       <Card>
         <CardHeader>
-          <CardTitle>Create Assignment Policy v2</CardTitle>
+          <CardTitle>
+            <Trans>Create Assignment Policy v2</Trans>
+          </CardTitle>
           <CardDescription>
-            Transactionally allocate conversations respecting online presence, max concurrent chats,
-            and fair-assign caps.
+            <Trans>
+              Transactionally allocate conversations respecting online presence, max concurrent
+              chats, and fair-assign caps.
+            </Trans>
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -95,32 +109,40 @@ export function AssignmentPoliciesTab({ workspaceId }: { workspaceId: string }) 
             className="space-y-3 text-xs"
           >
             <div className="space-y-1">
-              <Label>Policy Name</Label>
+              <Label>
+                <Trans>Policy Name</Trans>
+              </Label>
               <Input value={name} onChange={(e) => setName(e.target.value)} required />
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <Label>Scope</Label>
+                <Label>
+                  <Trans comment="Input label for assignment policy scope (workspace or team)">
+                    Scope
+                  </Trans>
+                </Label>
                 <Select
                   value={targetType}
                   onChange={(e) => setTargetType(e.target.value as AssignmentTargetType)}
                 >
-                  {ASSIGNMENT_TARGET_TYPE_VALUES.map((t) => (
-                    <option key={t} value={t}>
-                      {t}
+                  {ASSIGNMENT_TARGET_TYPE_VALUES.map((type) => (
+                    <option key={type} value={type}>
+                      {type}
                     </option>
                   ))}
                 </Select>
               </div>
               {targetType === 'team' ? (
                 <div className="space-y-1">
-                  <Label>Team</Label>
+                  <Label>
+                    <Trans comment="Select label for the target routing team">Team</Trans>
+                  </Label>
                   <Select value={targetId} onChange={(e) => setTargetId(e.target.value)}>
-                    <option value="">Any team</option>
-                    {teams.map((t) => (
-                      <option key={t.id} value={t.id}>
-                        {t.name}
+                    <option value="">{t`Any team`}</option>
+                    {teams.map((team) => (
+                      <option key={team.id} value={team.id}>
+                        {team.name}
                       </option>
                     ))}
                   </Select>
@@ -130,7 +152,9 @@ export function AssignmentPoliciesTab({ workspaceId }: { workspaceId: string }) 
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <Label>Distribution Mode</Label>
+                <Label>
+                  <Trans>Distribution Mode</Trans>
+                </Label>
                 <Select
                   value={distributionMode}
                   onChange={(e) =>
@@ -145,7 +169,9 @@ export function AssignmentPoliciesTab({ workspaceId }: { workspaceId: string }) 
                 </Select>
               </div>
               <div className="space-y-1">
-                <Label>Queue Priority</Label>
+                <Label>
+                  <Trans>Queue Priority</Trans>
+                </Label>
                 <Select
                   value={queuePriority}
                   onChange={(e) => setQueuePriority(e.target.value as AssignmentQueuePriority)}
@@ -161,21 +187,31 @@ export function AssignmentPoliciesTab({ workspaceId }: { workspaceId: string }) 
 
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1">
-                <Label>Fair-Assign Window (min)</Label>
+                <Label>
+                  <Trans>Fair-Assign Window (min)</Trans>
+                </Label>
                 <Input
                   type="number"
                   min={1}
-                  placeholder="Optional"
+                  placeholder={t({
+                    message: 'Optional',
+                    comment: 'Placeholder for optional fair-assign window input'
+                  })}
                   value={fairAssignWindowMinutes}
                   onChange={(e) => setFairAssignWindowMinutes(e.target.value)}
                 />
               </div>
               <div className="space-y-1">
-                <Label>Fair-Assign Cap</Label>
+                <Label>
+                  <Trans>Fair-Assign Cap</Trans>
+                </Label>
                 <Input
                   type="number"
                   min={1}
-                  placeholder="Optional"
+                  placeholder={t({
+                    message: 'Optional',
+                    comment: 'Placeholder for optional fair-assign cap input'
+                  })}
                   value={fairAssignCap}
                   onChange={(e) => setFairAssignCap(e.target.value)}
                 />
@@ -185,7 +221,7 @@ export function AssignmentPoliciesTab({ workspaceId }: { workspaceId: string }) 
             <div className="grid grid-cols-2 gap-3">
               <div className="flex items-center justify-between rounded-lg border border-border/80 bg-background/60 px-3 py-2">
                 <label htmlFor="policy-respect-presence" className="cursor-pointer">
-                  Respect online presence
+                  <Trans>Respect online presence</Trans>
                 </label>
                 <Switch
                   id="policy-respect-presence"
@@ -195,7 +231,7 @@ export function AssignmentPoliciesTab({ workspaceId }: { workspaceId: string }) 
               </div>
               <div className="flex items-center justify-between rounded-lg border border-border/80 bg-background/60 px-3 py-2">
                 <label htmlFor="policy-respect-capacity" className="cursor-pointer">
-                  Respect max concurrent
+                  <Trans>Respect max concurrent</Trans>
                 </label>
                 <Switch
                   id="policy-respect-capacity"
@@ -207,7 +243,7 @@ export function AssignmentPoliciesTab({ workspaceId }: { workspaceId: string }) 
 
             <Button type="submit" disabled={createMutation.isPending}>
               <Plus className="h-3.5 w-3.5" />
-              Save Policy
+              <Trans>Save Policy</Trans>
             </Button>
           </form>
         </CardContent>
@@ -215,45 +251,63 @@ export function AssignmentPoliciesTab({ workspaceId }: { workspaceId: string }) 
 
       <Card>
         <CardHeader>
-          <CardTitle>Active Assignment Policies</CardTitle>
-          <CardDescription>Evaluated automatically on team or queue assignment.</CardDescription>
+          <CardTitle>
+            <Trans>Active Assignment Policies</Trans>
+          </CardTitle>
+          <CardDescription>
+            <Trans>Evaluated automatically on team or queue assignment.</Trans>
+          </CardDescription>
         </CardHeader>
         <CardContent>
           {policies.length === 0 ? (
             <EmptyState
               icon={<Users className="h-4 w-4" />}
-              title="No assignment policies yet"
-              description="Create a round-robin or balanced capacity policy on the left."
+              title={t`No assignment policies yet`}
+              description={t`Create a round-robin or balanced capacity policy on the left.`}
             />
           ) : (
             <div className="space-y-2.5">
-              {policies.map((p) => (
-                <div
-                  key={p.id}
-                  className="flex items-center justify-between gap-3 rounded-xl border border-border/80 bg-background/60 px-3.5 py-2.5 text-xs"
-                >
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex items-center gap-2">
-                      <span className="font-semibold text-foreground">{p.name}</span>
-                      <Badge pill tone={p.enabled ? 'success' : 'neutral'}>
-                        {p.distributionMode}
-                      </Badge>
-                    </div>
-                    <p className="type-micro text-subtle-foreground">
-                      Scope: {p.targetType} · Presence: {p.respectPresence ? 'on' : 'off'} ·
-                      Capacity: {p.respectCapacity ? 'on' : 'off'}
-                    </p>
-                  </div>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="xs"
-                    onClick={() => deleteMutation.mutate(p.id)}
+              {policies.map((p) => {
+                const presenceState = p.respectPresence
+                  ? t({ message: 'on', comment: 'Boolean setting state label' })
+                  : t({ message: 'off', comment: 'Boolean setting state label' })
+                const capacityState = p.respectCapacity
+                  ? t({ message: 'on', comment: 'Boolean setting state label' })
+                  : t({ message: 'off', comment: 'Boolean setting state label' })
+                return (
+                  <div
+                    key={p.id}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-border/80 bg-background/60 px-3.5 py-2.5 text-xs"
                   >
-                    <Trash2 className="h-3.5 w-3.5 text-destructive" />
-                  </Button>
-                </div>
-              ))}
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold text-foreground">{p.name}</span>
+                        <Badge pill tone={p.enabled ? 'success' : 'neutral'}>
+                          {p.distributionMode}
+                        </Badge>
+                      </div>
+                      <p className="type-micro text-subtle-foreground">
+                        <Trans>
+                          Scope: {p.targetType} · Presence: {presenceState} · Capacity:{' '}
+                          {capacityState}
+                        </Trans>
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="xs"
+                      aria-label={t({
+                        message: `Delete policy ${p.name}`,
+                        comment: 'Aria label for button that deletes an assignment policy'
+                      })}
+                      onClick={() => deleteMutation.mutate(p.id)}
+                    >
+                      <Trash2 className="h-3.5 w-3.5 text-destructive" />
+                    </Button>
+                  </div>
+                )
+              })}
             </div>
           )}
         </CardContent>
