@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod'
 import { Trans, useLingui } from '@lingui/react/macro'
 import type { InstanceInfo, SsoDiscoverResponseDto } from '@subiza/shared'
-import { ArrowRight, Info, Loader2, Lock } from 'lucide-react'
+import { ArrowRight, Info, Loader2, Lock, Mail, MailCheck, RefreshCw } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { z } from 'zod'
@@ -24,13 +24,26 @@ interface LoginValues {
 export interface LoginFormProps {
   instanceInfo?: InstanceInfo | undefined
   notice?: string | undefined
+  initialEmail?: string | undefined
+  initialError?: string | undefined
+  callbackURL?: string | undefined
   onSuccess: () => void
   onSwitchToSignup?: (() => void) | undefined
+  onForgotPassword?: ((email: string) => void) | undefined
 }
 
-export function LoginForm({ instanceInfo, notice, onSuccess, onSwitchToSignup }: LoginFormProps) {
+export function LoginForm({
+  instanceInfo,
+  notice,
+  initialEmail,
+  initialError,
+  callbackURL,
+  onSuccess,
+  onSwitchToSignup,
+  onForgotPassword
+}: LoginFormProps) {
   const { t } = useLingui()
-  const [serverError, setServerError] = useState<string | null>(null)
+  const [serverError, setServerError] = useState<string | null>(initialError ?? null)
   const [unverifiedEmail, setUnverifiedEmail] = useState<string | null>(null)
   const [resendMessage, setResendMessage] = useState<string | null>(null)
   const [resendCooldown, setResendCooldown] = useState(0)
@@ -40,6 +53,10 @@ export function LoginForm({ instanceInfo, notice, onSuccess, onSwitchToSignup }:
   const [useBackupCode, setUseBackupCode] = useState(false)
   const [ssoMode, setSsoMode] = useState(false)
   const [ssoEmail, setSsoEmail] = useState('')
+  const [magicLinkMode, setMagicLinkMode] = useState(false)
+  const [magicLinkEmail, setMagicLinkEmail] = useState('')
+  const [magicLinkSentTo, setMagicLinkSentTo] = useState<string | null>(null)
+  const [magicLinkCooldown, setMagicLinkCooldown] = useState(0)
 
   const loginSchema = useMemo(
     () =>
@@ -52,7 +69,7 @@ export function LoginForm({ instanceInfo, notice, onSuccess, onSwitchToSignup }:
 
   const form = useForm<LoginValues>({
     resolver: zodResolver(loginSchema),
-    defaultValues: { email: '', password: '' }
+    defaultValues: { email: initialEmail ?? '', password: '' }
   })
 
   // Clear stale server errors as soon as the user edits either field.
@@ -63,6 +80,13 @@ export function LoginForm({ instanceInfo, notice, onSuccess, onSwitchToSignup }:
     return () => subscription.unsubscribe()
   }, [form])
 
+  // Sync URL-delivered auth errors if props change after mount.
+  useEffect(() => {
+    if (initialError) {
+      setServerError(initialError)
+    }
+  }, [initialError])
+
   // Countdown prevents repeated clicks against the auth email rate limit.
   useEffect(() => {
     if (resendCooldown <= 0) return
@@ -71,6 +95,14 @@ export function LoginForm({ instanceInfo, notice, onSuccess, onSwitchToSignup }:
     }, 1000)
     return () => window.clearTimeout(timer)
   }, [resendCooldown])
+
+  useEffect(() => {
+    if (magicLinkCooldown <= 0) return
+    const timer = window.setTimeout(() => {
+      setMagicLinkCooldown((prev) => prev - 1)
+    }, 1000)
+    return () => window.clearTimeout(timer)
+  }, [magicLinkCooldown])
 
   async function handleSubmit(values: LoginValues) {
     setServerError(null)
@@ -114,7 +146,7 @@ export function LoginForm({ instanceInfo, notice, onSuccess, onSwitchToSignup }:
     setResendMessage(null)
     const res = await authClient.sendVerificationEmail({
       email: unverifiedEmail,
-      callbackURL: window.location.origin
+      callbackURL: callbackURL ?? window.location.origin
     })
     if (res.error) {
       const errorMessage = res.error.message ?? t`Could not resend verification email`
@@ -188,7 +220,171 @@ export function LoginForm({ instanceInfo, notice, onSuccess, onSwitchToSignup }:
     }
   }
 
+  async function sendMagicLink(email: string): Promise<boolean> {
+    setServerError(null)
+    setIsSubmitting(true)
+    try {
+      const res = await authClient.signIn.magicLink({
+        email,
+        callbackURL: callbackURL ?? window.location.origin
+      })
+      if (res.error) {
+        const message = res.error.message ?? t`Could not send sign-in link.`
+        setServerError(message)
+        toast.error(t`Could not send sign-in link`, message)
+        return false
+      }
+      setMagicLinkCooldown(30)
+      return true
+    } catch {
+      const message = t`Unable to reach the server. Check server connectivity.`
+      setServerError(message)
+      toast.error(t`Connection failed`, message)
+      return false
+    } finally {
+      setIsSubmitting(false)
+    }
+  }
+
+  async function handleMagicLinkSubmit(e: React.FormEvent) {
+    e.preventDefault()
+    const email = magicLinkEmail.trim()
+    if (!email) return
+    const ok = await sendMagicLink(email)
+    if (ok) {
+      setMagicLinkSentTo(email)
+      toast.success(t`Sign-in link sent`, t`Open the link sent to ${email} to continue.`)
+    }
+  }
+
   const socialProviders = instanceInfo?.socialProviders ?? []
+
+  if (magicLinkMode) {
+    if (magicLinkSentTo) {
+      return (
+        <AuthShell
+          align="center"
+          title={t`Check your inbox`}
+          description={t`We sent a one-time sign-in link to your email address.`}
+          headerIcon={
+            <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-primary/30 bg-primary-subtle text-primary-text">
+              <MailCheck className="h-5 w-5" aria-hidden="true" />
+            </div>
+          }
+        >
+          <div className="space-y-4">
+            <div className="rounded-lg border border-border bg-card/80 px-3.5 py-2.5 text-center font-mono text-xs text-foreground">
+              {magicLinkSentTo}
+            </div>
+
+            {serverError ? <AuthAlert tone="error" message={serverError} /> : null}
+
+            <div className="space-y-2.5 pt-1">
+              <Button
+                type="button"
+                variant="secondary"
+                className="h-10 w-full rounded-lg bg-card/80"
+                disabled={isSubmitting || magicLinkCooldown > 0}
+                onClick={() => void sendMagicLink(magicLinkSentTo)}
+              >
+                {isSubmitting ? (
+                  <>
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                    <span>
+                      <Trans>Sending...</Trans>
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <RefreshCw className="h-4 w-4" aria-hidden="true" />
+                    <span>
+                      {magicLinkCooldown > 0 ? t`Resend in ${magicLinkCooldown}s` : t`Resend link`}
+                    </span>
+                  </>
+                )}
+              </Button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMagicLinkMode(false)
+                  setMagicLinkSentTo(null)
+                  setServerError(null)
+                }}
+                className="w-full cursor-pointer text-center text-xs text-muted-foreground hover:text-foreground"
+              >
+                <Trans>Back to email & password sign in</Trans>
+              </button>
+            </div>
+          </div>
+        </AuthShell>
+      )
+    }
+
+    return (
+      <AuthShell
+        title={t`Sign in with email link`}
+        description={t`We'll email you a magic link for a password-free sign in.`}
+      >
+        <form onSubmit={(e) => void handleMagicLinkSubmit(e)} className="space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="magic-link-email">
+              <Trans>Work email</Trans>
+            </Label>
+            <Input
+              id="magic-link-email"
+              type="email"
+              autoFocus
+              autoComplete="email"
+              value={magicLinkEmail}
+              onChange={(e) => {
+                setMagicLinkEmail(e.target.value)
+                setServerError(null)
+              }}
+              placeholder="ada@acme.dev"
+              className="h-10 rounded-lg bg-card/80 px-3.5"
+              required
+            />
+          </div>
+
+          {serverError ? <AuthAlert tone="error" message={serverError} /> : null}
+
+          <Button
+            type="submit"
+            size="lg"
+            className="h-10 w-full rounded-lg"
+            disabled={isSubmitting}
+          >
+            {isSubmitting ? (
+              <>
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                <span>
+                  <Trans>Sending link...</Trans>
+                </span>
+              </>
+            ) : (
+              <>
+                <Mail className="h-4 w-4" aria-hidden="true" />
+                <span>
+                  <Trans>Send sign-in link</Trans>
+                </span>
+              </>
+            )}
+          </Button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setMagicLinkMode(false)
+              setServerError(null)
+            }}
+            className="w-full cursor-pointer text-center text-xs text-muted-foreground hover:text-foreground"
+          >
+            <Trans>Back to email & password sign in</Trans>
+          </button>
+        </form>
+      </AuthShell>
+    )
+  }
 
   if (ssoMode) {
     return (
@@ -377,6 +573,7 @@ export function LoginForm({ instanceInfo, notice, onSuccess, onSwitchToSignup }:
           <>
             <SocialLoginButtons
               providers={socialProviders}
+              callbackURL={callbackURL}
               onError={(msg) => setServerError(msg)}
             />
             <div className="relative flex items-center py-0.5">
@@ -411,9 +608,20 @@ export function LoginForm({ instanceInfo, notice, onSuccess, onSwitchToSignup }:
           </div>
 
           <div className="space-y-1.5">
-            <Label htmlFor="login-password">
-              <Trans>Password</Trans>
-            </Label>
+            <div className="flex items-center justify-between gap-2">
+              <Label htmlFor="login-password">
+                <Trans>Password</Trans>
+              </Label>
+              {onForgotPassword && (
+                <button
+                  type="button"
+                  onClick={() => onForgotPassword(form.getValues('email'))}
+                  className="cursor-pointer text-xs font-medium text-muted-foreground transition-colors hover:text-primary-text hover:underline"
+                >
+                  <Trans>Forgot password?</Trans>
+                </button>
+              )}
+            </div>
             <PasswordInput
               id="login-password"
               autoComplete="current-password"
@@ -469,6 +677,24 @@ export function LoginForm({ instanceInfo, notice, onSuccess, onSwitchToSignup }:
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </>
             )}
+          </Button>
+
+          <Button
+            type="button"
+            variant="secondary"
+            size="lg"
+            className="h-10 w-full rounded-lg"
+            onClick={() => {
+              setServerError(null)
+              setMagicLinkSentTo(null)
+              setMagicLinkEmail(form.getValues('email'))
+              setMagicLinkMode(true)
+            }}
+          >
+            <Mail className="h-4 w-4" aria-hidden="true" />
+            <span>
+              <Trans>Sign in with email link</Trans>
+            </span>
           </Button>
 
           {instanceInfo?.ssoEnabled !== false && (

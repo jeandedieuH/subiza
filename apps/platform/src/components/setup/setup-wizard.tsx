@@ -70,6 +70,15 @@ export function SetupWizard({ onComplete }: { onComplete: () => void }) {
     mutation.mutate(values)
   }
 
+  useEffect(() => {
+    const subscription = form.watch(() => {
+      if (mutation.isError) {
+        mutation.reset()
+      }
+    })
+    return () => subscription.unsubscribe()
+  }, [form, mutation])
+
   return (
     <AuthShell
       maxWidth="md"

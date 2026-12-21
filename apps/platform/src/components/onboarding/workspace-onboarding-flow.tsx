@@ -12,6 +12,8 @@ export interface WorkspaceOnboardingFlowProps {
   userEmail: string
   canCreate: boolean
   ineligibleReason: string | null
+  createdWorkspace?: WorkspaceSummary | null | undefined
+  onWorkspaceCreated?: ((workspace: WorkspaceSummary) => void) | undefined
   onComplete: () => void
   onSignOut: () => void
 }
@@ -20,11 +22,24 @@ export function WorkspaceOnboardingFlow({
   userEmail,
   canCreate,
   ineligibleReason,
+  createdWorkspace: controlledWorkspace,
+  onWorkspaceCreated,
   onComplete,
   onSignOut
 }: WorkspaceOnboardingFlowProps) {
   const { t } = useLingui()
-  const [createdWorkspace, setCreatedWorkspace] = useState<WorkspaceSummary | null>(null)
+  const [localWorkspace, setLocalWorkspace] = useState<WorkspaceSummary | null>(null)
+  const createdWorkspace = controlledWorkspace !== undefined ? controlledWorkspace : localWorkspace
+
+  function handleWorkspaceCreated(workspace: WorkspaceSummary) {
+    if (onWorkspaceCreated) {
+      onWorkspaceCreated(workspace)
+      return
+    }
+    setLocalWorkspace(workspace)
+  }
+
+  const shouldShowInviteHint = !ineligibleReason || /invit|owner/i.test(ineligibleReason)
 
   const signOutButton = (
     <Button type="button" variant="ghost" size="sm" onClick={onSignOut}>
@@ -43,7 +58,11 @@ export function WorkspaceOnboardingFlow({
         description={
           ineligibleReason ?? t`Ask a workspace administrator to send you an invitation link.`
         }
-        nextStepHint={t`Once you open an invitation link from your email, you'll join that workspace automatically.`}
+        nextStepHint={
+          shouldShowInviteHint
+            ? t`Once you open an invitation link from your email, you'll join that workspace automatically.`
+            : undefined
+        }
         topAction={signOutButton}
         headerIcon={
           <div className="inline-flex h-11 w-11 items-center justify-center rounded-xl border border-border bg-muted text-muted-foreground">
@@ -142,10 +161,7 @@ export function WorkspaceOnboardingFlow({
         </div>
       }
     >
-      <CreateWorkspaceForm
-        submitLabel={t`Create & Continue`}
-        onCreated={(ws) => setCreatedWorkspace(ws)}
-      />
+      <CreateWorkspaceForm submitLabel={t`Create & Continue`} onCreated={handleWorkspaceCreated} />
     </AuthShell>
   )
 }

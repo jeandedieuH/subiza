@@ -52,6 +52,7 @@ export interface CreateAuthInput {
     name: string
     url: string
   }) => Promise<void> | void
+  onResetPassword?: (payload: { email: string; name: string; url: string }) => Promise<void> | void
 }
 
 /** Returns the social providers that have both client id and secret configured. */
@@ -79,7 +80,8 @@ export function createAuth({
   signupPolicy,
   requireEmailVerification = false,
   onMagicLink,
-  onVerificationEmail
+  onVerificationEmail,
+  onResetPassword
 }: CreateAuthInput) {
   const trustedOrigins = Array.from(
     new Set([env.APP_URL, env.PLATFORM_URL, ...(env.ADMIN_URL ? [env.ADMIN_URL] : [])])
@@ -116,6 +118,15 @@ export function createAuth({
             timeCost: 2
           }),
         verify: async ({ hash, password }) => Bun.password.verify(password, hash)
+      },
+      sendResetPassword: async ({ user, url }) => {
+        if (onResetPassword) {
+          await onResetPassword({ email: user.email, name: user.name, url })
+          return
+        }
+        if (env.NODE_ENV !== 'production') {
+          console.info(`[Subiza Reset Password] ${user.email}: ${url}`)
+        }
       }
     },
     emailVerification: {
@@ -156,6 +167,8 @@ export function createAuth({
         '/sign-in/email': { window: 60, max: 10 },
         '/sign-in/magic-link': { window: 60, max: 5 },
         '/send-verification-email': { window: 60, max: 3 },
+        '/request-password-reset': { window: 60, max: 3 },
+        '/reset-password': { window: 60, max: 5 },
         '/two-factor/verify-totp': { window: 60, max: 5 },
         '/two-factor/verify-backup-code': { window: 60, max: 5 }
       }

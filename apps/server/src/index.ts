@@ -2,7 +2,7 @@ import { createAuth } from '@subiza/auth'
 import { createDbClients, runMigrations } from '@subiza/db'
 import { parseEnv } from '@subiza/env/server'
 import { createApp } from './app'
-import { renderMagicLinkEmail, renderVerifyEmail } from './emails/render'
+import { renderMagicLinkEmail, renderResetPasswordEmail, renderVerifyEmail } from './emails/render'
 import { createLogger } from './libs/logger'
 import { createServerSignupPolicy } from './libs/signup-policy'
 import { sendSystemEmail } from './libs/system-email'
@@ -65,6 +65,23 @@ const auth = createAuth({
       logger,
       to: email,
       subject: 'Verify your Subiza email',
+      html,
+      text,
+      devLogContext: { email, url }
+    })
+  },
+  onResetPassword: async ({ email, name, url }) => {
+    const { html, text } = await renderResetPasswordEmail({
+      url,
+      recipientName: name,
+      recipientEmail: email,
+      appName: 'Subiza'
+    })
+    await sendSystemEmail({
+      env,
+      logger,
+      to: email,
+      subject: 'Reset your Subiza password',
       html,
       text,
       devLogContext: { email, url }

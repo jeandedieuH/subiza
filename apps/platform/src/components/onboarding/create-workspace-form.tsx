@@ -83,25 +83,40 @@ export function CreateWorkspaceForm({
 
   const mutation = useMutation({
     mutationFn: createWorkspace,
-    onSuccess: async ({ workspace }) => {
+    onSuccess: ({ workspace }) => {
+      // Lock onboarding onto the newly created workspace BEFORE invalidating queries
+      // so AppShell does not unmount InviteTeammatesStep when workspaces.length becomes 1.
       setActiveWorkspaceId(workspace.id)
-      await queryClient.invalidateQueries({ queryKey: ['workspaces'] })
-      await queryClient.invalidateQueries({ queryKey: ['workspace-creation-eligibility'] })
+      onCreated(workspace)
+      void queryClient.invalidateQueries({ queryKey: ['workspaces'] })
+      void queryClient.invalidateQueries({ queryKey: ['workspace-creation-eligibility'] })
       toast.success(
         t`Workspace "${workspace.name}" created`,
         t`Next: invite your team or open your inbox.`
       )
-      onCreated(workspace)
     },
     onError: (err: Error) => {
       toast.error(t`Could not create workspace`, err.message)
     }
   })
 
+  useEffect(() => {
+    const subscription = form.watch(() => {
+      if (mutation.isError) {
+        mutation.reset()
+      }
+    })
+    return () => subscription.unsubscribe()
+  }, [form, mutation])
+
   const slugUnavailable =
     Boolean(slugCheck.result) &&
     slugCheck.result?.slug === workspaceSlug.trim().toLowerCase() &&
     !slugCheck.result.available
+  const slugAvailable =
+    Boolean(slugCheck.result) &&
+    slugCheck.result?.slug === workspaceSlug.trim().toLowerCase() &&
+    Boolean(slugCheck.result?.available)
 
   return (
     <form onSubmit={form.handleSubmit((values) => mutation.mutate(values))} className="space-y-4">
@@ -148,7 +163,15 @@ export function CreateWorkspaceForm({
           <p className="text-xs text-destructive">{form.formState.errors.slug.message}</p>
         ) : slugUnavailable ? (
           <p className="text-xs text-destructive">{slugCheck.result?.reason}</p>
-        ) : null}
+        ) : slugAvailable ? (
+          <p className="text-xs text-success">
+            <Trans>Available — used for your workspace and Help Center URL.</Trans>
+          </p>
+        ) : (
+          <p className="text-xs text-muted-foreground">
+            <Trans>Used for your workspace and Help Center URL.</Trans>
+          </p>
+        )}
       </div>
 
       {mutation.error && <AuthAlert tone="error" message={mutation.error.message} />}

@@ -1,5 +1,5 @@
 import { platformEnv } from '@subiza/env/platform'
-import { twoFactorClient } from 'better-auth/client/plugins'
+import { magicLinkClient, twoFactorClient } from 'better-auth/client/plugins'
 import { createAuthClient } from 'better-auth/react'
 
 const baseURL =
@@ -9,5 +9,5 @@ const baseURL =
 export const authClient = createAuthClient({
   baseURL,
   basePath: '/api/auth',
-  plugins: [twoFactorClient()]
+  plugins: [twoFactorClient(), magicLinkClient()]
 })

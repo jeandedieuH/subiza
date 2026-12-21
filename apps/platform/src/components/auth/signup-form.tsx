@@ -10,6 +10,7 @@ import { Label } from '@/components/ui/label'
 import { authClient } from '@/lib/auth-client'
 import { toast } from '@/stores/toast-store'
 import { AuthAlert } from './auth-alert'
+import { buildAuthCallbackUrl } from './auth-redirect'
 import { AuthShell } from './auth-shell'
 import type { AuthStep } from './auth-step-indicator'
 import { PasswordInput } from './password-input'
@@ -18,13 +19,19 @@ import { VerifyEmailNotice } from './verify-email-notice'
 
 export interface SignupFormProps {
   instanceInfo: InstanceInfo
+  initialError?: string | undefined
   onSignedUp: () => void
   onSwitchToLogin: () => void
 }
 
-export function SignupForm({ instanceInfo, onSignedUp, onSwitchToLogin }: SignupFormProps) {
+export function SignupForm({
+  instanceInfo,
+  initialError,
+  onSignedUp,
+  onSwitchToLogin
+}: SignupFormProps) {
   const { t } = useLingui()
-  const [serverError, setServerError] = useState<string | null>(null)
+  const [serverError, setServerError] = useState<string | null>(initialError ?? null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const [pendingVerifyEmail, setPendingVerifyEmail] = useState<string | null>(null)
   const [selectedPlan] = useState<string | null>(() => {
@@ -38,6 +45,11 @@ export function SignupForm({ instanceInfo, onSignedUp, onSwitchToLogin }: Signup
     return stored && ['free', 'starter', 'growth', 'scale'].includes(stored) ? stored : null
   })
 
+  const callbackURL =
+    typeof window !== 'undefined'
+      ? buildAuthCallbackUrl({ origin: window.location.origin, selectedPlan })
+      : undefined
+
   const form = useForm<SignupInput>({
     resolver: zodResolver(signupSchema),
     defaultValues: { name: '', email: '', password: '' }
@@ -50,22 +62,36 @@ export function SignupForm({ instanceInfo, onSignedUp, onSwitchToLogin }: Signup
     return () => subscription.unsubscribe()
   }, [form])
 
+  useEffect(() => {
+    if (initialError) {
+      setServerError(initialError)
+    }
+  }, [initialError])
+
   if (pendingVerifyEmail) {
-    return <VerifyEmailNotice email={pendingVerifyEmail} onBackToLogin={onSwitchToLogin} />
+    return (
+      <VerifyEmailNotice
+        email={pendingVerifyEmail}
+        callbackURL={callbackURL}
+        onVerified={onSignedUp}
+        onBackToLogin={onSwitchToLogin}
+      />
+    )
   }
 
   async function handleSubmit(values: SignupInput) {
     setServerError(null)
     setIsSubmitting(true)
     try {
-      const callbackURL = selectedPlan
-        ? `${window.location.origin}/?plan=${encodeURIComponent(selectedPlan)}`
-        : window.location.origin
+      const resolvedCallbackUrl = buildAuthCallbackUrl({
+        origin: window.location.origin,
+        selectedPlan
+      })
       const result = await authClient.signUp.email({
         name: values.name,
         email: values.email,
         password: values.password,
-        callbackURL
+        callbackURL: resolvedCallbackUrl
       })
       if (result.error) {
         const message = result.error.message ?? t`Could not create account`
@@ -150,6 +176,7 @@ export function SignupForm({ instanceInfo, onSignedUp, onSwitchToLogin }: Signup
           <>
             <SocialLoginButtons
               providers={instanceInfo.socialProviders}
+              callbackURL={callbackURL}
               onError={(msg) => setServerError(msg)}
             />
             <div className="relative flex items-center py-0.5">

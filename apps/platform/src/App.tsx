@@ -2,7 +2,17 @@ import { Trans, useLingui } from '@lingui/react/macro'
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { RouterProvider } from '@tanstack/react-router'
 import { useEffect, useState } from 'react'
+import { mapAuthErrorCodeToMessage } from '@/components/auth/auth-error-messages'
+import {
+  buildAuthCallbackUrl,
+  clearPostLoginPath,
+  extractAuthUrlError,
+  readPostLoginPath,
+  savePostLoginPath
+} from '@/components/auth/auth-redirect'
+import { ForgotPasswordForm } from '@/components/auth/forgot-password-form'
 import { LoginForm } from '@/components/auth/login-form'
+import { ResetPasswordForm } from '@/components/auth/reset-password-form'
 import { SignupForm } from '@/components/auth/signup-form'
 import { BrandIcon } from '@/components/brand/brand-logo'
 import { AcceptInvitePage } from '@/components/onboarding/accept-invite-page'
@@ -27,6 +37,7 @@ const queryClient = new QueryClient({
 
 const PENDING_PLAN_KEY = 'subiza_pending_plan'
 const VALID_SIGNUP_PLANS = new Set(['free', 'starter', 'growth', 'scale'])
+const PRE_AUTH_PATHS = new Set(['/login', '/signup', '/forgot-password', '/reset-password'])
 
 function extractInviteToken(pathname: string): string | null {
   const match = /^\/invite\/([^/]+)\/?$/.exec(pathname)
@@ -48,12 +59,24 @@ function SubizaRoot() {
   const { t } = useLingui()
   const theme = useUiStore((state) => state.theme)
   const [pathname, setPathname] = useState(() => window.location.pathname)
-  // Remember an invite path across login so invited users return to accept immediately.
-  const [postLoginPath, setPostLoginPath] = useState<string | null>(null)
+  const [loginInitialEmail, setLoginInitialEmail] = useState('')
+  const [authUrlError, setAuthUrlError] = useState<string | null>(null)
+  const [selectedPlan] = useState<string | null>(() => capturePlanQueryParam())
 
+  // Capture OAuth / verification callback errors from query params once, then clean the URL.
   useEffect(() => {
-    capturePlanQueryParam()
-  }, [])
+    if (window.location.pathname.startsWith('/reset-password')) return
+    const urlError = extractAuthUrlError(window.location.search)
+    if (!urlError) return
+    const mapped = mapAuthErrorCodeToMessage(urlError.code, urlError.description)
+    setAuthUrlError(typeof mapped === 'string' ? mapped : t(mapped))
+    const params = new URLSearchParams(window.location.search)
+    params.delete('error')
+    params.delete('error_description')
+    const nextSearch = params.toString()
+    const nextUrl = `${window.location.pathname}${nextSearch ? `?${nextSearch}` : ''}${window.location.hash}`
+    window.history.replaceState(null, '', nextUrl)
+  }, [t])
 
   useEffect(() => {
     const root = document.documentElement
@@ -68,11 +91,34 @@ function SubizaRoot() {
     return () => window.removeEventListener('popstate', handlePopState)
   }, [])
 
-  function navigatePath(nextPath: string) {
-    if (window.location.pathname !== nextPath) {
+  function navigatePath(nextPath: string, options?: { replace?: boolean }) {
+    const current = window.location.pathname
+    if (options?.replace) {
+      window.history.replaceState(null, '', nextPath)
+    } else if (current !== nextPath) {
       window.history.pushState(null, '', nextPath)
-      setPathname(nextPath)
     }
+    setPathname(new URL(nextPath, window.location.origin).pathname)
+  }
+
+  function handleAuthSuccess() {
+    setAuthUrlError(null)
+    const pendingPath = readPostLoginPath()
+    if (pendingPath) {
+      clearPostLoginPath()
+      navigatePath(pendingPath)
+    } else if (PRE_AUTH_PATHS.has(pathname)) {
+      navigatePath('/', { replace: true })
+    }
+    refreshView()
+  }
+
+  function handleSignedOut() {
+    clearPostLoginPath()
+    setAuthUrlError(null)
+    setLoginInitialEmail('')
+    navigatePath('/login', { replace: true })
+    refreshView()
   }
 
   const instanceQuery = useQuery({
@@ -146,40 +192,90 @@ function SubizaRoot() {
             : null
         }
         onJoined={() => {
+          clearPostLoginPath()
           navigatePath('/')
           refreshView()
         }}
-        onNavigateToLogin={() => {
-          setPostLoginPath(pathname)
+        onSignedOut={refreshView}
+        onNavigateToLogin={(email) => {
+          savePostLoginPath(pathname)
+          setLoginInitialEmail(email ?? '')
+          setAuthUrlError(null)
           navigatePath('/login')
         }}
       />
     )
   }
 
+  const storedPostLoginPath = readPostLoginPath()
+  const authCallbackURL = buildAuthCallbackUrl({
+    origin: window.location.origin,
+    postLoginPath: storedPostLoginPath,
+    selectedPlan
+  })
+
   if (!sessionQuery.data?.user) {
+    if (pathname.startsWith('/forgot-password')) {
+      return (
+        <ForgotPasswordForm
+          initialEmail={loginInitialEmail}
+          onBackToLogin={() => {
+            setAuthUrlError(null)
+            navigatePath('/login')
+          }}
+        />
+      )
+    }
+    if (pathname.startsWith('/reset-password')) {
+      return (
+        <ResetPasswordForm
+          onSuccess={() => {
+            setAuthUrlError(null)
+            navigatePath('/login', { replace: true })
+          }}
+          onRequestNewLink={() => {
+            setAuthUrlError(null)
+            navigatePath('/forgot-password', { replace: true })
+          }}
+        />
+      )
+    }
     if (pathname.startsWith('/signup') && instanceInfo?.signupEnabled) {
       return (
         <SignupForm
           instanceInfo={instanceInfo}
-          onSignedUp={refreshView}
-          onSwitchToLogin={() => navigatePath('/login')}
+          initialError={authUrlError ?? undefined}
+          onSignedUp={handleAuthSuccess}
+          onSwitchToLogin={() => {
+            setAuthUrlError(null)
+            navigatePath('/login')
+          }}
         />
       )
     }
+    const isBlockedSignupAttempt = pathname.startsWith('/signup') && !instanceInfo?.signupEnabled
+    const notice = storedPostLoginPath
+      ? t`Sign in to accept your workspace invitation.`
+      : isBlockedSignupAttempt
+        ? t`Public sign-up is disabled on this instance. Ask an administrator for an invitation.`
+        : undefined
     return (
       <LoginForm
         instanceInfo={instanceInfo}
-        notice={postLoginPath ? t`Sign in to accept your workspace invitation.` : undefined}
-        onSuccess={() => {
-          if (postLoginPath) {
-            const target = postLoginPath
-            setPostLoginPath(null)
-            navigatePath(target)
-          }
-          refreshView()
+        notice={notice}
+        initialEmail={loginInitialEmail}
+        initialError={authUrlError ?? undefined}
+        callbackURL={authCallbackURL}
+        onSuccess={handleAuthSuccess}
+        onForgotPassword={(email) => {
+          setLoginInitialEmail(email)
+          setAuthUrlError(null)
+          navigatePath('/forgot-password')
         }}
-        onSwitchToSignup={() => navigatePath('/signup')}
+        onSwitchToSignup={() => {
+          setAuthUrlError(null)
+          navigatePath('/signup')
+        }}
       />
     )
   }
@@ -190,7 +286,7 @@ function SubizaRoot() {
         userId: sessionQuery.data.user.id,
         userEmail: sessionQuery.data.user.email,
         userName: sessionQuery.data.user.name,
-        onSignedOut: refreshView
+        onSignedOut: handleSignedOut
       }}
     >
       <RouterProvider router={router} />

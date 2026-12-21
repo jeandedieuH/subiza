@@ -20,13 +20,15 @@ export interface AcceptInvitePageProps {
   token: string
   sessionUser: { id: string; email: string; name: string } | null
   onJoined: () => void
-  onNavigateToLogin: () => void
+  onSignedOut: () => void
+  onNavigateToLogin: (email?: string) => void
 }
 
 export function AcceptInvitePage({
   token,
   sessionUser,
   onJoined,
+  onSignedOut,
   onNavigateToLogin
 }: AcceptInvitePageProps) {
   const { t } = useLingui()
@@ -81,7 +83,7 @@ export function AcceptInvitePage({
         ? t`Now sign in with ${preview.email} to accept the invitation.`
         : t`Sign in with the invited email address.`
     )
-    onJoined()
+    onSignedOut()
   }
 
   if (previewQuery.isLoading) {
@@ -122,7 +124,7 @@ export function AcceptInvitePage({
           type="button"
           variant="secondary"
           className="h-10 w-full rounded-lg bg-card/80"
-          onClick={onNavigateToLogin}
+          onClick={() => onNavigateToLogin()}
         >
           <Trans>Go to Sign In</Trans>
         </Button>
@@ -153,7 +155,7 @@ export function AcceptInvitePage({
           type="button"
           variant="secondary"
           className="h-10 w-full rounded-lg bg-card/80"
-          onClick={onNavigateToLogin}
+          onClick={() => onNavigateToLogin()}
         >
           <Trans>Go to Sign In</Trans>
         </Button>
@@ -261,7 +263,7 @@ export function AcceptInvitePage({
           type="button"
           size="lg"
           className="h-10 w-full rounded-lg"
-          onClick={onNavigateToLogin}
+          onClick={() => onNavigateToLogin(preview.email)}
         >
           <span>
             <Trans>Sign In to Accept</Trans>

@@ -5,6 +5,7 @@ import {
   type ConversationTranscriptEmailProps
 } from './conversation-transcript'
 import { MagicLinkEmail, type MagicLinkEmailProps } from './magic-link'
+import { ResetPasswordEmail, type ResetPasswordEmailProps } from './reset-password'
 import { SupportReplyEmail, type SupportReplyEmailProps } from './support-reply'
 import { VerifyEmail, type VerifyEmailProps } from './verify-email'
 import {
@@ -35,6 +36,14 @@ export async function renderMagicLinkEmail(
 
 export async function renderVerifyEmail(props: VerifyEmailProps): Promise<RenderedEmailOutput> {
   const element = <VerifyEmail {...props} />
+  const [html, text] = await Promise.all([render(element), render(element, { plainText: true })])
+  return { html, text }
+}
+
+export async function renderResetPasswordEmail(
+  props: ResetPasswordEmailProps
+): Promise<RenderedEmailOutput> {
+  const element = <ResetPasswordEmail {...props} />
   const [html, text] = await Promise.all([render(element), render(element, { plainText: true })])
   return { html, text }
 }

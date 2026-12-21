@@ -1,8 +1,9 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import type { InboxViewCountsDto } from '@subiza/shared'
+import type { InboxViewCountsDto, WorkspaceSummary } from '@subiza/shared'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Outlet, useMatchRoute } from '@tanstack/react-router'
 import { useEffect, useMemo, useState } from 'react'
+import { BrandIcon } from '@/components/brand/brand-logo'
 import { CommandPalette } from '@/components/command-palette/command-palette'
 import { ShortcutsModal } from '@/components/inbox/shortcuts-modal'
 import { MobileNavBar } from '@/components/layout/mobile-nav-bar'
@@ -11,6 +12,7 @@ import { PrimaryRail } from '@/components/layout/primary-rail'
 import { SecondarySidebar } from '@/components/layout/secondary-sidebar'
 import { CreateWorkspaceForm } from '@/components/onboarding/create-workspace-form'
 import { WorkspaceOnboardingFlow } from '@/components/onboarding/workspace-onboarding-flow'
+import { Button } from '@/components/ui/button'
 import { Dialog } from '@/components/ui/dialog'
 import { useUpdateConversationMutation } from '@/hooks/use-conversation-mutations'
 import { useConversationsQuery } from '@/hooks/use-conversations-query'
@@ -51,6 +53,8 @@ export function AppShell() {
   const searchQuery = useInboxStore((state) => state.searchQuery)
   const wsStatus = useInboxStore((state) => state.wsStatus)
   const [isCreateWorkspaceOpen, setIsCreateWorkspaceOpen] = useState(false)
+  // Keep onboarding mounted after creating the first workspace so Invite Team & plan redirect run.
+  const [onboardingWorkspace, setOnboardingWorkspace] = useState<WorkspaceSummary | null>(null)
   const [dismissedAnnouncementId, setDismissedAnnouncementId] = useState<string | null>(() => {
     try {
       return localStorage.getItem('subiza-dismissed-announcement')
@@ -169,19 +173,108 @@ export function AppShell() {
     try {
       await authClient.signOut()
     } finally {
+      setOnboardingWorkspace(null)
       useInboxStore.getState().resetStore()
       queryClient.clear()
       onSignedOut()
     }
   }
 
-  if (workspacesQuery.isSuccess && workspaces.length === 0) {
+  const needsOnboarding =
+    Boolean(onboardingWorkspace) || (workspacesQuery.isSuccess && workspaces.length === 0)
+
+  if (
+    workspacesQuery.isLoading ||
+    (!onboardingWorkspace &&
+      workspacesQuery.isSuccess &&
+      workspaces.length === 0 &&
+      eligibilityQuery.isLoading)
+  ) {
+    return (
+      <div className="relative flex min-h-screen flex-col items-center justify-center gap-3 overflow-hidden bg-background px-4">
+        <div
+          aria-hidden="true"
+          className="gold-aura pointer-events-none absolute inset-x-0 top-0 h-80 opacity-65"
+        />
+        <BrandIcon className="relative z-10 h-9 w-9 animate-pulse" />
+        <p className="relative z-10 font-mono type-caption tracking-wider text-muted-foreground">
+          <Trans>Loading your workspace...</Trans>
+        </p>
+      </div>
+    )
+  }
+
+  if (workspacesQuery.isError) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-background px-4 text-center">
+        <div className="w-full max-w-md space-y-4 rounded-2xl border border-border/80 bg-card p-6 surface-elevated">
+          <BrandIcon className="mx-auto h-8 w-8" />
+          <div className="space-y-1">
+            <p className="text-sm font-semibold text-foreground">
+              <Trans>Unable to load workspaces</Trans>
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {workspacesQuery.error instanceof Error
+                ? workspacesQuery.error.message
+                : t`Check your connection and try again.`}
+            </p>
+          </div>
+          <div className="flex items-center justify-center gap-2">
+            <Button type="button" size="sm" onClick={() => void workspacesQuery.refetch()}>
+              <Trans>Retry</Trans>
+            </Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => void handleSignOut()}>
+              <Trans>Sign out</Trans>
+            </Button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (
+    !onboardingWorkspace &&
+    workspacesQuery.isSuccess &&
+    workspaces.length === 0 &&
+    eligibilityQuery.isError
+  ) {
+    return (
+      <div className="flex min-h-screen flex-col items-center justify-center bg-background px-4 text-center">
+        <div className="w-full max-w-md space-y-4 rounded-2xl border border-border/80 bg-card p-6 surface-elevated">
+          <BrandIcon className="mx-auto h-8 w-8" />
+          <div className="space-y-1">
+            <p className="text-sm font-semibold text-foreground">
+              <Trans>Unable to check workspace eligibility</Trans>
+            </p>
+            <p className="text-xs text-muted-foreground">
+              {eligibilityQuery.error instanceof Error
+                ? eligibilityQuery.error.message
+                : t`Check your connection and try again.`}
+            </p>
+          </div>
+          <div className="flex items-center justify-center gap-2">
+            <Button type="button" size="sm" onClick={() => void eligibilityQuery.refetch()}>
+              <Trans>Retry</Trans>
+            </Button>
+            <Button type="button" size="sm" variant="ghost" onClick={() => void handleSignOut()}>
+              <Trans>Sign out</Trans>
+            </Button>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (needsOnboarding) {
     return (
       <WorkspaceOnboardingFlow
         userEmail={userEmail}
         canCreate={eligibilityQuery.data?.canCreate ?? false}
         ineligibleReason={eligibilityQuery.data?.reason ?? null}
+        createdWorkspace={onboardingWorkspace}
+        onWorkspaceCreated={setOnboardingWorkspace}
         onComplete={() => {
+          setOnboardingWorkspace(null)
           void queryClient.invalidateQueries({ queryKey: ['workspaces'] })
         }}
         onSignOut={() => void handleSignOut()}

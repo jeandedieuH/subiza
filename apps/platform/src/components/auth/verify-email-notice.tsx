@@ -1,6 +1,6 @@
 import { Trans, useLingui } from '@lingui/react/macro'
-import { ArrowLeft, Loader2, MailCheck, RefreshCw } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { ArrowLeft, CheckCircle2, Loader2, MailCheck, RefreshCw } from 'lucide-react'
+import { useCallback, useEffect, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { authClient } from '@/lib/auth-client'
 import { toast } from '@/stores/toast-store'
@@ -9,15 +9,73 @@ import { AuthShell } from './auth-shell'
 
 export interface VerifyEmailNoticeProps {
   email: string
+  callbackURL?: string | undefined
+  onVerified?: (() => void) | undefined
   onBackToLogin: () => void
 }
 
-export function VerifyEmailNotice({ email, onBackToLogin }: VerifyEmailNoticeProps) {
+export function VerifyEmailNotice({
+  email,
+  callbackURL,
+  onVerified,
+  onBackToLogin
+}: VerifyEmailNoticeProps) {
   const { t } = useLingui()
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
   const [errorMessage, setErrorMessage] = useState<string | null>(null)
   const [cooldown, setCooldown] = useState(0)
   const [isSending, setIsSending] = useState(false)
+  const [isChecking, setIsChecking] = useState(false)
+
+  const checkVerificationStatus = useCallback(
+    async (manual: boolean) => {
+      if (manual) {
+        setIsChecking(true)
+        setStatusMessage(null)
+        setErrorMessage(null)
+      }
+      try {
+        const session = await authClient.getSession()
+        if (session.data?.user?.emailVerified) {
+          toast.success(t`Email verified`, t`Opening workspace setup...`)
+          onVerified?.()
+          return
+        }
+        if (manual) {
+          setErrorMessage(
+            t`We haven't detected verification yet. Open the link in your email, then try again.`
+          )
+        }
+      } catch {
+        if (manual) {
+          setErrorMessage(t`Unable to check verification status right now.`)
+        }
+      } finally {
+        if (manual) {
+          setIsChecking(false)
+        }
+      }
+    },
+    [onVerified, t]
+  )
+
+  useEffect(() => {
+    if (!onVerified) return
+    function handleFocus() {
+      void checkVerificationStatus(false)
+    }
+    function handleVisibilityChange() {
+      if (document.visibilityState === 'visible') {
+        void checkVerificationStatus(false)
+      }
+    }
+    window.addEventListener('focus', handleFocus)
+    document.addEventListener('visibilitychange', handleVisibilityChange)
+    return () => {
+      window.removeEventListener('focus', handleFocus)
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
+    }
+  }, [checkVerificationStatus, onVerified])
 
   useEffect(() => {
     if (cooldown <= 0) return
@@ -35,7 +93,7 @@ export function VerifyEmailNotice({ email, onBackToLogin }: VerifyEmailNoticePro
     try {
       const result = await authClient.sendVerificationEmail({
         email,
-        callbackURL: window.location.origin
+        callbackURL: callbackURL ?? window.location.origin
       })
       if (result.error) {
         const msg = result.error.message ?? t`Could not resend verification email.`
@@ -117,6 +175,31 @@ export function VerifyEmailNotice({ email, onBackToLogin }: VerifyEmailNoticePro
         {errorMessage && <AuthAlert tone="error" message={errorMessage} />}
 
         <div className="space-y-2.5 pt-1">
+          {onVerified && (
+            <Button
+              type="button"
+              size="lg"
+              className="h-10 w-full rounded-lg"
+              disabled={isChecking}
+              onClick={() => void checkVerificationStatus(true)}
+            >
+              {isChecking ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  <span>
+                    <Trans>Checking...</Trans>
+                  </span>
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                  <span>
+                    <Trans>I&apos;ve verified my email</Trans>
+                  </span>
+                </>
+              )}
+            </Button>
+          )}
           <Button
             type="button"
             variant="secondary"

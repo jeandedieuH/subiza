@@ -631,6 +631,7 @@ msgstr "Ajout…"
 msgid "Additional delay seconds"
 msgstr "Délai supplémentaire (secondes)"
 
+#: src/components/onboarding/invite-teammates-step.tsx
 #: src/components/settings/sso-settings-page.tsx
 msgid "Admin"
 msgstr "Administrateur"
@@ -649,6 +650,7 @@ msgstr "Chiffré en AES-256-GCM"
 
 #. Fallback name for human agent author
 #: src/components/inbox/timeline-pane.tsx
+#: src/components/onboarding/invite-teammates-step.tsx
 #: src/components/settings/sso-settings-page.tsx
 msgid "Agent"
 msgstr "Agent"
@@ -838,6 +840,10 @@ msgstr "Toujours (avant le premier message)"
 #: src/components/onboarding/accept-invite-page.tsx
 msgid "An account already exists for <0>{0}</0>."
 msgstr "Un compte existe déjà pour <0>{0}</0>."
+
+#: src/components/auth/auth-error-messages.ts
+msgid "An account already exists with this email using a different sign-in method."
+msgstr ""
 
 #: src/components/layout/navigation-config.ts
 #: src/components/settings/analytics-dashboard.tsx
@@ -1242,6 +1248,10 @@ msgstr "Résolutions autonomes vs transferts par assistant"
 msgid "Autonomy mode"
 msgstr "Mode d’autonomie"
 
+#: src/components/onboarding/create-workspace-form.tsx
+msgid "Available — used for your workspace and Help Center URL."
+msgstr ""
+
 #: src/components/settings/workflows-panel.tsx
 msgid "Available workspace response templates."
 msgstr "Modèles de réponse disponibles pour l’espace de travail."
@@ -1271,6 +1281,8 @@ msgstr "Retour à la connexion par e-mail et mot de passe"
 msgid "Back to sign in"
 msgstr "Retour à la connexion"
 
+#: src/components/auth/forgot-password-form.tsx
+#: src/components/auth/reset-password-form.tsx
 #: src/components/auth/verify-email-notice.tsx
 msgid "Back to Sign In"
 msgstr "Retour à la connexion"
@@ -1683,6 +1695,12 @@ msgstr "Vérifier le mot de passe"
 msgid "Check that the API server is running and reachable."
 msgstr "Vérifiez que le serveur API est démarré et accessible."
 
+#: src/components/layout/app-shell.tsx
+msgid "Check your connection and try again."
+msgstr ""
+
+#: src/components/auth/forgot-password-form.tsx
+#: src/components/auth/login-form.tsx
 #: src/components/auth/verify-email-notice.tsx
 msgid "Check your inbox"
 msgstr "Vérifiez votre boîte mail"
@@ -1699,6 +1717,10 @@ msgstr "Vérifiez votre mot de passe"
 msgid "Checking domain..."
 msgstr "Vérification du domaine..."
 
+#: src/components/auth/verify-email-notice.tsx
+msgid "Checking..."
+msgstr ""
+
 #. Example semantic monitor title placeholder
 #: src/components/settings/ai/monitors-tab.tsx
 msgid "Checkout Timeout Spike"
@@ -1712,6 +1734,10 @@ msgstr "Chinois (zh)"
 #: src/components/crm/csv-import-dialog.tsx
 msgid "Choose a CSV file"
 msgstr "Choisir un fichier CSV"
+
+#: src/components/auth/reset-password-form.tsx
+msgid "Choose a new password"
+msgstr ""
 
 #: src/components/settings/billing-settings-page.tsx
 msgid "Choose a plan"
@@ -2036,6 +2062,10 @@ msgstr "Confirmer le blocage"
 msgid "Confirm delete"
 msgstr "Confirmer la suppression"
 
+#: src/components/auth/reset-password-form.tsx
+msgid "Confirm Password"
+msgstr ""
+
 #: src/components/settings/security-settings-page.tsx
 msgid "Confirm your current password"
 msgstr "Confirmez votre mot de passe actuel"
@@ -2043,6 +2073,10 @@ msgstr "Confirmez votre mot de passe actuel"
 #: src/components/auth/verify-email-notice.tsx
 msgid "Confirm your email address to activate your account and create your workspace."
 msgstr "Confirmez votre adresse e-mail pour activer votre compte et créer votre espace de travail."
+
+#: src/components/auth/reset-password-form.tsx
+msgid "Confirm your new password"
+msgstr ""
 
 #: src/components/knowledge/sources-card.tsx
 msgid "Connect a GitHub repository or URL crawler above to ingest documentation."
@@ -2159,7 +2193,9 @@ msgstr "Connexion"
 msgid "Connection created"
 msgstr "Connexion créée"
 
+#: src/components/auth/forgot-password-form.tsx
 #: src/components/auth/login-form.tsx
+#: src/components/auth/reset-password-form.tsx
 #: src/components/auth/signup-form.tsx
 #: src/components/settings/integrations-panel.tsx
 msgid "Connection failed"
@@ -2598,6 +2634,10 @@ msgstr "Impossible de renvoyer l’e-mail de vérification"
 msgid "Could not resend verification email."
 msgstr "Impossible de renvoyer l’e-mail de vérification."
 
+#: src/components/auth/reset-password-form.tsx
+msgid "Could not reset password."
+msgstr ""
+
 #: src/components/settings/roles-settings-page.tsx
 msgid "Could not save custom role"
 msgstr ""
@@ -2629,6 +2669,22 @@ msgstr "Impossible d’enregistrer la vue"
 #: src/components/onboarding/invite-teammates-step.tsx
 msgid "Could not send invitation"
 msgstr "Impossible d’envoyer l’invitation"
+
+#: src/components/auth/forgot-password-form.tsx
+msgid "Could not send password reset email."
+msgstr ""
+
+#: src/components/auth/forgot-password-form.tsx
+msgid "Could not send reset email"
+msgstr ""
+
+#: src/components/auth/login-form.tsx
+msgid "Could not send sign-in link"
+msgstr ""
+
+#: src/components/auth/login-form.tsx
+msgid "Could not send sign-in link."
+msgstr ""
 
 #: src/components/auth/login-form.tsx
 msgid "Could not sign in"
@@ -3624,6 +3680,7 @@ msgstr "Échec de l’éditeur IA"
 #. Label indicating message was sent over email
 #. Pre-chat field type option for email input
 #. Visitor email field label in pre-chat preview
+#: src/components/auth/forgot-password-form.tsx
 #: src/components/auth/login-form.tsx
 #: src/components/crm/contact-detail-panel.tsx
 #: src/components/crm/contact-form-dialog.tsx
@@ -3679,6 +3736,10 @@ msgstr ""
 #: src/components/composer/email-composer-fields.tsx
 msgid "Email subject..."
 msgstr "Objet de l’e-mail…"
+
+#: src/components/auth/verify-email-notice.tsx
+msgid "Email verified"
+msgstr ""
 
 #: src/components/layout/navigation-config.ts
 msgid "Email, WhatsApp & web embed"
@@ -3828,6 +3889,10 @@ msgstr "Saisissez votre mot de passe pour gérer la 2FA"
 #: src/components/auth/login-form.tsx
 msgid "Enter the 6-digit code from your authenticator app."
 msgstr "Saisissez le code à 6 chiffres de votre application d’authentification."
+
+#: src/components/auth/forgot-password-form.tsx
+msgid "Enter the email linked to your account and we'll send you a reset link."
+msgstr ""
 
 #: src/components/auth/login-form.tsx
 msgid "Enter your credentials to open your workspace."
@@ -4350,6 +4415,10 @@ msgstr "Aller à la réponse publique"
 msgid "Follow-up Actions"
 msgstr "Actions de suivi"
 
+#: src/components/auth/login-form.tsx
+msgid "Forgot password?"
+msgstr ""
+
 #: src/components/settings/workspace/workspace-prechat-card.tsx
 msgid "Form title"
 msgstr "Titre du formulaire"
@@ -4637,6 +4706,10 @@ msgstr "RAG hybride actif"
 msgid "Hybrid Search Playground"
 msgstr "Bac à sable de recherche hybride"
 
+#: src/components/auth/verify-email-notice.tsx
+msgid "I've verified my email"
+msgstr ""
+
 #. Section heading for contact identity providers
 #: src/components/crm/contact-detail-panel.tsx
 msgid "Identities"
@@ -4648,6 +4721,15 @@ msgstr ""
 
 #: src/components/settings/sso-settings-page.tsx
 msgid "IdP X.509 Certificate (PEM)"
+msgstr ""
+
+#. placeholder {0}: values.email
+#: src/components/auth/forgot-password-form.tsx
+msgid "If an account exists for {0}, check your inbox."
+msgstr ""
+
+#: src/components/auth/forgot-password-form.tsx
+msgid "If an account exists for this email, we sent a link to reset your password."
 msgstr ""
 
 #: src/components/settings/ai/monitors-tab.tsx
@@ -4962,10 +5044,9 @@ msgstr "Invitez vos collègues dans <0>{workspaceName}</0> ou ignorez cette éta
 msgid "Invite your team"
 msgstr "Invitez votre équipe"
 
-#. placeholder {0}: invitation.role
 #: src/components/onboarding/invite-teammates-step.tsx
-msgid "Invited as {0}."
-msgstr "Invité en tant que {0}."
+msgid "Invited as {roleLabel}."
+msgstr ""
 
 #. Segment filter comparison operator
 #: src/components/crm/segments-sidebar.tsx
@@ -5357,6 +5438,10 @@ msgstr "Chargement de l’invitation"
 #: src/components/crm/contact-notes-panel.tsx
 msgid "Loading notes…"
 msgstr "Chargement des notes…"
+
+#: src/components/layout/app-shell.tsx
+msgid "Loading your workspace..."
+msgstr ""
 
 #. Button loading state while fetching the HMAC secret
 #: src/components/settings/workspace/workspace-security-card.tsx
@@ -5817,6 +5902,10 @@ msgstr "Nouveau contact"
 #: src/components/crm/contact-notes-panel.tsx
 msgid "New note"
 msgstr "Nouvelle note"
+
+#: src/components/auth/reset-password-form.tsx
+msgid "New Password"
+msgstr ""
 
 #: src/components/crm/segments-sidebar.tsx
 msgid "New segment"
@@ -6419,6 +6508,10 @@ msgstr "Ouvrez l’e-mail envoyé à <0>{email}</0> (vérifiez vos indésirables
 msgid "Open the link in your inbox, then sign in."
 msgstr "Ouvrez le lien dans votre boîte mail, puis connectez-vous."
 
+#: src/components/auth/login-form.tsx
+msgid "Open the link sent to {email} to continue."
+msgstr ""
+
 #. Embedding provider option for self-hosted OpenAI-compatible APIs
 #: src/components/knowledge/embedding-card.tsx
 msgid "OpenAI-compatible"
@@ -6435,6 +6528,10 @@ msgstr "Fils ouverts par tranche quotidienne"
 #: src/components/settings/analytics-dashboard.tsx
 msgid "Opened threads per hour bucket"
 msgstr "Fils ouverts par tranche horaire"
+
+#: src/components/auth/verify-email-notice.tsx
+msgid "Opening workspace setup..."
+msgstr ""
 
 #: src/components/onboarding/accept-invite-page.tsx
 msgid "Opening your workspace inbox..."
@@ -6553,6 +6650,18 @@ msgstr "Le mot de passe est requis"
 msgid "Password required"
 msgstr "Mot de passe requis"
 
+#: src/components/auth/reset-password-form.tsx
+msgid "Password reset failed"
+msgstr ""
+
+#: src/components/auth/reset-password-form.tsx
+msgid "Password updated"
+msgstr ""
+
+#: src/components/auth/reset-password-form.tsx
+msgid "Passwords do not match"
+msgstr ""
+
 #: src/components/knowledge/editor/kb-block-editor.tsx
 msgid "Paste a YouTube, Vimeo, or Loom URL"
 msgstr "Collez une URL YouTube, Vimeo ou Loom"
@@ -6670,6 +6779,10 @@ msgstr "Numéro de téléphone"
 msgid "Phone number ID"
 msgstr "ID de numéro de téléphone"
 
+#: src/components/auth/reset-password-form.tsx
+msgid "Pick a strong password with at least 10 characters."
+msgstr ""
+
 #: src/components/settings/ai-settings-panel.tsx
 msgid "PII Redaction"
 msgstr "Masquage des PII"
@@ -6708,6 +6821,10 @@ msgstr "Émettre un son discret à chaque nouvelle alerte"
 #: src/components/settings/email-channels-panel.tsx
 msgid "Please try again."
 msgstr "Veuillez réessayer."
+
+#: src/components/auth/auth-error-messages.ts
+msgid "Please verify your email address before signing in."
+msgstr ""
 
 #: src/components/knowledge/domain-card.tsx
 msgid "Point DNS at your Caddy ingress, then register the hostname for automatic on-demand TLS."
@@ -6939,6 +7056,11 @@ msgstr "Sections publiques du centre d’aide et sections internes privées."
 #: src/components/composer/tiptap-composer.tsx
 msgid "Public Reply"
 msgstr "Réponse publique"
+
+#: src/App.tsx
+#: src/components/auth/auth-error-messages.ts
+msgid "Public sign-up is disabled on this instance. Ask an administrator for an invitation."
+msgstr ""
 
 #. Bulk action button to publish selected articles; count is number selected
 #. placeholder {0}: selectedIds.size
@@ -7250,6 +7372,10 @@ msgstr ""
 msgid "Repository"
 msgstr "Dépôt"
 
+#: src/components/auth/reset-password-form.tsx
+msgid "Request a new reset link"
+msgstr ""
+
 #: src/components/inbox/ai-timeline-items.tsx
 #: src/components/inbox/conversation-list.tsx
 #: src/components/inbox/timeline-pane.tsx
@@ -7304,6 +7430,14 @@ msgstr "Renvoi disponible dans {resendCooldown} s"
 msgid "Resend in {cooldown}s"
 msgstr "Renvoyer dans {cooldown} s"
 
+#: src/components/auth/login-form.tsx
+msgid "Resend in {magicLinkCooldown}s"
+msgstr ""
+
+#: src/components/auth/forgot-password-form.tsx
+msgid "Resend in {resendCooldown}s"
+msgstr ""
+
 #: src/components/settings/members-invitations-panel.tsx
 msgid "Resend invitation"
 msgstr "Renvoyer l’invitation"
@@ -7313,6 +7447,11 @@ msgstr "Renvoyer l’invitation"
 #: src/components/settings/members-invitations-panel.tsx
 msgid "Resend invitation for {0}"
 msgstr "Renvoyer l’invitation pour {0}"
+
+#: src/components/auth/forgot-password-form.tsx
+#: src/components/auth/login-form.tsx
+msgid "Resend link"
+msgstr ""
 
 #: src/components/auth/login-form.tsx
 #: src/components/auth/verify-email-notice.tsx
@@ -7328,6 +7467,18 @@ msgstr "Réinitialiser"
 #: src/components/inbox/filter-builder-dialog.tsx
 msgid "Reset all"
 msgstr "Tout réinitialiser"
+
+#: src/components/auth/reset-password-form.tsx
+msgid "Reset link invalid"
+msgstr ""
+
+#: src/components/auth/forgot-password-form.tsx
+msgid "Reset link sent"
+msgstr ""
+
+#: src/components/auth/forgot-password-form.tsx
+msgid "Reset your password"
+msgstr ""
 
 #: src/components/knowledge/editor/extensions.tsx
 msgid "Resize image"
@@ -7413,6 +7564,7 @@ msgstr "Politique de conservation enregistrée."
 
 #. Button to retry a failed media upload
 #: src/components/knowledge/editor/kb-block-editor.tsx
+#: src/components/layout/app-shell.tsx
 msgid "Retry"
 msgstr "Réessayer"
 
@@ -7974,6 +8126,14 @@ msgstr "Envoyer la réponse et résoudre"
 msgid "Send reply or internal note"
 msgstr "Envoyer une réponse ou une note interne"
 
+#: src/components/auth/forgot-password-form.tsx
+msgid "Send reset link"
+msgstr ""
+
+#: src/components/auth/login-form.tsx
+msgid "Send sign-in link"
+msgstr ""
+
 #: src/components/inbox/timeline-pane.tsx
 msgid "Send Transcript"
 msgstr "Envoyer la transcription"
@@ -7986,9 +8146,16 @@ msgstr "Nom d’affichage de l’expéditeur"
 msgid "Sending invite..."
 msgstr "Envoi de l’invitation…"
 
+#: src/components/auth/forgot-password-form.tsx
+#: src/components/auth/login-form.tsx
+msgid "Sending link..."
+msgstr ""
+
 #. Button label while emailing transcript
 #. Loading state while resending verification email
 #. Submit button loading state while sending workspace invitation
+#: src/components/auth/forgot-password-form.tsx
+#: src/components/auth/login-form.tsx
 #: src/components/auth/verify-email-notice.tsx
 #: src/components/inbox/timeline-pane.tsx
 #: src/components/settings/members-invitations-panel.tsx
@@ -8094,6 +8261,8 @@ msgstr "Affiche un champ nom"
 msgid "Sign authenticated widget <0>userId</0> payloads on your backend using HMAC-SHA256 to prevent user impersonation."
 msgstr "Signez les charges utiles <0>userId</0> authentifiées du widget côté backend avec HMAC-SHA256 pour empêcher toute usurpation d’identité."
 
+#: src/components/auth/forgot-password-form.tsx
+#: src/components/auth/reset-password-form.tsx
 #: src/components/auth/signup-form.tsx
 msgid "Sign in"
 msgstr "Se connecter"
@@ -8110,10 +8279,19 @@ msgstr "Connectez-vous pour accepter votre invitation à l’espace de travail."
 msgid "Sign in to Subiza"
 msgstr "Se connecter à Subiza"
 
+#: src/components/auth/login-form.tsx
+msgid "Sign in with email link"
+msgstr ""
+
 #: src/components/onboarding/accept-invite-page.tsx
 msgid "Sign in with the invited email address."
 msgstr "Connectez-vous avec l’adresse e-mail invitée."
 
+#: src/components/auth/reset-password-form.tsx
+msgid "Sign in with your new password."
+msgstr ""
+
+#: src/components/layout/app-shell.tsx
 #: src/components/layout/mobile-nav-bar.tsx
 #: src/components/layout/primary-rail.tsx
 #: src/components/onboarding/workspace-onboarding-flow.tsx
@@ -8129,6 +8307,14 @@ msgstr "Déconnectez-vous d’abord, puis reconnectez-vous en tant que {0} pour 
 #: src/components/onboarding/accept-invite-page.tsx
 msgid "Sign out to switch account"
 msgstr "Se déconnecter pour changer de compte"
+
+#: src/components/auth/login-form.tsx
+msgid "Sign-in link sent"
+msgstr ""
+
+#: src/components/auth/auth-error-messages.ts
+msgid "Sign-in was canceled or denied by your provider."
+msgstr ""
 
 #: src/components/settings/privacy-panel.tsx
 msgid "Signed contact export archive downloaded."
@@ -8741,6 +8927,14 @@ msgstr "Ce lien d’invitation est invalide ou a expiré."
 msgid "This invitation was sent to <0>{0}</0>, but you are signed in as <1>{1}</1>."
 msgstr "Cette invitation a été envoyée à <0>{0}</0>, mais vous êtes connecté en tant que <1>{1}</1>."
 
+#: src/components/auth/auth-error-messages.ts
+msgid "This link has expired. Request a new one to continue."
+msgstr ""
+
+#: src/components/auth/reset-password-form.tsx
+msgid "This password reset link is missing or has expired. Request a fresh link to continue."
+msgstr ""
+
 #: src/components/sidebar/copilot-tab.tsx
 msgid "This Thread"
 msgstr "Ce fil"
@@ -8749,6 +8943,10 @@ msgstr "Ce fil"
 #: src/components/settings/members-invitations-panel.tsx
 msgid "This user"
 msgstr "Cet utilisateur"
+
+#: src/components/auth/auth-error-messages.ts
+msgid "This verification or sign-in link is invalid or has already been used."
+msgstr ""
 
 #: src/components/settings/privacy-panel.tsx
 msgid "This will permanently purge this contact's PII, transcripts, identities, devices, and attachments. Aggregate analytics will be preserved."
@@ -9063,6 +9261,18 @@ msgstr "Champs CRM typés et validation"
 msgid "Typed fields stored on contacts, companies and conversations — validated on every write."
 msgstr "Champs typés stockés sur les contacts, entreprises et conversations — validés à chaque écriture."
 
+#: src/components/auth/verify-email-notice.tsx
+msgid "Unable to check verification status right now."
+msgstr ""
+
+#: src/components/layout/app-shell.tsx
+msgid "Unable to check workspace eligibility"
+msgstr ""
+
+#: src/components/auth/auth-error-messages.ts
+msgid "Unable to complete sign-in. Please try again."
+msgstr ""
+
 #: src/components/auth/social-login-buttons.tsx
 msgid "Unable to continue with {providerName}"
 msgstr "Impossible de continuer avec {providerName}"
@@ -9071,9 +9281,17 @@ msgstr "Impossible de continuer avec {providerName}"
 msgid "Unable to create account. Check server connectivity."
 msgstr "Impossible de créer le compte. Vérifiez la connexion au serveur."
 
+#: src/components/auth/auth-error-messages.ts
+msgid "Unable to create your account right now. Please try again or contact your administrator."
+msgstr ""
+
 #: src/components/composer/tiptap-composer.tsx
 msgid "Unable to execute macro"
 msgstr "Impossible d’exécuter la macro"
+
+#: src/components/layout/app-shell.tsx
+msgid "Unable to load workspaces"
+msgstr ""
 
 #: src/components/auth/login-form.tsx
 msgid "Unable to reach SSO discovery endpoint."
@@ -9083,6 +9301,14 @@ msgstr "Impossible de joindre le point de découverte SSO."
 msgid "Unable to reach Subiza server"
 msgstr "Impossible de joindre le serveur Subiza"
 
+#: src/components/auth/login-form.tsx
+msgid "Unable to reach the server. Check server connectivity."
+msgstr ""
+
+#: src/components/auth/forgot-password-form.tsx
+msgid "Unable to reach the server. Please try again."
+msgstr ""
+
 #: src/components/notifications/notifications-page.tsx
 msgid "Unable to register push subscription"
 msgstr "Impossible d’enregistrer l’abonnement push"
@@ -9090,6 +9316,10 @@ msgstr "Impossible d’enregistrer l’abonnement push"
 #: src/components/auth/verify-email-notice.tsx
 msgid "Unable to resend verification email right now."
 msgstr "Impossible de renvoyer l’e-mail de vérification pour le moment."
+
+#: src/components/auth/reset-password-form.tsx
+msgid "Unable to reset password right now. Please try again."
+msgstr ""
 
 #: src/components/auth/login-form.tsx
 msgid "Unable to sign in. Check server connectivity."
@@ -9200,6 +9430,10 @@ msgstr "Jusqu’à 20 Mo. La première ligne doit contenir les en-têtes."
 msgid "Update Assistant"
 msgstr "Mettre à jour l’assistant"
 
+#: src/components/auth/reset-password-form.tsx
+msgid "Update password"
+msgstr ""
+
 #: src/components/settings/sso-settings-page.tsx
 msgid "Update SSO Provider"
 msgstr ""
@@ -9212,6 +9446,10 @@ msgstr "Mettez immédiatement à jour votre clé de signature côté backend."
 #: src/components/crm/csv-import-dialog.tsx
 msgid "Updated"
 msgstr "Mis à jour"
+
+#: src/components/auth/reset-password-form.tsx
+msgid "Updating password..."
+msgstr ""
 
 #: src/components/settings/members-invitations-panel.tsx
 #: src/components/ui/plan-gate-card.tsx
@@ -9360,6 +9598,10 @@ msgstr "Utiliser la clé de champ ({0})"
 msgid "Use your Workspace ID when configuring the web widget, REST API, CLI, or webhooks."
 msgstr "Utilisez votre ID d’espace de travail pour configurer le widget web, l’API REST, la CLI ou les Webhooks."
 
+#: src/components/onboarding/create-workspace-form.tsx
+msgid "Used for your workspace and Help Center URL."
+msgstr ""
+
 #. placeholder {0}: watchedSlug || workspace.slug
 #: src/components/settings/workspace/workspace-profile-card.tsx
 msgid "Used in <0>/help/{0}</0> URLs."
@@ -9478,6 +9720,7 @@ msgstr "Voir la traduction"
 msgid "View workspace identity, edit profile & branding, and manage widget security."
 msgstr "Consultez l’identité de l’espace de travail, modifiez le profil et l’image de marque et gérez la sécurité du widget."
 
+#: src/components/onboarding/invite-teammates-step.tsx
 #: src/components/settings/sso-settings-page.tsx
 msgid "Viewer"
 msgstr "Lecteur"
@@ -9553,14 +9796,30 @@ msgstr "Seuil d’alerte"
 msgid "WCAG Contrast"
 msgstr "Contraste WCAG"
 
+#: src/components/auth/verify-email-notice.tsx
+msgid "We haven't detected verification yet. Open the link in your email, then try again."
+msgstr ""
+
 #: src/components/settings/workspace/workspace-prechat-card.tsx
 msgid "We only use your email to reply to this conversation."
 msgstr "Nous utilisons votre e-mail uniquement pour répondre à cette conversation."
+
+#: src/components/auth/login-form.tsx
+msgid "We sent a one-time sign-in link to your email address."
+msgstr ""
 
 #. placeholder {0}: values.email
 #: src/components/auth/signup-form.tsx
 msgid "We sent a verification link to {0}."
 msgstr "Nous avons envoyé un lien de vérification à {0}."
+
+#: src/components/auth/forgot-password-form.tsx
+msgid "We sent another reset link if an account exists for that email."
+msgstr ""
+
+#: src/components/auth/login-form.tsx
+msgid "We'll email you a magic link for a password-free sign in."
+msgstr ""
 
 #: src/components/settings/workspace/prechat/prechat-preview.tsx
 #: src/components/settings/workspace/workspace-prechat-card.tsx
@@ -9955,6 +10214,10 @@ msgstr "Votre compte est prêt. Ouverture de votre boîte de réception…"
 #: src/components/setup/setup-wizard.tsx
 msgid "Your Name"
 msgstr "Votre nom"
+
+#: src/components/auth/reset-password-form.tsx
+msgid "Your password has been reset. You can now sign in with your new password."
+msgstr ""
 
 #: src/components/settings/channels-page.tsx
 msgid "Zero-dependency Shadow DOM launcher (< 16 KB gzipped) with Constructable Stylesheets and real-time WebSocket chat."

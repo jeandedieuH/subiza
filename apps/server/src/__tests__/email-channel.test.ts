@@ -4,7 +4,11 @@ import { markdownToSafeHtml } from '@subiza/channels'
 import type { DbClients } from '@subiza/db'
 import { parseEnv } from '@subiza/env/server'
 import { createApp } from '../app'
-import { renderMagicLinkEmail, renderSupportReplyEmail } from '../emails/render'
+import {
+  renderMagicLinkEmail,
+  renderResetPasswordEmail,
+  renderSupportReplyEmail
+} from '../emails/render'
 import { createLogger } from '../libs/logger'
 
 function createTestEnv() {
@@ -52,6 +56,18 @@ describe('@subiza/server React Email & M2 channels routes', () => {
     expect(magic.html).not.toMatch(/[\d.]rem/)
     expect(magic.html).not.toContain('indigo')
     expect(magic.text).toContain('alice@acme.com')
+
+    const reset = await renderResetPasswordEmail({
+      url: 'https://app.subiza.xyz/reset-password?token=reset-123',
+      recipientName: 'Alice',
+      recipientEmail: 'alice@acme.com'
+    })
+    expect(reset.html).toContain('Reset your password')
+    expect(reset.html).toContain('alice@acme.com')
+    expect(reset.html).toContain('https://app.subiza.xyz/reset-password?token=reset-123')
+    expect(reset.html).not.toMatch(/[\d.]rem/)
+    expect(reset.text).toContain('alice@acme.com')
+    expect(reset.text).toContain('https://app.subiza.xyz/reset-password?token=reset-123')
   })
 
   test('protects workspace email channel endpoints and validates webhook params', async () => {

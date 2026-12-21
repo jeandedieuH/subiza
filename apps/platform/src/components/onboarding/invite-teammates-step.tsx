@@ -1,14 +1,17 @@
 import { zodResolver } from '@hookform/resolvers/zod'
+import type { MessageDescriptor } from '@lingui/core'
+import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
 import {
   type CreateInvitationInput,
   INVITABLE_ROLE_VALUES,
+  type InvitableRole,
   type InvitationSummary,
   invitationFormSchema
 } from '@subiza/shared'
 import { useMutation } from '@tanstack/react-query'
 import { ArrowRight, Loader2, MailPlus } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { AuthAlert } from '@/components/auth/auth-alert'
 import { Badge } from '@/components/ui/badge'
@@ -18,6 +21,12 @@ import { Label } from '@/components/ui/label'
 import { Select } from '@/components/ui/select'
 import { createWorkspaceInvitation } from '@/lib/api'
 import { toast } from '@/stores/toast-store'
+
+const ROLE_LABELS: Record<InvitableRole, MessageDescriptor> = {
+  admin: msg`Admin`,
+  agent: msg`Agent`,
+  viewer: msg`Viewer`
+}
 
 export interface InviteTeammatesStepProps {
   workspaceId: string
@@ -43,12 +52,22 @@ export function InviteTeammatesStep({
     onSuccess: ({ invitation }) => {
       setSentInvites((prev) => [invitation, ...prev])
       form.reset({ email: '', role: 'agent' })
-      toast.success(t`Invitation sent to ${invitation.email}`, t`Invited as ${invitation.role}.`)
+      const roleLabel = t(ROLE_LABELS[invitation.role])
+      toast.success(t`Invitation sent to ${invitation.email}`, t`Invited as ${roleLabel}.`)
     },
     onError: (err: Error) => {
       toast.error(t`Could not send invitation`, err.message)
     }
   })
+
+  useEffect(() => {
+    const subscription = form.watch(() => {
+      if (mutation.isError) {
+        mutation.reset()
+      }
+    })
+    return () => subscription.unsubscribe()
+  }, [form, mutation])
 
   return (
     <div className="space-y-4">
@@ -81,7 +100,7 @@ export function InviteTeammatesStep({
             >
               {INVITABLE_ROLE_VALUES.map((role) => (
                 <option key={role} value={role}>
-                  {role}
+                  {t(ROLE_LABELS[role])}
                 </option>
               ))}
             </Select>
@@ -125,7 +144,7 @@ export function InviteTeammatesStep({
               className="flex items-center justify-between px-3.5 py-2.5 text-xs"
             >
               <span className="truncate font-medium">{invite.email}</span>
-              <Badge tone="accent">{invite.role}</Badge>
+              <Badge tone="accent">{t(ROLE_LABELS[invite.role])}</Badge>
             </div>
           ))}
         </div>
