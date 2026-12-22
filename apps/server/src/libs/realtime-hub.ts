@@ -112,14 +112,17 @@ export class RealtimeHub {
   >()
   private readonly unsubscribePubSub: () => void
   private readonly pubsub: RealtimePubSub
-  private readonly cleanupTimer: ReturnType<typeof setInterval>
+  private readonly cleanupTimer: ReturnType<typeof setInterval> | null
 
-  constructor(pubsub: RealtimePubSub) {
+  constructor(pubsub: RealtimePubSub, options: { scheduleCleanup?: boolean } = {}) {
     this.pubsub = pubsub
     this.unsubscribePubSub = pubsub.subscribe((envelope) => {
       this.handlePubSubEnvelope(envelope)
     })
-    this.cleanupTimer = setInterval(() => this.pruneExpiredPresence(), 5_000)
+    this.cleanupTimer =
+      options.scheduleCleanup === false
+        ? null
+        : setInterval(() => this.pruneExpiredPresence(), 5_000)
   }
 
   private contactKey(workspaceId: string, contactId: string): string {
@@ -1135,7 +1138,7 @@ export class RealtimeHub {
   }
 
   close(): void {
-    clearInterval(this.cleanupTimer)
+    if (this.cleanupTimer) clearInterval(this.cleanupTimer)
     this.unsubscribePubSub()
     for (const entry of this.agentSockets.values()) {
       try {

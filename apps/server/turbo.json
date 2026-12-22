@@ -1,0 +1,14 @@
+{
+  "$schema": "https://turborepo.dev/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    "build": {
+      "dependsOn": [
+        "^build",
+        "//#generate:tokens",
+        "@subiza/platform#build",
+        "@subiza/widget#build"
+      ]
+    }
+  }
+}

@@ -10,7 +10,7 @@
     "dev": "bun --watch src/index.ts",
     "start": "bun run src/index.ts",
     "email": "email dev --dir src/emails",
-    "build": "bun build --target bun --minify-whitespace --minify-syntax --outfile dist/index.js src/index.ts",
+    "build": "bun run build.ts",
     "typecheck": "tsc --noEmit",
     "test": "bun test"
   },

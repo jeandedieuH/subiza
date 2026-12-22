@@ -7,7 +7,7 @@ import { ImapPollingWorker } from '@subiza/channels'
 import type { DbClients } from '@subiza/db'
 import type { AppEnv } from '@subiza/env/server'
 import { safeParsePublicId } from '@subiza/shared'
-import { Elysia, NotFound, ValidationError } from 'elysia'
+import { Elysia, inAotBuild, NotFound, ValidationError } from 'elysia'
 import { loadEnterprisePlugins } from './libs/ee-loader'
 import { entitlementJobNames, releaseOverQuotaConversations } from './libs/entitlements'
 import { createMemoryJobQueue, PgBossJobQueue } from './libs/job-queue'
@@ -125,6 +125,9 @@ export async function createApp({
   logger,
   enableWorkers = false
 }: CreateAppInput) {
+  // AOT builds evaluate the entry module to capture routes. Register the exact same
+  // route table, but skip external connections, workers, and cleanup timers.
+  const aotBuild = inAotBuild()
   const authPlugin = createAuthPlugin({ auth, dbClients, env })
   const keyConfig = {
     currentKeyHex: env.SUBIZA_ENCRYPTION_KEY,
@@ -134,7 +137,7 @@ export async function createApp({
 
   const storageDriver = createStorageDriver(env)
   const pubsub =
-    env.NODE_ENV === 'test'
+    aotBuild || env.NODE_ENV === 'test'
       ? createInMemoryPubSub()
       : env.PUBSUB_DRIVER === 'valkey'
         ? createValkeyPubSub({ url: env.VALKEY_URL, logger })
@@ -143,13 +146,13 @@ export async function createApp({
             dbClients,
             logger
           })
-  await pubsub.start()
-  const realtimeHub = new RealtimeHub(pubsub)
+  if (!aotBuild) await pubsub.start()
+  const realtimeHub = new RealtimeHub(pubsub, { scheduleCleanup: !aotBuild })
   const jobQueue =
-    env.NODE_ENV === 'test'
+    aotBuild || env.NODE_ENV === 'test'
       ? createMemoryJobQueue()
       : new PgBossJobQueue({ connectionString: env.DATABASE_ADMIN_URL ?? env.DATABASE_URL, logger })
-  await jobQueue.start()
+  if (!aotBuild) await jobQueue.start()
 
   registerHelpCenterInvalidationPublisher((workspaceId) => {
     pubsub
@@ -730,7 +733,7 @@ export async function createApp({
   const app = (serveHttp ? mountHttpApp() : coreApp) as ReturnType<typeof mountHttpApp>
 
   const enterpriseWorkersEnabled =
-    enableWorkers && (roles.includes('all') || roles.includes('worker'))
+    !aotBuild && enableWorkers && (roles.includes('all') || roles.includes('worker'))
   await loadEnterprisePlugins({
     app,
     dbClients,
@@ -825,7 +828,8 @@ export async function createApp({
       })
     }
   }
-  const shouldRunImapWorker = enableWorkers && (roles.includes('all') || roles.includes('worker'))
+  const shouldRunImapWorker =
+    !aotBuild && enableWorkers && (roles.includes('all') || roles.includes('worker'))
   const imapWorker = shouldRunImapWorker
     ? new ImapPollingWorker({
         loadTargets: () => loadImapTargets({ dbClients, keyConfig, env }),
@@ -853,7 +857,7 @@ export async function createApp({
   }
 
   const shouldRunKnowledgeWorker =
-    enableWorkers && (roles.includes('all') || roles.includes('worker'))
+    !aotBuild && enableWorkers && (roles.includes('all') || roles.includes('worker'))
   if (shouldRunKnowledgeWorker) {
     // Migration imports are resumable pg-boss jobs: every entity upserts by external ID,
     // so a retried job continues instead of duplicating contacts or messages.
