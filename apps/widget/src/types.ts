@@ -141,6 +141,7 @@ export interface InitResponse {
     defaultLocale: string
     logoUrl?: string | null | undefined
     hidePoweredBy?: boolean | undefined
+    hasPublicArticles?: boolean | undefined
     prechat?: PrechatConfig | undefined
   }
   messages: WidgetMessage[]
@@ -158,6 +159,8 @@ export interface WidgetStrings {
   offline: string
   close: string
   openChat: string
+  tabChat: string
+  tabArticles: string
   poweredBy: string
   voiceNote: string
   formatting: string

@@ -12,6 +12,8 @@ export const EN_STRINGS: WidgetStrings = {
   offline: 'Offline',
   close: 'Close chat',
   openChat: 'Open chat',
+  tabChat: 'Chat',
+  tabArticles: 'Articles',
   poweredBy: 'Powered by Subiza',
   voiceNote: 'Voice note',
   formatting: 'Formatting',

@@ -1,5 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
+import { WIDGET_DARK_TOKENS, WIDGET_TOKENS } from '@subiza/shared/design-tokens/widget'
+import { resolveActiveTab, TABS_CSS } from '../components/tabs'
 import { EXTRAS_CSS, prefixLines, wrapSelection } from '../extras'
 import { HELP_CSS } from '../help'
 import { EN_STRINGS, isRtlLocale } from '../i18n'
@@ -130,6 +132,29 @@ describe('@subiza/widget composer & media helpers', () => {
     expect(HELP_CSS).toContain('.sbz-help-state')
   })
 
+  test('gates chat and articles tabs on public article availability and keeps tab styles in the lazy chunk', () => {
+    expect(resolveActiveTab('chat', false)).toBe('chat')
+    expect(resolveActiveTab('articles', false)).toBe('chat')
+    expect(resolveActiveTab('chat', true)).toBe('chat')
+    expect(resolveActiveTab('articles', true)).toBe('articles')
+
+    expect(TABS_CSS).toContain('.sbz-tabs')
+    expect(TABS_CSS).toContain('.sbz-tab')
+    expect(TABS_CSS).toContain('.sbz-tab[aria-selected=true]')
+    expect(TABS_CSS).toContain('.sbz-tab-dot')
+    expect(CHAT_CSS).not.toContain('.sbz-tabs{')
+
+    expect(EN_STRINGS.tabChat).toBe('Chat')
+    expect(EN_STRINGS.tabArticles).toBe('Articles')
+
+    const chatSource = readFileSync(new URL('../chat.ts', import.meta.url), 'utf8')
+    expect(chatSource).toContain('branding.hasPublicArticles')
+    expect(chatSource).toContain('createTabs')
+    expect(chatSource).toContain('createHelpSearch')
+    expect(chatSource).toContain("activeTab = 'chat'")
+    expect(chatSource).toContain("ctx.moduleBaseUrl, 'help.js'")
+  })
+
   test('evaluates pre-chat visibility and validates safe privacy URLs', () => {
     expect(PRECHAT_CSS).toContain('.sbz-prechat-skip')
     expect(PRECHAT_CSS).toContain('.sbz-followup')
@@ -205,6 +230,31 @@ describe('@subiza/widget launcher, badges & lazy-chunk CSS boundaries', () => {
     expect(CHAT_CSS).toContain('.sbz-badge{')
     expect(CHAT_CSS).toContain('@keyframes sbz-badgepop')
     expect(CHAT_CSS).toContain('.sbz-badge-pop')
+  })
+
+  test('widget uses brand-neutral surfaces, dynamic brand tokens, and contrast-safe contact accents', () => {
+    const markdownSource = readFileSync(new URL('../markdown.ts', import.meta.url), 'utf8')
+    const chatSource = readFileSync(new URL('../chat.ts', import.meta.url), 'utf8')
+    // Ensure Subiza's forest-green palette never leaks into branded customer widgets.
+    expect(CHAT_CSS).not.toContain('#10241F')
+    expect(CHAT_CSS).not.toContain('#19332C')
+    expect(markdownSource).not.toContain('#12382f')
+    expect(CHAT_CSS).not.toContain('--sbz-panel')
+    expect(INTERACTIVE_CSS).not.toContain('--sbz-panel')
+    expect(CHAT_CSS).toContain('.sbz-wrap{--sbz-brand-subtle:color-mix(in srgb,var(--sbz-brand)')
+    expect(CHAT_CSS).toContain(
+      `.sbz-wrap.sbz-dark{--sbz-canvas:${WIDGET_DARK_TOKENS.canvas};--sbz-body:${WIDGET_DARK_TOKENS.body};--sbz-surface:${WIDGET_DARK_TOKENS.surface};--sbz-text:${WIDGET_DARK_TOKENS.text};--sbz-text-muted:${WIDGET_DARK_TOKENS.textMuted};--sbz-text-faint:${WIDGET_DARK_TOKENS.textFaint};--sbz-icon:${WIDGET_DARK_TOKENS.icon};--sbz-border:${WIDGET_DARK_TOKENS.border};--sbz-input-border:${WIDGET_DARK_TOKENS.inputBorder};--sbz-muted-wash:${WIDGET_DARK_TOKENS.mutedWash};--sbz-overlay-shadow:${WIDGET_DARK_TOKENS.overlayShadow};`
+    )
+    expect(chatSource).toContain(
+      `isDark ? '${WIDGET_DARK_TOKENS.surface}' : '${WIDGET_TOKENS.canvas}'`
+    )
+    expect(CHAT_CSS).toContain('.sbz-btn:disabled{background:var(--sbz-muted-wash)')
+    expect(CHAT_CSS).toContain(
+      '.sbz-msg-contact .sbz-quote{border-color:color-mix(in srgb,var(--sbz-brand-fg) 26%,#0000)'
+    )
+    expect(CHAT_CSS).toContain('.sbz-status-read{color:inherit;')
+    expect(chatSource).toContain("wrapEl.style.setProperty('--sbz-brand-text'")
+    expect(chatSource).toContain("wrapEl.style.setProperty('--sbz-brand-fg'")
   })
 
   test('interactive payload styles ship in the lazy chunk, not the core bundle', () => {

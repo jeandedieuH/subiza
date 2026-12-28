@@ -19,7 +19,7 @@ export const PRECHAT_CSS = `
 .sbz-prechat-label{font-size:12px;font-weight:500;color:var(--sbz-text)}
 .sbz-prechat-req{color:var(--sbz-danger);margin-inline-start:2px}
 .sbz-prechat-input{appearance:none;width:100%;box-sizing:border-box;border:1px solid var(--sbz-input-border);border-radius:var(--sbz-radius-md);background:var(--sbz-surface);color:var(--sbz-text);font:inherit;font-size:13px;padding:7px 10px;transition:border-color var(--sbz-duration-base) var(--sbz-ease-out),box-shadow var(--sbz-duration-base) var(--sbz-ease-out)}
-.sbz-prechat-input:focus-visible{outline:2px solid var(--sbz-brand-text);outline-offset:1px;border-color:var(--sbz-brand)}
+.sbz-prechat-input:focus-visible{outline:2px solid var(--sbz-brand-text);outline-offset:1px;border-color:var(--sbz-brand-text)}
 .sbz-prechat-input::placeholder{color:var(--sbz-text-faint)}
 textarea.sbz-prechat-input{min-height:66px;resize:vertical}
 .sbz-prechat-help{margin:0;font-size:11px;color:var(--sbz-text-muted)}

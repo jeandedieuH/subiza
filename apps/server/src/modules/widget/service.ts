@@ -59,6 +59,7 @@ import {
   mapTimelineEventRow,
   resolveAndLinkAttachments
 } from '../conversations/service'
+import { hasPublicHelpArticles } from '../help-center/service'
 import type { WidgetInitBody, WidgetSendMessageBody } from './model'
 
 function buildAttachmentAwarePreview(bodyMarkdown: string, attachments: AttachmentDto[]): string {
@@ -168,12 +169,19 @@ export async function initWidgetSession({
     return { ok: false, statusCode: 404, error: 'Workspace not found' }
   }
 
-  const allowWhiteLabel = await workspaceHasFeature({
-    dbClients,
-    workspaceId: workspaceUuid,
-    env,
-    feature: 'whiteLabel'
-  })
+  const [allowWhiteLabel, hasPublicArticles] = await Promise.all([
+    workspaceHasFeature({
+      dbClients,
+      workspaceId: workspaceUuid,
+      env,
+      feature: 'whiteLabel'
+    }),
+    hasPublicHelpArticles({
+      dbClients,
+      env,
+      workspaceId: workspaceUuid
+    })
+  ])
 
   const txOutcome = await withWorkspace(
     { db: dbClients.appDb, workspaceId: workspaceUuid },
@@ -569,6 +577,7 @@ export async function initWidgetSession({
             defaultLocale: workspace.settingsJson.defaultLocale ?? 'en',
             logoUrl: workspace.logoUrl,
             hidePoweredBy: workspace.whiteLabelHidePoweredBy && allowWhiteLabel,
+            hasPublicArticles,
             prechat: workspace.prechatConfigJson
           },
           messages: messageRows.map(toWidgetMessage)

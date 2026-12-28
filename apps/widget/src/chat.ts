@@ -1,6 +1,12 @@
+import {
+  getAccessibleBrandText,
+  getBrandForeground,
+  resolveBrandColor
+} from '@subiza/shared/design-tokens/contrast'
 import { createComposer } from './components/composer'
 import { createHeader } from './components/header'
 import type { createMessageItem } from './components/message-item'
+import type { TabsState, WidgetTab } from './components/tabs'
 import { EN_STRINGS, isRtlLocale, loadLocaleStrings } from './i18n'
 import { el } from './lib/dom'
 import { apiJson, formatDayLabel, HttpError, loadWidgetChunk } from './lib/helpers'
@@ -40,6 +46,7 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
     brandColor: settings.brandColor ?? '#D6A829',
     defaultLocale: settings.locale ?? 'en'
   }
+  let hasServerBranding = false
   let messages: WidgetMessage[] = []
   let replyToMessage: WidgetMessage | null = null
   let lastReadSeqSent = 0
@@ -73,6 +80,9 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
   let cleanupCsat: (() => void) | undefined
   let activeCsatUrl: string | null = null
   let helpLocale = ''
+  let activeTab: WidgetTab = 'chat'
+  let chatTabUnread = false
+  const hasArticles = () => Boolean(branding.hasPublicArticles)
   let messageItemFactory: typeof createMessageItem | null = null
   let messageItemPromise: Promise<void> | null = null
   const ensureMessageItem = (): Promise<void> => {
@@ -91,7 +101,7 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
       })
     return messageItemPromise
   }
-  const helpHost = el('div', { class: 'sbz-welcome-help' })
+  const helpHost = el('div', { class: 'sbz-articles' })
   const prechatHost = el('div', { class: 'sbz-welcome', hidden: true })
   const followUpHost = el('div', { hidden: true })
   let pendingInit: Promise<void> | null = null
@@ -145,11 +155,27 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
     list.filter((m) => (m.actorType === 'agent' || m.actorType === 'ai_agent') && !m.readAt).length
 
   const wrapEl = ctx.shadowRoot.querySelector('.sbz-wrap') as HTMLElement | null
+  const resolveActiveBrand = () =>
+    resolveBrandColor(
+      settings.brandColor ??
+        (hasServerBranding
+          ? branding.brandColor
+          : wrapEl?.style.getPropertyValue('--sbz-brand') || branding.brandColor)
+    )
+  const syncBrand = () => {
+    if (!wrapEl) return
+    const brand = resolveActiveBrand()
+    const surfaceBg = isDark ? '#1E1E22' : '#FFFFFF'
+    // Derive exact WCAG foreground and accent-text colors for the active surface mode.
+    wrapEl.style.setProperty('--sbz-brand-fg', getBrandForeground(brand))
+    wrapEl.style.setProperty('--sbz-brand-text', getAccessibleBrandText(brand, surfaceBg))
+  }
   const syncWrap = () => {
     wrapEl?.classList.toggle('sbz-dark', isDark)
     wrapEl?.classList.toggle('sbz-left', settings.position === 'left')
     const vv = window.visualViewport
     if (vv && wrapEl) wrapEl.style.setProperty('--sbz-vh', `${vv.height}px`)
+    syncBrand()
   }
   syncWrap()
   window.visualViewport?.addEventListener('resize', syncWrap)
@@ -218,7 +244,8 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
   }
 
   const sendReadReceipt = () => {
-    if (!conversationId || !isOpen || ws?.readyState !== WebSocket.OPEN) return
+    if (activeTab !== 'chat' || !conversationId || !isOpen || ws?.readyState !== WebSocket.OPEN)
+      return
     const maxSupportSeq = messages.reduce(
       (max, msg) => (msg.actorType !== 'contact' ? Math.max(max, msg.seqNum) : max),
       0
@@ -389,6 +416,10 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
     }
   })
 
+  const footEl = el('footer', { class: 'sbz-foot' }, errEl, composer.root, brandFootEl)
+  const tabsHost = el('div', { hidden: true })
+  let tabsCtrl: { root: HTMLElement; update: (state: TabsState) => void } | null = null
+  let tabsPromise: Promise<void> | null = null
   const panel = el(
     'section',
     {
@@ -396,6 +427,7 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
       hidden: !isOpen,
       on: {
         dragover: (e) => {
+          if (activeTab !== 'chat') return
           e.preventDefault()
           panel.classList.add('sbz-drag')
         },
@@ -403,6 +435,7 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
           if (e.currentTarget === e.target) panel.classList.remove('sbz-drag')
         },
         drop: (e) => {
+          if (activeTab !== 'chat') return
           e.preventDefault()
           panel.classList.remove('sbz-drag')
           const file = (e as DragEvent).dataTransfer?.files?.[0]
@@ -411,8 +444,9 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
       }
     },
     header.root,
+    tabsHost,
     bodyEl,
-    el('footer', { class: 'sbz-foot' }, errEl, composer.root, brandFootEl)
+    footEl
   )
   ctx.panelMount.replaceChildren(panel)
 
@@ -435,7 +469,7 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
     }
     if (next.sound !== previousSound) isMuted = next.sound === false
 
-    ctx.applyBrand(next.brandColor ?? branding.brandColor)
+    ctx.applyBrand(resolveActiveBrand())
     syncWrap()
     renderPanel()
     const nextLocale = activeLocale()
@@ -457,7 +491,120 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
     })
   }
 
+  const renderTabs = () => {
+    if (!hasArticles()) {
+      tabsHost.hidden = true
+      tabsCtrl?.update({ activeTab, visible: false, hasUnreadChat: false, strings })
+      return
+    }
+    if (tabsCtrl) {
+      tabsHost.hidden = false
+      tabsCtrl.update({ activeTab, visible: true, hasUnreadChat: chatTabUnread, strings })
+      return
+    }
+    if (!tabsPromise) {
+      tabsPromise = loadWidgetChunk<{
+        createTabs: (o: { shadowRoot: ShadowRoot; onSelect: (tab: WidgetTab) => void }) => {
+          root: HTMLElement
+          update: (state: TabsState) => void
+        }
+      }>(ctx.moduleBaseUrl, 'help.js')
+        .then((mod) => {
+          if (disposed) return
+          tabsCtrl = mod.createTabs({ shadowRoot: ctx.shadowRoot, onSelect: selectTab })
+          tabsHost.replaceChildren(tabsCtrl.root)
+          renderTabs()
+        })
+        .catch(() => {
+          tabsPromise = null
+        })
+    }
+  }
+
+  const selectTab = (next: WidgetTab) => {
+    const target: WidgetTab = hasArticles() ? next : 'chat'
+    if (target === activeTab) return
+    activeTab = target
+    if (activeTab === 'chat') chatTabUnread = false
+    renderPanel()
+    bodyEl.scrollTop = activeTab === 'articles' ? 0 : bodyEl.scrollHeight
+  }
+
+  const ensureHelpLoaded = () => {
+    if (activeTab !== 'articles' || !hasArticles()) return
+    const loc = activeLocale()
+    const key = `${loc}:${strings.greeting}`
+    if (helpLocale === key) return
+    helpLocale = key
+    if (!helpHost.hasChildNodes()) {
+      helpHost.replaceChildren(
+        el('p', {
+          class: 'sbz-welcome-sub',
+          text: strings.helpLoading ?? 'Loading…'
+        })
+      )
+    }
+    void loadWidgetChunk<{
+      createHelpSearch: (o: {
+        apiUrl: string
+        workspace: string
+        locale: string
+        articleBaseUrl: string
+        shadowRoot: ShadowRoot
+        moduleBaseUrl?: string
+        strings?: Partial<WidgetStrings>
+        onStartChat?: (prefill?: string) => void
+        onUnavailable?: () => void
+      }) => HTMLElement
+    }>(ctx.moduleBaseUrl, 'help.js')
+      .then((mod) => {
+        if (disposed || helpLocale !== key) return
+        helpHost.replaceChildren(
+          mod.createHelpSearch({
+            apiUrl,
+            workspace: settings.workspaceId,
+            locale: loc,
+            articleBaseUrl: apiUrl,
+            shadowRoot: ctx.shadowRoot,
+            moduleBaseUrl: ctx.moduleBaseUrl,
+            strings,
+            onStartChat: (prefill) => {
+              if (prefill && !draft) {
+                draft = prefill
+                composer.setDraft(prefill)
+              }
+              activeTab = 'chat'
+              chatTabUnread = false
+              renderPanel()
+              composer.root.querySelector('textarea')?.focus()
+            },
+            onUnavailable: () => {
+              if (disposed) return
+              branding = { ...branding, hasPublicArticles: false }
+              activeTab = 'chat'
+              renderPanel()
+            }
+          })
+        )
+      })
+      .catch(() => {
+        if (helpLocale === key) helpLocale = ''
+      })
+  }
+
   const renderFoot = () => {
+    if (activeTab === 'articles') {
+      errEl.hidden = true
+      composer.root.hidden = true
+      brandFootEl.hidden = Boolean(branding.hidePoweredBy)
+      brandFootEl.textContent = strings.poweredBy
+      footEl.classList.add('sbz-foot-compact')
+      footEl.hidden = Boolean(branding.hidePoweredBy)
+      return
+    }
+    footEl.hidden = false
+    footEl.classList.remove('sbz-foot-compact')
+    composer.root.hidden = false
     errEl.hidden = !errorText
     errEl.textContent = errorText ?? ''
     brandFootEl.hidden = Boolean(branding.hidePoweredBy)
@@ -511,6 +658,22 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
   }
 
   const renderBody = () => {
+    if (hasArticles()) {
+      bodyEl.setAttribute('role', 'tabpanel')
+      bodyEl.setAttribute('id', `sbz-panel-${activeTab}`)
+      bodyEl.setAttribute('aria-labelledby', `sbz-tab-${activeTab}`)
+    } else {
+      bodyEl.removeAttribute('role')
+      bodyEl.removeAttribute('id')
+      bodyEl.removeAttribute('aria-labelledby')
+    }
+
+    if (activeTab === 'articles' && hasArticles()) {
+      ensureHelpLoaded()
+      bodyEl.replaceChildren(helpHost)
+      return
+    }
+
     const nodes: HTMLElement[] = []
     const liveIds = new Set(messages.map((m) => m.id))
     for (const [id, entry] of renderedMsgs) {
@@ -522,42 +685,6 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
 
     if (messages.length === 0) {
       if (branding.prechat?.enabled) nodes.push(prechatHost)
-      const loc = activeLocale()
-      if (helpLocale !== `${loc}:${strings.greeting}`) {
-        helpLocale = `${loc}:${strings.greeting}`
-        void loadWidgetChunk<{
-          createHelpSearch: (o: {
-            apiUrl: string
-            workspace: string
-            locale: string
-            articleBaseUrl: string
-            shadowRoot: ShadowRoot
-            moduleBaseUrl?: string
-            strings?: Partial<WidgetStrings>
-            onStartChat?: (prefill?: string) => void
-          }) => HTMLElement
-        }>(ctx.moduleBaseUrl, 'help.js').then((mod) => {
-          helpHost.replaceChildren(
-            mod.createHelpSearch({
-              apiUrl,
-              workspace: settings.workspaceId,
-              locale: loc,
-              articleBaseUrl: apiUrl,
-              shadowRoot: ctx.shadowRoot,
-              moduleBaseUrl: ctx.moduleBaseUrl,
-              strings,
-              onStartChat: (prefill) => {
-                if (prefill && !draft) {
-                  draft = prefill
-                  composer.setDraft(prefill)
-                }
-                composer.root.querySelector('textarea')?.focus()
-              }
-            })
-          )
-        })
-      }
-      nodes.push(helpHost)
       const prompts = settings.quickPrompts ?? strings.quickPrompts
       const firstName = settings.name?.trim().split(' ')[0]
       nodes.push(
@@ -719,6 +846,7 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
     }
     if (isOpen) setUnread(0)
     renderHeader()
+    renderTabs()
     renderBody()
     renderFoot()
   }
@@ -818,6 +946,10 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
                 ).then((m) => m.playChime())
               }
               if (!isOpen) setUnread(unreadCount + 1)
+              else if (activeTab !== 'chat') {
+                chatTabUnread = true
+                renderTabs()
+              }
             }
             renderBody()
             renderHeader()
@@ -950,8 +1082,10 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
                   createdAt: new Date().toISOString()
                 }
               ]
+              activeTab = 'chat'
+              chatTabUnread = false
               ctx.setOpen(true)
-              renderBody()
+              renderPanel()
             }, trigger.delaySeconds * 1000)
           }
         })
@@ -992,6 +1126,8 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
         supportOnline = Boolean(data.supportOnline)
         clearSupportTyping()
         branding = data.branding
+        hasServerBranding = true
+        if (!hasArticles()) activeTab = 'chat'
         messages = data.messages
         lastSeq = data.lastSeq
         if (data.contact) {
@@ -1006,6 +1142,7 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
         if (!isOpen) setUnread(countUnreadSupport(data.messages))
 
         ctx.applyBrand(active.brandColor ?? data.branding.brandColor)
+        syncBrand()
         if (wrapEl) {
           if (isRtlLocale(active.locale ?? data.branding.defaultLocale)) {
             wrapEl.setAttribute('dir', 'rtl')

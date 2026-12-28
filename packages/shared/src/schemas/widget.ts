@@ -53,6 +53,7 @@ export const widgetBrandingSchema = z.object({
   defaultLocale: z.string(),
   logoUrl: z.string().nullable().optional(),
   hidePoweredBy: z.boolean().optional(),
+  hasPublicArticles: z.boolean().optional(),
   prechat: prechatConfigSchema.optional()
 })
 

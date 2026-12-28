@@ -5,6 +5,8 @@ import {
   createDbClients,
   type DbClients,
   eq,
+  kbArticles,
+  kbCollections,
   withWorkspace,
   workspaceSequences,
   workspaces
@@ -282,5 +284,84 @@ describe.skipIf(!hasDbEnv)('SDK client contract (PostgreSQL, in-process app)', (
     )
     const secondInfo = await second.connect()
     expect(secondInfo?.contactId).toBe(firstInfo?.contactId)
+  })
+
+  test('widget init reports hasPublicArticles only when a published public article exists', async () => {
+    const bridge = createAppFetchBridge(app)
+    const initCheck = async () => {
+      const response = await bridge.fetcher('http://localhost/api/v1/widget/init', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ workspaceId })
+      })
+      expect(response.status).toBe(200)
+      const parsed = widgetInitResponseSchema.parse(await response.json())
+      return parsed.branding.hasPublicArticles
+    }
+
+    // No KB collections/articles yet -> false.
+    expect(await initCheck()).toBe(false)
+
+    const publicColId = generateUuidV7()
+    const privateColId = generateUuidV7()
+    await withWorkspace({ db: clients.appDb, workspaceId }, async (tx) => {
+      await tx.insert(kbCollections).values([
+        {
+          id: publicColId,
+          workspaceId,
+          slug: `pub-${publicColId.slice(0, 8)}`,
+          title: 'Public Guides',
+          visibility: 'public'
+        },
+        {
+          id: privateColId,
+          workspaceId,
+          slug: `priv-${privateColId.slice(0, 8)}`,
+          title: 'Private Guides',
+          visibility: 'private'
+        }
+      ])
+      await tx.insert(kbArticles).values([
+        {
+          id: generateUuidV7(),
+          workspaceId,
+          collectionId: publicColId,
+          slug: 'draft-guide',
+          title: 'Draft Guide',
+          contentMarkdown: 'Still a draft.',
+          contentHash: 'draft-hash',
+          status: 'draft'
+        },
+        {
+          id: generateUuidV7(),
+          workspaceId,
+          collectionId: privateColId,
+          slug: 'private-guide',
+          title: 'Private Guide',
+          contentMarkdown: 'Internal only.',
+          contentHash: 'private-hash',
+          status: 'published'
+        }
+      ])
+    })
+
+    // Draft public articles and published private articles must not enable the tab.
+    expect(await initCheck()).toBe(false)
+
+    await withWorkspace({ db: clients.appDb, workspaceId }, async (tx) => {
+      await tx.insert(kbArticles).values({
+        id: generateUuidV7(),
+        workspaceId,
+        collectionId: publicColId,
+        slug: 'getting-started',
+        title: 'Getting Started',
+        contentMarkdown: 'Welcome to the help center.',
+        contentHash: 'pub-hash',
+        status: 'published',
+        publishedAt: new Date()
+      })
+    })
+
+    expect(await initCheck()).toBe(true)
   })
 })

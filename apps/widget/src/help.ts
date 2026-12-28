@@ -33,10 +33,10 @@ export const HELP_CSS = `
 .sbz-help{display:grid;gap:7px}
 .sbz-help-search{position:relative;display:flex;align-items:center}
 .sbz-help-search>svg{position:absolute;inset-inline-start:12px;color:var(--sbz-text-muted);pointer-events:none}
-.sbz-help-input{appearance:none;width:100%;min-height:40px;border:1px solid color-mix(in srgb,var(--sbz-text-muted) 70%,var(--sbz-input-border));border-radius:var(--sbz-radius-pill);background:var(--sbz-canvas);color:var(--sbz-text);font:inherit;font-size:14px;padding:8px 36px;transition:border-color var(--sbz-duration-base) var(--sbz-ease-out)}
+.sbz-help-input{appearance:none;width:100%;min-height:40px;border:1px solid color-mix(in srgb,var(--sbz-text-muted) 50%,var(--sbz-input-border));border-radius:var(--sbz-radius-pill);background:var(--sbz-canvas);color:var(--sbz-text);font:inherit;font-size:14px;padding:8px 36px;transition:border-color var(--sbz-duration-base) var(--sbz-ease-out)}
 .sbz-help-input::placeholder{color:var(--sbz-text-muted);opacity:1}
 .sbz-help-input:hover{border-color:var(--sbz-text-muted)}
-.sbz-help-input:focus-visible{outline:2px solid var(--sbz-brand-text);outline-offset:2px;border-color:var(--sbz-brand)}
+.sbz-help-input:focus-visible{outline:2px solid var(--sbz-brand-text);outline-offset:2px;border-color:var(--sbz-brand-text)}
 .sbz-help-input::-webkit-search-cancel-button{appearance:none;display:none}
 .sbz-help-input::-ms-clear{display:none}
 .sbz-help-clear{position:absolute;inset-inline-end:6px;width:28px;height:28px;border:0;border-radius:var(--sbz-radius-pill);background:transparent;color:var(--sbz-text-muted);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0}
@@ -46,12 +46,12 @@ export const HELP_CSS = `
 .sbz-help-label{margin:2px 2px 0;font-size:11px;font-weight:600;letter-spacing:.02em;text-transform:uppercase;color:var(--sbz-text-muted)}
 .sbz-help-results{display:grid;gap:6px}
 .sbz-help-result{appearance:none;width:100%;text-align:start;font:inherit;cursor:pointer;display:grid;gap:4px;border:1px solid var(--sbz-border);background:var(--sbz-canvas);border-radius:var(--sbz-radius-md);padding:9px 11px;text-decoration:none;color:var(--sbz-text);transition:border-color .15s,background-color .15s}
-.sbz-help-result:hover{border-color:var(--sbz-brand);background:var(--sbz-surface)}
+.sbz-help-result:hover{border-color:var(--sbz-brand-text);background:var(--sbz-surface)}
 .sbz-help-result strong{font-size:13px;font-weight:600}
 .sbz-help-result span{margin:0;font-size:12px;color:var(--sbz-text-muted);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .sbz-help-state{display:grid;gap:8px;justify-items:start;border:1px dashed var(--sbz-border);background:var(--sbz-canvas);border-radius:var(--sbz-radius-md);padding:10px 12px;font-size:12.5px;color:var(--sbz-text-muted)}
 .sbz-help-action{border:1px solid var(--sbz-border);background:var(--sbz-surface);color:var(--sbz-text);border-radius:var(--sbz-radius-md);font:inherit;font-size:12px;font-weight:500;padding:5px 10px;cursor:pointer}
-.sbz-help-action:hover{border-color:var(--sbz-brand);color:var(--sbz-brand-text)}
+.sbz-help-action:hover{border-color:var(--sbz-brand-text);color:var(--sbz-brand-text)}
 .sbz-help-reader{display:grid;gap:10px;border:1px solid var(--sbz-border);background:var(--sbz-canvas);border-radius:var(--sbz-radius-xl);padding:12px}
 .sbz-help-reader-bar{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .sbz-help-back,.sbz-help-ext{display:inline-flex;align-items:center;gap:5px;font:inherit;font-size:12px;font-weight:500;color:var(--sbz-text-muted);background:transparent;border:0;padding:4px 6px;border-radius:var(--sbz-radius-md);cursor:pointer;text-decoration:none}
@@ -75,7 +75,8 @@ export function createHelpSearch({
   shadowRoot,
   moduleBaseUrl,
   strings,
-  onStartChat
+  onStartChat,
+  onUnavailable
 }: {
   apiUrl: string
   workspace: string
@@ -85,6 +86,7 @@ export function createHelpSearch({
   moduleBaseUrl?: string
   strings?: Partial<WidgetStrings>
   onStartChat?: (prefill?: string) => void
+  onUnavailable?: (() => void) | undefined
 }): HTMLElement {
   const s = strings ?? {}
   appendSheet(shadowRoot, HELP_CSS, 'help')
@@ -445,26 +447,32 @@ export function createHelpSearch({
     timer = window.setTimeout(() => void runSearch(q), 250)
   })
 
-  // Load popular articles on mount; hide the Help Center block cleanly when disabled on the plan.
+  // Load popular articles on mount; hide or report unavailable when disabled or empty.
+  const handleUnavailable = () => {
+    if (onUnavailable) onUnavailable()
+    else root.hidden = true
+  }
   void (async () => {
     try {
-      const params = new URLSearchParams({ workspace, locale, limit: '5' })
+      const params = new URLSearchParams({ workspace, locale, limit: '10' })
       const res = await fetch(`${apiUrl}/api/v1/public/help-center/articles?${params}`)
       if (!res.ok) {
-        root.hidden = true
+        handleUnavailable()
         return
       }
       const data = (await res.json()) as { enabled: boolean; articles: HelpSearchResult[] }
-      if (!data.enabled) {
-        root.hidden = true
+      if (!data.enabled || data.articles.length === 0) {
+        handleUnavailable()
         return
       }
       popularArticles = data.articles
       if (input.value.trim().length < 2 && readerHost.hidden) renderPopular()
     } catch {
-      root.hidden = true
+      handleUnavailable()
     }
   })()
 
   return root
 }
+
+export { createTabs } from './components/tabs'

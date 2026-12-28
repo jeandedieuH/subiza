@@ -3,12 +3,15 @@ import {
   DEFAULT_BRAND_COLOR,
   DEFAULT_BRAND_FOREGROUND,
   EMAIL_TOKENS,
+  getAccessibleBrandText,
   getBrandForeground,
   getContrastRatio,
   hasAccessibleContrast,
   normalizeHexColor,
   resolveBrandColor,
-  SEMANTIC_COLOR_TOKENS
+  SEMANTIC_COLOR_TOKENS,
+  WIDGET_DARK_TOKENS,
+  WIDGET_TOKENS
 } from '../design-tokens'
 
 describe('design tokens', () => {
@@ -46,5 +49,54 @@ describe('design tokens', () => {
     expect(resolveBrandColor('#da9')).toBe('#DDAA99')
     expect(resolveBrandColor('invalid-color')).toBe(DEFAULT_BRAND_COLOR)
     expect(resolveBrandColor(null)).toBe(DEFAULT_BRAND_COLOR)
+  })
+
+  test('keeps neutral widget light and dark text tokens accessible on widget surfaces', () => {
+    for (const bg of [WIDGET_TOKENS.canvas, WIDGET_TOKENS.body]) {
+      expect(hasAccessibleContrast(WIDGET_TOKENS.text, bg)).toBe(true)
+      expect(hasAccessibleContrast(WIDGET_TOKENS.textMuted, bg)).toBe(true)
+      expect(hasAccessibleContrast(WIDGET_TOKENS.textFaint, bg)).toBe(true)
+    }
+    for (const bg of [
+      WIDGET_DARK_TOKENS.canvas,
+      WIDGET_DARK_TOKENS.body,
+      WIDGET_DARK_TOKENS.surface
+    ]) {
+      expect(hasAccessibleContrast(WIDGET_DARK_TOKENS.text, bg)).toBe(true)
+      expect(hasAccessibleContrast(WIDGET_DARK_TOKENS.textMuted, bg)).toBe(true)
+      expect(hasAccessibleContrast(WIDGET_DARK_TOKENS.textFaint, bg)).toBe(true)
+    }
+  })
+
+  test('derives accessible brand text shades for both light and dark widget modes', () => {
+    const swatches = [
+      DEFAULT_BRAND_COLOR,
+      '#0B5FB5',
+      '#2563EB',
+      '#059669',
+      '#7C3AED',
+      '#DC2626',
+      '#0F172A',
+      '#FFEB3B',
+      '#000000',
+      '#FFFFFF'
+    ]
+    for (const color of swatches) {
+      const lightText = getAccessibleBrandText(color, WIDGET_TOKENS.canvas)
+      const darkText = getAccessibleBrandText(color, WIDGET_DARK_TOKENS.surface)
+      expect(hasAccessibleContrast(lightText, WIDGET_TOKENS.canvas)).toBe(true)
+      expect(hasAccessibleContrast(darkText, WIDGET_DARK_TOKENS.surface)).toBe(true)
+    }
+    // Colors that already meet contrast stay unchanged.
+    expect(getAccessibleBrandText('#0B5FB5', WIDGET_TOKENS.canvas)).toBe('#0B5FB5')
+    expect(getAccessibleBrandText(DEFAULT_BRAND_COLOR, WIDGET_DARK_TOKENS.surface)).toBe(
+      DEFAULT_BRAND_COLOR
+    )
+    expect(
+      hasAccessibleContrast(
+        getAccessibleBrandText('invalid', WIDGET_TOKENS.canvas),
+        WIDGET_TOKENS.canvas
+      )
+    ).toBe(true)
   })
 })

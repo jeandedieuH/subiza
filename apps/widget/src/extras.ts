@@ -1,3 +1,4 @@
+import { createMessageItem as createBaseMessageItem } from './components/message-item'
 import { appendSheet } from './lib/sheet'
 import type { WidgetMessage, WidgetStrings } from './types'
 
@@ -37,13 +38,33 @@ export const EMOJI_LIST = [
 ]
 
 export const EXTRAS_CSS = `
+.sbz-msg-row{display:flex;flex-direction:column;max-width:86%}
+.sbz-row-contact{align-self:flex-end;align-items:flex-end}
+.sbz-row-agent{align-self:flex-start;align-items:flex-start}
+.sbz-grouped{margin-top:-4px}
+.sbz-msg-author{display:flex;align-items:center;font-size:11px;font-weight:600;color:var(--sbz-text-muted);margin:0 4px 3px;gap:5px}
+.sbz-ai-pill{font-size:10px;font-weight:700;padding:1px 6px;border-radius:var(--sbz-radius-pill);background:var(--sbz-brand-subtle);color:var(--sbz-brand-text)}
+.sbz-msg{position:relative;padding:9px 12px;border-radius:var(--sbz-radius-xl);word-break:break-word;font-size:13.5px;max-width:100%;white-space:pre-wrap}
+.sbz-msg-contact{background:var(--sbz-brand);color:var(--sbz-brand-fg);border-end-end-radius:var(--sbz-radius-sm)}
+.sbz-msg-agent{background:var(--sbz-canvas);color:var(--sbz-text);border:1px solid var(--sbz-border);border-end-start-radius:var(--sbz-radius-sm)}
+.sbz-msg-foot{display:flex;align-items:center;justify-content:flex-end;gap:6px;margin-top:4px}
+.sbz-meta{font-size:10.5px;opacity:.72}
+.sbz-copy-btn{border:none;background:none;color:inherit;opacity:0;cursor:pointer;padding:0 2px;font-size:11px}
+.sbz-msg:hover .sbz-copy-btn,.sbz-copy-btn:focus-visible{opacity:.85}
+.sbz-att-block{margin-top:6px}
+.sbz-att{display:inline-flex;align-items:center;gap:6px;margin-top:6px;padding:5px 9px;border-radius:var(--sbz-radius-md);font-size:12px;background:var(--sbz-muted-wash);color:inherit;text-decoration:none;max-width:100%}
+.sbz-msg-contact .sbz-att{background:color-mix(in srgb,var(--sbz-brand-fg) 20%,#0000)}
+.sbz-att-name{max-width:170px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sbz-att-size{font-size:10.5px;opacity:.75;flex-shrink:0}
+.sbz-img-btn{display:block;border:none;background:none;padding:0;margin-top:6px;cursor:zoom-in;border-radius:var(--sbz-radius-md);overflow:hidden}
+.sbz-img{display:block;max-width:220px;max-height:180px;object-fit:cover;border-radius:var(--sbz-radius-md)}
 .sbz-emoji-pop{position:absolute;bottom:calc(100% + 8px);inset-inline-end:0;width:min(296px,100%);max-width:100%;box-sizing:border-box;background:var(--sbz-canvas);border:1px solid var(--sbz-border);border-radius:var(--sbz-radius-xl);padding:8px;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;box-shadow:var(--sbz-overlay-shadow);z-index:10;overflow:hidden}
 .sbz-emoji-btn{border:none;background:none;width:100%;min-width:0;height:32px;padding:0;display:inline-flex;align-items:center;justify-content:center;font-size:17px;line-height:1;border-radius:6px;cursor:pointer;transition:background-color .12s,transform .12s}
 .sbz-emoji-btn:hover{background:var(--sbz-muted-wash);transform:scale(1.1)}
-.sbz-emoji-btn:focus-visible{outline:2px solid var(--sbz-brand);outline-offset:-1px}
+.sbz-emoji-btn:focus-visible{outline:2px solid var(--sbz-brand-text);outline-offset:-1px}
 .sbz-fmt-bar{display:flex;align-items:center;gap:3px;padding:4px 0 6px;flex-wrap:wrap}
 .sbz-fmt-btn{border:1px solid var(--sbz-border);background:var(--sbz-surface);color:var(--sbz-text);border-radius:var(--sbz-radius-sm);height:24px;min-width:26px;padding:0 6px;font-size:11.5px;cursor:pointer}
-.sbz-fmt-on{border-color:var(--sbz-brand);background:var(--sbz-brand-subtle);color:var(--sbz-brand-text)}
+.sbz-fmt-on{border-color:var(--sbz-brand-text);background:var(--sbz-brand-subtle);color:var(--sbz-brand-text)}
 .sbz-fmt-prev{margin-inline-start:auto}
 .sbz-preview-box{flex:1;min-width:0;border:1px solid var(--sbz-input-border);border-radius:var(--sbz-radius-xl);padding:8px 10px;font:inherit;font-size:13.5px;max-height:110px;min-height:38px;color:var(--sbz-text);background:var(--sbz-canvas);overflow-y:auto}
 .sbz-csat{background:var(--sbz-canvas);border:1px solid var(--sbz-border);border-radius:var(--sbz-radius-xl);padding:10px 12px;margin-top:4px;text-align:center}
@@ -595,4 +616,7 @@ export function startProactivePoller(opts: {
   return () => window.clearInterval(timer)
 }
 
-export { createMessageItem } from './components/message-item'
+export function createMessageItem(opts: Parameters<typeof createBaseMessageItem>[0]) {
+  appendSheet(opts.shadowRoot, EXTRAS_CSS, 'extras')
+  return createBaseMessageItem(opts)
+}

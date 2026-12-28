@@ -111,3 +111,44 @@ export function getBrandForeground(brandColor: string = DEFAULT_BRAND_COLOR): st
 
   return lightRatio > darkRatio ? LIGHT_BRAND_FOREGROUND : DEFAULT_BRAND_FOREGROUND
 }
+
+function mixHexChannel(start: number, end: number, amount: number): string {
+  return Math.round(start + (end - start) * amount)
+    .toString(16)
+    .padStart(2, '0')
+}
+
+function mixHexColor(hex: string, targetHex: string, amount: number): string {
+  const sr = Number.parseInt(hex.slice(1, 3), 16)
+  const sg = Number.parseInt(hex.slice(3, 5), 16)
+  const sb = Number.parseInt(hex.slice(5, 7), 16)
+  const tr = Number.parseInt(targetHex.slice(1, 3), 16)
+  const tg = Number.parseInt(targetHex.slice(3, 5), 16)
+  const tb = Number.parseInt(targetHex.slice(5, 7), 16)
+  return `#${mixHexChannel(sr, tr, amount)}${mixHexChannel(sg, tg, amount)}${mixHexChannel(sb, tb, amount)}`.toUpperCase()
+}
+
+/**
+ * Derives an accessible accent-text shade from a workspace brand color for a
+ * given surface background by gently darkening (light mode) or lightening (dark
+ * mode) only as far as needed to satisfy WCAG contrast.
+ */
+export function getAccessibleBrandText(
+  brandColor: string = DEFAULT_BRAND_COLOR,
+  background = '#FFFFFF',
+  minimumRatio = 4.6
+): string {
+  const normalizedBrand = normalizeHexColor(brandColor) ?? DEFAULT_BRAND_COLOR
+  const normalizedBg = normalizeHexColor(background) ?? '#FFFFFF'
+  const bgLuminance = getRelativeLuminance(normalizedBg) ?? 1
+  const targetHex = bgLuminance < 0.5 ? '#FFFFFF' : '#000000'
+
+  for (let step = 0; step <= 20; step += 1) {
+    const candidate =
+      step === 0 ? normalizedBrand : mixHexColor(normalizedBrand, targetHex, step / 20)
+    const ratio = getContrastRatio(candidate, normalizedBg)
+    if (ratio !== null && ratio >= minimumRatio) return candidate
+  }
+
+  return targetHex
+}

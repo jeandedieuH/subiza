@@ -5,10 +5,12 @@ import {
   type DbClients,
   desc,
   eq,
+  isNull,
   kbArticleFeedback,
   kbArticles,
   kbCollections,
   kbPortals,
+  or,
   sql,
   workspaces
 } from '@subiza/db'
@@ -870,6 +872,55 @@ function stripMarkdownExcerpt(markdown: string): string {
   return markdown.replace(/[#*`|[\]()]/g, '').slice(0, 180)
 }
 
+export async function hasPublicHelpArticles({
+  dbClients,
+  env,
+  workspaceId
+}: {
+  dbClients: DbClients
+  env: Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'ADMIN_ALLOWLIST_EMAILS'>
+  workspaceId: string
+}): Promise<boolean> {
+  if (
+    !(await workspaceHasFeature({
+      dbClients,
+      workspaceId,
+      env,
+      feature: 'helpCenter'
+    }))
+  ) {
+    return false
+  }
+  const [portal] = await dbClients.adminDb
+    .select({ id: kbPortals.id, visibility: kbPortals.visibility })
+    .from(kbPortals)
+    .where(eq(kbPortals.workspaceId, workspaceId))
+    .orderBy(asc(kbPortals.createdAt))
+    .limit(1)
+  if (portal?.visibility === 'private') return false
+
+  const [row] = await dbClients.adminDb
+    .select({ id: kbArticles.id })
+    .from(kbArticles)
+    .innerJoin(kbCollections, eq(kbArticles.collectionId, kbCollections.id))
+    .where(
+      and(
+        eq(kbArticles.workspaceId, workspaceId),
+        eq(kbArticles.status, 'published'),
+        eq(kbCollections.workspaceId, workspaceId),
+        eq(kbCollections.visibility, 'public'),
+        ...(portal
+          ? [
+              or(eq(kbCollections.portalId, portal.id), isNull(kbCollections.portalId)),
+              or(eq(kbArticles.portalId, portal.id), isNull(kbArticles.portalId))
+            ]
+          : [])
+      )
+    )
+    .limit(1)
+  return Boolean(row)
+}
+
 export async function listPublicHelpArticles({
   dbClients,
   env,
@@ -886,6 +937,7 @@ export async function listPublicHelpArticles({
   const context = await resolvePortalContext(dbClients, workspaceKey, false)
   if (!context) return { enabled: false, articles: [] }
   const { workspace, portal } = context
+  if (portal?.visibility === 'private') return { enabled: false, articles: [] }
   if (
     !(await workspaceHasFeature({
       dbClients,
@@ -939,6 +991,7 @@ export async function getPublicHelpArticle({
   const context = await resolvePortalContext(dbClients, workspaceKey, false)
   if (!context) return null
   const { workspace, portal } = context
+  if (portal?.visibility === 'private') return null
   if (
     !(await workspaceHasFeature({
       dbClients,
@@ -997,6 +1050,7 @@ export async function searchPublicHelpCenter({
   const context = await resolvePortalContext(dbClients, workspaceKey, false)
   if (!context) return []
   const { workspace, portal } = context
+  if (portal?.visibility === 'private') return []
   if (
     !(await workspaceHasFeature({
       dbClients,

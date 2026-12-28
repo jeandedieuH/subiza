@@ -47,6 +47,7 @@ export interface SubizaBranding {
   defaultLocale: string
   logoUrl?: string | null
   hidePoweredBy?: boolean
+  hasPublicArticles?: boolean
   prechat?: {
     enabled?: boolean
     displayMode?: 'always' | 'offline'

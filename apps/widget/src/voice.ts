@@ -25,7 +25,7 @@ const VOICE_CSS = `
 .sbz-rec-paused{animation:none;opacity:.45}
 .sbz-rec-time{font-size:12px;font-variant-numeric:tabular-nums;font-weight:600}
 .sbz-rec-bars{flex:1;height:22px;display:flex;align-items:center;gap:2px}
-.sbz-rec-bars span{flex:1;min-width:2px;border-radius:2px;background:var(--sbz-brand);transition:height .08s}
+.sbz-rec-bars span{flex:1;min-width:2px;border-radius:2px;background:var(--sbz-brand-text);transition:height .08s}
 .sbz-rec-preview{flex:1;min-width:0}
 `
 
