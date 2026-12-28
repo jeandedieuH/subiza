@@ -11,6 +11,7 @@ export const EN_STRINGS: WidgetStrings = {
   online: 'Online',
   offline: 'Offline',
   close: 'Close chat',
+  moreOptions: 'More options',
   openChat: 'Open chat',
   tabChat: 'Chat',
   tabArticles: 'Articles',

@@ -158,6 +158,7 @@ export interface WidgetStrings {
   online: string
   offline: string
   close: string
+  moreOptions: string
   openChat: string
   tabChat: string
   tabArticles: string

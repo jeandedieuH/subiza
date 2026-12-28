@@ -181,6 +181,8 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
   window.visualViewport?.addEventListener('resize', syncWrap)
 
   const header = createHeader({
+    shadowRoot: ctx.shadowRoot,
+    moduleBaseUrl: ctx.moduleBaseUrl,
     onToggleExpand: () => {
       isExpanded = !isExpanded
       renderPanel()
@@ -845,6 +847,7 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
       )
     }
     if (isOpen) setUnread(0)
+    else header.closeMenu()
     renderHeader()
     renderTabs()
     renderBody()
@@ -1216,6 +1219,7 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
     clearSupportTyping()
     stopPoller?.()
     cleanupCsat?.()
+    header.destroy()
     composer.destroy()
     for (const entry of renderedMsgs.values()) entry.destroy()
     renderedMsgs.clear()

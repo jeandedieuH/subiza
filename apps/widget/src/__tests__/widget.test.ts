@@ -112,12 +112,21 @@ describe('@subiza/widget composer & media helpers', () => {
     expect(EN_STRINGS.connecting).toBe('Connecting...')
   })
 
-  test('enforces hidden CSS rule, presence dot classes, and responsive 8-column emoji popover layout', () => {
+  test('enforces hidden CSS rule, presence pill classes, and responsive 8-column emoji popover layout', () => {
     expect(CHAT_CSS).toContain('[hidden]{display:none!important}')
     expect(CHAT_CSS).toContain('.sbz-dot-on')
     expect(CHAT_CSS).toContain('.sbz-dot-off')
     expect(CHAT_CSS).toContain('.sbz-dot-connecting')
+    expect(CHAT_CSS).toContain('.sbz-presence{')
+    expect(CHAT_CSS).toContain('.sbz-presence-on')
+    expect(CHAT_CSS).toContain('.sbz-presence-off')
+    expect(CHAT_CSS).toContain('.sbz-presence-connecting')
+    expect(CHAT_CSS).toContain('.sbz-avatar-img')
+    expect(CHAT_CSS).not.toContain('.sbz-menu{')
 
+    expect(EXTRAS_CSS).toContain('.sbz-menu{')
+    expect(EXTRAS_CSS).toContain('.sbz-menu-item{')
+    expect(EXTRAS_CSS).toContain('.sbz-menu-sep{')
     expect(EXTRAS_CSS).toContain('width:min(296px,100%)')
     expect(EXTRAS_CSS).toContain('grid-template-columns:repeat(8,minmax(0,1fr))')
   })
@@ -336,6 +345,7 @@ describe('@subiza/widget embed lifecycle contract', () => {
     expect(chatSource).toContain('window.clearTimeout(typingTimer)')
     expect(chatSource).toContain('proactiveTimers.clear()')
     expect(chatSource).toContain('window.clearInterval(pingTimer)')
+    expect(chatSource).toContain('header.destroy()')
     expect(chatSource).toContain('composer.destroy()')
     expect(chatSource).toContain('syncTitleBadge()')
   })

@@ -1,4 +1,5 @@
 import { el, iconSvg } from '../lib/dom'
+import { loadWidgetChunk } from '../lib/helpers'
 import type { WidgetStrings } from '../types'
 
 export interface HeaderState {
@@ -14,132 +15,149 @@ export interface HeaderState {
   strings: WidgetStrings
 }
 
-const ICONS = {
-  export: ['M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4', 'M7 10l5 5 5-5', 'M12 15V3'],
-  volOn: ['M11 5L6 9H2v6h4l5 4V5z', 'M15.5 8.5a5 5 0 0 1 0 7'],
-  volOff: ['M11 5L6 9H2v6h4l5 4V5z', 'M22 9l-6 6', 'M16 9l6 6'],
-  moon: 'M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z',
-  sun: [
-    'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
-    'M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4'
-  ],
-  expand: ['M15 3h6v6', 'M9 21H3v-6', 'M21 3l-7 7', 'M3 21l7-7'],
-  compact: [
-    'M8 3v3a2 2 0 0 1-2 2H3',
-    'M21 8h-3a2 2 0 0 1-2-2V3',
-    'M16 21v-3a2 2 0 0 1 2-2h3',
-    'M3 16h3a2 2 0 0 1 2 2v3'
-  ]
-}
-
-export function createHeader(handlers: {
+interface HeaderHandlers {
+  shadowRoot: ShadowRoot
+  moduleBaseUrl: string
   onToggleExpand: () => void
   onToggleTheme: () => void
   onToggleMute: () => void
   onExport: () => void
   onClose: () => void
-}) {
-  const initialSpan = document.createTextNode('S')
-  const logoImg = el('img', {
-    class: 'sbz-brand-logo',
-    attrs: {
-      alt: '',
-      style: 'width:100%;height:100%;object-fit:cover;border-radius:inherit;display:none'
-    }
-  }) as HTMLImageElement
-  logoImg.addEventListener('error', () => {
-    logoImg.style.display = 'none'
-  })
-  const dot = el('span', { class: 'sbz-dot sbz-dot-off' })
+}
+
+type MountHeaderMenuFn = (
+  container: HTMLElement,
+  shadowRoot: ShadowRoot,
+  state: HeaderState,
+  handlers: HeaderHandlers,
+  triggerEl: HTMLElement,
+  onClose: () => void
+) => () => void
+
+export function createHeader(handlers: HeaderHandlers) {
+  let latestInitial = 'S'
+  let lastState: HeaderState | null = null
+  let menuOpen = false
+  let cleanupMenu: (() => void) | undefined
+
+  const initialSpan = document.createTextNode(latestInitial)
+  const logoImg = el('img', { attrs: { alt: '', hidden: '' } }) as HTMLImageElement
+
   const avatar = el(
     'div',
     { class: 'sbz-avatar', attrs: { 'aria-hidden': 'true' } },
     logoImg,
-    initialSpan,
-    dot
+    initialSpan
   )
-  const titleEl = el('p', { class: 'sbz-head-title' })
-  const subEl = el('p', { class: 'sbz-head-sub' })
-  const left = el(
-    'div',
-    { class: 'sbz-head-left' },
-    avatar,
-    el('div', { class: 'sbz-head-meta' }, titleEl, subEl)
-  )
+  logoImg.addEventListener('error', () => {
+    logoImg.hidden = true
+    avatar.classList.remove('sbz-avatar-img')
+    initialSpan.textContent = latestInitial
+  })
 
-  const expBtn = el(
+  const titleEl = el('p', { class: 'sbz-head-title' })
+  const dot = el('span', { class: 'sbz-dot sbz-dot-off' })
+  const statusTextEl = el('span')
+  const presenceEl = el('span', { class: 'sbz-presence sbz-presence-off' }, dot, statusTextEl)
+  const subEl = el('p', { class: 'sbz-head-sub' })
+  const menuHost = el('div')
+
+  const closeMenu = () => {
+    menuOpen = false
+    moreBtn.setAttribute('aria-expanded', 'false')
+    cleanupMenu?.()
+    cleanupMenu = undefined
+  }
+
+  const toggleMenu = () => {
+    if (menuOpen || !lastState) return closeMenu()
+    menuOpen = true
+    moreBtn.setAttribute('aria-expanded', 'true')
+    void loadWidgetChunk<{ mountHeaderMenu: MountHeaderMenuFn }>(
+      handlers.moduleBaseUrl,
+      'extras.js'
+    ).then((mod) => {
+      if (!menuOpen || !lastState) return
+      cleanupMenu?.()
+      cleanupMenu = mod.mountHeaderMenu(
+        menuHost,
+        handlers.shadowRoot,
+        lastState,
+        handlers,
+        moreBtn,
+        closeMenu
+      )
+    }, closeMenu)
+  }
+
+  const moreIcon = iconSvg('M5 12h.01M12 12h.01M19 12h.01', 16)
+  moreIcon.setAttribute('stroke-width', '2.6')
+  const moreBtn = el(
     'button',
-    { type: 'button', class: 'sbz-hbtn', on: { click: handlers.onExport } },
-    iconSvg(ICONS.export, 14)
+    {
+      type: 'button',
+      class: 'sbz-hbtn',
+      attrs: { 'aria-haspopup': 'menu', 'aria-expanded': 'false' },
+      on: { click: toggleMenu }
+    },
+    moreIcon
   )
-  const muteBtn = el('button', {
-    type: 'button',
-    class: 'sbz-hbtn',
-    on: { click: handlers.onToggleMute }
-  })
-  const themeBtn = el('button', {
-    type: 'button',
-    class: 'sbz-hbtn',
-    on: { click: handlers.onToggleTheme }
-  })
-  const sizeBtn = el('button', {
-    type: 'button',
-    class: 'sbz-hbtn sbz-hide-sm',
-    on: { click: handlers.onToggleExpand }
-  })
-  const closeBtn = el('button', {
-    type: 'button',
-    class: 'sbz-close',
-    text: '×',
-    on: { click: handlers.onClose }
-  })
+  const closeBtn = el(
+    'button',
+    { type: 'button', class: 'sbz-hbtn', on: { click: handlers.onClose } },
+    iconSvg('M18 6L6 18M6 6l12 12', 16)
+  )
 
   const root = el(
     'header',
     { class: 'sbz-head' },
-    left,
-    el('div', { class: 'sbz-head-actions' }, expBtn, muteBtn, themeBtn, sizeBtn, closeBtn)
+    el(
+      'div',
+      { class: 'sbz-head-left' },
+      avatar,
+      el(
+        'div',
+        { class: 'sbz-head-meta' },
+        el('div', { class: 'sbz-head-top' }, titleEl, presenceEl),
+        subEl
+      )
+    ),
+    el('div', { class: 'sbz-head-actions' }, moreBtn, closeBtn),
+    menuHost
   )
 
   const update = (s: HeaderState) => {
-    const safeLogo = s.logoUrl && /^https?:\/\//i.test(s.logoUrl.trim()) ? s.logoUrl.trim() : null
+    lastState = s
+    latestInitial = (s.workspaceName.trim()[0] ?? 'S').toUpperCase()
+    const safeLogo = s.logoUrl && /^https?:\/\//i.test(s.logoUrl.trim()) ? s.logoUrl.trim() : ''
     if (safeLogo) {
       if (logoImg.getAttribute('src') !== safeLogo) logoImg.setAttribute('src', safeLogo)
-      logoImg.style.display = 'block'
-      initialSpan.textContent = ''
     } else {
       logoImg.removeAttribute('src')
-      logoImg.style.display = 'none'
-      initialSpan.textContent = (s.workspaceName.trim()[0] ?? 'S').toUpperCase()
     }
-    const dotClass = !s.wsConnected
-      ? 'sbz-dot-connecting'
+    logoImg.hidden = !safeLogo
+    avatar.classList.toggle('sbz-avatar-img', Boolean(safeLogo))
+    initialSpan.textContent = safeLogo ? '' : latestInitial
+
+    const [kind, label] = !s.wsConnected
+      ? ['connecting', s.strings.connecting]
       : s.supportOnline
-        ? 'sbz-dot-on'
-        : 'sbz-dot-off'
-    const statusLabel = !s.wsConnected
-      ? s.strings.connecting
-      : s.supportOnline
-        ? s.strings.online
-        : s.strings.offline
-    dot.className = `sbz-dot ${dotClass}`
+        ? ['on', s.strings.online]
+        : ['off', s.strings.offline]
+    dot.className = `sbz-dot sbz-dot-${kind}`
+    presenceEl.className = `sbz-presence sbz-presence-${kind}`
+    statusTextEl.textContent = label
     titleEl.textContent = s.workspaceName
-    subEl.textContent = `${statusLabel} · ${s.subtitle}`
 
-    expBtn.hidden = !s.canExport
-    expBtn.setAttribute('aria-label', s.strings.exportChat)
+    const sub = s.subtitle.trim()
+    subEl.textContent = sub
+    subEl.hidden = !sub
 
-    muteBtn.setAttribute('aria-label', s.isMuted ? s.strings.unmute : s.strings.mute)
-    muteBtn.replaceChildren(iconSvg(s.isMuted ? ICONS.volOff : ICONS.volOn, 14))
-
-    themeBtn.setAttribute('aria-label', s.isDark ? s.strings.lightMode : s.strings.darkMode)
-    themeBtn.replaceChildren(iconSvg(s.isDark ? ICONS.sun : ICONS.moon, 14))
-
-    sizeBtn.setAttribute('aria-label', s.isExpanded ? s.strings.compact : s.strings.expand)
-    sizeBtn.replaceChildren(iconSvg(s.isExpanded ? ICONS.compact : ICONS.expand, 14))
-
+    moreBtn.setAttribute('aria-label', s.strings.moreOptions)
     closeBtn.setAttribute('aria-label', s.strings.close)
+
+    if (menuOpen) closeMenu()
   }
 
-  return { root, update }
+  return { root, update, closeMenu, destroy: closeMenu }
 }

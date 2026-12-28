@@ -1,4 +1,6 @@
+import type { HeaderState } from './components/header'
 import { createMessageItem as createBaseMessageItem } from './components/message-item'
+import { el, iconSvg } from './lib/dom'
 import { appendSheet } from './lib/sheet'
 import type { WidgetMessage, WidgetStrings } from './types'
 
@@ -79,6 +81,17 @@ export const EXTRAS_CSS = `
 .sbz-lightbox{position:fixed;inset:0;background:rgb(0 0 0 / .82);z-index:2147483001;display:flex;align-items:center;justify-content:center;padding:20px}
 .sbz-lightbox img{max-width:92vw;max-height:88vh;border-radius:var(--sbz-radius-lg);box-shadow:0 20px 60px rgb(0 0 0 / .5)}
 .sbz-lightbox-x{position:absolute;top:16px;inset-inline-end:16px;width:36px;height:36px;border-radius:50%;border:none;background:rgb(255 255 255 / .18);color:#fff;font-size:20px;cursor:pointer}
+@keyframes sbz-menupop{from{opacity:0;transform:translateY(-4px) scale(.96)}to{opacity:1;transform:translateY(0) scale(1)}}
+.sbz-menu{position:absolute;top:calc(100% + 6px);inset-inline-end:12px;min-width:196px;padding:5px;background:var(--sbz-canvas);border:1px solid var(--sbz-border);border-radius:var(--sbz-radius-xl);box-shadow:0 12px 32px -4px rgb(0 0 0/16%),0 2px 6px rgb(0 0 0/6%);z-index:30;display:flex;flex-direction:column;gap:2px;transform-origin:top right;animation:sbz-menupop .15s var(--sbz-ease-out)}
+[dir=rtl] .sbz-menu{transform-origin:top left}
+.sbz-wrap.sbz-dark .sbz-menu{box-shadow:0 16px 40px -4px rgb(0 0 0/56%),0 2px 8px rgb(0 0 0/30%)}
+.sbz-menu-item{appearance:none;border:0;background:transparent;color:var(--sbz-text);font:inherit;font-size:13px;font-weight:500;padding:8px 10px;border-radius:var(--sbz-radius-lg);display:flex;align-items:center;gap:9px;width:100%;text-align:start;cursor:pointer;transition:background-color 140ms ease,transform 140ms var(--sbz-ease-out)}
+.sbz-menu-item svg{color:var(--sbz-icon);flex-shrink:0}
+@media (hover:hover) and (pointer:fine){.sbz-menu-item:hover{background:var(--sbz-muted-wash)}.sbz-menu-item:hover svg{color:var(--sbz-text)}}
+.sbz-menu-item:active{transform:scale(.98)}
+.sbz-menu-item:focus-visible{outline:2px solid var(--sbz-brand-text);outline-offset:-2px}
+.sbz-menu-sep{height:1px;background:var(--sbz-border);margin:4px 6px}
+@media (prefers-reduced-motion:reduce){.sbz-menu{animation:none!important}.sbz-menu-item{transition:none!important}}
 `
 
 export function wrapSelection(
@@ -614,6 +627,143 @@ export function startProactivePoller(opts: {
     } catch {}
   }, 5000)
   return () => window.clearInterval(timer)
+}
+
+const HEADER_MENU_ICONS = {
+  export: ['M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4', 'M7 10l5 5 5-5', 'M12 15V3'],
+  volOn: ['M11 5L6 9H2v6h4l5 4V5z', 'M15.5 8.5a5 5 0 0 1 0 7'],
+  volOff: ['M11 5L6 9H2v6h4l5 4V5z', 'M22 9l-6 6', 'M16 9l6 6'],
+  moon: 'M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z',
+  sun: [
+    'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z',
+    'M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M6.3 17.7l-1.4 1.4M19.1 4.9l-1.4 1.4'
+  ],
+  expand: ['M15 3h6v6', 'M9 21H3v-6', 'M21 3l-7 7', 'M3 21l7-7'],
+  compact: [
+    'M8 3v3a2 2 0 0 1-2 2H3',
+    'M21 8h-3a2 2 0 0 1-2-2V3',
+    'M16 21v-3a2 2 0 0 1 2-2h3',
+    'M3 16h3a2 2 0 0 1 2 2v3'
+  ]
+}
+
+export function mountHeaderMenu(
+  container: HTMLElement,
+  shadowRoot: ShadowRoot,
+  state: HeaderState,
+  handlers: {
+    onToggleMute: () => void
+    onToggleTheme: () => void
+    onToggleExpand: () => void
+    onExport: () => void
+  },
+  triggerEl: HTMLElement,
+  onClose: () => void
+): () => void {
+  appendSheet(shadowRoot, EXTRAS_CSS, 'extras')
+
+  const menu = el('div', {
+    class: 'sbz-menu',
+    attrs: { role: 'menu', 'aria-label': state.strings.moreOptions }
+  })
+
+  const items: HTMLButtonElement[] = []
+  const addItem = (
+    icon: string | string[],
+    label: string,
+    onAction: () => void,
+    extraClass?: string
+  ) => {
+    const btn = el(
+      'button',
+      {
+        type: 'button',
+        class: extraClass ? `sbz-menu-item ${extraClass}` : 'sbz-menu-item',
+        attrs: { role: 'menuitem', tabindex: '-1' },
+        on: {
+          click: () => {
+            onAction()
+            onClose()
+          }
+        }
+      },
+      iconSvg(icon, 15),
+      el('span', { text: label })
+    )
+    items.push(btn)
+    menu.appendChild(btn)
+  }
+
+  addItem(
+    state.isMuted ? HEADER_MENU_ICONS.volOn : HEADER_MENU_ICONS.volOff,
+    state.isMuted ? state.strings.unmute : state.strings.mute,
+    handlers.onToggleMute
+  )
+  addItem(
+    state.isDark ? HEADER_MENU_ICONS.sun : HEADER_MENU_ICONS.moon,
+    state.isDark ? state.strings.lightMode : state.strings.darkMode,
+    handlers.onToggleTheme
+  )
+  addItem(
+    state.isExpanded ? HEADER_MENU_ICONS.compact : HEADER_MENU_ICONS.expand,
+    state.isExpanded ? state.strings.compact : state.strings.expand,
+    handlers.onToggleExpand,
+    'sbz-hide-sm'
+  )
+
+  if (state.canExport) {
+    menu.appendChild(el('div', { class: 'sbz-menu-sep', attrs: { role: 'separator' } }))
+    addItem(HEADER_MENU_ICONS.export, state.strings.exportChat, handlers.onExport)
+  }
+
+  const getVisibleItems = () => items.filter((item) => item.offsetParent !== null)
+
+  const onPointerDown = (e: PointerEvent) => {
+    const path = e.composedPath()
+    if (!path.includes(menu) && !path.includes(triggerEl)) {
+      onClose()
+    }
+  }
+
+  const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      e.preventDefault()
+      onClose()
+      triggerEl.focus()
+      return
+    }
+    const visible = getVisibleItems()
+    if (visible.length === 0) return
+    const active = shadowRoot.activeElement as HTMLElement | null
+    const idx = visible.indexOf(active as HTMLButtonElement)
+    if (e.key === 'ArrowDown') {
+      e.preventDefault()
+      visible[(idx + 1) % visible.length]?.focus()
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault()
+      visible[(idx - 1 + visible.length) % visible.length]?.focus()
+    } else if (e.key === 'Home') {
+      e.preventDefault()
+      visible[0]?.focus()
+    } else if (e.key === 'End') {
+      e.preventDefault()
+      visible[visible.length - 1]?.focus()
+    }
+  }
+
+  document.addEventListener('pointerdown', onPointerDown)
+  window.addEventListener('keydown', onKeyDown)
+  container.replaceChildren(menu)
+  const rafId = requestAnimationFrame(() => {
+    getVisibleItems()[0]?.focus()
+  })
+
+  return () => {
+    cancelAnimationFrame(rafId)
+    document.removeEventListener('pointerdown', onPointerDown)
+    window.removeEventListener('keydown', onKeyDown)
+    container.replaceChildren()
+  }
 }
 
 export function createMessageItem(opts: Parameters<typeof createBaseMessageItem>[0]) {
