@@ -8,6 +8,7 @@ export const LOADER_CSS = `
 :host{all:initial;${BASE_VARS};font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;color:var(--sbz-text)}
 *,*::before,*::after{box-sizing:border-box}
 .sbz-wrap{position:fixed;inset-block-end:20px;inset-inline-end:20px;z-index:2147483000;display:flex;flex-direction:column;align-items:flex-end;gap:12px}
+.sbz-left{inset-inline-end:auto;inset-inline-start:20px;align-items:flex-start}
 .sbz-launcher{position:relative;min-width:54px;height:54px;padding-inline:15px;border-radius:var(--sbz-radius-pill);border:none;cursor:pointer;background:var(--sbz-brand);color:var(--sbz-brand-fg);display:inline-flex;align-items:center;justify-content:center;gap:0;box-shadow:var(--sbz-launcher-shadow);transition:all var(--sbz-duration-base) var(--sbz-ease-out)}
 .sbz-launcher:hover{transform:translateY(-1px);box-shadow:var(--sbz-launcher-shadow-hover)}
 .sbz-launcher:focus-visible{outline:2px solid var(--sbz-brand);outline-offset:3px}

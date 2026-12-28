@@ -578,6 +578,10 @@ export async function initWidgetSession({
             logoUrl: workspace.logoUrl,
             hidePoweredBy: workspace.whiteLabelHidePoweredBy && allowWhiteLabel,
             hasPublicArticles,
+            position:
+              workspace.settingsJson.widgetPosition === 'left'
+                ? ('left' as const)
+                : ('right' as const),
             prechat: workspace.prechatConfigJson
           },
           messages: messageRows.map(toWidgetMessage)
@@ -983,7 +987,9 @@ export async function getWidgetConfig({
       launcherText,
       // Visitor locale wins over the workspace default so multilingual sites
       // see a matching label even before the chat bundle resolves full i18n.
-      launcherLabel: resolveLauncherLabel(locale ?? defaultLocale)
+      launcherLabel: resolveLauncherLabel(locale ?? defaultLocale),
+      position:
+        workspace.settingsJson.widgetPosition === 'left' ? ('left' as const) : ('right' as const)
     }
   }
 }

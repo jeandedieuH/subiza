@@ -170,9 +170,17 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
     wrapEl.style.setProperty('--sbz-brand-fg', getBrandForeground(brand))
     wrapEl.style.setProperty('--sbz-brand-text', getAccessibleBrandText(brand, surfaceBg))
   }
+  const resolveActivePosition = () =>
+    settings.position ??
+    (hasServerBranding
+      ? branding.position
+      : wrapEl?.classList.contains('sbz-left')
+        ? 'left'
+        : undefined) ??
+    'right'
   const syncWrap = () => {
     wrapEl?.classList.toggle('sbz-dark', isDark)
-    wrapEl?.classList.toggle('sbz-left', settings.position === 'left')
+    wrapEl?.classList.toggle('sbz-left', resolveActivePosition() === 'left')
     const vv = window.visualViewport
     if (vv && wrapEl) wrapEl.style.setProperty('--sbz-vh', `${vv.height}px`)
     syncBrand()
@@ -1145,7 +1153,7 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
         if (!isOpen) setUnread(countUnreadSupport(data.messages))
 
         ctx.applyBrand(active.brandColor ?? data.branding.brandColor)
-        syncBrand()
+        syncWrap()
         if (wrapEl) {
           if (isRtlLocale(active.locale ?? data.branding.defaultLocale)) {
             wrapEl.setAttribute('dir', 'rtl')

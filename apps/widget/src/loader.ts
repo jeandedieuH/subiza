@@ -6,7 +6,8 @@ import type {
   SubizaIdentifyPayload,
   SubizaMountContext,
   SubizaWidgetSettings,
-  WidgetConfigPayload
+  WidgetConfigPayload,
+  WidgetPosition
 } from './types'
 
 export type {
@@ -25,13 +26,10 @@ declare global {
   }
 }
 
-const RTL_LANGS = new Set(['ar', 'he', 'fa', 'ur'])
 const DEFAULT_ARIA_LABEL = 'Chat'
 
 function isRtl(locale?: string): boolean {
-  if (!locale) return false
-  const base = locale.toLowerCase().split(/[-_]/)[0] ?? ''
-  return RTL_LANGS.has(base)
+  return Boolean(locale && /^(ar|he|fa|ur)($|[-_])/i.test(locale))
 }
 
 // The eager loader uses the compact perceived-brightness check rather than the
@@ -55,18 +53,23 @@ function readScriptConfig(): Partial<SubizaWidgetSettings> & { scriptSrc?: strin
   if (!script) return {}
 
   const d = script.dataset
-  return {
-    ...(d.workspaceId ? { workspaceId: d.workspaceId } : {}),
-    ...(d.apiUrl ? { apiUrl: d.apiUrl } : {}),
-    ...(d.brandColor ? { brandColor: d.brandColor } : {}),
-    ...(d.locale ? { locale: d.locale } : {}),
-    ...(d.userId ? { userId: d.userId } : {}),
-    ...(d.userHash ? { userHash: d.userHash } : {}),
-    ...(d.name ? { name: d.name } : {}),
-    ...(d.email ? { email: d.email } : {}),
-    ...(d.launcherText !== undefined ? { launcherText: d.launcherText } : {}),
-    ...(script.src ? { scriptSrc: script.src } : {})
+  const out: Partial<SubizaWidgetSettings> & { scriptSrc?: string } = {}
+  for (const k of [
+    'workspaceId',
+    'apiUrl',
+    'brandColor',
+    'locale',
+    'userId',
+    'userHash',
+    'name',
+    'email'
+  ] as const) {
+    if (d[k]) out[k] = d[k]
   }
+  if (d.launcherText !== undefined) out.launcherText = d.launcherText
+  if (d.position === 'left' || d.position === 'right') out.position = d.position
+  if (script.src) out.scriptSrc = script.src
+  return out
 }
 
 function resolveChatModuleUrl(scriptSrc: string | undefined, apiUrl: string): string {
@@ -185,13 +188,14 @@ function bootstrapWidget(): WidgetInstance | null {
   let openChangeHandler: ((isOpen: boolean) => void) | null = null
   let configBrand: string | undefined
   let configLabel: string | null = null
+  let configPosition: WidgetPosition | undefined
   let configRequest = 0
   const pendingIdentifies: SubizaIdentifyPayload[] = []
   const chatUrl = resolveChatModuleUrl(scriptConfig.scriptSrc, apiUrl)
 
   const applyVisualSettings = () => {
-    if (isRtl(settings.locale)) wrap.setAttribute('dir', 'rtl')
-    else wrap.removeAttribute('dir')
+    wrap.dir = isRtl(settings.locale) ? 'rtl' : ''
+    wrap.classList.toggle('sbz-left', (settings.position ?? configPosition) === 'left')
     // Embedder overrides always win over workspace-driven configuration; when
     // an override is removed, reset explicitly rather than leaking the old color.
     applyBrand(settings.brandColor ?? configBrand ?? '')
@@ -283,6 +287,7 @@ function bootstrapWidget(): WidgetInstance | null {
         if (destroyed || requestId !== configRequest) return
         configBrand = config.brandColor
         configLabel = config.launcherText ?? config.launcherLabel
+        configPosition = config.position
         applyVisualSettings()
       })
       .catch(() => {
@@ -364,12 +369,8 @@ export function destroyWidget(): void {
   activeWidget = null
 }
 
-function autoMountWidget(): void {
-  mountWidget()
-}
-
 if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', autoMountWidget)
+  document.addEventListener('DOMContentLoaded', () => mountWidget())
 } else {
-  autoMountWidget()
+  mountWidget()
 }

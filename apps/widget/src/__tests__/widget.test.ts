@@ -362,6 +362,17 @@ describe('@subiza/widget embed lifecycle contract', () => {
     expect(embedRuntimeSource).not.toContain("createElement('script')")
   })
 
+  test('loader applies left/right placement before chat.js loads and chat preserves workspace fallback', () => {
+    expect(LOADER_CSS).toContain('.sbz-left{')
+    expect(loaderSource).toContain("d.position === 'left' || d.position === 'right'")
+    expect(loaderSource).toContain(
+      "wrap.classList.toggle('sbz-left', (settings.position ?? configPosition) === 'left')"
+    )
+    expect(loaderSource).toContain('configPosition = config.position')
+    expect(chatSource).toContain('resolveActivePosition')
+    expect(chatSource).toContain('branding.position')
+  })
+
   test('prechat module maps phone fields to tel, captures name & phone, and provides an anonymous skip action', () => {
     const prechatSource = readFileSync(new URL('../prechat.ts', import.meta.url), 'utf8')
     expect(prechatSource).toContain("field.type === 'phone' ? 'tel'")

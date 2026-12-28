@@ -485,7 +485,8 @@ async function loadWorkspaceDetailInTx(
       brandColor: row.settingsJson.brandColor ?? DEFAULT_BRAND_COLOR,
       defaultLocale: row.settingsJson.defaultLocale ?? 'en',
       timezone: row.settingsJson.timezone ?? 'UTC',
-      launcherText: row.settingsJson.launcherText ?? null
+      launcherText: row.settingsJson.launcherText ?? null,
+      widgetPosition: row.settingsJson.widgetPosition === 'left' ? 'left' : 'right'
     },
     businessHours: row.businessHoursJson ?? null,
     oooEnabled: row.oooEnabled,
@@ -677,6 +678,9 @@ export async function updateWorkspaceSettings({
             // undefined keys, effectively removing the setting.
             ...(input.settings.launcherText !== undefined
               ? { launcherText: input.settings.launcherText.trim() || undefined }
+              : {}),
+            ...(input.settings.widgetPosition !== undefined
+              ? { widgetPosition: input.settings.widgetPosition }
               : {})
           }
         : undefined

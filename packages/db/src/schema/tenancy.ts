@@ -48,6 +48,8 @@ export interface WorkspaceSettings {
   timezone?: string
   /** Custom launcher call-to-action text for the web widget; unset uses the localized default. */
   launcherText?: string | undefined
+  /** Corner placement of the web chat widget launcher and panel; defaults to bottom-right. */
+  widgetPosition?: 'right' | 'left' | undefined
 }
 
 export const workspaces = pgTable('workspaces', {

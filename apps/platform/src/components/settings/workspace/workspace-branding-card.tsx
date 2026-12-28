@@ -7,6 +7,7 @@ import {
   getContrastRatio,
   normalizeHexColor,
   resolveBrandColor,
+  type WidgetPosition,
   type WorkspaceDetail
 } from '@subiza/shared'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
@@ -138,6 +139,9 @@ export function WorkspaceBrandingCard({ workspace, isAdmin }: WorkspaceBrandingC
   const [defaultLocale, setDefaultLocale] = useState(workspace.settings.defaultLocale)
   const [timezone, setTimezone] = useState(workspace.settings.timezone)
   const [launcherText, setLauncherText] = useState(workspace.settings.launcherText ?? '')
+  const [widgetPosition, setWidgetPosition] = useState<WidgetPosition>(
+    workspace.settings.widgetPosition
+  )
   const [logoUrl, setLogoUrl] = useState(workspace.logoUrl ?? '')
   const [hidePoweredBy, setHidePoweredBy] = useState(Boolean(workspace.whiteLabelHidePoweredBy))
 
@@ -147,6 +151,7 @@ export function WorkspaceBrandingCard({ workspace, isAdmin }: WorkspaceBrandingC
     setDefaultLocale(workspace.settings.defaultLocale)
     setTimezone(workspace.settings.timezone)
     setLauncherText(workspace.settings.launcherText ?? '')
+    setWidgetPosition(workspace.settings.widgetPosition)
     setLogoUrl(workspace.logoUrl ?? '')
     setHidePoweredBy(Boolean(workspace.whiteLabelHidePoweredBy))
   }, [
@@ -154,6 +159,7 @@ export function WorkspaceBrandingCard({ workspace, isAdmin }: WorkspaceBrandingC
     workspace.settings.defaultLocale,
     workspace.settings.timezone,
     workspace.settings.launcherText,
+    workspace.settings.widgetPosition,
     workspace.logoUrl,
     workspace.whiteLabelHidePoweredBy
   ])
@@ -185,7 +191,8 @@ export function WorkspaceBrandingCard({ workspace, isAdmin }: WorkspaceBrandingC
             brandColor: validHex,
             defaultLocale,
             timezone,
-            launcherText
+            launcherText,
+            widgetPosition
           }
         }
       })
@@ -274,28 +281,92 @@ export function WorkspaceBrandingCard({ workspace, isAdmin }: WorkspaceBrandingC
             </div>
           </div>
 
-          {/* Launcher label shown inside the widget bubble next to the chat icon */}
-          <div className="space-y-2">
-            <Label htmlFor="ws-launcher-text">
-              <Trans comment="Label for the widget launcher button text input">Launcher Text</Trans>
-            </Label>
-            <Input
-              id="ws-launcher-text"
-              disabled={!isAdmin || saveMutation.isPending}
-              maxLength={48}
-              placeholder={t({
-                message: 'Chat with us',
-                comment: 'Placeholder for widget launcher button text'
-              })}
-              value={launcherText}
-              onChange={(e) => setLauncherText(e.target.value)}
-              className="max-w-xs"
-            />
-            <p className="text-xs text-subtle-foreground">
-              <Trans>
-                Shown inside the chat bubble on your site. Leave empty to use a localized default.
-              </Trans>
-            </p>
+          {/* Launcher label and corner placement */}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-2">
+              <Label htmlFor="ws-launcher-text">
+                <Trans comment="Label for the widget launcher button text input">
+                  Launcher Text
+                </Trans>
+              </Label>
+              <Input
+                id="ws-launcher-text"
+                disabled={!isAdmin || saveMutation.isPending}
+                maxLength={48}
+                placeholder={t({
+                  message: 'Chat with us',
+                  comment: 'Placeholder for widget launcher button text'
+                })}
+                value={launcherText}
+                onChange={(e) => setLauncherText(e.target.value)}
+              />
+              <p className="text-xs text-subtle-foreground">
+                <Trans>
+                  Shown inside the chat bubble on your site. Leave empty to use a localized default.
+                </Trans>
+              </p>
+            </div>
+
+            <div className="space-y-2">
+              <Label id="ws-widget-position-label">
+                <Trans comment="Label for the live chat widget screen corner placement selector">
+                  Widget Placement
+                </Trans>
+              </Label>
+              <div
+                role="radiogroup"
+                aria-labelledby="ws-widget-position-label"
+                className="grid grid-cols-2 gap-2"
+              >
+                {(['left', 'right'] as const).map((pos) => {
+                  const selected = widgetPosition === pos
+                  const disabled = !isAdmin || saveMutation.isPending
+                  return (
+                    <label
+                      key={pos}
+                      className={`flex h-9 items-center justify-center gap-2 rounded-lg border px-3 text-xs font-medium transition-colors focus-within:ring-2 focus-within:ring-primary/40 ${
+                        selected
+                          ? 'border-primary bg-primary/10 text-foreground'
+                          : 'border-border bg-background text-subtle-foreground hover:border-border/80 hover:text-foreground'
+                      } ${disabled ? 'cursor-not-allowed opacity-50' : 'cursor-pointer'}`}
+                    >
+                      <input
+                        type="radio"
+                        name="ws-widget-position"
+                        value={pos}
+                        checked={selected}
+                        disabled={disabled}
+                        onChange={() => setWidgetPosition(pos)}
+                        className="sr-only"
+                      />
+                      <span
+                        aria-hidden="true"
+                        className={`flex h-4 w-5 items-end rounded-[3px] border border-current/40 p-0.5 ${
+                          pos === 'left' ? 'justify-start' : 'justify-end'
+                        }`}
+                      >
+                        <span className="h-1.5 w-1.5 rounded-full bg-current" />
+                      </span>
+                      {pos === 'left' ? (
+                        <Trans comment="Widget placement option for bottom-left corner of the screen">
+                          Bottom left
+                        </Trans>
+                      ) : (
+                        <Trans comment="Widget placement option for bottom-right corner of the screen">
+                          Bottom right
+                        </Trans>
+                      )}
+                    </label>
+                  )
+                })}
+              </div>
+              <p className="text-xs text-subtle-foreground">
+                <Trans>
+                  Default corner for the live chat launcher. Embeds can still override this per
+                  page.
+                </Trans>
+              </p>
+            </div>
           </div>
 
           <ChatIconUploader

@@ -34,6 +34,7 @@ export interface WidgetConfigPayload {
   logoUrl?: string | null | undefined
   launcherText: string | null
   launcherLabel: string
+  position?: WidgetPosition | undefined
 }
 
 export type SubizaCommand = 'open' | 'close' | 'toggle' | 'identify'
@@ -142,6 +143,7 @@ export interface InitResponse {
     logoUrl?: string | null | undefined
     hidePoweredBy?: boolean | undefined
     hasPublicArticles?: boolean | undefined
+    position?: WidgetPosition | undefined
     prechat?: PrechatConfig | undefined
   }
   messages: WidgetMessage[]

@@ -47,6 +47,10 @@ export const prechatConfigSchema = z.object({
   fields: z.array(prechatFieldSchema).optional()
 })
 
+export const widgetPositionSchema = z.enum(['right', 'left'])
+
+export type WidgetPosition = z.infer<typeof widgetPositionSchema>
+
 export const widgetBrandingSchema = z.object({
   workspaceName: z.string(),
   brandColor: z.string(),
@@ -54,6 +58,7 @@ export const widgetBrandingSchema = z.object({
   logoUrl: z.string().nullable().optional(),
   hidePoweredBy: z.boolean().optional(),
   hasPublicArticles: z.boolean().optional(),
+  position: widgetPositionSchema.optional(),
   prechat: prechatConfigSchema.optional()
 })
 
@@ -72,7 +77,9 @@ export const widgetConfigResponseSchema = z.object({
   /** Workspace-defined launcher text; null means "use the localized default". */
   launcherText: z.string().nullable(),
   /** Localized default launcher label resolved from the requested locale. */
-  launcherLabel: z.string()
+  launcherLabel: z.string(),
+  /** Corner placement of the launcher and panel ('right' or 'left'). */
+  position: widgetPositionSchema
 })
 
 export type WidgetConfigResponse = z.infer<typeof widgetConfigResponseSchema>
