@@ -212,9 +212,15 @@ describe('@subiza/core embed runtime', () => {
     await flushLoader()
 
     controller.open()
+    controller.hide()
+    controller.show()
+    controller.update({ hideLauncher: true })
     controller.identify({ userId: 'u_1', userHash: 'hash', email: 'user@example.com' })
 
     expect(mock.commands).toContainEqual(['open', undefined])
+    expect(mock.commands).toContainEqual(['hide', undefined])
+    expect(mock.commands).toContainEqual(['show', undefined])
+    expect(mock.mounted.at(-1)).toMatchObject({ hideLauncher: true })
     expect(mock.commands).toContainEqual([
       'identify',
       { userId: 'u_1', userHash: 'hash', email: 'user@example.com' }

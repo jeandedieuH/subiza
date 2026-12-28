@@ -27,6 +27,7 @@ import {
   DEFAULT_BRAND_COLOR,
   generateUuidV7,
   hasMinimumRole,
+  normalizeWidgetVisibility,
   PLAN_FEATURE_KEYS,
   type PlanFeatureKey,
   type PresenceStatus,
@@ -486,7 +487,8 @@ async function loadWorkspaceDetailInTx(
       defaultLocale: row.settingsJson.defaultLocale ?? 'en',
       timezone: row.settingsJson.timezone ?? 'UTC',
       launcherText: row.settingsJson.launcherText ?? null,
-      widgetPosition: row.settingsJson.widgetPosition === 'left' ? 'left' : 'right'
+      widgetPosition: row.settingsJson.widgetPosition === 'left' ? 'left' : 'right',
+      widgetVisibility: normalizeWidgetVisibility(row.settingsJson.widgetVisibility)
     },
     businessHours: row.businessHoursJson ?? null,
     oooEnabled: row.oooEnabled,
@@ -681,6 +683,9 @@ export async function updateWorkspaceSettings({
               : {}),
             ...(input.settings.widgetPosition !== undefined
               ? { widgetPosition: input.settings.widgetPosition }
+              : {}),
+            ...(input.settings.widgetVisibility !== undefined
+              ? { widgetVisibility: normalizeWidgetVisibility(input.settings.widgetVisibility) }
               : {})
           }
         : undefined

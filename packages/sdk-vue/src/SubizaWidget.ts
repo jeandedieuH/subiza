@@ -39,12 +39,15 @@ export interface SubizaWidgetProps {
   voiceNotes?: boolean | undefined
   sound?: boolean | undefined
   launcherText?: string | undefined
+  hideLauncher?: boolean | undefined
 }
 
 export interface SubizaContextValue {
   open: () => void
   close: () => void
   toggle: () => void
+  hide: () => void
+  show: () => void
   identify: (payload: SubizaIdentifyInput) => void
 }
 
@@ -70,7 +73,8 @@ function buildEmbedOptions(props: SubizaWidgetProps): SubizaEmbedOptions {
     quickPrompts: props.quickPrompts,
     voiceNotes: props.voiceNotes,
     sound: props.sound,
-    launcherText: props.launcherText
+    launcherText: props.launcherText,
+    hideLauncher: props.hideLauncher
   }
 }
 
@@ -90,7 +94,8 @@ function buildEmbedUpdate(props: SubizaWidgetProps): SubizaEmbedUpdate {
     quickPrompts: props.quickPrompts,
     voiceNotes: props.voiceNotes,
     sound: props.sound,
-    launcherText: props.launcherText
+    launcherText: props.launcherText,
+    hideLauncher: props.hideLauncher
   }
 }
 
@@ -117,7 +122,8 @@ export const SubizaWidget = defineComponent({
     quickPrompts: { type: Array as PropType<string[]> },
     voiceNotes: { type: Boolean as PropType<boolean | undefined>, default: undefined },
     sound: { type: Boolean as PropType<boolean | undefined>, default: undefined },
-    launcherText: optionalString
+    launcherText: optionalString,
+    hideLauncher: { type: Boolean as PropType<boolean | undefined>, default: undefined }
   },
   setup(rawProps, { slots }) {
     const props = rawProps as SubizaWidgetProps
@@ -190,7 +196,8 @@ export const SubizaWidget = defineComponent({
         props.quickPrompts,
         props.voiceNotes,
         props.sound,
-        props.launcherText
+        props.launcherText,
+        props.hideLauncher
       ],
       () => controller.value?.update(buildEmbedUpdate(props)),
       { deep: true }
@@ -213,6 +220,8 @@ export const SubizaWidget = defineComponent({
       open: () => controller.value?.open(),
       close: () => controller.value?.close(),
       toggle: () => controller.value?.toggle(),
+      hide: () => controller.value?.hide(),
+      show: () => controller.value?.show(),
       identify: (payload) => controller.value?.identify(payload)
     }
     provide(subizaInjectionKey, controls)

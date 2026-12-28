@@ -144,11 +144,12 @@ export function ChannelsPage({ workspaceId }: { workspaceId: string | null }) {
                 </div>
                 <p className="text-xs text-muted-foreground">
                   <Trans>
-                    The launcher inherits your workspace brand color and launcher text
-                    automatically. Optional overrides:{' '}
+                    The launcher inherits your workspace brand color, launcher text, and page
+                    visibility rules automatically. Optional overrides:{' '}
                     <code className="font-mono">data-brand-color="#2563EB"</code>,{' '}
                     <code className="font-mono">data-launcher-text="Talk to us"</code>,{' '}
-                    <code className="font-mono">data-locale="fr"</code>.
+                    <code className="font-mono">data-locale="fr"</code>,{' '}
+                    <code className="font-mono">data-hide-launcher="true"</code>.
                   </Trans>
                 </p>
               </CardContent>

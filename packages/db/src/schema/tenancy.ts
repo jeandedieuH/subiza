@@ -1,4 +1,9 @@
-import { type BusinessHoursConfig, generateUuidV7, type WorkspaceAiPolicy } from '@subiza/shared'
+import {
+  type BusinessHoursConfig,
+  generateUuidV7,
+  type WidgetVisibilityConfig,
+  type WorkspaceAiPolicy
+} from '@subiza/shared'
 import { sql } from 'drizzle-orm'
 import {
   boolean,
@@ -50,6 +55,8 @@ export interface WorkspaceSettings {
   launcherText?: string | undefined
   /** Corner placement of the web chat widget launcher and panel; defaults to bottom-right. */
   widgetPosition?: 'right' | 'left' | undefined
+  /** Page-level visibility rules for hiding/showing the floating chat launcher. */
+  widgetVisibility?: WidgetVisibilityConfig | undefined
 }
 
 export const workspaces = pgTable('workspaces', {

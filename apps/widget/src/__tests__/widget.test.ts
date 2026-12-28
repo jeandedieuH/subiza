@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
+import { MOTION_TOKENS, RADIUS_TOKENS } from '@subiza/shared/design-tokens/foundation'
 import { WIDGET_DARK_TOKENS, WIDGET_TOKENS } from '@subiza/shared/design-tokens/widget'
 import { resolveActiveTab, TABS_CSS } from '../components/tabs'
 import { EXTRAS_CSS, prefixLines, wrapSelection } from '../extras'
@@ -228,11 +229,20 @@ describe('@subiza/widget composer & media helpers', () => {
 })
 
 describe('@subiza/widget launcher, badges & lazy-chunk CSS boundaries', () => {
-  test('launcher pill ships label expansion styles in the eager loader css', () => {
+  test('launcher pill ships label expansion styles and token vars in the eager loader css', () => {
+    expect(LOADER_CSS).toContain('[hidden]{display:none!important}')
     expect(LOADER_CSS).toContain('.sbz-launcher')
     expect(LOADER_CSS).toContain('.sbz-label')
     expect(LOADER_CSS).toContain('.sbz-labeled')
     expect(LOADER_CSS).toContain('border-radius:var(--sbz-radius-pill)')
+    // Ensure inlined BASE_VARS stay in sync with shared widget/foundation tokens.
+    expect(LOADER_CSS).toContain(`--sbz-brand:${WIDGET_TOKENS.brand};`)
+    expect(LOADER_CSS).toContain(`--sbz-brand-fg:${WIDGET_TOKENS.brandForeground};`)
+    expect(LOADER_CSS).toContain(`--sbz-canvas:${WIDGET_TOKENS.canvas};`)
+    expect(LOADER_CSS).toContain(`--sbz-danger:${WIDGET_TOKENS.danger};`)
+    expect(LOADER_CSS).toContain(`--sbz-radius-pill:${RADIUS_TOKENS.pill};`)
+    expect(LOADER_CSS).toContain(`--sbz-duration-base:${MOTION_TOKENS.durationBase};`)
+    expect(LOADER_CSS).toContain(`--sbz-ease-out:${MOTION_TOKENS.easeOut};`)
   })
 
   test('unread badge and pop animation live in the core chat css', () => {
@@ -289,7 +299,7 @@ describe('@subiza/widget launcher, badges & lazy-chunk CSS boundaries', () => {
   test('every shipped locale defines all EN_STRINGS keys and matches the full locale keyset', () => {
     const requiredKeys = Object.keys(EN_STRINGS) as Array<keyof typeof EN_STRINGS>
     const localeNames = Object.keys(LOCALES).sort()
-    expect(localeNames).toEqual(['ar', 'de', 'es', 'fr', 'he', 'rw'])
+    expect(localeNames).toEqual(['ar', 'de', 'es', 'fr', 'he', 'rw', 'sw'])
     const referenceKeys = Object.keys(LOCALES.fr ?? {}).sort() as Array<
       keyof (typeof LOCALES)[string]
     >
@@ -371,6 +381,22 @@ describe('@subiza/widget embed lifecycle contract', () => {
     expect(loaderSource).toContain('configPosition = config.position')
     expect(chatSource).toContain('resolveActivePosition')
     expect(chatSource).toContain('branding.position')
+  })
+
+  test('loader lazy-loads visibility rules, hides only the launcher, and supports hide/show overrides', () => {
+    expect(loaderSource).toContain('d.hideLauncher !== undefined')
+    expect(loaderSource).toContain("cmd === 'hide' || cmd === 'show'")
+    expect(loaderSource).toContain(
+      "resolveModuleUrl(scriptConfig.scriptSrc, apiBase, 'visibility.js')"
+    )
+    expect(loaderSource).toContain('launcher.hidden = hidden')
+    expect(loaderSource).toContain('visWatcher?.destroy()')
+    const visibilitySource = readFileSync(new URL('../visibility.ts', import.meta.url), 'utf8')
+    expect(visibilitySource).toContain('evaluateWidgetLocation')
+    expect(visibilitySource).toContain("window.addEventListener('popstate', evaluate)")
+    expect(visibilitySource).toContain("window.addEventListener('hashchange', evaluate)")
+    expect(visibilitySource).toContain('history.pushState = nextPush')
+    expect(visibilitySource).toContain('history.replaceState = nextReplace')
   })
 
   test('prechat module maps phone fields to tel, captures name & phone, and provides an anonymous skip action', () => {

@@ -8,7 +8,8 @@
     "./design-tokens": "./src/design-tokens.ts",
     "./design-tokens/contrast": "./src/brand-contrast.ts",
     "./design-tokens/foundation": "./src/foundation-tokens.ts",
-    "./design-tokens/widget": "./src/widget-tokens.ts"
+    "./design-tokens/widget": "./src/widget-tokens.ts",
+    "./widget-visibility": "./src/widget-visibility.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit",

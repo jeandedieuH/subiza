@@ -90,6 +90,10 @@ const LOCALE_OPTIONS: Array<{ value: string; label: MessageDescriptor }> = [
   {
     value: 'rw',
     label: msg({ message: 'Kinyarwanda (rw)', comment: 'Language option in default locale select' })
+  },
+  {
+    value: 'sw',
+    label: msg({ message: 'Swahili (sw)', comment: 'Language option in default locale select' })
   }
 ]
 

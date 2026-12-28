@@ -31,6 +31,7 @@ export interface SubizaEmbedInputs {
   voiceNotes?: boolean | undefined
   sound?: boolean | undefined
   launcherText?: string | undefined
+  hideLauncher?: boolean | undefined
 }
 
 /**
@@ -105,6 +106,14 @@ export class SubizaEmbedLifecycle {
     this.controller?.toggle()
   }
 
+  hide(): void {
+    this.controller?.hide()
+  }
+
+  show(): void {
+    this.controller?.show()
+  }
+
   /** Tears the session down. Idempotent — safe on double-destroy. */
   destroy(): void {
     this.controller?.destroy()
@@ -131,7 +140,8 @@ export function buildEmbedOptions(inputs: SubizaEmbedInputs): SubizaEmbedOptions
     quickPrompts: inputs.quickPrompts,
     voiceNotes: inputs.voiceNotes,
     sound: inputs.sound,
-    launcherText: inputs.launcherText
+    launcherText: inputs.launcherText,
+    hideLauncher: inputs.hideLauncher
   }
 }
 
@@ -151,7 +161,8 @@ export function buildEmbedUpdate(inputs: SubizaEmbedUpdate | SubizaEmbedInputs):
     quickPrompts: inputs.quickPrompts,
     voiceNotes: inputs.voiceNotes,
     sound: inputs.sound,
-    launcherText: inputs.launcherText
+    launcherText: inputs.launcherText,
+    hideLauncher: inputs.hideLauncher
   }
 }
 

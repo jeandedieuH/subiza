@@ -10,6 +10,8 @@ export interface SubizaControls {
   open: () => void
   close: () => void
   toggle: () => void
+  hide: () => void
+  show: () => void
   identify: (payload: SubizaIdentifyInput) => void
 }
 
@@ -50,6 +52,7 @@ export class SubizaWidget implements SubizaControls {
   readonly voiceNotes = input<boolean>()
   readonly sound = input<boolean>()
   readonly launcherText = input<string>()
+  readonly hideLauncher = input<boolean>()
 
   private readonly lifecycle = new SubizaEmbedLifecycle()
 
@@ -101,6 +104,14 @@ export class SubizaWidget implements SubizaControls {
     this.lifecycle.toggle()
   }
 
+  hide(): void {
+    this.lifecycle.hide()
+  }
+
+  show(): void {
+    this.lifecycle.show()
+  }
+
   identify(payload: SubizaIdentifyInput): void {
     this.lifecycle.identify(payload)
   }
@@ -133,7 +144,8 @@ export class SubizaWidget implements SubizaControls {
       quickPrompts: this.quickPrompts(),
       voiceNotes: this.voiceNotes(),
       sound: this.sound(),
-      launcherText: this.launcherText()
+      launcherText: this.launcherText(),
+      hideLauncher: this.hideLauncher()
     }
   }
 

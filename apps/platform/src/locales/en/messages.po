@@ -305,6 +305,11 @@ msgstr "{unreadCount, plural, one {# unread} other {# unread}}"
 msgid "* (full access)"
 msgstr "* (full access)"
 
+#. Placeholder showing example path and domain wildcard rules
+#: src/components/settings/workspace/workspace-widget-visibility-card.tsx
+msgid "/checkout, /app/*, or docs.example.com/*"
+msgstr "/checkout, /app/*, or docs.example.com/*"
+
 #. Button that appends an add-tags action to a macro
 #: src/components/settings/automation/macro-builder-card.tsx
 msgid "+ Add Tags"
@@ -604,7 +609,9 @@ msgstr "Add Note"
 msgid "Add row"
 msgstr "Add row"
 
+#. Button that adds a URL visibility rule to the list
 #: src/components/settings/ai/assistants-tab.tsx
+#: src/components/settings/workspace/workspace-widget-visibility-card.tsx
 msgid "Add Rule"
 msgstr "Add Rule"
 
@@ -1408,6 +1415,16 @@ msgstr "Boolean (yes/no)"
 msgid "Bot Token"
 msgstr "Bot Token"
 
+#. Widget placement option for bottom-left corner of the screen
+#: src/components/settings/workspace/workspace-branding-card.tsx
+msgid "Bottom left"
+msgstr "Bottom left"
+
+#. Widget placement option for bottom-right corner of the screen
+#: src/components/settings/workspace/workspace-branding-card.tsx
+msgid "Bottom right"
+msgstr "Bottom right"
+
 #. Button that adds a conditional branch to the workflow
 #. Placeholder for Git branch name
 #: src/components/knowledge/sources-card.tsx
@@ -2039,6 +2056,10 @@ msgstr "Configured Email Connections"
 #: src/components/settings/integrations-panel.tsx
 msgid "Configured external engineering and chat bridges."
 msgstr "Configured external engineering and chat bridges."
+
+#: src/components/settings/workspace/workspace-widget-visibility-card.tsx
+msgid "Configured page visibility rules"
+msgstr "Configured page visibility rules"
 
 #: src/components/settings/sso-settings-page.tsx
 msgid "Configured Providers"
@@ -3142,6 +3163,11 @@ msgstr "Date"
 msgid "Declarative YAML workflow automation with deterministic branching, SLA policies, and reusable macros."
 msgstr "Declarative YAML workflow automation with deterministic branching, SLA policies, and reusable macros."
 
+#. Subtitle under Show on all pages radio option
+#: src/components/settings/workspace/workspace-widget-visibility-card.tsx
+msgid "Default across your site"
+msgstr "Default across your site"
+
 #: src/components/settings/whatsapp-channels-panel.tsx
 msgid "Default approved template (outside 24h window)"
 msgstr "Default approved template (outside 24h window)"
@@ -3149,6 +3175,10 @@ msgstr "Default approved template (outside 24h window)"
 #: src/components/inbox/issue-link-popover.tsx
 msgid "Default connection"
 msgstr "Default connection"
+
+#: src/components/settings/workspace/workspace-branding-card.tsx
+msgid "Default corner for the live chat launcher. Embeds can still override this per page."
+msgstr "Default corner for the live chat launcher. Embeds can still override this per page."
 
 #: src/components/settings/sso-settings-page.tsx
 msgid "Default JIT Role"
@@ -3883,6 +3913,14 @@ msgstr "Enter a valid email address"
 msgid "Enter a valid hostname (e.g. help.acme.com)"
 msgstr "Enter a valid hostname (e.g. help.acme.com)"
 
+#: src/components/settings/workspace/workspace-widget-visibility-card.tsx
+msgid "Enter a valid path or URL rule"
+msgstr "Enter a valid path or URL rule"
+
+#: src/components/settings/workspace/visibility/visibility-url-tester.tsx
+msgid "Enter any page path or full URL to check whether the floating launcher will appear with your current rules."
+msgstr "Enter any page path or full URL to check whether the floating launcher will appear with your current rules."
+
 #: src/components/settings/security-settings-page.tsx
 msgid "Enter current password"
 msgstr "Enter current password"
@@ -4276,6 +4314,10 @@ msgstr "Failed to save settings"
 msgid "Failed to save SSO provider"
 msgstr "Failed to save SSO provider"
 
+#: src/components/settings/workspace/workspace-widget-visibility-card.tsx
+msgid "Failed to save visibility rules"
+msgstr "Failed to save visibility rules"
+
 #: src/components/workflows/workflow-builder.tsx
 msgid "Failed to save workflow"
 msgstr "Failed to save workflow"
@@ -4419,6 +4461,11 @@ msgstr "First-run"
 #: src/components/composer/tiptap-composer.tsx
 msgid "Fix Grammar"
 msgstr "Fix Grammar"
+
+#. Label for the widget page visibility mode radio group
+#: src/components/settings/workspace/workspace-widget-visibility-card.tsx
+msgid "Floating Launcher Display"
+msgstr "Floating Launcher Display"
 
 #: src/components/inbox/shortcuts-modal.tsx
 msgid "Focus Internal Note composer"
@@ -4670,6 +4717,15 @@ msgstr "Helper text"
 msgid "Hi there! How can we help?"
 msgstr "Hi there! How can we help?"
 
+#: src/components/settings/workspace/visibility/visibility-url-tester.tsx
+msgid "Hidden because this URL did not match any allowed page rule. Programmatic <0>Subiza('open')</0> still opens the chat panel."
+msgstr "Hidden because this URL did not match any allowed page rule. Programmatic <0>Subiza('open')</0> still opens the chat panel."
+
+#. placeholder {0}: result.matchedPattern
+#: src/components/settings/workspace/visibility/visibility-url-tester.tsx
+msgid "Hidden because this URL matched rule <0>{0}</0>. Programmatic <1>Subiza('open')</1> still opens the chat panel."
+msgstr "Hidden because this URL matched rule <0>{0}</0>. Programmatic <1>Subiza('open')</1> still opens the chat panel."
+
 #: src/components/settings/workspace/prechat/prechat-preview.tsx
 msgid "Hidden when online"
 msgstr "Hidden when online"
@@ -4683,6 +4739,16 @@ msgstr "Hide"
 msgid "Hide “Powered by Subiza” branding"
 msgstr "Hide “Powered by Subiza” branding"
 
+#. Subtitle under Only show on specific pages radio option
+#: src/components/settings/workspace/workspace-widget-visibility-card.tsx
+msgid "Hide everywhere except listed rules"
+msgstr "Hide everywhere except listed rules"
+
+#. Radio option to hide the chat widget launcher on matching pages
+#: src/components/settings/workspace/workspace-widget-visibility-card.tsx
+msgid "Hide on specific pages"
+msgstr "Hide on specific pages"
+
 #: src/components/auth/password-input.tsx
 msgid "Hide password"
 msgstr "Hide password"
@@ -4690,6 +4756,10 @@ msgstr "Hide password"
 #: src/components/settings/workspace/workspace-branding-card.tsx
 msgid "Hide Powered by Subiza branding"
 msgstr "Hide Powered by Subiza branding"
+
+#: src/components/settings/workspace/workspace-widget-visibility-card.tsx
+msgid "Hide the floating chat launcher on specific pages—such as checkout or login—while keeping programmatic <0>Subiza('open')</0> available everywhere."
+msgstr "Hide the floating chat launcher on specific pages—such as checkout or login—while keeping programmatic <0>Subiza('open')</0> available everywhere."
 
 #. SLA conversation priority tier
 #: src/components/analytics/sla-breaches-tab.tsx
@@ -4714,6 +4784,11 @@ msgstr "HMAC secret rotated"
 #: src/components/settings/analytics-dashboard.tsx
 msgid "Hourly"
 msgstr "Hourly"
+
+#. Example URL or path placeholder in the widget visibility tester
+#: src/components/settings/workspace/visibility/visibility-url-tester.tsx
+msgid "https://example.com/checkout or /pricing"
+msgstr "https://example.com/checkout or /pricing"
 
 #: src/components/knowledge/knowledge-panel.tsx
 msgid "Hybrid RAG Active"
@@ -5291,10 +5366,20 @@ msgstr "Latest articles"
 msgid "Latest provider, model, token, cost, and latency telemetry for this workspace."
 msgstr "Latest provider, model, token, cost, and latency telemetry for this workspace."
 
+#. Status badge indicating the floating chat launcher will be hidden on the tested URL
+#: src/components/settings/workspace/visibility/visibility-url-tester.tsx
+msgid "Launcher hidden"
+msgstr "Launcher hidden"
+
 #. Label for the widget launcher button text input
 #: src/components/settings/workspace/workspace-branding-card.tsx
 msgid "Launcher Text"
 msgstr "Launcher Text"
+
+#. Status badge indicating the floating chat launcher will be shown on the tested URL
+#: src/components/settings/workspace/visibility/visibility-url-tester.tsx
+msgid "Launcher visible"
+msgstr "Launcher visible"
 
 #: src/components/settings/sso-settings-page.tsx
 msgid "Leave blank to keep existing"
@@ -6152,6 +6237,10 @@ msgstr "No email connections configured"
 msgid "No embedding model"
 msgstr "No embedding model"
 
+#: src/components/settings/workspace/workspace-widget-visibility-card.tsx
+msgid "No excluded pages yet. Add a path or URL pattern above."
+msgstr "No excluded pages yet. Add a path or URL pattern above."
+
 #: src/components/settings/integrations-panel.tsx
 msgid "No external links yet"
 msgstr "No external links yet"
@@ -6255,6 +6344,10 @@ msgstr "No other contacts available. Search the directory first if you expected 
 #: src/components/sidebar/contact-inspector-crm.tsx
 msgid "No other conversations."
 msgstr "No other conversations."
+
+#: src/components/settings/workspace/workspace-widget-visibility-card.tsx
+msgid "No pages listed yet. Saving “Only show on specific pages” with an empty list will hide the floating launcher everywhere."
+msgstr "No pages listed yet. Saving “Only show on specific pages” with an empty list will hide the floating launcher everywhere."
 
 #: src/components/settings/billing-settings-page.tsx
 msgid "No payments yet."
@@ -6476,6 +6569,11 @@ msgstr "Only image files are supported"
 msgid "Only MP4 videos are supported"
 msgstr "Only MP4 videos are supported"
 
+#. Radio option to show the chat widget launcher only on matching pages
+#: src/components/settings/workspace/workspace-widget-visibility-card.tsx
+msgid "Only show on specific pages"
+msgstr "Only show on specific pages"
+
 #: src/components/settings/workspace/workspace-prechat-card.tsx
 msgid "Only when team is offline"
 msgstr "Only when team is offline"
@@ -6682,6 +6780,16 @@ msgstr "Owner account ready. Opening your workspace..."
 #: src/components/settings/omnichannel-channels-panel.tsx
 msgid "Page / IG Account ID"
 msgstr "Page / IG Account ID"
+
+#. Label for the list of URL patterns where the chat launcher is hidden
+#: src/components/settings/workspace/workspace-widget-visibility-card.tsx
+msgid "Pages where the launcher is hidden"
+msgstr "Pages where the launcher is hidden"
+
+#. Label for the list of URL patterns where the chat launcher is shown
+#: src/components/settings/workspace/workspace-widget-visibility-card.tsx
+msgid "Pages where the launcher is shown"
+msgstr "Pages where the launcher is shown"
 
 #: src/components/inbox/conversation-list.tsx
 #: src/components/layout/navigation-config.ts
@@ -7363,6 +7471,11 @@ msgstr "Remove filter"
 msgid "Remove member"
 msgstr "Remove member"
 
+#. Accessible label for button removing a page visibility rule
+#: src/components/settings/workspace/workspace-widget-visibility-card.tsx
+msgid "Remove rule {pattern}"
+msgstr "Remove rule {pattern}"
+
 #: src/components/settings/workspace/workspace-branding-card.tsx
 msgid "Remove Subiza attribution from the widget, Help Center, outbound emails, and AI fallback names."
 msgstr "Remove Subiza attribution from the widget, Help Center, outbound emails, and AI fallback names."
@@ -7910,6 +8023,10 @@ msgstr "Save these webhook credentials now"
 msgid "Save View"
 msgstr "Save View"
 
+#: src/components/settings/workspace/workspace-widget-visibility-card.tsx
+msgid "Save Visibility Rules"
+msgstr "Save Visibility Rules"
+
 #: src/components/workflows/workflow-builder.tsx
 msgid "Save workflow"
 msgstr "Save workflow"
@@ -7946,6 +8063,7 @@ msgstr "Saved Workflows"
 #. Submit button loading state while saving provider config
 #. Submit button loading state while saving retention policy
 #. Submit button loading state while saving team changes
+#. Submit button loading state while saving widget visibility settings
 #. Submit button loading state while saving workspace profile
 #. Submit button while saving an article
 #. Submit button while saving custom domain
@@ -7965,6 +8083,7 @@ msgstr "Saved Workflows"
 #: src/components/settings/workspace/workspace-branding-card.tsx
 #: src/components/settings/workspace/workspace-prechat-card.tsx
 #: src/components/settings/workspace/workspace-profile-card.tsx
+#: src/components/settings/workspace/workspace-widget-visibility-card.tsx
 msgid "Saving..."
 msgstr "Saving..."
 
@@ -8281,9 +8400,19 @@ msgstr "Show / hide shortcuts"
 msgid "Show anonymous visitors without name, email, or phone"
 msgstr "Show anonymous visitors without name, email, or phone"
 
+#. Subtitle under Hide on specific pages radio option
+#: src/components/settings/workspace/workspace-widget-visibility-card.tsx
+msgid "Show everywhere except listed rules"
+msgstr "Show everywhere except listed rules"
+
 #: src/components/command-palette/command-palette.tsx
 msgid "Show Keyboard Shortcuts"
 msgstr "Show Keyboard Shortcuts"
+
+#. Radio option to show the chat widget launcher on every page
+#: src/components/settings/workspace/workspace-widget-visibility-card.tsx
+msgid "Show on all pages"
+msgstr "Show on all pages"
 
 #: src/components/auth/password-input.tsx
 msgid "Show password"
@@ -8758,6 +8887,11 @@ msgstr "Support agent model"
 msgid "Support conversation"
 msgstr "Support conversation"
 
+#. Language option in default locale select
+#: src/components/settings/workspace/workspace-branding-card.tsx
+msgid "Swahili (sw)"
+msgstr "Swahili (sw)"
+
 #: src/components/layout/primary-rail.tsx
 msgid "Switch to dark mode"
 msgstr "Switch to dark mode"
@@ -8924,6 +9058,11 @@ msgstr "Templates synced"
 msgid "Test"
 msgstr "Test"
 
+#. Heading for the live URL rule tester in widget visibility settings
+#: src/components/settings/workspace/visibility/visibility-url-tester.tsx
+msgid "Test a URL or path"
+msgstr "Test a URL or path"
+
 #: src/components/notifications/notifications-page.tsx
 msgid "Test chime"
 msgstr "Test chime"
@@ -8937,9 +9076,17 @@ msgstr "Test semantic pgvector retrieval fused with Postgres full-text search."
 msgid "Text"
 msgstr "Text"
 
+#: src/components/settings/workspace/workspace-widget-visibility-card.tsx
+msgid "That page rule is already in the list"
+msgstr "That page rule is already in the list"
+
 #: src/components/settings/workflows-panel.tsx
 msgid "The automation engine evaluates matching policies with business hours when conversations are created."
 msgstr "The automation engine evaluates matching policies with business hours when conversations are created."
+
+#: src/components/settings/workspace/visibility/visibility-url-tester.tsx
+msgid "The floating launcher is shown on all pages."
+msgstr "The floating launcher is shown on all pages."
 
 #. placeholder {0}: preview.workspaceName
 #. placeholder {1}: preview.status
@@ -8952,8 +9099,8 @@ msgid "The key is immutable after creation since stored values reference it."
 msgstr "The key is immutable after creation since stored values reference it."
 
 #: src/components/settings/channels-page.tsx
-msgid "The launcher inherits your workspace brand color and launcher text automatically. Optional overrides: <0>data-brand-color=\"#2563EB\"</0>, <1>data-launcher-text=\"Talk to us\"</1>, <2>data-locale=\"fr\"</2>."
-msgstr "The launcher inherits your workspace brand color and launcher text automatically. Optional overrides: <0>data-brand-color=\"#2563EB\"</0>, <1>data-launcher-text=\"Talk to us\"</1>, <2>data-locale=\"fr\"</2>."
+msgid "The launcher inherits your workspace brand color, launcher text, and page visibility rules automatically. Optional overrides: <0>data-brand-color=\"#2563EB\"</0>, <1>data-launcher-text=\"Talk to us\"</1>, <2>data-locale=\"fr\"</2>, <3>data-hide-launcher=\"true\"</3>."
+msgstr "The launcher inherits your workspace brand color, launcher text, and page visibility rules automatically. Optional overrides: <0>data-brand-color=\"#2563EB\"</0>, <1>data-launcher-text=\"Talk to us\"</1>, <2>data-locale=\"fr\"</2>, <3>data-hide-launcher=\"true\"</3>."
 
 #: src/components/crm/merge-contacts-dialog.tsx
 msgid "The merged-away contact's conversations, identities and notes move to the contact you keep. This cannot be undone."
@@ -9064,6 +9211,10 @@ msgstr "Timeline event created"
 #: src/components/settings/workspace/workspace-branding-card.tsx
 msgid "Timezone"
 msgstr "Timezone"
+
+#: src/components/settings/workspace/visibility/visibility-url-tester.tsx
+msgid "Tip: you have a domain-specific rule configured. Enter a full URL (including the domain) to test domain rules accurately."
+msgstr "Tip: you have a domain-specific rule configured. Enter a full URL (including the domain) to test domain rules accurately."
 
 #. Form label for article title
 #. Input label for the canned macro title
@@ -9651,6 +9802,10 @@ msgstr "Usage ledger"
 msgid "Usage Ledger"
 msgstr "Usage Ledger"
 
+#: src/components/settings/workspace/workspace-widget-visibility-card.tsx
+msgid "Use <0>*</0> as a wildcard (for example <1>/checkout/*</1> or <2>*/embed/*</2>). Prefix with a domain such as <3>app.example.com/*</3> to target a specific host."
+msgstr "Use <0>*</0> as a wildcard (for example <1>/checkout/*</1> or <2>*/embed/*</2>). Prefix with a domain such as <3>app.example.com/*</3> to target a specific host."
+
 #: src/components/inbox/timeline-pane.tsx
 msgid "Use <0>J</0> / <1>K</1> to step through threads or <2>⌘K</2> for quick commands."
 msgstr "Use <0>J</0> / <1>K</1> to step through threads or <2>⌘K</2> for quick commands."
@@ -9815,6 +9970,15 @@ msgstr "Viewer"
 #: src/components/layout/secondary-sidebar.tsx
 msgid "Views"
 msgstr "Views"
+
+#: src/components/settings/workspace/visibility/visibility-url-tester.tsx
+msgid "Visible because this URL did not match any excluded page rule."
+msgstr "Visible because this URL did not match any excluded page rule."
+
+#. placeholder {0}: result.matchedPattern
+#: src/components/settings/workspace/visibility/visibility-url-tester.tsx
+msgid "Visible because this URL matched allowed rule <0>{0}</0>."
+msgstr "Visible because this URL matched allowed rule <0>{0}</0>."
 
 #. Fallback avatar name for anonymous contact
 #. Fallback display name for an anonymous contact
@@ -10043,6 +10207,19 @@ msgstr "Widget embed snippet"
 #: src/components/settings/workspace/workspace-security-card.tsx
 msgid "Widget Identity Security (HMAC)"
 msgstr "Widget Identity Security (HMAC)"
+
+#: src/components/settings/workspace/workspace-widget-visibility-card.tsx
+msgid "Widget Page Visibility"
+msgstr "Widget Page Visibility"
+
+#: src/components/settings/workspace/workspace-widget-visibility-card.tsx
+msgid "Widget page visibility saved"
+msgstr "Widget page visibility saved"
+
+#. Label for the live chat widget screen corner placement selector
+#: src/components/settings/workspace/workspace-branding-card.tsx
+msgid "Widget Placement"
+msgstr "Widget Placement"
 
 #: src/components/settings/workspace/prechat/prechat-preview.tsx
 msgid "Widget Preview"
@@ -10283,6 +10460,10 @@ msgstr "Yesterday"
 #: src/components/sidebar/copilot-tab.tsx
 msgid "You"
 msgstr "You"
+
+#: src/components/settings/workspace/workspace-widget-visibility-card.tsx
+msgid "You can configure up to 50 page visibility rules"
+msgstr "You can configure up to 50 page visibility rules"
 
 #: src/components/settings/members-invitations-panel.tsx
 msgid "You will immediately lose access to this workspace unless re-invited by an admin."

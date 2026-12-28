@@ -35,12 +35,15 @@ export interface SubizaWidgetProps {
   voiceNotes?: boolean | undefined
   sound?: boolean | undefined
   launcherText?: string | undefined
+  hideLauncher?: boolean | undefined
 }
 
 export interface SubizaContextValue {
   open: () => void
   close: () => void
   toggle: () => void
+  hide: () => void
+  show: () => void
   identify: (payload: SubizaIdentifyInput) => void
 }
 
@@ -64,7 +67,8 @@ function buildEmbedOptions(props: SubizaWidgetProps): SubizaEmbedOptions {
     quickPrompts: props.quickPrompts,
     voiceNotes: props.voiceNotes,
     sound: props.sound,
-    launcherText: props.launcherText
+    launcherText: props.launcherText,
+    hideLauncher: props.hideLauncher
   }
 }
 
@@ -84,7 +88,8 @@ function buildEmbedUpdate(props: SubizaWidgetProps): SubizaEmbedUpdate {
     quickPrompts: props.quickPrompts,
     voiceNotes: props.voiceNotes,
     sound: props.sound,
-    launcherText: props.launcherText
+    launcherText: props.launcherText,
+    hideLauncher: props.hideLauncher
   }
 }
 
@@ -178,6 +183,8 @@ export function SubizaWidget(props: ParentProps<SubizaWidgetProps>): JSX.Element
     open: () => controller?.open(),
     close: () => controller?.close(),
     toggle: () => controller?.toggle(),
+    hide: () => controller?.hide(),
+    show: () => controller?.show(),
     identify: (payload) => controller?.identify(payload)
   }
 

@@ -9,6 +9,8 @@ describe('resolveLauncherLabel', () => {
     expect(resolveLauncherLabel('fr-CA')).toBe(LAUNCHER_LABELS.fr)
     expect(resolveLauncherLabel('de')).toBe(LAUNCHER_LABELS.de)
     expect(resolveLauncherLabel('rw')).toBe(LAUNCHER_LABELS.rw)
+    expect(resolveLauncherLabel('sw')).toBe(LAUNCHER_LABELS.sw)
+    expect(resolveLauncherLabel('sw-KE')).toBe(LAUNCHER_LABELS.sw)
   })
 
   test('handles case, underscores, and whitespace', () => {
@@ -24,8 +26,8 @@ describe('resolveLauncherLabel', () => {
   })
 
   test('ships a label for every widget locale', () => {
-    // locales.ts in the widget bundles fr/es/de/rw/ar/he — keep the maps aligned.
-    for (const locale of ['fr', 'es', 'de', 'rw', 'ar', 'he'] as const) {
+    // locales.ts in the widget bundles fr/es/de/rw/sw/ar/he — keep the maps aligned.
+    for (const locale of ['fr', 'es', 'de', 'rw', 'sw', 'ar', 'he'] as const) {
       expect(LAUNCHER_LABELS[locale]).toBeTruthy()
     }
   })

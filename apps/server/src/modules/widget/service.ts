@@ -38,6 +38,7 @@ import {
   DEFAULT_BRAND_COLOR,
   generateUuidV7,
   isValidUuid,
+  normalizeWidgetVisibility,
   resolveLauncherLabel,
   safeParsePublicId,
   toPublicId
@@ -989,7 +990,8 @@ export async function getWidgetConfig({
       // see a matching label even before the chat bundle resolves full i18n.
       launcherLabel: resolveLauncherLabel(locale ?? defaultLocale),
       position:
-        workspace.settingsJson.widgetPosition === 'left' ? ('left' as const) : ('right' as const)
+        workspace.settingsJson.widgetPosition === 'left' ? ('left' as const) : ('right' as const),
+      visibility: normalizeWidgetVisibility(workspace.settingsJson.widgetVisibility)
     }
   }
 }

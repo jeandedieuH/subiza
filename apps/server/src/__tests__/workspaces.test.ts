@@ -40,6 +40,36 @@ describe('workspace settings schemas & membership guards', () => {
       settings: { defaultLocale: 'invalid locale!' }
     })
     expect(badLocale.success).toBe(false)
+
+    const validVisibility = updateWorkspaceSchema.safeParse({
+      settings: {
+        widgetVisibility: {
+          mode: 'exclude',
+          patterns: ['/checkout', '/app/embed/*']
+        }
+      }
+    })
+    expect(validVisibility.success).toBe(true)
+
+    const invalidVisibilityMode = updateWorkspaceSchema.safeParse({
+      settings: {
+        widgetVisibility: {
+          mode: 'invalid',
+          patterns: ['/checkout']
+        }
+      }
+    })
+    expect(invalidVisibilityMode.success).toBe(false)
+
+    const emptyVisibilityRule = updateWorkspaceSchema.safeParse({
+      settings: {
+        widgetVisibility: {
+          mode: 'exclude',
+          patterns: ['   ']
+        }
+      }
+    })
+    expect(emptyVisibilityRule.success).toBe(false)
   })
 
   test('validateMemberRoleChange enforces owner hierarchy and last-owner protection', () => {

@@ -1,3 +1,5 @@
+import type { WidgetVisibilityConfig } from '@subiza/shared/widget-visibility'
+
 export type WidgetThemeMode = 'auto' | 'light' | 'dark'
 export type WidgetPosition = 'right' | 'left'
 
@@ -24,6 +26,11 @@ export interface SubizaWidgetSettings {
    * localized default; an empty string forces the icon-only launcher.
    */
   launcherText?: string | undefined
+  /**
+   * Overrides workspace page visibility rules to hide (true) or show (false)
+   * the floating launcher button. Programmatic `Subiza('open')` still works.
+   */
+  hideLauncher?: boolean | undefined
 }
 
 /** Public launcher configuration returned by GET /api/v1/widget/config. */
@@ -35,9 +42,10 @@ export interface WidgetConfigPayload {
   launcherText: string | null
   launcherLabel: string
   position?: WidgetPosition | undefined
+  visibility?: WidgetVisibilityConfig | undefined
 }
 
-export type SubizaCommand = 'open' | 'close' | 'toggle' | 'identify'
+export type SubizaCommand = 'open' | 'close' | 'toggle' | 'identify' | 'hide' | 'show'
 
 export interface SubizaIdentifyPayload {
   userId: string

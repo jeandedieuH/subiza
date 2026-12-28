@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { WIDGET_VISIBILITY_MODES } from '../widget-visibility'
 import { attachmentSchema, timelineEventSchema } from './conversation'
 
 export const widgetInitInputSchema = z.object({
@@ -51,6 +52,22 @@ export const widgetPositionSchema = z.enum(['right', 'left'])
 
 export type WidgetPosition = z.infer<typeof widgetPositionSchema>
 
+export const widgetVisibilityModeSchema = z.enum(WIDGET_VISIBILITY_MODES)
+
+export const widgetVisibilityPatternSchema = z
+  .string()
+  .trim()
+  .min(1, 'Rule pattern cannot be empty')
+  .max(200, 'Rule pattern must be at most 200 characters')
+
+export const widgetVisibilitySchema = z.object({
+  mode: widgetVisibilityModeSchema.default('all'),
+  patterns: z
+    .array(widgetVisibilityPatternSchema)
+    .max(50, 'You can configure up to 50 page visibility rules')
+    .default([])
+})
+
 export const widgetBrandingSchema = z.object({
   workspaceName: z.string(),
   brandColor: z.string(),
@@ -79,7 +96,9 @@ export const widgetConfigResponseSchema = z.object({
   /** Localized default launcher label resolved from the requested locale. */
   launcherLabel: z.string(),
   /** Corner placement of the launcher and panel ('right' or 'left'). */
-  position: widgetPositionSchema
+  position: widgetPositionSchema,
+  /** Page-level visibility rules controlling where the floating launcher is shown. */
+  visibility: widgetVisibilitySchema.optional()
 })
 
 export type WidgetConfigResponse = z.infer<typeof widgetConfigResponseSchema>

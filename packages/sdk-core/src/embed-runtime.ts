@@ -19,6 +19,8 @@ export interface SubizaWidgetSettings {
   voiceNotes?: boolean | undefined
   sound?: boolean | undefined
   launcherText?: string | undefined
+  /** Overrides workspace page visibility rules to hide or show the floating launcher button. */
+  hideLauncher?: boolean | undefined
 }
 
 export interface SubizaEmbedOptions extends Omit<SubizaWidgetSettings, 'apiUrl'> {
@@ -41,11 +43,13 @@ export interface SubizaEmbedController {
   open: () => void
   close: () => void
   toggle: () => void
+  hide: () => void
+  show: () => void
   identify: (payload: SubizaIdentifyInput) => void
   destroy: () => void
 }
 
-type SubizaCommand = 'open' | 'close' | 'toggle' | 'identify'
+type SubizaCommand = 'open' | 'close' | 'toggle' | 'identify' | 'hide' | 'show'
 
 type SubizaQueueFn = ((cmd: SubizaCommand, payload?: unknown) => void) & {
   q?: Array<[SubizaCommand, unknown]>
@@ -100,7 +104,8 @@ const UPDATABLE_SETTING_KEYS = [
   'quickPrompts',
   'voiceNotes',
   'sound',
-  'launcherText'
+  'launcherText',
+  'hideLauncher'
 ] as const
 
 function createRuntimeState(): SubizaEmbedRuntimeState {
@@ -150,7 +155,8 @@ function buildSettings(
     ...(options.quickPrompts !== undefined ? { quickPrompts: options.quickPrompts } : {}),
     ...(options.voiceNotes !== undefined ? { voiceNotes: options.voiceNotes } : {}),
     ...(options.sound !== undefined ? { sound: options.sound } : {}),
-    ...(options.launcherText !== undefined ? { launcherText: options.launcherText } : {})
+    ...(options.launcherText !== undefined ? { launcherText: options.launcherText } : {}),
+    ...(options.hideLauncher !== undefined ? { hideLauncher: options.hideLauncher } : {})
   }
 }
 
@@ -222,6 +228,8 @@ function createNoopController(): SubizaEmbedController {
     open: () => undefined,
     close: () => undefined,
     toggle: () => undefined,
+    hide: () => undefined,
+    show: () => undefined,
     identify: () => undefined,
     destroy: () => undefined
   }
@@ -349,6 +357,12 @@ export function createSubizaEmbedRuntime(runtimeOptions: SubizaEmbedRuntimeOptio
       },
       toggle() {
         if (isUsable()) dispatchWidgetCommand('toggle')
+      },
+      hide() {
+        if (isUsable()) dispatchWidgetCommand('hide')
+      },
+      show() {
+        if (isUsable()) dispatchWidgetCommand('show')
       },
       identify(payload) {
         if (!isUsable()) return

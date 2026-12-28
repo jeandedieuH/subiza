@@ -2,7 +2,7 @@ import { z } from 'zod'
 import { normalizeHexColor } from '../brand-contrast'
 import { TEAM_ROUTING_MODE_VALUES, WORKSPACE_ROLE_VALUES } from '../constants'
 import { slugSchema, workspaceNameSchema, workspaceSlugSchema } from './setup'
-import { prechatConfigSchema, widgetPositionSchema } from './widget'
+import { prechatConfigSchema, widgetPositionSchema, widgetVisibilitySchema } from './widget'
 import { businessHoursSchema } from './workflow'
 
 const hostnamePattern =
@@ -96,7 +96,8 @@ export const workspaceSettingsSchema = z.object({
     .optional(),
   timezone: z.string().trim().min(2).max(64).optional(),
   launcherText: z.string().trim().max(48, 'Launcher text must be at most 48 characters').optional(),
-  widgetPosition: widgetPositionSchema.optional()
+  widgetPosition: widgetPositionSchema.optional(),
+  widgetVisibility: widgetVisibilitySchema.optional()
 })
 
 export type WorkspaceSettingsInput = z.infer<typeof workspaceSettingsSchema>
@@ -133,7 +134,8 @@ export const workspaceDetailSchema = z.object({
     defaultLocale: z.string(),
     timezone: z.string(),
     launcherText: z.string().nullable(),
-    widgetPosition: widgetPositionSchema
+    widgetPosition: widgetPositionSchema,
+    widgetVisibility: widgetVisibilitySchema
   }),
   businessHours: businessHoursSchema.nullable().optional(),
   oooEnabled: z.boolean().optional(),

@@ -16,7 +16,8 @@ const entrypoints = [
   resolve(rootDir, 'src/prechat.ts'),
   resolve(rootDir, 'src/help.ts'),
   resolve(rootDir, 'src/interactive.ts'),
-  resolve(rootDir, 'src/locales.ts')
+  resolve(rootDir, 'src/locales.ts'),
+  resolve(rootDir, 'src/visibility.ts')
 ]
 
 for (const entry of entrypoints) {
@@ -37,5 +38,5 @@ for (const entry of entrypoints) {
 }
 
 console.log(
-  'Built @subiza/widget into dist/{loader,chat,voice,markdown,extras,prechat,help,interactive,locales}.js'
+  'Built @subiza/widget into dist/{loader,chat,voice,markdown,extras,prechat,help,interactive,locales,visibility}.js'
 )

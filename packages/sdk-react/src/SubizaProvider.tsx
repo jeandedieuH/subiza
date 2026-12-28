@@ -35,6 +35,7 @@ export interface SubizaProviderProps {
   voiceNotes?: boolean | undefined
   sound?: boolean | undefined
   launcherText?: string | undefined
+  hideLauncher?: boolean | undefined
   children?: ReactNode
 }
 
@@ -44,6 +45,8 @@ export interface SubizaContextValue {
   open: () => void
   close: () => void
   toggle: () => void
+  hide: () => void
+  show: () => void
   identify: (payload: SubizaIdentifyInput) => void
 }
 
@@ -69,7 +72,8 @@ function buildEmbedOptions(props: EmbedProps): SubizaEmbedOptions {
     quickPrompts: props.quickPrompts,
     voiceNotes: props.voiceNotes,
     sound: props.sound,
-    launcherText: props.launcherText
+    launcherText: props.launcherText,
+    hideLauncher: props.hideLauncher
   }
 }
 
@@ -89,7 +93,8 @@ function buildEmbedUpdate(options: SubizaEmbedOptions): SubizaEmbedUpdate {
     quickPrompts: options.quickPrompts,
     voiceNotes: options.voiceNotes,
     sound: options.sound,
-    launcherText: options.launcherText
+    launcherText: options.launcherText,
+    hideLauncher: options.hideLauncher
   }
 }
 
@@ -111,6 +116,7 @@ export function SubizaProvider({
   voiceNotes,
   sound,
   launcherText,
+  hideLauncher,
   children
 }: SubizaProviderProps) {
   const lastIdentifyKeyRef = useRef<string | null>(null)
@@ -135,7 +141,8 @@ export function SubizaProvider({
         quickPrompts,
         voiceNotes,
         sound,
-        launcherText
+        launcherText,
+        hideLauncher
       }),
     [
       workspaceId,
@@ -154,7 +161,8 @@ export function SubizaProvider({
       quickPrompts,
       voiceNotes,
       sound,
-      launcherText
+      launcherText,
+      hideLauncher
     ]
   )
 
@@ -198,14 +206,16 @@ export function SubizaProvider({
   const open = useCallback(() => controllerRef.current?.open(), [])
   const close = useCallback(() => controllerRef.current?.close(), [])
   const toggle = useCallback(() => controllerRef.current?.toggle(), [])
+  const hide = useCallback(() => controllerRef.current?.hide(), [])
+  const show = useCallback(() => controllerRef.current?.show(), [])
   const identify = useCallback(
     (payload: SubizaIdentifyInput) => controllerRef.current?.identify(payload),
     []
   )
 
   const contextValue = useMemo<SubizaContextValue>(
-    () => ({ open, close, toggle, identify }),
-    [open, close, toggle, identify]
+    () => ({ open, close, toggle, hide, show, identify }),
+    [open, close, toggle, hide, show, identify]
   )
 
   return <SubizaContext.Provider value={contextValue}>{children}</SubizaContext.Provider>

@@ -31,6 +31,7 @@ let {
   voiceNotes,
   sound,
   launcherText,
+  hideLauncher,
   // biome-ignore lint/correctness/noUnusedVariables: rendered by the Svelte template
   children
 }: Props = $props()
@@ -57,7 +58,8 @@ function readUpdatableProps() {
     quickPrompts,
     voiceNotes,
     sound,
-    launcherText
+    launcherText,
+    hideLauncher
   }
 }
 
@@ -116,6 +118,8 @@ setSubizaContext({
   open: () => controller?.open(),
   close: () => controller?.close(),
   toggle: () => controller?.toggle(),
+  hide: () => controller?.hide(),
+  show: () => controller?.show(),
   identify: (payload) => controller?.identify(payload)
 })
 </script>

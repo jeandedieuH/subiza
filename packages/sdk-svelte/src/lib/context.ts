@@ -5,6 +5,8 @@ export interface SubizaContextValue {
   open: () => void
   close: () => void
   toggle: () => void
+  hide: () => void
+  show: () => void
   identify: (payload: SubizaIdentifyInput) => void
 }
 

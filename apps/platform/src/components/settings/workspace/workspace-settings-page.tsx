@@ -10,6 +10,7 @@ import { WorkspaceLabelsCard } from '@/components/settings/workspace/workspace-l
 import { WorkspacePrechatCard } from '@/components/settings/workspace/workspace-prechat-card'
 import { WorkspaceProfileCard } from '@/components/settings/workspace/workspace-profile-card'
 import { WorkspaceSecurityCard } from '@/components/settings/workspace/workspace-security-card'
+import { WorkspaceWidgetVisibilityCard } from '@/components/settings/workspace/workspace-widget-visibility-card'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { PageContent, PageHeader, PageShell } from '@/components/ui/page-shell'
@@ -85,6 +86,11 @@ export function WorkspaceSettingsPage() {
             />
             <WorkspaceBrandingCard
               key={`branding-${workspace.id}`}
+              workspace={workspace}
+              isAdmin={isAdmin}
+            />
+            <WorkspaceWidgetVisibilityCard
+              key={`visibility-${workspace.id}`}
               workspace={workspace}
               isAdmin={isAdmin}
             />

@@ -12,6 +12,7 @@ export const LAUNCHER_LABELS = {
   es: 'Chatea con nosotros',
   de: 'Chatte mit uns',
   rw: 'Vugana natwe',
+  sw: 'Zungumza nasi',
   ar: 'تحدث معنا',
   he: 'שוחח איתנו'
 } satisfies Record<string, string>

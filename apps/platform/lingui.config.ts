@@ -3,7 +3,7 @@ import { formatter } from '@lingui/format-po'
 
 export default defineConfig({
   sourceLocale: 'en',
-  locales: ['en', 'fr', 'es', 'de', 'rw', 'ar', 'he'],
+  locales: ['en', 'fr', 'es', 'de', 'rw', 'sw', 'ar', 'he'],
   format: formatter({ lineNumbers: false }),
   catalogs: [
     {

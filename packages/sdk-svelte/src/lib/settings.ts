@@ -23,6 +23,7 @@ export interface SubizaWidgetSettingsProps {
   voiceNotes?: boolean | undefined
   sound?: boolean | undefined
   launcherText?: string | undefined
+  hideLauncher?: boolean | undefined
 }
 
 export function buildEmbedOptions(props: SubizaWidgetSettingsProps): SubizaEmbedOptions {
@@ -43,7 +44,8 @@ export function buildEmbedOptions(props: SubizaWidgetSettingsProps): SubizaEmbed
     quickPrompts: props.quickPrompts,
     voiceNotes: props.voiceNotes,
     sound: props.sound,
-    launcherText: props.launcherText
+    launcherText: props.launcherText,
+    hideLauncher: props.hideLauncher
   }
 }
 
@@ -65,7 +67,8 @@ export function buildEmbedUpdate(
     quickPrompts: props.quickPrompts,
     voiceNotes: props.voiceNotes,
     sound: props.sound,
-    launcherText: props.launcherText
+    launcherText: props.launcherText,
+    hideLauncher: props.hideLauncher
   }
 }
 
