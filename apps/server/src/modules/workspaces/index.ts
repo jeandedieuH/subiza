@@ -26,6 +26,7 @@ import {
   updateWorkspaceMember,
   updateWorkspaceSettings,
   updateWorkspaceTeam,
+  uploadWorkspaceLogo,
   verifyWorkspaceCustomDomain
 } from './service'
 
@@ -172,9 +173,38 @@ export function createWorkspacesModule({
         const result = await updateWorkspaceSettings({
           dbClients,
           env,
+          storageDriver,
           workspaceId: params.workspaceId,
           userId: user.id,
           input: body
+        })
+        if (!result.ok) return status(result.statusCode, { error: result.error })
+        return result.data
+      }
+    )
+    .post(
+      '/:workspaceId/logo',
+      {
+        requireAuth: true,
+        params: WorkspaceModel.workspaceParams,
+        body: WorkspaceModel.uploadLogoBody,
+        response: {
+          200: WorkspaceModel.detailResponse,
+          401: WorkspaceModel.errorResponse,
+          403: WorkspaceModel.errorResponse,
+          404: WorkspaceModel.errorResponse,
+          422: WorkspaceModel.errorResponse,
+          500: WorkspaceModel.errorResponse
+        }
+      },
+      async ({ params, body, user, status }) => {
+        const result = await uploadWorkspaceLogo({
+          dbClients,
+          env,
+          storageDriver,
+          workspaceId: params.workspaceId,
+          userId: user.id,
+          file: body.file
         })
         if (!result.ok) return status(result.statusCode, { error: result.error })
         return result.data

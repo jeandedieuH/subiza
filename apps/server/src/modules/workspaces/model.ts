@@ -59,6 +59,9 @@ export const WorkspaceModel = {
     members: z.array(workspaceMemberSummarySchema)
   }),
   updateWorkspaceBody: updateWorkspaceSchema,
+  uploadLogoBody: z.object({
+    file: z.instanceof(File)
+  }),
   createTeamBody: createTeamSchema,
   createTeamResponse: z.object({
     team: teamSummarySchema

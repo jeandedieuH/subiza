@@ -872,6 +872,11 @@ msgstr "חיוב שנתי כולל הנחה של 20%. שדרוגים בתשלו�
 msgid "Anon"
 msgstr "אנונימי"
 
+#. Toggle button label to include anonymous visitors in the contacts directory
+#: src/components/crm/contacts-page.tsx
+msgid "Anonymous"
+msgstr ""
+
 #: src/components/sidebar/contact-inspector.tsx
 msgid "Anonymous Visitor"
 msgstr "מבקר אנונימי"
@@ -3024,6 +3029,10 @@ msgstr "שדות מותאמים אישית ({0}/20)"
 msgid "Custom Help Center Domain (optional)"
 msgstr "דומיין מותאם אישית למרכז העזרה (אופציונלי)"
 
+#: src/components/settings/workspace/chat-icon-uploader.tsx
+msgid "Custom icon active"
+msgstr ""
+
 #: src/components/settings/billing-settings-page.tsx
 msgid "Custom pricing"
 msgstr "תמחור מותאם אישית"
@@ -4166,6 +4175,10 @@ msgstr "מיזוג אנשי הקשר נכשל"
 msgid "Failed to remove channel"
 msgstr ""
 
+#: src/components/settings/workspace/chat-icon-uploader.tsx
+msgid "Failed to remove icon"
+msgstr ""
+
 #: src/components/settings/integrations-panel.tsx
 msgid "Failed to remove integration"
 msgstr ""
@@ -4306,6 +4319,10 @@ msgstr "עדכון הצוות נכשל"
 #: src/components/settings/workspace/workspace-profile-card.tsx
 msgid "Failed to update workspace"
 msgstr "עדכון סביבת העבודה נכשל"
+
+#: src/components/settings/workspace/chat-icon-uploader.tsx
+msgid "Failed to upload icon"
+msgstr ""
 
 #. Password strength rating: weak-to-moderate
 #: src/components/auth/password-input.tsx
@@ -4710,6 +4727,11 @@ msgstr "מגרש משחקים לחיפוש היברידי"
 msgid "I've verified my email"
 msgstr ""
 
+#. placeholder {0}: res.status
+#: src/lib/api.ts
+msgid "Icon upload failed ({0})"
+msgstr ""
+
 #. Section heading for contact identity providers
 #: src/components/crm/contact-detail-panel.tsx
 msgid "Identities"
@@ -4740,6 +4762,10 @@ msgstr "התעלם משגיאות כרטיס שנדחה או CVV"
 #: src/components/knowledge/editor/kb-block-editor.tsx
 msgid "Image"
 msgstr "תמונה"
+
+#: src/components/settings/workspace/chat-icon-uploader.tsx
+msgid "Image is too large"
+msgstr ""
 
 #: src/components/settings/email-channels-panel.tsx
 msgid "IMAP Host"
@@ -5387,6 +5413,30 @@ msgstr "הכרטיס החי הופעל"
 msgid "Live card paused"
 msgstr "הכרטיס החי הושהה"
 
+#: src/components/settings/workspace/chat-icon-uploader.tsx
+msgid "Live Chat Icon"
+msgstr ""
+
+#: src/components/settings/workspace/chat-icon-uploader.tsx
+msgid "Live chat icon preview"
+msgstr ""
+
+#: src/components/settings/workspace/chat-icon-uploader.tsx
+msgid "Live chat icon preview and upload"
+msgstr ""
+
+#: src/components/settings/workspace/chat-icon-uploader.tsx
+msgid "Live chat icon removed"
+msgstr ""
+
+#: src/components/settings/workspace/chat-icon-uploader.tsx
+msgid "Live chat icon uploaded"
+msgstr ""
+
+#: src/components/settings/workspace/chat-icon-uploader.tsx
+msgid "Live chat icons must be 2 MB or smaller."
+msgstr ""
+
 #: src/components/settings/developer-panel.tsx
 #: src/components/sidebar/live-customer-cards.tsx
 msgid "Live Customer Cards"
@@ -5486,7 +5536,6 @@ msgid "Location"
 msgstr "מיקום"
 
 #: src/components/knowledge/portals-card.tsx
-#: src/components/settings/workspace/workspace-branding-card.tsx
 msgid "Logo URL"
 msgstr ""
 
@@ -6579,6 +6628,10 @@ msgstr "או"
 msgid "Or enter this setup key manually:"
 msgstr "או הזן מפתח הגדרה זה ידנית:"
 
+#: src/components/settings/workspace/chat-icon-uploader.tsx
+msgid "Or paste an image URL"
+msgstr ""
+
 #: src/components/inbox/teams-panel.tsx
 msgid "Organize agents into routing queues, manage workspace roles, and invite teammates."
 msgstr "ארגן נציגים בתורי ניתוב, נהל תפקידים בסביבת העבודה והזמן חברי צוות."
@@ -6821,6 +6874,10 @@ msgstr "נגן צליל עדין בהתראה חדשה"
 #: src/components/settings/email-channels-panel.tsx
 msgid "Please try again."
 msgstr "אנא נסה שוב."
+
+#: src/components/settings/workspace/chat-icon-uploader.tsx
+msgid "Please upload a PNG, JPEG, WebP, or GIF image."
+msgstr ""
 
 #: src/components/auth/auth-error-messages.ts
 msgid "Please verify your email address before signing in."
@@ -7247,7 +7304,9 @@ msgid "Rejection failed"
 msgstr "הדחייה נכשלה"
 
 #. Button that removes a channel binding rule
+#. Button to remove the uploaded live chat icon and restore placeholder
 #: src/components/settings/ai/assistants-tab.tsx
+#: src/components/settings/workspace/chat-icon-uploader.tsx
 msgid "Remove"
 msgstr "הסר"
 
@@ -7333,6 +7392,10 @@ msgstr "נפתחו מחדש"
 #: src/components/composer/tiptap-composer.tsx
 msgid "Rephrase"
 msgstr "נסח מחדש"
+
+#: src/components/settings/workspace/chat-icon-uploader.tsx
+msgid "Replaces the initial-letter placeholder in the live chat header. Recommended: square PNG, JPEG, WebP, or GIF up to 2 MB."
+msgstr ""
 
 #. Button that replays a failed webhook delivery
 #: src/components/settings/developer-panel.tsx
@@ -8212,6 +8275,11 @@ msgstr "קצר"
 #: src/components/inbox/shortcuts-modal.tsx
 msgid "Show / hide shortcuts"
 msgstr "הצג / הסתר קיצורים"
+
+#. Tooltip for toggle button showing anonymous widget visitors in contacts
+#: src/components/crm/contacts-page.tsx
+msgid "Show anonymous visitors without name, email, or phone"
+msgstr ""
 
 #: src/components/command-palette/command-palette.tsx
 msgid "Show Keyboard Shortcuts"
@@ -9410,6 +9478,10 @@ msgstr "איש קשר ללא שם"
 msgid "Unread"
 msgstr "לא נקרא"
 
+#: src/components/settings/workspace/chat-icon-uploader.tsx
+msgid "Unsupported image format"
+msgstr ""
+
 #: src/components/knowledge/editor/kb-block-editor.tsx
 msgid "Unsupported video URL"
 msgstr "כתובת URL של וידאו אינה נתמכת"
@@ -9504,9 +9576,18 @@ msgstr "ההעלאה נכשלה עם סטטוס {0}"
 msgid "Upload failed: {0}"
 msgstr "ההעלאה נכשלה: {0}"
 
+#. Button to upload a custom icon for the live chat header
+#: src/components/settings/workspace/chat-icon-uploader.tsx
+msgid "Upload Icon"
+msgstr ""
+
 #: src/components/knowledge/editor/kb-block-editor.tsx
 msgid "Upload image"
 msgstr "העלה תמונה"
+
+#: src/components/settings/workspace/chat-icon-uploader.tsx
+msgid "Upload live chat icon"
+msgstr ""
 
 #: src/components/knowledge/editor/kb-block-editor.tsx
 msgid "Upload MP4"
@@ -9524,8 +9605,10 @@ msgstr "מעלה את {0}"
 
 #. Button state while uploading file attachment
 #. Button while uploading a PDF document
+#. Loading state while uploading a live chat icon
 #: src/components/composer/tiptap-composer.tsx
 #: src/components/knowledge/sources-card.tsx
+#: src/components/settings/workspace/chat-icon-uploader.tsx
 msgid "Uploading..."
 msgstr "מעלה..."
 
@@ -9609,6 +9692,10 @@ msgstr "משמש בכתובות <0>/help/{0}</0>."
 
 #: src/components/settings/sso-settings-page.tsx
 msgid "Users signing in with a verified email domain are routed to your IdP and provisioned automatically."
+msgstr ""
+
+#: src/components/settings/workspace/chat-icon-uploader.tsx
+msgid "Using initial placeholder"
 msgstr ""
 
 #. Workflow validation status badge

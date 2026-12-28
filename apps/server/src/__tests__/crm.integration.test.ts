@@ -20,7 +20,12 @@ import { generateUuidV7 } from '@subiza/shared'
 import type { StorageDriver } from '../libs/storage'
 import { autoAssociateCompanyContacts } from '../modules/companies/service'
 import { processContactCsvImport } from '../modules/contacts/csv-import'
-import { mergeContactsTransactional, setContactBlocked } from '../modules/contacts/service'
+import {
+  exportContactsCsv,
+  listWorkspaceContacts,
+  mergeContactsTransactional,
+  setContactBlocked
+} from '../modules/contacts/service'
 import { sendWidgetMessage } from '../modules/widget/service'
 
 const appUrl = process.env.DATABASE_URL
@@ -397,5 +402,86 @@ describe.skipIf(!hasDbEnv)('M9 CRM integration (PostgreSQL)', () => {
       const [unmatched] = await tx.select().from(contacts).where(eq(contacts.id, otherId))
       expect(unmatched?.companyId).toBeNull()
     })
+  })
+
+  test('listWorkspaceContacts and exportContactsCsv hide anonymous visitors by default', async () => {
+    const anonId = generateUuidV7()
+    const emailOnlyId = generateUuidV7()
+    const channelOnlyId = generateUuidV7()
+
+    await withWorkspace({ db: clients.appDb, workspaceId }, async (tx) => {
+      await tx.insert(contacts).values([
+        { id: anonId, workspaceId, name: null, primaryEmail: null, phone: null },
+        {
+          id: emailOnlyId,
+          workspaceId,
+          name: null,
+          primaryEmail: 'reachable@acme.com',
+          phone: null
+        },
+        { id: channelOnlyId, workspaceId, name: null, primaryEmail: null, phone: null }
+      ])
+      await tx.insert(contactIdentities).values([
+        {
+          id: generateUuidV7(),
+          workspaceId,
+          contactId: anonId,
+          provider: 'anonymous_token',
+          identifier: `anon-hide-${anonId}`
+        },
+        {
+          id: generateUuidV7(),
+          workspaceId,
+          contactId: channelOnlyId,
+          provider: 'whatsapp',
+          identifier: `wa-${channelOnlyId}`
+        }
+      ])
+    })
+
+    const defaultList = await listWorkspaceContacts({
+      dbClients: clients,
+      workspaceId,
+      userId,
+      limit: 100
+    })
+    expect(defaultList.ok).toBe(true)
+    if (defaultList.ok) {
+      const ids = defaultList.data.contacts.map((c) => c.id)
+      expect(ids).not.toContain(`cnt_${anonId}`)
+      expect(ids).toContain(`cnt_${emailOnlyId}`)
+      expect(ids).toContain(`cnt_${channelOnlyId}`)
+    }
+
+    const withAnonList = await listWorkspaceContacts({
+      dbClients: clients,
+      workspaceId,
+      userId,
+      includeAnonymous: true,
+      limit: 100
+    })
+    expect(withAnonList.ok).toBe(true)
+    if (withAnonList.ok) {
+      const ids = withAnonList.data.contacts.map((c) => c.id)
+      expect(ids).toContain(`cnt_${anonId}`)
+    }
+
+    const defaultCsv = await exportContactsCsv({ dbClients: clients, workspaceId, userId })
+    expect(defaultCsv.ok).toBe(true)
+    if (defaultCsv.ok) {
+      expect(defaultCsv.data.csv).not.toContain(`cnt_${anonId}`)
+      expect(defaultCsv.data.csv).toContain(`cnt_${emailOnlyId}`)
+    }
+
+    const withAnonCsv = await exportContactsCsv({
+      dbClients: clients,
+      workspaceId,
+      userId,
+      includeAnonymous: true
+    })
+    expect(withAnonCsv.ok).toBe(true)
+    if (withAnonCsv.ok) {
+      expect(withAnonCsv.data.csv).toContain(`cnt_${anonId}`)
+    }
   })
 })

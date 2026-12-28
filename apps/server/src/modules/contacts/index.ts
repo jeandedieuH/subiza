@@ -72,6 +72,7 @@ export function createContactsModule({
             segmentId: query.segmentId,
             companyId: query.companyId,
             blocked: query.blocked,
+            includeAnonymous: query.includeAnonymous,
             limit: query.limit,
             cursor: query.cursor
           })
@@ -109,16 +110,18 @@ export function createContactsModule({
         {
           requireAuth: true,
           params: M.workspaceParams,
+          query: M.exportQuery,
           response: {
             401: M.errorResponse,
             403: M.errorResponse
           }
         },
-        async ({ params, user, status, set }) => {
+        async ({ params, query, user, status, set }) => {
           const result = await exportContactsCsv({
             dbClients,
             workspaceId: params.workspaceId,
-            userId: user.id
+            userId: user.id,
+            includeAnonymous: query.includeAnonymous
           })
           if (!result.ok) return status(result.statusCode as 403, { error: result.error })
           set.headers['content-type'] = 'text/csv; charset=utf-8'

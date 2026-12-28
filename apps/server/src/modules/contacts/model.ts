@@ -48,8 +48,18 @@ export const ContactModel = {
       .union([z.boolean(), z.enum(['true', 'false'])])
       .optional()
       .transform((val) => val === true || val === 'true'),
+    includeAnonymous: z
+      .union([z.boolean(), z.enum(['true', 'false'])])
+      .optional()
+      .transform((val) => val === true || val === 'true'),
     limit: z.coerce.number().int().min(1).max(100).default(50),
     cursor: z.string().optional()
+  }),
+  exportQuery: z.object({
+    includeAnonymous: z
+      .union([z.boolean(), z.enum(['true', 'false'])])
+      .optional()
+      .transform((val) => val === true || val === 'true')
   }),
   listResponse: z.object({
     contacts: z.array(contactSummarySchema),

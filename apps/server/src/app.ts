@@ -722,7 +722,7 @@ export async function createApp({
       .use(createImportersModule({ dbClients, keyConfig, jobQueue }))
       .use(createIntegrationWebhooksModule({ dbClients, keyConfig, realtimeHub, env }))
       .use(createHelpCenterModule({ dbClients, auth, env }))
-      .use(createWidgetModule({ dbClients, env, keyConfig, realtimeHub, jobQueue }))
+      .use(createWidgetModule({ dbClients, env, keyConfig, realtimeHub, jobQueue, storageDriver }))
       .use(createRealtimeModule({ dbClients, auth, env, realtimeHub }))
 
     return platformModules

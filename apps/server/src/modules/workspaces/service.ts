@@ -50,6 +50,11 @@ import {
   workspaceHasFeature
 } from '../../libs/entitlements'
 import type { StorageDriver } from '../../libs/storage'
+import {
+  buildWorkspaceLogoPublicUrl,
+  extractManagedWorkspaceLogoKey,
+  storeWorkspaceLogoFile
+} from './logo'
 import type {
   AuditLogsDto,
   CreateTeamBody,
@@ -571,6 +576,7 @@ export type UpdateWorkspaceResult =
 export async function updateWorkspaceSettings({
   dbClients,
   env,
+  storageDriver,
   workspaceId,
   userId,
   input
@@ -580,6 +586,7 @@ export async function updateWorkspaceSettings({
     | (Pick<AppEnv, 'APP_URL' | 'PLATFORM_URL' | 'ADMIN_URL'> &
         Partial<Pick<AppEnv, 'SUBIZA_DEPLOYMENT_MODE' | 'ADMIN_ALLOWLIST_EMAILS'>>)
     | undefined
+  storageDriver?: StorageDriver | undefined
   workspaceId: string
   userId: string
   input: UpdateWorkspaceInput
@@ -639,6 +646,7 @@ export async function updateWorkspaceSettings({
         .select({
           id: workspaces.id,
           slug: workspaces.slug,
+          logoUrl: workspaces.logoUrl,
           settingsJson: workspaces.settingsJson
         })
         .from(workspaces)
@@ -718,7 +726,11 @@ export async function updateWorkspaceSettings({
 
       const detail = await loadWorkspaceDetailInTx(tx, workspaceId, access.role)
       if (!detail) return { kind: 'not_found' as const }
-      return { kind: 'updated' as const, workspace: detail }
+      return {
+        kind: 'updated' as const,
+        workspace: detail,
+        previousLogoUrl: current.logoUrl
+      }
     })
 
     if (result.kind === 'not_found') {
@@ -726,6 +738,17 @@ export async function updateWorkspaceSettings({
     }
     if (result.kind === 'slug_conflict') {
       return { ok: false, statusCode: 409, error: 'This workspace slug is already taken' }
+    }
+
+    // Best-effort cleanup when a managed uploaded logo is cleared or replaced by a different URL.
+    if (storageDriver && input.logoUrl !== undefined && input.logoUrl !== result.previousLogoUrl) {
+      const staleKey = extractManagedWorkspaceLogoKey({
+        logoUrl: result.previousLogoUrl,
+        workspaceId
+      })
+      if (staleKey) {
+        await storageDriver.deleteObject(staleKey).catch(() => undefined)
+      }
     }
 
     return { ok: true, data: { workspace: result.workspace } }
@@ -740,6 +763,106 @@ export async function updateWorkspaceSettings({
       }
       return { ok: false, statusCode: 409, error: 'Workspace value conflicts with another record' }
     }
+    throw error
+  }
+}
+
+export type UploadWorkspaceLogoResult =
+  | { ok: true; data: WorkspaceDetailDto }
+  | { ok: false; statusCode: 403 | 404 | 422 | 500; error: string }
+
+/**
+ * Validates and stores an uploaded workspace live chat icon, updates `workspaces.logoUrl`
+ * to its public immutable URL, and removes any previously uploaded managed logo object.
+ */
+export async function uploadWorkspaceLogo({
+  dbClients,
+  env,
+  storageDriver,
+  workspaceId,
+  userId,
+  file
+}: {
+  dbClients: DbClients
+  env: Pick<AppEnv, 'APP_URL'>
+  storageDriver?: StorageDriver | undefined
+  workspaceId: string
+  userId: string
+  file: File
+}): Promise<UploadWorkspaceLogoResult> {
+  const access = await requireWorkspaceAccess({
+    db: dbClients.appDb,
+    workspaceId,
+    userId,
+    requiredRole: 'admin',
+    resource: 'settings'
+  })
+  if (!access) return { ok: false, statusCode: 403, error: 'Admin role required' }
+  if (!storageDriver) {
+    return { ok: false, statusCode: 500, error: 'Storage driver is not configured' }
+  }
+
+  const stored = await storeWorkspaceLogoFile({ storageDriver, workspaceId, file })
+  if (!stored.ok) {
+    return { ok: false, statusCode: 422, error: stored.error }
+  }
+
+  const nextLogoUrl = buildWorkspaceLogoPublicUrl({
+    appUrl: env.APP_URL,
+    workspaceId,
+    filename: stored.filename
+  })
+
+  try {
+    const outcome = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+      const [current] = await tx
+        .select({ id: workspaces.id, logoUrl: workspaces.logoUrl })
+        .from(workspaces)
+        .where(eq(workspaces.id, workspaceId))
+        .limit(1)
+
+      if (!current) return { kind: 'not_found' as const }
+
+      await tx
+        .update(workspaces)
+        .set({ logoUrl: nextLogoUrl, updatedAt: new Date() })
+        .where(eq(workspaces.id, workspaceId))
+
+      await tx.insert(auditLogs).values({
+        id: generateUuidV7(),
+        workspaceId,
+        actorUserId: userId,
+        action: 'workspace.updated',
+        targetType: 'workspace',
+        targetId: workspaceId,
+        metadataJson: { fields: ['logoUrl'], uploaded: true }
+      })
+
+      const detail = await loadWorkspaceDetailInTx(tx, workspaceId, access.role)
+      if (!detail) return { kind: 'not_found' as const }
+      return {
+        kind: 'updated' as const,
+        workspace: detail,
+        previousLogoUrl: current.logoUrl
+      }
+    })
+
+    if (outcome.kind === 'not_found') {
+      await storageDriver.deleteObject(stored.storageKey).catch(() => undefined)
+      return { ok: false, statusCode: 404, error: 'Workspace not found' }
+    }
+
+    const previousKey = extractManagedWorkspaceLogoKey({
+      logoUrl: outcome.previousLogoUrl,
+      workspaceId
+    })
+    if (previousKey && previousKey !== stored.storageKey) {
+      await storageDriver.deleteObject(previousKey).catch(() => undefined)
+    }
+
+    return { ok: true, data: { workspace: outcome.workspace } }
+  } catch (error) {
+    await storageDriver.deleteObject(stored.storageKey).catch(() => undefined)
     throw error
   }
 }
@@ -866,12 +989,19 @@ export async function deleteWorkspace({
     const [row] = await tx
       .delete(workspaces)
       .where(eq(workspaces.id, workspaceId))
-      .returning({ id: workspaces.id })
+      .returning({ id: workspaces.id, logoUrl: workspaces.logoUrl })
 
     if (!row) return { kind: 'not_found' as const }
+    const managedLogoKey = extractManagedWorkspaceLogoKey({
+      logoUrl: row.logoUrl,
+      workspaceId
+    })
     return {
       kind: 'deleted' as const,
-      storageKeys: attachmentRows.map((item) => item.storageKey)
+      storageKeys: [
+        ...attachmentRows.map((item) => item.storageKey),
+        ...(managedLogoKey ? [managedLogoKey] : [])
+      ]
     }
   })
 

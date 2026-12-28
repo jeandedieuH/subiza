@@ -3,7 +3,7 @@ import { msg } from '@lingui/core/macro'
 import { Plural, Trans, useLingui } from '@lingui/react/macro'
 import type { ContactSummaryDto } from '@subiza/shared'
 import { useInfiniteQuery } from '@tanstack/react-query'
-import { Ban, Download, Loader2, Search, Upload, UserPlus, Users } from 'lucide-react'
+import { Ban, Download, Ghost, Loader2, Search, Upload, UserPlus, Users } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { ContactDetailPanel } from '@/components/crm/contact-detail-panel'
 import { ContactFormDialog } from '@/components/crm/contact-form-dialog'
@@ -51,6 +51,7 @@ export function ContactsPage({
   const [search, setSearch] = useState('')
   const [segmentId, setSegmentId] = useState<string | null>(null)
   const [showBlocked, setShowBlocked] = useState<'all' | 'blocked' | 'unblocked'>('all')
+  const [includeAnonymous, setIncludeAnonymous] = useState(false)
   const [selectedContactId, setSelectedContactId] = useState<string | null>(
     initialContactId ?? null
   )
@@ -65,9 +66,10 @@ export function ContactsPage({
     () => ({
       ...(search ? { search } : {}),
       ...(segmentId ? { segmentId } : {}),
-      ...(showBlocked !== 'all' ? { blocked: showBlocked === 'blocked' } : {})
+      ...(showBlocked !== 'all' ? { blocked: showBlocked === 'blocked' } : {}),
+      ...(includeAnonymous ? { includeAnonymous: true } : {})
     }),
-    [search, segmentId, showBlocked]
+    [search, segmentId, showBlocked, includeAnonymous]
   )
 
   const contactsQuery = useInfiniteQuery({
@@ -209,6 +211,26 @@ export function ContactsPage({
                 </button>
               ))}
             </div>
+            <button
+              type="button"
+              onClick={() => setIncludeAnonymous((prev) => !prev)}
+              aria-pressed={includeAnonymous}
+              title={t({
+                message: 'Show anonymous visitors without name, email, or phone',
+                comment: 'Tooltip for toggle button showing anonymous widget visitors in contacts'
+              })}
+              className={cn(
+                'flex shrink-0 cursor-pointer items-center gap-1 rounded-md border border-border/70 px-2 py-1.5 type-micro transition-colors',
+                includeAnonymous
+                  ? 'bg-accent/15 font-medium text-foreground'
+                  : 'text-subtle-foreground hover:text-foreground'
+              )}
+            >
+              <Ghost className="h-3 w-3" />
+              <Trans comment="Toggle button label to include anonymous visitors in the contacts directory">
+                Anonymous
+              </Trans>
+            </button>
           </div>
 
           {canWrite && checkedIds.size >= 2 ? (

@@ -2,8 +2,11 @@ import { type KeyRingConfig, verifyWidgetToken } from '@subiza/auth'
 import type { DbClients } from '@subiza/db'
 import type { AppEnv } from '@subiza/env/server'
 import { Elysia } from 'elysia'
+import { buildDownloadResponse } from '../../libs/file-response'
 import type { JobQueue } from '../../libs/job-queue'
 import type { RealtimeHub } from '../../libs/realtime-hub'
+import type { StorageDriver } from '../../libs/storage'
+import { loadPublicWorkspaceLogo } from '../workspaces/logo'
 import { WidgetModel } from './model'
 import {
   getWidgetConfig,
@@ -18,6 +21,7 @@ export interface CreateWidgetModuleInput {
   keyConfig: KeyRingConfig
   realtimeHub: RealtimeHub
   jobQueue?: JobQueue | null
+  storageDriver?: StorageDriver | undefined
 }
 
 function extractBearerToken(request: Request): string | null {
@@ -32,9 +36,35 @@ export function createWidgetModule({
   env,
   keyConfig,
   realtimeHub,
-  jobQueue
+  jobQueue,
+  storageDriver
 }: CreateWidgetModuleInput) {
   return new Elysia({ name: 'module:widget', prefix: '/api/v1/widget' })
+    .get(
+      '/logos/:workspaceId/:filename',
+      {
+        params: WidgetModel.logoParams
+      },
+      async ({ params, request, status }) => {
+        if (!storageDriver) return status(404, { error: 'Logo not found' })
+        const asset = await loadPublicWorkspaceLogo({
+          storageDriver,
+          workspaceId: params.workspaceId,
+          filename: params.filename
+        })
+        if (!asset) return status(404, { error: 'Logo not found' })
+        const response = buildDownloadResponse({
+          bytes: asset.bytes,
+          filename: asset.filename,
+          mimeType: asset.mimeType,
+          request,
+          cacheControl: 'public, max-age=31536000, immutable'
+        })
+        // Allow third-party sites embedding the live chat widget to render the icon.
+        response.headers.set('Cross-Origin-Resource-Policy', 'cross-origin')
+        return response
+      }
+    )
     .get(
       '/config',
       {

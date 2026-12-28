@@ -349,7 +349,7 @@ export const LOCALES: Record<string, Partial<WidgetStrings>> = {
     typing: 'Umukozi ari kwandika...',
     connecting: 'Biri guhuzwa...',
     online: 'Turi ku murongo',
-    offline: 'Ntituboneka',
+    offline: 'Ntituri ku murongo',
     close: 'Funga',
     moreOptions: 'Ibindi bihitamo',
     openChat: 'Fungura ikiganiro',

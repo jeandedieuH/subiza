@@ -23,6 +23,16 @@ export const WidgetModel = {
   conversationParams: z.object({
     conversationId: flexibleIdSchema('conversation')
   }),
+  logoParams: z.object({
+    workspaceId: flexibleIdSchema('workspace'),
+    filename: z
+      .string()
+      .trim()
+      .regex(
+        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.(png|jpg|webp|gif)$/i,
+        'Invalid logo filename'
+      )
+  }),
   messagesResponse: z.object({
     messages: z.array(widgetMessageSchema)
   }),

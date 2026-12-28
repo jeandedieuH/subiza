@@ -346,6 +346,34 @@ export async function updateWorkspace(input: {
   return unwrapEden(res) as { workspace: WorkspaceDetail }
 }
 
+// Logo upload uses multipart FormData; Eden treaty types plain objects, so use fetch directly.
+export async function uploadWorkspaceLogo(input: {
+  workspaceId: string
+  file: File
+}): Promise<{ workspace: WorkspaceDetail }> {
+  const form = new FormData()
+  form.append('file', input.file)
+  const res = await fetch(
+    buildApiUrl(`/api/v1/workspaces/${encodeURIComponent(input.workspaceId)}/logo`),
+    {
+      method: 'POST',
+      credentials: 'include',
+      body: form
+    }
+  )
+  const payload = (await res.json().catch(() => null)) as {
+    workspace?: WorkspaceDetail
+    error?: string
+  } | null
+  if (!res.ok || !payload?.workspace) {
+    throw new ApiError(
+      res.status,
+      payload?.error || i18n._(msg`Icon upload failed (${res.status})`)
+    )
+  }
+  return { workspace: payload.workspace }
+}
+
 export async function deleteWorkspace(workspaceId: string): Promise<{ ok: true }> {
   const res = await server.workspaces({ workspaceId }).delete()
   return unwrapEden(res)
@@ -1331,6 +1359,7 @@ export interface ContactListFilters {
   segmentId?: string
   companyId?: string
   blocked?: boolean
+  includeAnonymous?: boolean
   limit?: number
   cursor?: string
 }
@@ -1345,6 +1374,7 @@ export async function fetchContacts(
       ...(filters.segmentId ? { segmentId: filters.segmentId } : {}),
       ...(filters.companyId ? { companyId: filters.companyId } : {}),
       ...(filters.blocked !== undefined ? { blocked: String(filters.blocked) as never } : {}),
+      ...(filters.includeAnonymous ? { includeAnonymous: 'true' as never } : {}),
       ...(filters.limit !== undefined ? { limit: filters.limit } : {}),
       ...(filters.cursor ? { cursor: filters.cursor } : {})
     }
@@ -1481,6 +1511,7 @@ export async function exportContactsCsv(
   if (filters.segmentId) params.set('segmentId', filters.segmentId)
   if (filters.companyId) params.set('companyId', filters.companyId)
   if (filters.blocked !== undefined) params.set('blocked', String(filters.blocked))
+  if (filters.includeAnonymous) params.set('includeAnonymous', 'true')
   const qs = params.toString()
   const res = await fetch(
     buildApiUrl(`/api/v1/workspaces/${workspaceId}/contacts/export${qs ? `?${qs}` : ''}`),

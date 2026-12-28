@@ -12,6 +12,7 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { MessageSquare, Palette, RotateCcw } from 'lucide-react'
 import { type FormEvent, useEffect, useMemo, useState } from 'react'
+import { ChatIconUploader } from '@/components/settings/workspace/chat-icon-uploader'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -297,19 +298,16 @@ export function WorkspaceBrandingCard({ workspace, isAdmin }: WorkspaceBrandingC
             </p>
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="ws-logo-url">
-              <Trans>Logo URL</Trans>
-            </Label>
-            <Input
-              id="ws-logo-url"
-              type="url"
-              disabled={!isAdmin || saveMutation.isPending}
-              placeholder="https://cdn.example.com/logo.png"
-              value={logoUrl}
-              onChange={(e) => setLogoUrl(e.target.value)}
-            />
-          </div>
+          <ChatIconUploader
+            workspaceId={workspace.id}
+            workspaceName={workspace.name}
+            logoUrl={logoUrl}
+            brandColor={previewColor}
+            foregroundColor={foregroundColor}
+            isAdmin={isAdmin}
+            disabled={saveMutation.isPending}
+            onLogoUrlChange={setLogoUrl}
+          />
 
           <div className="flex items-center justify-between gap-4 rounded-xl border border-border/80 bg-background/60 px-4 py-3">
             <div className="space-y-0.5">

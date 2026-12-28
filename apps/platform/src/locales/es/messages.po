@@ -872,6 +872,11 @@ msgstr "La facturación anual incluye un 20 % de descuento. Las mejoras de plan 
 msgid "Anon"
 msgstr "Anón."
 
+#. Toggle button label to include anonymous visitors in the contacts directory
+#: src/components/crm/contacts-page.tsx
+msgid "Anonymous"
+msgstr ""
+
 #: src/components/sidebar/contact-inspector.tsx
 msgid "Anonymous Visitor"
 msgstr "Visitante anónimo"
@@ -3024,6 +3029,10 @@ msgstr "Campos personalizados ({0}/20)"
 msgid "Custom Help Center Domain (optional)"
 msgstr "Dominio personalizado del centro de ayuda (opcional)"
 
+#: src/components/settings/workspace/chat-icon-uploader.tsx
+msgid "Custom icon active"
+msgstr ""
+
 #: src/components/settings/billing-settings-page.tsx
 msgid "Custom pricing"
 msgstr "Precio personalizado"
@@ -4166,6 +4175,10 @@ msgstr "Error al fusionar contactos"
 msgid "Failed to remove channel"
 msgstr ""
 
+#: src/components/settings/workspace/chat-icon-uploader.tsx
+msgid "Failed to remove icon"
+msgstr ""
+
 #: src/components/settings/integrations-panel.tsx
 msgid "Failed to remove integration"
 msgstr ""
@@ -4306,6 +4319,10 @@ msgstr "Error al actualizar el equipo"
 #: src/components/settings/workspace/workspace-profile-card.tsx
 msgid "Failed to update workspace"
 msgstr "Error al actualizar el espacio de trabajo"
+
+#: src/components/settings/workspace/chat-icon-uploader.tsx
+msgid "Failed to upload icon"
+msgstr ""
 
 #. Password strength rating: weak-to-moderate
 #: src/components/auth/password-input.tsx
@@ -4710,6 +4727,11 @@ msgstr "Entorno de prueba de búsqueda híbrida"
 msgid "I've verified my email"
 msgstr ""
 
+#. placeholder {0}: res.status
+#: src/lib/api.ts
+msgid "Icon upload failed ({0})"
+msgstr ""
+
 #. Section heading for contact identity providers
 #: src/components/crm/contact-detail-panel.tsx
 msgid "Identities"
@@ -4740,6 +4762,10 @@ msgstr "Ignorar errores de tarjeta rechazada o CVV"
 #: src/components/knowledge/editor/kb-block-editor.tsx
 msgid "Image"
 msgstr "Imagen"
+
+#: src/components/settings/workspace/chat-icon-uploader.tsx
+msgid "Image is too large"
+msgstr ""
 
 #: src/components/settings/email-channels-panel.tsx
 msgid "IMAP Host"
@@ -5387,6 +5413,30 @@ msgstr "Tarjeta en vivo activada"
 msgid "Live card paused"
 msgstr "Tarjeta en vivo en pausa"
 
+#: src/components/settings/workspace/chat-icon-uploader.tsx
+msgid "Live Chat Icon"
+msgstr ""
+
+#: src/components/settings/workspace/chat-icon-uploader.tsx
+msgid "Live chat icon preview"
+msgstr ""
+
+#: src/components/settings/workspace/chat-icon-uploader.tsx
+msgid "Live chat icon preview and upload"
+msgstr ""
+
+#: src/components/settings/workspace/chat-icon-uploader.tsx
+msgid "Live chat icon removed"
+msgstr ""
+
+#: src/components/settings/workspace/chat-icon-uploader.tsx
+msgid "Live chat icon uploaded"
+msgstr ""
+
+#: src/components/settings/workspace/chat-icon-uploader.tsx
+msgid "Live chat icons must be 2 MB or smaller."
+msgstr ""
+
 #: src/components/settings/developer-panel.tsx
 #: src/components/sidebar/live-customer-cards.tsx
 msgid "Live Customer Cards"
@@ -5486,7 +5536,6 @@ msgid "Location"
 msgstr "Ubicación"
 
 #: src/components/knowledge/portals-card.tsx
-#: src/components/settings/workspace/workspace-branding-card.tsx
 msgid "Logo URL"
 msgstr ""
 
@@ -6579,6 +6628,10 @@ msgstr "o"
 msgid "Or enter this setup key manually:"
 msgstr "O introduce esta clave de configuración manualmente:"
 
+#: src/components/settings/workspace/chat-icon-uploader.tsx
+msgid "Or paste an image URL"
+msgstr ""
+
 #: src/components/inbox/teams-panel.tsx
 msgid "Organize agents into routing queues, manage workspace roles, and invite teammates."
 msgstr "Organiza agentes en colas de enrutamiento, gestiona roles del espacio de trabajo e invita a compañeros."
@@ -6821,6 +6874,10 @@ msgstr "Reproducir un sonido sutil al recibir una nueva alerta"
 #: src/components/settings/email-channels-panel.tsx
 msgid "Please try again."
 msgstr "Por favor, inténtalo de nuevo."
+
+#: src/components/settings/workspace/chat-icon-uploader.tsx
+msgid "Please upload a PNG, JPEG, WebP, or GIF image."
+msgstr ""
 
 #: src/components/auth/auth-error-messages.ts
 msgid "Please verify your email address before signing in."
@@ -7247,7 +7304,9 @@ msgid "Rejection failed"
 msgstr "Error al rechazar"
 
 #. Button that removes a channel binding rule
+#. Button to remove the uploaded live chat icon and restore placeholder
 #: src/components/settings/ai/assistants-tab.tsx
+#: src/components/settings/workspace/chat-icon-uploader.tsx
 msgid "Remove"
 msgstr "Quitar"
 
@@ -7333,6 +7392,10 @@ msgstr "Reabiertas"
 #: src/components/composer/tiptap-composer.tsx
 msgid "Rephrase"
 msgstr "Reformular"
+
+#: src/components/settings/workspace/chat-icon-uploader.tsx
+msgid "Replaces the initial-letter placeholder in the live chat header. Recommended: square PNG, JPEG, WebP, or GIF up to 2 MB."
+msgstr ""
 
 #. Button that replays a failed webhook delivery
 #: src/components/settings/developer-panel.tsx
@@ -8212,6 +8275,11 @@ msgstr "Acortar"
 #: src/components/inbox/shortcuts-modal.tsx
 msgid "Show / hide shortcuts"
 msgstr "Mostrar / ocultar atajos"
+
+#. Tooltip for toggle button showing anonymous widget visitors in contacts
+#: src/components/crm/contacts-page.tsx
+msgid "Show anonymous visitors without name, email, or phone"
+msgstr ""
 
 #: src/components/command-palette/command-palette.tsx
 msgid "Show Keyboard Shortcuts"
@@ -9410,6 +9478,10 @@ msgstr "Contacto sin nombre"
 msgid "Unread"
 msgstr "No leído"
 
+#: src/components/settings/workspace/chat-icon-uploader.tsx
+msgid "Unsupported image format"
+msgstr ""
+
 #: src/components/knowledge/editor/kb-block-editor.tsx
 msgid "Unsupported video URL"
 msgstr "URL de video no compatible"
@@ -9504,9 +9576,18 @@ msgstr "Error al subir con estado {0}"
 msgid "Upload failed: {0}"
 msgstr "Error al subir: {0}"
 
+#. Button to upload a custom icon for the live chat header
+#: src/components/settings/workspace/chat-icon-uploader.tsx
+msgid "Upload Icon"
+msgstr ""
+
 #: src/components/knowledge/editor/kb-block-editor.tsx
 msgid "Upload image"
 msgstr "Subir imagen"
+
+#: src/components/settings/workspace/chat-icon-uploader.tsx
+msgid "Upload live chat icon"
+msgstr ""
 
 #: src/components/knowledge/editor/kb-block-editor.tsx
 msgid "Upload MP4"
@@ -9524,8 +9605,10 @@ msgstr "Subiendo {0}"
 
 #. Button state while uploading file attachment
 #. Button while uploading a PDF document
+#. Loading state while uploading a live chat icon
 #: src/components/composer/tiptap-composer.tsx
 #: src/components/knowledge/sources-card.tsx
+#: src/components/settings/workspace/chat-icon-uploader.tsx
 msgid "Uploading..."
 msgstr "Subiendo..."
 
@@ -9609,6 +9692,10 @@ msgstr "Usado en las URLs <0>/help/{0}</0>."
 
 #: src/components/settings/sso-settings-page.tsx
 msgid "Users signing in with a verified email domain are routed to your IdP and provisioned automatically."
+msgstr ""
+
+#: src/components/settings/workspace/chat-icon-uploader.tsx
+msgid "Using initial placeholder"
 msgstr ""
 
 #. Workflow validation status badge

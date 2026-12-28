@@ -5,7 +5,9 @@ import {
   validateAttributesAgainstDefinitions
 } from '../modules/contacts/attributes'
 import { parseCsvRows, rowsToObjects } from '../modules/contacts/csv-import'
+import { ContactModel } from '../modules/contacts/model'
 import { buildSegmentWhereClause } from '../modules/contacts/segments'
+import { buildIdentifiedContactCondition } from '../modules/contacts/service'
 
 describe('M9 CSV parser (RFC 4180)', () => {
   test('parses simple rows', () => {
@@ -220,5 +222,22 @@ describe('M9 segment filter compilation', () => {
       scope: 'company'
     })
     expect(where).not.toBeNull()
+  })
+})
+
+describe('M9 anonymous contact filtering', () => {
+  test('listQuery and exportQuery default includeAnonymous to false and accept true', () => {
+    expect(ContactModel.listQuery.parse({}).includeAnonymous).toBe(false)
+    expect(ContactModel.listQuery.parse({ includeAnonymous: 'false' }).includeAnonymous).toBe(false)
+    expect(ContactModel.listQuery.parse({ includeAnonymous: 'true' }).includeAnonymous).toBe(true)
+    expect(ContactModel.listQuery.parse({ includeAnonymous: true }).includeAnonymous).toBe(true)
+
+    expect(ContactModel.exportQuery.parse({}).includeAnonymous).toBe(false)
+    expect(ContactModel.exportQuery.parse({ includeAnonymous: 'true' }).includeAnonymous).toBe(true)
+  })
+
+  test('buildIdentifiedContactCondition produces a non-empty SQL expression', () => {
+    const condition = buildIdentifiedContactCondition('01950000-0000-7000-8000-000000000001')
+    expect(condition).toBeDefined()
   })
 })

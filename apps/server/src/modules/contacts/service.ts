@@ -328,6 +328,27 @@ export async function mergeContactsTransactional({
 /*                                 Contact queries                                  */
 /* -------------------------------------------------------------------------------- */
 
+/**
+ * Matches contacts that have at least one identifying/reachable detail (name,
+ * email, phone) or a non-anonymous identity (e.g. authenticated external_id or
+ * messaging channel handle). Pure anonymous widget sessions with no contact info
+ * are excluded from the CRM directory and CSV exports by default.
+ */
+export function buildIdentifiedContactCondition(workspaceId: string) {
+  return sql`(
+    nullif(btrim(${contacts.primaryEmail}), '') is not null
+    or nullif(btrim(${contacts.phone}), '') is not null
+    or nullif(btrim(${contacts.name}), '') is not null
+    or exists (
+      select 1
+      from ${contactIdentities}
+      where ${contactIdentities.workspaceId} = ${workspaceId}
+        and ${contactIdentities.contactId} = ${contacts.id}
+        and ${contactIdentities.provider} <> 'anonymous_token'
+    )
+  )`
+}
+
 export type ListContactsResult =
   { ok: true; data: ContactListDto } | { ok: false; statusCode: 403 | 404; error: string }
 
@@ -339,6 +360,7 @@ export async function listWorkspaceContacts({
   segmentId,
   companyId,
   blocked,
+  includeAnonymous = false,
   limit,
   cursor
 }: {
@@ -349,6 +371,7 @@ export async function listWorkspaceContacts({
   segmentId?: string | undefined
   companyId?: string | undefined
   blocked?: boolean | undefined
+  includeAnonymous?: boolean | undefined
   limit: number
   cursor?: string | undefined
 }): Promise<ListContactsResult> {
@@ -364,6 +387,10 @@ export async function listWorkspaceContacts({
 
   const result = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
     const conditions = [eq(contacts.workspaceId, workspaceId), isNull(contacts.mergedIntoContactId)]
+
+    if (!includeAnonymous) {
+      conditions.push(buildIdentifiedContactCondition(workspaceId))
+    }
 
     const trimmed = search?.trim()
     if (trimmed) {
@@ -1631,11 +1658,13 @@ function escapeCsvField(value: unknown): string {
 export async function exportContactsCsv({
   dbClients,
   workspaceId,
-  userId
+  userId,
+  includeAnonymous = false
 }: {
   dbClients: DbClients
   workspaceId: string
   userId: string
+  includeAnonymous?: boolean | undefined
 }): Promise<CrmResult<{ csv: string }>> {
   const access = await requireWorkspaceAccess({
     db: dbClients.appDb,
@@ -1647,6 +1676,14 @@ export async function exportContactsCsv({
   })
   if (!access) return { ok: false, statusCode: 403, error: 'Forbidden' }
 
+  const exportConditions = [
+    eq(contacts.workspaceId, workspaceId),
+    isNull(contacts.mergedIntoContactId)
+  ]
+  if (!includeAnonymous) {
+    exportConditions.push(buildIdentifiedContactCondition(workspaceId))
+  }
+
   const rows = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) =>
     tx
       .select({
@@ -1656,7 +1693,7 @@ export async function exportContactsCsv({
       })
       .from(contacts)
       .leftJoin(companies, eq(contacts.companyId, companies.id))
-      .where(and(eq(contacts.workspaceId, workspaceId), isNull(contacts.mergedIntoContactId)))
+      .where(and(...exportConditions))
       .orderBy(desc(contacts.lastSeenAt))
       .limit(50_000)
   )
