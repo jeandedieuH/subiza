@@ -6,6 +6,7 @@ import { Elysia } from 'elysia'
 import { featureError, workspaceHasFeature } from '../../libs/entitlements'
 import type { JobQueue } from '../../libs/job-queue'
 import type { RealtimeHub } from '../../libs/realtime-hub'
+import type { StorageDriver } from '../../libs/storage'
 import type { createAuthPlugin } from '../../plugins/auth'
 import { requireWorkspaceAccess } from '../workspaces/service'
 import {
@@ -21,12 +22,15 @@ import {
 } from './inbox-operations-service'
 import { AutomationModel as M } from './model'
 import {
+  deleteMacro,
+  deleteSlaPolicy,
   deleteWorkflow,
   listMacros,
   listSlaPolicies,
   listWorkflowRuns,
   listWorkflows,
   runMacro,
+  simulateWorkflowInput,
   upsertMacro,
   upsertSlaPolicy,
   upsertWorkflow,
@@ -39,6 +43,7 @@ export function createAutomationModule({
   keyConfig,
   realtimeHub,
   jobQueue,
+  storageDriver,
   env
 }: {
   dbClients: DbClients
@@ -46,6 +51,7 @@ export function createAutomationModule({
   keyConfig: KeyRingConfig
   realtimeHub: RealtimeHub
   jobQueue: JobQueue
+  storageDriver?: StorageDriver | undefined
   env: AppEnv
 }) {
   const allowlist = env.SUBIZA_SSRF_ALLOWLIST
@@ -135,6 +141,30 @@ export function createAutomationModule({
         return validateWorkflowInput(body)
       }
     )
+    .post(
+      '/:workspaceId/workflows/simulate',
+      { requireAuth: true, params: M.workspaceParams, body: M.simulateWorkflowBody },
+      async ({ params, body, user, status }) => {
+        const access = await requireWorkspaceAccess({
+          db: dbClients.appDb,
+          workspaceId: params.workspaceId,
+          userId: user.id,
+          requiredRole: 'agent'
+        })
+        if (!access) return status(403, { error: 'Forbidden' })
+        if (
+          !(await workspaceHasFeature({
+            dbClients,
+            workspaceId: params.workspaceId,
+            env,
+            feature: 'workflows'
+          }))
+        ) {
+          return status(403, { error: featureError('workflows') })
+        }
+        return simulateWorkflowInput(body)
+      }
+    )
     .get(
       '/:workspaceId/workflows/:workflowId/export',
       { requireAuth: true, params: M.workflowParams },
@@ -198,6 +228,21 @@ export function createAutomationModule({
         return { policy: result.policy }
       }
     )
+    .delete(
+      '/:workspaceId/sla-policies/:slaPolicyId',
+      { requireAuth: true, params: M.slaParams },
+      async ({ params, user, status }) => {
+        const result = await deleteSlaPolicy({
+          dbClients,
+          workspaceId: params.workspaceId,
+          userId: user.id,
+          env,
+          slaPolicyId: params.slaPolicyId
+        })
+        if (!result.ok) return status(result.statusCode, { error: result.error })
+        return { ok: true }
+      }
+    )
     .patch(
       '/:workspaceId/sla-policies/:slaPolicyId',
       { requireAuth: true, params: M.slaParams, body: M.upsertSlaBody },
@@ -212,6 +257,21 @@ export function createAutomationModule({
         })
         if (!result.ok) return status(result.statusCode, { error: result.error })
         return { policy: result.policy }
+      }
+    )
+    .delete(
+      '/:workspaceId/sla-policies/:slaPolicyId',
+      { requireAuth: true, params: M.slaParams },
+      async ({ params, user, status }) => {
+        const result = await deleteSlaPolicy({
+          dbClients,
+          workspaceId: params.workspaceId,
+          userId: user.id,
+          env,
+          slaPolicyId: params.slaPolicyId
+        })
+        if (!result.ok) return status(result.statusCode, { error: result.error })
+        return { ok: true }
       }
     )
     .get(
@@ -258,6 +318,20 @@ export function createAutomationModule({
         return { macro: result.macro }
       }
     )
+    .delete(
+      '/:workspaceId/macros/:macroId',
+      { requireAuth: true, params: M.macroParams },
+      async ({ params, user, status }) => {
+        const result = await deleteMacro({
+          dbClients,
+          workspaceId: params.workspaceId,
+          userId: user.id,
+          macroId: params.macroId
+        })
+        if (!result.ok) return status(result.statusCode, { error: result.error })
+        return { ok: true }
+      }
+    )
     .post(
       '/:workspaceId/macros/:macroId/run',
       { requireAuth: true, params: M.macroParams, body: M.runMacroBody },
@@ -269,6 +343,7 @@ export function createAutomationModule({
           realtimeHub,
           jobQueue,
           keyConfig,
+          storageDriver,
           env,
           allowlist,
           workspaceId: params.workspaceId,
@@ -309,6 +384,21 @@ export function createAutomationModule({
         return { policy: result.policy }
       }
     )
+    .delete(
+      '/:workspaceId/sla-policies/:slaPolicyId',
+      { requireAuth: true, params: M.slaParams },
+      async ({ params, user, status }) => {
+        const result = await deleteSlaPolicy({
+          dbClients,
+          workspaceId: params.workspaceId,
+          userId: user.id,
+          env,
+          slaPolicyId: params.slaPolicyId
+        })
+        if (!result.ok) return status(result.statusCode, { error: result.error })
+        return { ok: true }
+      }
+    )
     .patch(
       '/:workspaceId/assignment-policies/:policyId',
       { requireAuth: true, params: M.assignmentPolicyParams, body: M.upsertAssignmentPolicyBody },
@@ -323,6 +413,21 @@ export function createAutomationModule({
         })
         if (!result.ok) return status(result.statusCode, { error: result.error })
         return { policy: result.policy }
+      }
+    )
+    .delete(
+      '/:workspaceId/sla-policies/:slaPolicyId',
+      { requireAuth: true, params: M.slaParams },
+      async ({ params, user, status }) => {
+        const result = await deleteSlaPolicy({
+          dbClients,
+          workspaceId: params.workspaceId,
+          userId: user.id,
+          env,
+          slaPolicyId: params.slaPolicyId
+        })
+        if (!result.ok) return status(result.statusCode, { error: result.error })
+        return { ok: true }
       }
     )
     .delete(

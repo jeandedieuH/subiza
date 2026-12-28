@@ -25,6 +25,7 @@ import type { AppEnv } from '@subiza/env/server'
 import {
   csatRatingSchema,
   csatSubmitInputSchema,
+  evaluateProactiveRules,
   flexibleIdSchema,
   gdprRequestSchema,
   generateUuidV7,
@@ -68,33 +69,8 @@ function triggerDto(row: typeof proactiveWidgetTriggers.$inferSelect) {
   }
 }
 
-/** Server-side rule matcher keeps trigger logic out of the size-constrained widget bundle. */
-export function evaluateProactiveRules({
-  rules,
-  context
-}: {
-  rules: Record<string, unknown>
-  context: z.infer<typeof widgetContextSchema>
-}) {
-  const url = context.pageUrl ?? ''
-  const includes = Array.isArray(rules.urlIncludes) ? rules.urlIncludes.map(String) : []
-  const excludes = Array.isArray(rules.urlExcludes) ? rules.urlExcludes.map(String) : []
-  const events = Array.isArray(rules.events) ? rules.events.map(String) : []
-  const minTime = typeof rules.minTimeOnPageSeconds === 'number' ? rules.minTimeOnPageSeconds : 0
-  if (includes.length && !includes.some((part) => url.includes(part))) return false
-  if (excludes.some((part) => url.includes(part))) return false
-  if (context.timeOnPageSeconds < minTime) return false
-  if (events.length && !events.some((event) => context.events.includes(event))) return false
-  const attrs = rules.attributeEquals
-  if (attrs && typeof attrs === 'object') {
-    for (const [key, expected] of Object.entries(attrs as Record<string, unknown>)) {
-      if (!Object.hasOwn(context.attributes, key) || context.attributes[key] !== expected) {
-        return false
-      }
-    }
-  }
-  return true
-}
+/** Server-side rule matcher shared with @subiza/shared so simulator and runtime never drift. */
+export { evaluateProactiveRules }
 
 const CSAT_TOKEN_TTL_SECONDS = 14 * 24 * 60 * 60
 
@@ -643,10 +619,10 @@ export function createEngagementModule({
             db: dbClients.appDb,
             workspaceId: params.workspaceId,
             userId: user.id,
-            requiredRole: 'admin'
+            requiredRole: 'agent'
           }))
         )
-          return status(403, { error: 'Admin role required' })
+          return status(403, { error: 'Forbidden' })
         const rows = await withWorkspace(
           { db: dbClients.appDb, workspaceId: params.workspaceId },
           async (tx) =>
@@ -772,10 +748,10 @@ export function createEngagementModule({
             db: dbClients.appDb,
             workspaceId: params.workspaceId,
             userId: user.id,
-            requiredRole: 'admin'
+            requiredRole: 'agent'
           }))
         )
-          return status(403, { error: 'Admin role required' })
+          return status(403, { error: 'Forbidden' })
         const rows = await withWorkspace(
           { db: dbClients.appDb, workspaceId: params.workspaceId },
           async (tx) =>
@@ -813,10 +789,10 @@ export function createEngagementModule({
             db: dbClients.appDb,
             workspaceId: params.workspaceId,
             userId: user.id,
-            requiredRole: 'admin'
+            requiredRole: 'agent'
           }))
         )
-          return status(403, { error: 'Admin role required' })
+          return status(403, { error: 'Forbidden' })
         const data = await exportContact({
           dbClients,
           workspaceId: params.workspaceId,
@@ -852,10 +828,10 @@ export function createEngagementModule({
             db: dbClients.appDb,
             workspaceId: params.workspaceId,
             userId: user.id,
-            requiredRole: 'admin'
+            requiredRole: 'agent'
           }))
         )
-          return status(403, { error: 'Admin role required' })
+          return status(403, { error: 'Forbidden' })
         const archive = await buildExportArchive({
           dbClients,
           storageDriver,
@@ -920,10 +896,10 @@ export function createEngagementModule({
             db: dbClients.appDb,
             workspaceId: params.workspaceId,
             userId: user.id,
-            requiredRole: 'admin'
+            requiredRole: 'agent'
           }))
         )
-          return status(403, { error: 'Admin role required' })
+          return status(403, { error: 'Forbidden' })
         const result = await cryptographicallyEraseContact({
           dbClients,
           storageDriver,
@@ -959,10 +935,10 @@ export function createEngagementModule({
             db: dbClients.appDb,
             workspaceId: params.workspaceId,
             userId: user.id,
-            requiredRole: 'admin'
+            requiredRole: 'agent'
           }))
         )
-          return status(403, { error: 'Admin role required' })
+          return status(403, { error: 'Forbidden' })
         const rows = await withWorkspace(
           { db: dbClients.appDb, workspaceId: params.workspaceId },
           async (tx) =>
@@ -1078,9 +1054,14 @@ export function createEngagementModule({
               )
               .orderBy(proactiveWidgetTriggers.priority)
         )
-        const match = rows.find((row) =>
-          evaluateProactiveRules({ rules: row.rulesJson, context: body })
-        )
+        const seenIds = new Set(body.seenTriggerIds ?? [])
+        const match = rows.find((row) => {
+          const publicId = toPublicId('proactiveTrigger', row.id)
+          if (row.oncePerContact && (seenIds.has(publicId) || seenIds.has(row.id))) {
+            return false
+          }
+          return evaluateProactiveRules({ rules: row.rulesJson, context: body })
+        })
         return {
           trigger: match
             ? {

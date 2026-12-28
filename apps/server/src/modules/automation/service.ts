@@ -3,6 +3,7 @@ import { generateWithFallback } from '@subiza/ai'
 import { decryptSecret, type KeyRingConfig, safeOutboundFetch } from '@subiza/auth'
 import {
   and,
+  asc,
   contacts,
   conversations,
   type DbClients,
@@ -35,8 +36,9 @@ import {
   type WorkflowTrigger
 } from '@subiza/shared'
 import {
-  calculateSlaDueDates,
+  evaluateWorkflowCondition,
   parseWorkflowYaml,
+  planWorkflowActions,
   planWorkflowActionsAsync,
   workflowToYaml
 } from '@subiza/workflows'
@@ -54,6 +56,9 @@ import { createEngineeringIssue, sendSlackAlert } from '../integrations/service'
 import { dispatchAgentNotification } from '../notifications/service'
 import { requireWorkspaceAccess } from '../workspaces/service'
 import { assignConversationByPolicy } from './inbox-operations-service'
+import { applyMatchingSlaPolicy, recalculateSlaForConversation } from './sla-service'
+
+export { applyMatchingSlaPolicy, recalculateSlaForConversation }
 
 interface AccessInput {
   dbClients: DbClients
@@ -88,11 +93,15 @@ function mapWorkflow(row: typeof workflowDefinitions.$inferSelect) {
   }
 }
 
-function mapRun(row: typeof workflowRuns.$inferSelect): WorkflowRunDto {
+function mapRun(
+  row: typeof workflowRuns.$inferSelect,
+  workflowName?: string | null
+): WorkflowRunDto {
   return {
     id: row.id,
     workspaceId: toPublicId('workspace', row.workspaceId),
     workflowId: toPublicId('workflow', row.workflowId),
+    workflowName: workflowName ?? null,
     triggerType: row.triggerType as WorkflowTrigger,
     conversationId: row.conversationId ? toPublicId('conversation', row.conversationId) : null,
     timelineEventId: row.timelineEventId ? toPublicId('event', row.timelineEventId) : null,
@@ -194,6 +203,45 @@ export async function validateWorkflowInput(input: {
   }
 }
 
+/**
+ * Dry-runs a workflow definition against a sample context without persisting runs
+ * or triggering side effects, so admins can verify conditions and branches before saving.
+ */
+export async function simulateWorkflowInput(input: {
+  yamlSource?: string | undefined
+  definition?: unknown
+  context: Record<string, unknown>
+}) {
+  const validated = await validateWorkflowInput({
+    yamlSource: input.yamlSource,
+    definition: input.definition
+  })
+  if (!validated.valid || !validated.definition) {
+    return {
+      valid: false,
+      errors: validated.errors,
+      entryConditionMatched: false,
+      matchedBranches: [] as string[],
+      plannedActions: []
+    }
+  }
+  const definition = validated.definition
+  const entryConditionMatched = evaluateWorkflowCondition(definition.conditions, input.context)
+  const matchedBranches = entryConditionMatched
+    ? definition.branches
+        .filter((branch) => evaluateWorkflowCondition(branch.conditions, input.context))
+        .map((branch) => branch.name)
+    : []
+  const plannedActions = planWorkflowActions(definition, input.context)
+  return {
+    valid: true,
+    errors: [] as string[],
+    entryConditionMatched,
+    matchedBranches,
+    plannedActions
+  }
+}
+
 export async function listWorkflows({
   dbClients,
   workspaceId,
@@ -241,7 +289,11 @@ export async function upsertWorkflow({
   })
   if (!validated.valid || !validated.definition)
     return { ok: false as const, statusCode: 422 as const, error: validated.errors.join('; ') }
-  const definition = validated.definition
+  const definition: WorkflowDefinition = {
+    ...validated.definition,
+    ...(input.name !== undefined ? { name: input.name } : {}),
+    ...(input.enabled !== undefined ? { enabled: input.enabled } : {})
+  }
   if (workflowDefinitionUsesTeamRouting(definition)) {
     const denied = await teamRoutingFeatureDenied({ dbClients, workspaceId, env })
     if (denied) return denied
@@ -263,11 +315,11 @@ export async function upsertWorkflow({
       const [updated] = await tx
         .update(workflowDefinitions)
         .set({
-          name: input.name ?? definition.name,
+          name: definition.name,
           triggerType: definition.trigger,
           yamlSource,
           definitionJson: definition,
-          enabled: input.enabled ?? definition.enabled,
+          enabled: definition.enabled,
           version: (existing[0]?.version ?? 0) + 1,
           updatedAt: now
         })
@@ -284,11 +336,11 @@ export async function upsertWorkflow({
       .insert(workflowDefinitions)
       .values({
         workspaceId,
-        name: input.name ?? definition.name,
+        name: definition.name,
         triggerType: definition.trigger,
         yamlSource,
         definitionJson: definition,
-        enabled: input.enabled ?? definition.enabled,
+        enabled: definition.enabled,
         createdByUserId: userId,
         createdAt: now,
         updatedAt: now
@@ -339,13 +391,17 @@ export async function listWorkflowRuns({
     return { ok: false as const, statusCode: 403 as const, error: 'Forbidden' }
   const rows = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) =>
     tx
-      .select()
+      .select({
+        run: workflowRuns,
+        workflowName: workflowDefinitions.name
+      })
       .from(workflowRuns)
+      .leftJoin(workflowDefinitions, eq(workflowRuns.workflowId, workflowDefinitions.id))
       .where(eq(workflowRuns.workspaceId, workspaceId))
       .orderBy(desc(workflowRuns.createdAt))
       .limit(100)
   )
-  return { ok: true as const, runs: rows.map(mapRun) }
+  return { ok: true as const, runs: rows.map((row) => mapRun(row.run, row.workflowName)) }
 }
 
 const FORBIDDEN_TEMPLATE_KEYS = new Set(['__proto__', 'constructor', 'prototype'])
@@ -392,7 +448,11 @@ async function insertSystemTimelineEvent({
   visibility = 'internal',
   channelMeta = {},
   depth = 0,
-  workflowOrigin = true
+  workflowOrigin = true,
+  actorType = 'system',
+  actorId = null,
+  actorName = 'Subiza Automation',
+  markAgentReply = false
 }: {
   dbClients: DbClients
   realtimeHub: RealtimeHub | null
@@ -404,8 +464,17 @@ async function insertSystemTimelineEvent({
   channelMeta?: Record<string, unknown>
   depth?: number
   workflowOrigin?: boolean
+  actorType?: 'system' | 'agent'
+  actorId?: string | null
+  actorName?: string
+  markAgentReply?: boolean
 }) {
   const result = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+    const [existingConv] = await tx
+      .select({ firstRespondedAt: conversations.firstRespondedAt })
+      .from(conversations)
+      .where(and(eq(conversations.workspaceId, workspaceId), eq(conversations.id, conversationId)))
+      .limit(1)
     const seqNum = await allocateWorkspaceSeq({ tx, workspaceId })
     const eventId = generateUuidV7()
     const now = new Date()
@@ -416,9 +485,9 @@ async function insertSystemTimelineEvent({
         workspaceId,
         conversationId,
         seqNum,
-        actorType: 'system',
-        actorId: null,
-        actorName: 'Subiza Automation',
+        actorType,
+        actorId,
+        actorName,
         eventType,
         visibility,
         bodyMarkdown,
@@ -430,12 +499,20 @@ async function insertSystemTimelineEvent({
         createdAt: now
       })
       .returning()
+    const isPublic = visibility === 'public'
     await tx
       .update(conversations)
       .set({
         lastEventId: eventId,
         lastEventAt: now,
-        lastEventPreview: bodyMarkdown.replace(/\s+/g, ' ').slice(0, 140),
+        // Never overwrite inbox message preview with internal SLA alerts or system notes.
+        ...(isPublic ? { lastEventPreview: bodyMarkdown.replace(/\s+/g, ' ').slice(0, 140) } : {}),
+        ...(isPublic && markAgentReply
+          ? {
+              lastAgentMessageAt: now,
+              ...(!existingConv?.firstRespondedAt ? { firstRespondedAt: now } : {})
+            }
+          : {}),
         updatedAt: now
       })
       .where(and(eq(conversations.workspaceId, workspaceId), eq(conversations.id, conversationId)))
@@ -495,19 +572,23 @@ async function executeWorkflowAction({
           .set({
             ...(action.type === 'set_priority'
               ? { priority: action.priority }
-              : { status: action.status }),
-            ...(action.type === 'set_status' && action.status === 'resolved'
-              ? { resolvedAt: now }
-              : {}),
-            ...(action.type === 'set_status' && action.status === 'snoozed'
-              ? { snoozedUntil: new Date(now.getTime() + (action.snoozeMinutes ?? 60) * 60_000) }
-              : {}),
+              : {
+                  status: action.status,
+                  resolvedAt: action.status === 'resolved' ? now : null,
+                  snoozedUntil:
+                    action.status === 'snoozed'
+                      ? new Date(now.getTime() + (action.snoozeMinutes ?? 60) * 60_000)
+                      : null
+                }),
             updatedAt: now
           })
           .where(
             and(eq(conversations.workspaceId, workspaceId), eq(conversations.id, conversationId))
           )
       })
+      if (action.type === 'set_priority') {
+        await recalculateSlaForConversation({ dbClients, workspaceId, conversationId })
+      }
       return `Updated conversation ${action.type === 'set_priority' ? 'priority' : 'status'}`
     }
     case 'add_tags':
@@ -747,16 +828,63 @@ async function executeWorkflowAction({
         )
       })
       if (!macro) throw new Error('Macro not found')
-      if (macro.bodyMarkdown) {
+      if (macro.bodyMarkdown.trim()) {
+        const renderedBody = interpolateTemplate(macro.bodyMarkdown, context, false)
         await insertSystemTimelineEvent({
           dbClients,
           realtimeHub,
           workspaceId,
           conversationId,
           eventType: 'message',
-          bodyMarkdown: macro.bodyMarkdown,
-          visibility: 'public'
+          bodyMarkdown: renderedBody,
+          visibility: 'public',
+          channelMeta: { macroId: macro.id },
+          depth
         })
+        if (storageDriver) {
+          try {
+            const emailCtx = await withWorkspace(
+              { db: dbClients.appDb, workspaceId },
+              async (tx) => {
+                const [row] = await tx
+                  .select({
+                    channel: conversations.channel,
+                    subject: conversations.subject,
+                    contactEmail: contacts.primaryEmail,
+                    contactName: contacts.name
+                  })
+                  .from(conversations)
+                  .innerJoin(contacts, eq(conversations.contactId, contacts.id))
+                  .where(
+                    and(
+                      eq(conversations.workspaceId, workspaceId),
+                      eq(conversations.id, conversationId)
+                    )
+                  )
+                  .limit(1)
+                return row ?? null
+              }
+            )
+            if (emailCtx?.channel === 'email') {
+              await dispatchOutboundEmailReply({
+                dbClients,
+                keyConfig,
+                storageDriver,
+                env,
+                workspaceId,
+                conversationId,
+                contactEmail: emailCtx.contactEmail,
+                contactName: emailCtx.contactName,
+                agentName: 'Subiza Automation',
+                subject: emailCtx.subject ?? 'Support Reply',
+                bodyMarkdown: renderedBody,
+                attachmentRows: []
+              })
+            }
+          } catch {
+            // Best-effort outbound email delivery inside macro invocation.
+          }
+        }
       }
       for (const nested of macro.actionsJson as WorkflowAction[]) {
         await executeWorkflowAction({
@@ -764,6 +892,8 @@ async function executeWorkflowAction({
           realtimeHub,
           jobQueue,
           keyConfig,
+          env,
+          storageDriver,
           allowlist,
           workspaceId,
           conversationId,
@@ -779,8 +909,8 @@ async function executeWorkflowAction({
         dbClients,
         keyConfig,
         workspaceId,
-        channel: action.channel,
-        text: action.text
+        channel: interpolateTemplate(action.channel, context, false),
+        text: interpolateTemplate(action.text, context, false)
       })
       return 'Sent Slack alert'
     }
@@ -797,8 +927,8 @@ async function executeWorkflowAction({
           provider: action.provider,
           conversationId,
           ...(connectionId ? { connectionId } : {}),
-          title: action.title,
-          body: action.bodyTemplate ?? ''
+          title: interpolateTemplate(action.title, context, false),
+          body: action.bodyTemplate ? interpolateTemplate(action.bodyTemplate, context, false) : ''
         }
       })
       if (!result.ok) throw new Error(result.error)
@@ -925,6 +1055,7 @@ export async function executeWorkflowsForEvent({
               eq(workflowDefinitions.enabled, true)
             )
           )
+          .orderBy(asc(workflowDefinitions.createdAt))
       )
     : []
 
@@ -1182,64 +1313,6 @@ export async function executeWorkflowsForEvent({
   }
 }
 
-export async function applyMatchingSlaPolicy({
-  dbClients,
-  workspaceId,
-  conversationId
-}: {
-  dbClients: DbClients
-  workspaceId: string
-  conversationId: string
-}) {
-  const { evaluateWorkflowCondition } = await import('@subiza/workflows')
-  const loaded = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
-    const [conversation] = await tx
-      .select()
-      .from(conversations)
-      .where(and(eq(conversations.workspaceId, workspaceId), eq(conversations.id, conversationId)))
-      .limit(1)
-    const policies = await tx
-      .select()
-      .from(slaPolicies)
-      .where(and(eq(slaPolicies.workspaceId, workspaceId), eq(slaPolicies.enabled, true)))
-    return { conversation, policies }
-  })
-  if (!loaded.conversation || loaded.conversation.slaPolicyId) return
-  const context = {
-    conversation: {
-      channel: loaded.conversation.channel,
-      priority: loaded.conversation.priority,
-      status: loaded.conversation.status,
-      tags: loaded.conversation.tagsText
-    }
-  }
-  const policy = loaded.policies.find(
-    (row) => !row.conditionsJson || evaluateWorkflowCondition(row.conditionsJson as never, context)
-  )
-  if (!policy) return
-  const targets =
-    policy.targetsByPriorityJson[
-      loaded.conversation.priority as keyof typeof policy.targetsByPriorityJson
-    ] ?? policy.targetsByPriorityJson.normal
-  const due = calculateSlaDueDates({
-    createdAt: loaded.conversation.createdAt,
-    firstResponseMinutes: targets.firstResponseMinutes,
-    resolutionMinutes: targets.resolutionMinutes,
-    businessHours: policy.businessHoursJson
-  })
-  await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
-    await tx
-      .update(conversations)
-      .set({
-        slaPolicyId: policy.id,
-        firstResponseDueAt: due.firstResponseDueAt,
-        resolutionDueAt: due.resolutionDueAt,
-        updatedAt: new Date()
-      })
-      .where(eq(conversations.id, conversationId))
-  })
-}
-
 export async function scanSlaViolations({
   dbClients,
   realtimeHub,
@@ -1288,55 +1361,98 @@ export async function scanSlaViolations({
       ] ?? policy.targetsByPriorityJson.normal
     const warningRatio = policy.warningThreshold / 100
 
-    const firstResponseWarningAt = conversation.firstResponseDueAt
-      ? conversation.firstResponseDueAt.getTime() -
-        targets.firstResponseMinutes * 60_000 * (1 - warningRatio)
-      : null
-    const shouldWarn =
-      !meta.slaWarningAt &&
-      ((!conversation.firstRespondedAt &&
-        firstResponseWarningAt &&
-        now >= firstResponseWarningAt) ||
-        (conversation.resolutionDueAt &&
-          now >=
-            conversation.resolutionDueAt.getTime() -
-              targets.resolutionMinutes * 60_000 * (1 - warningRatio)))
-    const breached =
-      !meta.slaBreachedAt &&
-      ((!conversation.firstRespondedAt &&
+    // Evaluate first-response and resolution targets independently so a first-response
+    // alert never silences a subsequent resolution warning or breach.
+    const frtBreached = Boolean(
+      !meta.slaFirstResponseBreachedAt &&
+        !conversation.firstRespondedAt &&
         conversation.firstResponseDueAt &&
-        now > conversation.firstResponseDueAt.getTime()) ||
-        (!conversation.resolvedAt &&
-          conversation.resolutionDueAt &&
-          now > conversation.resolutionDueAt.getTime()))
+        now > conversation.firstResponseDueAt.getTime()
+    )
+    const frtWarned = Boolean(
+      !frtBreached &&
+        !meta.slaFirstResponseWarningAt &&
+        !meta.slaFirstResponseBreachedAt &&
+        !conversation.firstRespondedAt &&
+        conversation.firstResponseDueAt &&
+        now >=
+          conversation.firstResponseDueAt.getTime() -
+            targets.firstResponseMinutes * 60_000 * (1 - warningRatio)
+    )
+    const resBreached = Boolean(
+      !meta.slaResolutionBreachedAt &&
+        !conversation.resolvedAt &&
+        conversation.resolutionDueAt &&
+        now > conversation.resolutionDueAt.getTime()
+    )
+    const resWarned = Boolean(
+      !resBreached &&
+        !meta.slaResolutionWarningAt &&
+        !meta.slaResolutionBreachedAt &&
+        !conversation.resolvedAt &&
+        conversation.resolutionDueAt &&
+        now >=
+          conversation.resolutionDueAt.getTime() -
+            targets.resolutionMinutes * 60_000 * (1 - warningRatio)
+    )
 
-    if (shouldWarn || breached) {
-      const type = breached ? 'sla_breach' : 'sla_warning'
+    const alerts: Array<{
+      kind: 'sla_breach' | 'sla_warning'
+      target: 'first_response' | 'resolution'
+      label: string
+    }> = []
+    if (frtBreached)
+      alerts.push({ kind: 'sla_breach', target: 'first_response', label: 'First response' })
+    else if (frtWarned)
+      alerts.push({ kind: 'sla_warning', target: 'first_response', label: 'First response' })
+    if (resBreached) alerts.push({ kind: 'sla_breach', target: 'resolution', label: 'Resolution' })
+    else if (resWarned)
+      alerts.push({ kind: 'sla_warning', target: 'resolution', label: 'Resolution' })
+
+    if (alerts.length === 0) continue
+
+    const nowIso = new Date().toISOString()
+    const nextMeta: Record<string, unknown> = {
+      ...meta,
+      ...(frtWarned || frtBreached
+        ? { slaFirstResponseWarningAt: meta.slaFirstResponseWarningAt ?? nowIso }
+        : {}),
+      ...(frtBreached ? { slaFirstResponseBreachedAt: nowIso } : {}),
+      ...(resWarned || resBreached
+        ? { slaResolutionWarningAt: meta.slaResolutionWarningAt ?? nowIso }
+        : {}),
+      ...(resBreached ? { slaResolutionBreachedAt: nowIso } : {}),
+      ...(frtWarned || resWarned || frtBreached || resBreached
+        ? { slaWarningAt: meta.slaWarningAt ?? nowIso }
+        : {}),
+      ...(frtBreached || resBreached ? { slaBreachedAt: meta.slaBreachedAt ?? nowIso } : {})
+    }
+
+    await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+      await tx
+        .update(conversations)
+        .set({ metadataJson: nextMeta, updatedAt: new Date() })
+        .where(eq(conversations.id, conversation.id))
+    })
+
+    for (const alert of alerts) {
+      const isBreach = alert.kind === 'sla_breach'
       await insertSystemTimelineEvent({
         dbClients,
         realtimeHub,
         workspaceId,
         conversationId: conversation.id,
-        eventType: type,
-        bodyMarkdown: breached
-          ? `SLA breached for policy ${policy.name}`
-          : `SLA warning for policy ${policy.name}`,
+        eventType: alert.kind,
+        bodyMarkdown: isBreach
+          ? `${alert.label} SLA breached for policy ${policy.name}`
+          : `${alert.label} SLA warning for policy ${policy.name}`,
         visibility: 'internal',
-        channelMeta: { slaPolicyId: policy.id, warningThreshold: warningRatio },
+        channelMeta: {
+          slaPolicyId: policy.id,
+          slaTarget: alert.target,
+          warningThreshold: warningRatio
+        },
         workflowOrigin: false
-      })
-      await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
-        await tx
-          .update(conversations)
-          .set({
-            metadataJson: {
-              ...meta,
-              ...(shouldWarn ? { slaWarningAt: new Date().toISOString() } : {}),
-              ...(breached ? { slaBreachedAt: new Date().toISOString() } : {})
-            },
-            updatedAt: new Date()
-          })
-          .where(eq(conversations.id, conversation.id))
       })
       if (conversation.assigneeId) {
         await dispatchAgentNotification({
@@ -1345,8 +1461,10 @@ export async function scanSlaViolations({
           workspaceId,
           userId: conversation.assigneeId,
           conversationId: conversation.id,
-          kind: breached ? 'sla_breach' : 'sla_warning',
-          title: breached ? `SLA breached (${policy.name})` : `SLA warning (${policy.name})`,
+          kind: alert.kind,
+          title: isBreach
+            ? `${alert.label} SLA breached (${policy.name})`
+            : `${alert.label} SLA warning (${policy.name})`,
           bodyPreview: conversation.subject ?? 'Check SLA targets on this conversation'
         })
       }
@@ -1418,6 +1536,40 @@ export async function upsertSlaPolicy({
   return { ok: true as const, policy: mapSla(row) }
 }
 
+export async function deleteSlaPolicy({
+  dbClients,
+  workspaceId,
+  userId,
+  slaPolicyId,
+  env
+}: AccessInput & { slaPolicyId: string; env: EntitlementEnv }) {
+  const denied = await workflowFeatureDenied({ dbClients, workspaceId, env })
+  if (denied) return denied
+  if (!(await hasAccess({ dbClients, workspaceId, userId }, 'admin')))
+    return { ok: false as const, statusCode: 403 as const, error: 'Forbidden' }
+  const deleted = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+    const rows = await tx
+      .delete(slaPolicies)
+      .where(and(eq(slaPolicies.workspaceId, workspaceId), eq(slaPolicies.id, slaPolicyId)))
+      .returning({ id: slaPolicies.id })
+    if (rows.length > 0) {
+      await tx
+        .update(conversations)
+        .set({ slaPolicyId: null, updatedAt: new Date() })
+        .where(
+          and(
+            eq(conversations.workspaceId, workspaceId),
+            eq(conversations.slaPolicyId, slaPolicyId)
+          )
+        )
+    }
+    return rows
+  })
+  if (!deleted.length)
+    return { ok: false as const, statusCode: 404 as const, error: 'SLA policy not found' }
+  return { ok: true as const }
+}
+
 export async function listMacros({ dbClients, workspaceId, userId }: AccessInput) {
   if (!(await hasAccess({ dbClients, workspaceId, userId }, 'agent')))
     return { ok: false as const, statusCode: 403 as const, error: 'Forbidden' }
@@ -1486,23 +1638,72 @@ export async function upsertMacro({
       }
     }
   }
-  const row = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
-    if (macroId) {
-      const [updated] = await tx
-        .update(macros)
-        .set(values)
-        .where(and(eq(macros.workspaceId, workspaceId), eq(macros.id, macroId)))
+  let row: typeof macros.$inferSelect | undefined
+  try {
+    row = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+      if (macroId) {
+        const [updated] = await tx
+          .update(macros)
+          .set(values)
+          .where(and(eq(macros.workspaceId, workspaceId), eq(macros.id, macroId)))
+          .returning()
+        return updated
+      }
+      const [created] = await tx
+        .insert(macros)
+        .values({ workspaceId, createdByUserId: userId, ...values })
         .returning()
-      return updated
+      return created
+    })
+  } catch (error) {
+    const pgCode =
+      (error as { code?: string; cause?: { code?: string } } | null)?.code ??
+      (error as { cause?: { code?: string } } | null)?.cause?.code
+    if (pgCode === '23505') {
+      return {
+        ok: false as const,
+        statusCode: 409 as const,
+        error: 'A macro with this shortcut already exists in this workspace.'
+      }
     }
-    const [created] = await tx
-      .insert(macros)
-      .values({ workspaceId, createdByUserId: userId, ...values })
-      .returning()
-    return created
-  })
+    throw error
+  }
   if (!row) return { ok: false as const, statusCode: 404 as const, error: 'Macro not found' }
   return { ok: true as const, macro: mapMacro(row) }
+}
+
+export async function deleteMacro({
+  dbClients,
+  workspaceId,
+  userId,
+  macroId
+}: AccessInput & { macroId: string }) {
+  if (!(await hasAccess({ dbClients, workspaceId, userId }, 'agent')))
+    return { ok: false as const, statusCode: 403 as const, error: 'Forbidden' }
+  const outcome = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+    const [existing] = await tx
+      .select()
+      .from(macros)
+      .where(and(eq(macros.workspaceId, workspaceId), eq(macros.id, macroId)))
+      .limit(1)
+    if (!existing) return { kind: 'not_found' as const }
+    if (existing.visibility === 'personal' && existing.createdByUserId !== userId) {
+      return { kind: 'forbidden' as const }
+    }
+    await tx.delete(macros).where(and(eq(macros.workspaceId, workspaceId), eq(macros.id, macroId)))
+    return { kind: 'ok' as const }
+  })
+  if (outcome.kind === 'forbidden') {
+    return {
+      ok: false as const,
+      statusCode: 403 as const,
+      error: 'Cannot delete another user’s personal macro'
+    }
+  }
+  if (outcome.kind === 'not_found') {
+    return { ok: false as const, statusCode: 404 as const, error: 'Macro not found' }
+  }
+  return { ok: true as const }
 }
 
 export async function runMacro({
@@ -1529,27 +1730,123 @@ export async function runMacro({
 }) {
   if (!(await hasAccess({ dbClients, workspaceId, userId }, 'agent')))
     return { ok: false as const, statusCode: 403 as const, error: 'Forbidden' }
-  const macro = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
-    const [row] = await tx
+
+  const loaded = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) => {
+    const [macroRow] = await tx
       .select()
       .from(macros)
       .where(and(eq(macros.workspaceId, workspaceId), eq(macros.id, macroId)))
       .limit(1)
-    return row
+    const [convRow] = await tx
+      .select()
+      .from(conversations)
+      .where(and(eq(conversations.workspaceId, workspaceId), eq(conversations.id, conversationId)))
+      .limit(1)
+    const contactRow = convRow?.contactId
+      ? (
+          await tx
+            .select()
+            .from(contacts)
+            .where(and(eq(contacts.workspaceId, workspaceId), eq(contacts.id, convRow.contactId)))
+            .limit(1)
+        )[0]
+      : null
+    const [agentRow] = await tx
+      .select({ id: users.id, name: users.name, email: users.email })
+      .from(users)
+      .where(eq(users.id, userId))
+      .limit(1)
+    const [wsRow] = await tx
+      .select({ name: workspaces.name })
+      .from(workspaces)
+      .where(eq(workspaces.id, workspaceId))
+      .limit(1)
+    return {
+      macro: macroRow,
+      conversation: convRow,
+      contact: contactRow,
+      agent: agentRow,
+      workspace: wsRow
+    }
   })
+
+  const macro = loaded.macro
   if (!macro || (macro.visibility === 'personal' && macro.createdByUserId !== userId))
     return { ok: false as const, statusCode: 404 as const, error: 'Macro not found' }
-  if (macro.bodyMarkdown) {
+  if (!loaded.conversation)
+    return { ok: false as const, statusCode: 404 as const, error: 'Conversation not found' }
+
+  const context: Record<string, unknown> = {
+    workspace: {
+      id: toPublicId('workspace', workspaceId),
+      name: loaded.workspace?.name ?? ''
+    },
+    agent: {
+      id: toPublicId('user', userId),
+      name: loaded.agent?.name ?? 'Agent',
+      email: loaded.agent?.email ?? ''
+    },
+    conversation: {
+      id: toPublicId('conversation', loaded.conversation.id),
+      channel: loaded.conversation.channel,
+      status: loaded.conversation.status,
+      priority: loaded.conversation.priority,
+      subject: loaded.conversation.subject ?? '',
+      tags: loaded.conversation.tagsText,
+      assigneeId: loaded.conversation.assigneeId,
+      teamId: loaded.conversation.teamId,
+      metadata: loaded.conversation.metadataJson
+    },
+    contact: loaded.contact
+      ? {
+          id: toPublicId('contact', loaded.contact.id),
+          name: loaded.contact.name ?? 'there',
+          email: loaded.contact.primaryEmail ?? '',
+          phone: loaded.contact.phone ?? '',
+          locale: loaded.contact.locale,
+          timezone: loaded.contact.timezone ?? '',
+          attributes: loaded.contact.attributesJson
+        }
+      : { name: 'there', email: '' }
+  }
+
+  const agentName = loaded.agent?.name ?? 'Agent'
+  if (macro.bodyMarkdown.trim()) {
+    const renderedBody = interpolateTemplate(macro.bodyMarkdown, context, false)
     await insertSystemTimelineEvent({
       dbClients,
       realtimeHub,
       workspaceId,
       conversationId,
       eventType: 'message',
-      bodyMarkdown: macro.bodyMarkdown,
+      bodyMarkdown: renderedBody,
       visibility: 'public',
-      channelMeta: { macroId: macro.id }
+      channelMeta: { macroId: macro.id },
+      actorType: 'agent',
+      actorId: userId,
+      actorName: agentName,
+      markAgentReply: true
     })
+    if (loaded.conversation.channel === 'email' && storageDriver) {
+      try {
+        await dispatchOutboundEmailReply({
+          dbClients,
+          keyConfig,
+          storageDriver,
+          env,
+          workspaceId,
+          conversationId,
+          contactEmail: loaded.contact?.primaryEmail ?? null,
+          contactName: loaded.contact?.name ?? null,
+          agentName,
+          subject: loaded.conversation.subject ?? 'Support Reply',
+          bodyMarkdown: renderedBody,
+          attachmentRows: []
+        })
+      } catch {
+        // Best-effort outbound email delivery when invoking a macro on an email thread.
+      }
+    }
   }
   for (const action of macro.actionsJson as WorkflowAction[]) {
     await executeWorkflowAction({
@@ -1562,7 +1859,8 @@ export async function runMacro({
       allowlist,
       workspaceId,
       conversationId,
-      action
+      action,
+      context
     })
   }
   // Fire any workflows bound to manual_macro trigger for this macro.
@@ -1579,5 +1877,15 @@ export async function runMacro({
     conversationId,
     manualMacro: macro.title
   })
+  // Always broadcast the updated conversation state (status/priority/tags/assignee/SLA)
+  // even when no manual_macro workflows exist.
+  if (realtimeHub) {
+    const summary = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) =>
+      loadConversationSummary({ tx, workspaceId, conversationId })
+    )
+    if (summary) {
+      await realtimeHub.publishConversationUpdated({ workspaceId, conversation: summary })
+    }
+  }
   return { ok: true as const }
 }

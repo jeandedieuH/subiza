@@ -91,7 +91,18 @@ export const EXTRAS_CSS = `
 .sbz-menu-item:active{transform:scale(.98)}
 .sbz-menu-item:focus-visible{outline:2px solid var(--sbz-brand-text);outline-offset:-2px}
 .sbz-menu-sep{height:1px;background:var(--sbz-border);margin:4px 6px}
-@media (prefers-reduced-motion:reduce){.sbz-menu{animation:none!important}.sbz-menu-item{transition:none!important}}
+.sbz-proactive{position:fixed;bottom:84px;inset-inline-end:20px;z-index:2147482999;max-width:min(312px,calc(100vw - 40px));display:flex;align-items:flex-start;gap:8px;padding:12px 14px;background:var(--sbz-canvas);color:var(--sbz-text);border:1px solid var(--sbz-border);border-radius:var(--sbz-radius-xl);box-shadow:var(--sbz-overlay-shadow);cursor:pointer;text-align:start;transform-origin:bottom right;animation:sbz-menupop .2s var(--sbz-ease-out);transition:transform 160ms var(--sbz-ease-out),border-color 140ms ease}
+.sbz-wrap.sbz-left .sbz-proactive{inset-inline-end:auto;inset-inline-start:20px;transform-origin:bottom left}
+[dir=rtl] .sbz-proactive{transform-origin:bottom left}
+[dir=rtl] .sbz-wrap.sbz-left .sbz-proactive{transform-origin:bottom right}
+@media (hover:hover) and (pointer:fine){.sbz-proactive:hover{border-color:var(--sbz-brand);transform:translateY(-1px)}}
+.sbz-proactive:active{transform:scale(.98)}
+.sbz-proactive-body{flex:1;min-width:0;font-size:13.5px;line-height:1.45;word-break:break-word;white-space:pre-wrap}
+.sbz-proactive-dot{width:8px;height:8px;border-radius:999px;background:var(--sbz-brand);margin-top:5px;flex-shrink:0}
+.sbz-proactive-close{appearance:none;border:0;background:transparent;color:var(--sbz-text-muted);width:22px;height:22px;border-radius:999px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;font-size:15px;line-height:1;transition:background-color 140ms ease,color 140ms ease}
+.sbz-proactive-close:hover{background:var(--sbz-muted-wash);color:var(--sbz-text)}
+.sbz-proactive-close:focus-visible,.sbz-proactive:focus-visible{outline:2px solid var(--sbz-brand-text);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.sbz-menu,.sbz-proactive{animation:none!important}.sbz-menu-item,.sbz-proactive,.sbz-proactive-close{transition:none!important}}
 `
 
 export function wrapSelection(
@@ -588,20 +599,97 @@ export function startSpeechDictation({
   }
 }
 
+export interface ProactiveTriggerMatch {
+  id: string
+  messageMarkdown: string
+  delaySeconds: number
+  oncePerContact: boolean
+}
+
+export interface ProactivePollerHandle {
+  stop: () => void
+  track: (eventName: string) => void
+  clearTeaser: () => void
+}
+
+function readSeenTriggers(storageKey: string, legacyKey: string): Set<string> {
+  const seen = new Set<string>()
+  try {
+    const raw = localStorage.getItem(storageKey)
+    if (raw) {
+      const parsed = JSON.parse(raw) as unknown
+      if (Array.isArray(parsed)) {
+        for (const item of parsed) {
+          if (typeof item === 'string' && item) seen.add(item)
+        }
+      }
+    }
+    const legacy = localStorage.getItem(legacyKey)
+    if (legacy) seen.add(legacy)
+  } catch {
+    // Storage unavailable (private mode).
+  }
+  return seen
+}
+
+function writeSeenTriggers(storageKey: string, seen: Set<string>): void {
+  try {
+    localStorage.setItem(storageKey, JSON.stringify([...seen].slice(-100)))
+  } catch {
+    // Ignore storage quota / private mode failures.
+  }
+}
+
 export function startProactivePoller(opts: {
   apiUrl: string
   sessionToken: string
   workspaceId: string
   attributes: Record<string, unknown>
-  onTrigger: (trigger: { id: string; messageMarkdown: string; delaySeconds: number }) => void
-}): () => void {
-  const started = Date.now()
-  const key = `subiza_proactive_${opts.workspaceId}`
-  const timer = window.setInterval(async () => {
+  initialEvents?: string[]
+  shadowRoot?: ShadowRoot
+  isOpen?: () => boolean
+  closeLabel?: () => string
+  supportLabel?: () => string
+  getConversationId?: () => string | null
+  onOpen?: () => void
+  onTrigger: (message: WidgetMessage) => void
+}): ProactivePollerHandle {
+  let pageUrl = location.href
+  let pageStarted = Date.now()
+  let stopped = false
+  let inFlight = false
+  const storageKey = `subiza_proactive_seen_${opts.workspaceId}`
+  const legacyKey = `subiza_proactive_${opts.workspaceId}`
+  const persistedSeen = readSeenTriggers(storageKey, legacyKey)
+  const firedThisPage = new Set<string>()
+  const events: string[] = []
+  const delayTimers = new Set<number>()
+  let cleanupTeaser: (() => void) | undefined
+
+  const recordEvent = (raw: string) => {
+    const name = raw.trim().slice(0, 80)
+    if (!name || events.includes(name)) return
+    if (events.length >= 30) events.shift()
+    events.push(name)
+  }
+  for (const ev of opts.initialEvents ?? []) recordEvent(ev)
+
+  const clearTeaser = () => {
+    cleanupTeaser?.()
+    cleanupTeaser = undefined
+  }
+
+  const evaluate = async () => {
+    if (stopped || inFlight || document.hidden) return
+    // Reset dwell timer and per-page dedupe when an SPA navigates to a new URL.
+    if (location.href !== pageUrl) {
+      pageUrl = location.href
+      pageStarted = Date.now()
+      firedThisPage.clear()
+    }
+    inFlight = true
     try {
-      if (localStorage.getItem(key)) return
-    } catch {}
-    try {
+      const seenTriggerIds = [...new Set([...persistedSeen, ...firedThisPage])]
       const res = await fetch(`${opts.apiUrl}/api/v1/widget/proactive/evaluate`, {
         method: 'POST',
         headers: {
@@ -609,24 +697,147 @@ export function startProactivePoller(opts: {
           Authorization: `Bearer ${opts.sessionToken}`
         },
         body: JSON.stringify({
-          pageUrl: location.href,
-          timeOnPageSeconds: Math.floor((Date.now() - started) / 1000),
-          events: [],
-          attributes: opts.attributes
+          pageUrl,
+          pageTitle: document.title.slice(0, 200),
+          timeOnPageSeconds: Math.floor((Date.now() - pageStarted) / 1000),
+          events,
+          attributes: opts.attributes,
+          seenTriggerIds
         })
       })
-      const data = (await res.json()) as {
-        trigger: { id: string; messageMarkdown: string; delaySeconds: number } | null
+      if (!res.ok || stopped) return
+      const data = (await res.json()) as { trigger: ProactiveTriggerMatch | null }
+      const match = data.trigger
+      if (!match || stopped) return
+      if (firedThisPage.has(match.id)) return
+      if (match.oncePerContact && persistedSeen.has(match.id)) return
+
+      firedThisPage.add(match.id)
+      if (match.oncePerContact) {
+        persistedSeen.add(match.id)
+        writeSeenTriggers(storageKey, persistedSeen)
       }
-      if (!data.trigger) return
-      try {
-        localStorage.setItem(key, data.trigger.id)
-      } catch {}
-      window.clearInterval(timer)
-      opts.onTrigger(data.trigger)
-    } catch {}
+
+      const deliver = () => {
+        if (stopped) return
+        opts.onTrigger({
+          id: `proactive-${match.id}`,
+          conversationId: opts.getConversationId?.() ?? '',
+          seqNum: -1,
+          actorType: 'system',
+          actorName: opts.supportLabel?.() ?? 'Support',
+          eventType: 'message',
+          bodyMarkdown: match.messageMarkdown,
+          attachments: [],
+          createdAt: new Date().toISOString()
+        })
+        if (opts.shadowRoot && !opts.isOpen?.()) {
+          clearTeaser()
+          cleanupTeaser = mountProactiveTeaser(opts.shadowRoot, {
+            message: match.messageMarkdown,
+            closeLabel: opts.closeLabel?.() ?? 'Close',
+            onOpen: () => {
+              cleanupTeaser = undefined
+              opts.onOpen?.()
+            },
+            onDismiss: () => {
+              cleanupTeaser = undefined
+            }
+          })
+        }
+      }
+
+      if (match.delaySeconds > 0) {
+        const id = window.setTimeout(() => {
+          delayTimers.delete(id)
+          deliver()
+        }, match.delaySeconds * 1000)
+        delayTimers.add(id)
+      } else {
+        deliver()
+      }
+    } catch {
+      // Non-fatal network error; next interval retries cleanly.
+    } finally {
+      inFlight = false
+    }
+  }
+
+  const timer = window.setInterval(() => {
+    void evaluate()
   }, 5000)
-  return () => window.clearInterval(timer)
+  // Run an initial check right away so zero-dwell triggers fire promptly.
+  void evaluate()
+
+  return {
+    stop: () => {
+      stopped = true
+      window.clearInterval(timer)
+      for (const id of delayTimers) window.clearTimeout(id)
+      delayTimers.clear()
+      clearTeaser()
+    },
+    track: (eventName: string) => {
+      recordEvent(eventName)
+      void evaluate()
+    },
+    clearTeaser
+  }
+}
+
+/**
+ * Renders a dismissible proactive greeting bubble above the widget launcher so
+ * proactive triggers invite engagement without forcibly covering the page.
+ */
+export function mountProactiveTeaser(
+  shadowRoot: ShadowRoot,
+  opts: {
+    message: string
+    closeLabel: string
+    onOpen: () => void
+    onDismiss: () => void
+  }
+): () => void {
+  appendSheet(shadowRoot, EXTRAS_CSS, 'extras')
+  const wrap = shadowRoot.querySelector('.sbz-wrap') ?? shadowRoot
+  const bubble = el('div', {
+    class: 'sbz-proactive',
+    attrs: { role: 'button', tabindex: '0', 'aria-live': 'polite' }
+  })
+  const dot = el('span', { class: 'sbz-proactive-dot', attrs: { 'aria-hidden': 'true' } })
+  const body = el('div', { class: 'sbz-proactive-body', text: opts.message })
+  const closeBtn = el('button', {
+    type: 'button',
+    class: 'sbz-proactive-close',
+    text: '×',
+    attrs: { 'aria-label': opts.closeLabel },
+    on: {
+      click: (e: Event) => {
+        e.stopPropagation()
+        bubble.remove()
+        opts.onDismiss()
+      }
+    }
+  })
+
+  const activate = () => {
+    bubble.remove()
+    opts.onOpen()
+  }
+  bubble.addEventListener('click', activate)
+  bubble.addEventListener('keydown', (e: KeyboardEvent) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault()
+      activate()
+    } else if (e.key === 'Escape') {
+      bubble.remove()
+      opts.onDismiss()
+    }
+  })
+
+  bubble.append(dot, body, closeBtn)
+  wrap.appendChild(bubble)
+  return () => bubble.remove()
 }
 
 const HEADER_MENU_ICONS = {

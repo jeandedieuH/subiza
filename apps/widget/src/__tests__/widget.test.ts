@@ -299,7 +299,7 @@ describe('@subiza/widget launcher, badges & lazy-chunk CSS boundaries', () => {
   test('every shipped locale defines all EN_STRINGS keys and matches the full locale keyset', () => {
     const requiredKeys = Object.keys(EN_STRINGS) as Array<keyof typeof EN_STRINGS>
     const localeNames = Object.keys(LOCALES).sort()
-    expect(localeNames).toEqual(['ar', 'de', 'es', 'fr', 'he', 'rw', 'sw'])
+    expect(localeNames).toEqual(['ar', 'de', 'es', 'fr', 'he', 'pt', 'rw', 'sw'])
     const referenceKeys = Object.keys(LOCALES.fr ?? {}).sort() as Array<
       keyof (typeof LOCALES)[string]
     >
@@ -406,5 +406,16 @@ describe('@subiza/widget embed lifecycle contract', () => {
     expect(prechatSource).toContain('values.phone')
     expect(prechatSource).toContain('Your name (optional)')
     expect(prechatSource).toContain('Skip & chat anonymously')
+  })
+
+  test('proactive triggers warm chat for first-time visitors, support track(), and isolate per-trigger seen state', () => {
+    const extrasSource = readFileSync(new URL('../extras.ts', import.meta.url), 'utf8')
+    expect(loaderSource).toContain('config.hasProactiveTriggers')
+    expect(loaderSource).toContain("cmd === 'track'")
+    expect(loaderSource).toContain('onTrack')
+    expect(extrasSource).toContain('subiza_proactive_seen_')
+    expect(extrasSource).toContain('seenTriggerIds')
+    expect(extrasSource).toContain('mountProactiveTeaser')
+    expect(EXTRAS_CSS).toContain('.sbz-proactive{')
   })
 })

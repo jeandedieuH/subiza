@@ -33,7 +33,7 @@ msgstr "(faragha)"
 
 #. Count of follow-up actions attached to a macro
 #. placeholder {0}: macro.actions.length
-#: src/components/settings/workflows-panel.tsx
+#: src/components/settings/automation/macros-tab.tsx
 msgid "{0, plural, one {# action} other {# actions}}"
 msgstr "{0, plural, one {kitendo #} other {vitendo #}}"
 
@@ -41,6 +41,12 @@ msgstr "{0, plural, one {kitendo #} other {vitendo #}}"
 #: src/components/knowledge/articles-card.tsx
 msgid "{0, plural, one {# article affected} other {# articles affected}}"
 msgstr "{0, plural, one {makala # imeathirika} other {makala # zimeathirika}}"
+
+#. Count of conditional branches in a saved workflow
+#. placeholder {0}: workflow.definition.branches.length
+#: src/components/settings/workflows-panel.tsx
+msgid "{0, plural, one {# branch} other {# branches}}"
+msgstr "{0, plural, one {tawi #} other {matawi #}}"
 
 #. Count of tools cached from an MCP server
 #. placeholder {0}: server.tools.length
@@ -151,6 +157,12 @@ msgstr "{0} — nakili siri hii sasa, haitaonyeshwa tena:"
 msgid "{0} AI resolutions"
 msgstr "Utatuzi {0} wa AI"
 
+#. Validation error when business hours closing time is before opening time
+#. placeholder {0}: t(label)
+#: src/components/settings/automation/business-hours-tab.tsx
+msgid "{0} closing time must be after opening time."
+msgstr "Muda wa kufunga wa {0} lazima uwe baada ya muda wa kufungua."
+
 #. placeholder {0}: data.usage.overQuotaConversations
 #: src/components/settings/billing-settings-page.tsx
 msgid "{0} conversation(s) are paused because your monthly conversation limit was reached. Upgrade your plan to unlock them immediately."
@@ -170,6 +182,12 @@ msgstr "{0} ilisaidia"
 #: src/components/setup/setup-wizard.tsx
 msgid "{0} initialized"
 msgstr "{0} imeanzishwa"
+
+#. Validation error when SLA resolution target is shorter than first response
+#. placeholder {0}: pair.label
+#: src/components/settings/automation/sla-policy-modal.tsx
+msgid "{0} resolution time must be greater than or equal to first response time."
+msgstr "Muda wa utatuzi wa {0} lazima uwe mrefu au sawa na muda wa jibu la kwanza."
 
 #. placeholder {0}: data.totals.conversationsResolved
 #. placeholder {1}: data.totals.reopenedCount ?? 0
@@ -247,6 +265,11 @@ msgstr "siku {0}"
 msgid "{0}s dwell"
 msgstr "sek {0} za kukaa"
 
+#. Count of actions in a saved workflow card
+#: src/components/settings/workflows-panel.tsx
+msgid "{actionCount, plural, one {# action} other {# actions}}"
+msgstr "{actionCount, plural, one {kitendo #} other {vitendo #}}"
+
 #: src/components/settings/members-invitations-panel.tsx
 msgid "{cap, plural, one {# chat} other {# chats}}"
 msgstr "{cap, plural, one {soga #} other {soga #}}"
@@ -277,11 +300,6 @@ msgstr "{memberEmail} atapoteza ufikiaji wa nafasi hii ya kazi na ataondolewa kw
 msgid "{minutes}m"
 msgstr "dak {minutes}"
 
-#. SLA warning threshold percentage option
-#: src/components/settings/automation/sla-policy-modal.tsx
-msgid "{pct}% elapsed"
-msgstr "{pct}% imepita"
-
 #. Retention duration subtitle in toast
 #: src/components/settings/privacy-panel.tsx
 msgid "{retentionDays} days"
@@ -310,35 +328,73 @@ msgstr "* (ufikiaji kamili)"
 msgid "/checkout, /app/*, or docs.example.com/*"
 msgstr "/checkout, /app/*, au docs.example.com/*"
 
-#. Button that appends an add-tags action to a macro
 #: src/components/settings/automation/macro-builder-card.tsx
 msgid "+ Add Tags"
 msgstr "+ Ongeza Lebo"
 
-#. Button that appends a set-priority action to a macro
+#: src/components/settings/automation/macro-builder-card.tsx
+msgid "+ Agent"
+msgstr "+ Wakala"
+
+#: src/components/workflows/workflow-builder.tsx
+msgid "+ Create new workflow"
+msgstr "+ Unda mtiririko mpya wa kazi"
+
+#: src/components/settings/automation/macro-builder-card.tsx
+msgid "+ Internal Note"
+msgstr "+ Maelezo ya ndani"
+
 #: src/components/settings/automation/macro-builder-card.tsx
 msgid "+ Priority"
 msgstr "+ Kipaumbele"
 
-#. Button that appends a remove-tags action to a macro
 #: src/components/settings/automation/macro-builder-card.tsx
 msgid "+ Remove Tags"
 msgstr "+ Ondoa Lebo"
 
-#. Button that appends a set-status action to a macro
 #: src/components/settings/automation/macro-builder-card.tsx
 msgid "+ Status"
 msgstr "+ Hali"
+
+#: src/components/settings/automation/macro-builder-card.tsx
+msgid "+ Team"
+msgstr "+ Timu"
+
+#. Additional display delay in seconds
+#. placeholder {0}: trigger.delaySeconds
+#: src/components/settings/proactive-triggers-panel.tsx
+msgid "+{0}s delay"
+msgstr "Kuchelewa +{0}s"
+
+#. Condition operator: less than
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "<"
+msgstr "<"
 
 #. Badge showing the gzipped bundle size of the web widget
 #: src/components/settings/channels-page.tsx
 msgid "< 16 KB gzipped"
 msgstr "< 16 KB (gzipped)"
 
+#. Condition operator: less than or equal
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "<="
+msgstr "<="
+
 #. Subtitle identifying MCP tool name and host server
 #: src/components/inbox/ai-timeline-items.tsx
 msgid "<0>{toolName}</0> on {serverName}"
 msgstr "<0>{toolName}</0> kwenye {serverName}"
+
+#. Condition operator: greater than
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid ">"
+msgstr ">"
+
+#. Condition operator: greater than or equal
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid ">="
+msgstr ">="
 
 #: src/components/settings/ai-settings-panel.tsx
 msgid "$0 BYOK Markup"
@@ -371,6 +427,14 @@ msgstr "Krediti 2,500 za AI"
 #: src/components/settings/security-settings-page.tsx
 msgid "2. Enter the 6-digit code to activate 2FA"
 msgstr "2. Weka msimbo wa tarakimu 6 ili kuwasha 2FA"
+
+#: src/components/settings/automation/sla-policies-tab.tsx
+msgid "24/7 Calendar hours"
+msgstr "Saa 24/7 za kalenda"
+
+#: src/components/settings/automation/sla-policy-modal.tsx
+msgid "24/7 Calendar hours (never pauses)"
+msgstr "Saa 24/7 za kalenda (hazisimami kamwe)"
 
 #: src/components/layout/navigation-config.ts
 msgid "2FA authenticator & language"
@@ -467,19 +531,25 @@ msgstr "Kitendo kimekamilika"
 msgid "Action failed"
 msgstr "Kitendo kimeshindwa"
 
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Action type"
+msgstr "Aina ya kitendo"
+
 #. Custom attributes table column header for row actions
 #: src/components/settings/custom-attributes-panel.tsx
 msgid "Actions"
 msgstr "Vitendo"
 
 #. API key status badge
+#. Badge when a proactive trigger is active
+#. Badge when an SLA policy is active
+#. Workflow status badge
+#: src/components/settings/automation/sla-policies-tab.tsx
 #: src/components/settings/developer-panel.tsx
+#: src/components/settings/proactive-triggers-panel.tsx
+#: src/components/settings/workflows-panel.tsx
 msgid "Active"
 msgstr "Inafanya kazi"
-
-#: src/components/settings/workflows-panel.tsx
-msgid "Active and draft automation definitions."
-msgstr "Ufafanuzi wa michakato otomatiki inayofanya kazi na ya rasimu."
 
 #: src/components/settings/automation/assignment-policies-tab.tsx
 msgid "Active Assignment Policies"
@@ -500,10 +570,6 @@ msgstr "Vifuatiliaji Vinavyofanya Kazi"
 #: src/components/settings/billing-settings-page.tsx
 msgid "Active Plan"
 msgstr "Mpango Unaotumika"
-
-#: src/components/settings/proactive-triggers-panel.tsx
-msgid "Active Triggers"
-msgstr "Vichochezi Vinavyofanya Kazi"
 
 #: src/components/settings/billing-settings-page.tsx
 msgid "Active workspace members"
@@ -537,15 +603,31 @@ msgstr "Ongeza maelezo ya faragha kuhusu mwasiliani huyu…"
 msgid "Add a webhook provider or IMAP/SMTP mailbox above to ingest and reply to support emails."
 msgstr "Ongeza mtoa huduma wa Webhook au kisanduku cha barua pepe cha IMAP/SMTP hapo juu ili kupokea na kujibu barua pepe za usaidizi."
 
+#: src/components/workflows/workflow-templates.ts
+msgid "Add an internal note and raise priority when AI hands off"
+msgstr "Ongeza maelezo ya ndani na pandisha kipaumbele AI inapokabidhi mazungumzo"
+
 #: src/components/composer/tiptap-composer.tsx
 msgid "Add an internal note... (@ to mention teammate, ⌘Enter to post)"
 msgstr "Ongeza maelezo ya ndani... (@ kumtaja mwenzako, ⌘Enter kuchapisha)"
+
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "Add another condition"
+msgstr "Ongeza sharti lingine"
+
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
+msgid "Add attribute"
+msgstr "Ongeza sifa"
+
+#: src/components/workflows/workflow-builder.tsx
+msgid "Add branch action"
+msgstr "Ongeza kitendo cha tawi"
 
 #: src/components/knowledge/editor/kb-block-editor.tsx
 msgid "Add column"
 msgstr "Ongeza safu wima"
 
-#: src/components/workflows/workflow-builder.tsx
+#: src/components/workflows/workflow-condition-editor.tsx
 msgid "Add condition"
 msgstr "Ongeza sharti"
 
@@ -565,6 +647,11 @@ msgstr "Ongeza sehemu"
 msgid "Add filter"
 msgstr "Ongeza kichujio"
 
+#. Button adding a public holiday date
+#: src/components/settings/automation/business-hours-tab.tsx
+msgid "Add Holiday"
+msgstr "Ongeza Sikukuu"
+
 #: src/components/settings/sso-settings-page.tsx
 msgid "Add Identity Provider"
 msgstr "Ongeza Mtoa Huduma wa Utambulisho"
@@ -582,6 +669,10 @@ msgstr "Ongeza lebo kwenye mazungumzo"
 #: src/components/sidebar/contact-inspector.tsx
 msgid "Add label..."
 msgstr "Ongeza lebo..."
+
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Add labels / tags"
+msgstr "Ongeza lebo / tagi"
 
 #: src/components/settings/developer-panel.tsx
 msgid "Add live card"
@@ -633,10 +724,6 @@ msgstr "Ongeza vitambulisho vyako vya Meta Cloud API hapo juu ili kupokea mazung
 #: src/components/settings/mcp-settings-panel.tsx
 msgid "Adding..."
 msgstr "Inaongeza..."
-
-#: src/components/settings/proactive-triggers-panel.tsx
-msgid "Additional delay seconds"
-msgstr "Sekunde za ziada za kuchelewesha"
 
 #: src/components/onboarding/invite-teammates-step.tsx
 #: src/components/settings/sso-settings-page.tsx
@@ -719,6 +806,16 @@ msgstr "Nyongeza za krediti za AI"
 msgid "AI Deflection"
 msgstr "Utatuzi wa Moja kwa Moja wa AI"
 
+#. Condition operator: LLM detects predicate
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "AI detects"
+msgstr "AI inagundua"
+
+#. Condition operator: LLM does not detect predicate
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "AI does not detect"
+msgstr "AI haigundui"
+
 #. Composer button opening Editor AI rewrite menu
 #: src/components/composer/tiptap-composer.tsx
 msgid "AI Edit"
@@ -739,9 +836,17 @@ msgstr "Injini ya AI inahitaji mpango wa Starter au wa juu zaidi"
 msgid "AI escalated"
 msgstr "AI imepandisha ngazi"
 
+#: src/components/workflows/workflow-templates.ts
+msgid "AI Escalation Follow-up"
+msgstr "Ufuatiliaji wa Upandishaji wa AI"
+
 #: src/components/analytics/ai-handoff-tab.tsx
 msgid "AI Handed Off"
 msgstr "Imekabidhiwa na AI"
+
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "AI handoff reason"
+msgstr "Sababu ya ukabidhi wa AI"
 
 #: src/components/analytics/ai-handoff-tab.tsx
 msgid "AI Handoff Reasons"
@@ -768,23 +873,38 @@ msgstr "Matumizi ya AI"
 msgid "AI trace"
 msgstr "Ufuatiliaji wa AI"
 
+#: src/components/workflows/workflow-templates.ts
+msgid "Alert Slack and escalate priority whenever an SLA breaches"
+msgstr "Tuma tahadhari Slack na pandisha kipaumbele kila SLA inapokiukwa"
+
 #: src/components/settings/slack-connection-controls.tsx
 msgid "Alerts only"
 msgstr "Tahadhari pekee"
 
 #. Audit log filter chip showing all events
 #. Filter option showing all contacts
+#. Filter tab showing all macros
 #. Notification filter tab showing all notifications
 #: src/components/crm/contacts-page.tsx
 #: src/components/inbox/conversation-list.tsx
 #: src/components/notifications/notifications-page.tsx
 #: src/components/settings/audit-log-panel.tsx
+#: src/components/settings/automation/macros-tab.tsx
 msgid "All"
 msgstr "Zote"
+
+#. Boolean AND condition toggle
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "All (AND)"
+msgstr "Zote (AND)"
 
 #: src/components/crm/segments-sidebar.tsx
 msgid "All companies"
 msgstr "Makampuni yote"
+
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
+msgid "All configured conditions must match before the floating proactive bubble appears above the chat launcher."
+msgstr "Masharti yote yaliyowekwa lazima yalingane kabla ya kiputo tendaji kinachoelea kuonekana juu ya kitufe cha kuanzisha mazungumzo."
 
 #: src/components/crm/segments-sidebar.tsx
 msgid "All contacts"
@@ -810,6 +930,14 @@ msgstr "Vipaumbele vyote"
 #: src/components/analytics/csat-responses-tab.tsx
 msgid "All ratings"
 msgstr "Tathmini zote"
+
+#: src/components/settings/automation/sla-policy-modal.tsx
+msgid "All SLA target durations must be at least 1 minute."
+msgstr "Muda wote wa malengo ya SLA lazima uwe angalau dakika 1."
+
+#: src/components/settings/automation/workflow-runs-tab.tsx
+msgid "All statuses"
+msgstr "Hali zote"
 
 #: src/components/sidebar/copilot-tab.tsx
 msgid "All Threads"
@@ -888,15 +1016,15 @@ msgstr "Wasiojulikana"
 msgid "Anonymous Visitor"
 msgstr "Mgeni Asiyejulikana"
 
-#. Fallback when no URL filter is set
-#: src/components/settings/proactive-triggers-panel.tsx
-msgid "any"
-msgstr "yoyote"
-
 #. Any channel binding fallback
 #: src/components/settings/ai/assistants-tab.tsx
 msgid "Any"
 msgstr "Yoyote"
+
+#. Boolean OR condition toggle
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "Any (OR)"
+msgstr "Yoyote (OR)"
 
 #: src/components/inbox/filter-builder-dialog.tsx
 msgid "Any assignee"
@@ -911,6 +1039,11 @@ msgstr "Njia yoyote"
 #: src/components/inbox/filter-builder-dialog.tsx
 msgid "Any label"
 msgstr "Lebo yoyote"
+
+#. Fallback when no URL include filter is set
+#: src/components/settings/proactive-triggers-panel.tsx
+msgid "any page"
+msgstr "ukurasa wowote"
 
 #: src/components/inbox/filter-builder-dialog.tsx
 msgid "Any priority"
@@ -1098,6 +1231,14 @@ msgstr "Kabidhi wakala"
 msgid "Assign Custom Role to Member"
 msgstr "Kabidhi Jukumu Maalum kwa Mwanachama"
 
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Assign to agent"
+msgstr "Kabidhi kwa wakala"
+
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Assign to team"
+msgstr "Kabidhi kwa timu"
+
 #. Placeholder option for bulk assign select
 #: src/components/inbox/conversation-list.tsx
 msgid "Assign..."
@@ -1116,16 +1257,28 @@ msgid "Assignee"
 msgstr "Mkabidhiwa"
 
 #: src/components/settings/workflows-panel.tsx
-msgid "Assignment Policies"
-msgstr "Sera za Ukabidhi"
+msgid "Assignment"
+msgstr "Ukabidhi"
+
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "Assignment policy created"
+msgstr "Sera ya ukabidhi imeundwa"
 
 #: src/components/settings/automation/assignment-policies-tab.tsx
 msgid "Assignment policy deleted"
 msgstr "Sera ya ukabidhi imefutwa"
 
 #: src/components/settings/automation/assignment-policies-tab.tsx
-msgid "Assignment policy saved"
-msgstr "Sera ya ukabidhi imehifadhiwa"
+msgid "Assignment policy enabled"
+msgstr "Sera ya ukabidhi imewashwa"
+
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "Assignment policy paused"
+msgstr "Sera ya ukabidhi imesitishwa"
+
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "Assignment policy updated"
+msgstr "Sera ya ukabidhi imesasishwa"
 
 #: src/components/analytics/ai-handoff-tab.tsx
 msgid "Assistant"
@@ -1223,8 +1376,8 @@ msgid "Auto collection"
 msgstr "Mkusanyiko wa kiotomatiki"
 
 #: src/components/settings/automation/business-hours-tab.tsx
-msgid "Auto-Resolve Idle Open Threads (minutes, optional)"
-msgstr "Tatua Kiotomatiki Mijadala Iliyo Wazi Isiyo na Shughuli (dakika, hiari)"
+msgid "Auto-Resolve Idle Open Threads (minutes)"
+msgstr "Tatua Kiotomatiki Mazungumzo Wazi Yasiyofanya Kazi (dakika)"
 
 #: src/components/settings/ai-settings-panel.tsx
 msgid "Auto-respond when grounded confidence meets your threshold."
@@ -1263,10 +1416,6 @@ msgstr "Hali ya utendaji huru"
 #: src/components/onboarding/create-workspace-form.tsx
 msgid "Available — used for your workspace and Help Center URL."
 msgstr "Inapatikana — inatumika kwa nafasi yako ya kazi na URL ya Kituo cha Msaada."
-
-#: src/components/settings/workflows-panel.tsx
-msgid "Available workspace response templates."
-msgstr "Violezo vya majibu vinavyopatikana katika nafasi ya kazi."
 
 #: src/components/analytics/dimension-report-tab.tsx
 msgid "Avg FRT"
@@ -1328,6 +1477,15 @@ msgstr "Msimbo wa Nakala Rudufu"
 msgid "Backup codes copied"
 msgstr "Misimbo ya nakala rudufu imenakiliwa"
 
+#. Assignment distribution mode badge
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "Balanced"
+msgstr "Yenye uwiano"
+
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "Balanced Load (fewest active chats)"
+msgstr "Mzigo Wenye Uwiano (mazungumzo machache yanayoendelea)"
+
 #: src/components/knowledge/embedding-card.tsx
 msgid "Base URL"
 msgstr "URL Msingi"
@@ -1356,6 +1514,10 @@ msgstr "Malipo na Krediti"
 #: src/components/settings/ai/assistants-tab.tsx
 msgid "Billing AI"
 msgstr "AI ya Malipo"
+
+#: src/components/workflows/workflow-templates.ts
+msgid "Billing Auto-Triage"
+msgstr "Uainishaji Kiotomatiki wa Malipo"
 
 #: src/components/settings/billing-settings-page.tsx
 msgid "Billing request failed ({status})"
@@ -1433,13 +1595,17 @@ msgid "Branch"
 msgstr "Tawi"
 
 #: src/components/workflows/workflow-builder.tsx
-msgid "Branch action"
-msgstr "Kitendo cha tawi"
+msgid "Branch name"
+msgstr "Jina la tawi"
 
-#. Heading for conditional branches in the workflow builder
+#. Badge showing a workflow branch that matched during dry-run
+#: src/components/workflows/workflow-simulator-panel.tsx
+msgid "Branch: {branchName}"
+msgstr "Tawi: {branchName}"
+
 #: src/components/workflows/workflow-builder.tsx
-msgid "Branches"
-msgstr "Matawi"
+msgid "Branches run additional actions when extra conditions match (evaluated top to bottom)."
+msgstr "Matawi hutekeleza vitendo vya ziada wakati masharti ya ziada yanalingana (hutathminiwa kutoka juu hadi chini)."
 
 #: src/components/knowledge/portals-card.tsx
 msgid "Brand color (hex)"
@@ -1465,10 +1631,19 @@ msgstr "Chapa na ujanibishaji vimehifadhiwa"
 msgid "Breach"
 msgstr "Ukiukaji"
 
+#. SLA target missed status
+#: src/components/inbox/sla-indicator.tsx
+msgid "Breached"
+msgstr "Imekiukwa"
+
 #. placeholder {0}: createdWorkspace.name
 #: src/components/onboarding/workspace-onboarding-flow.tsx
 msgid "Bring support agents and admins into <0>{0}</0>."
 msgstr "Walete mawakala wa msaada na wasimamizi katika <0>{0}</0>."
+
+#: src/components/composer/tiptap-composer.tsx
+msgid "Browse macros"
+msgstr "Vinjari makro"
 
 #: src/components/notifications/notifications-page.tsx
 msgid "Browser notifications active while workspace is open."
@@ -1479,12 +1654,8 @@ msgid "Build trigger-to-action YAML workflows, branching rules, and SLA escalati
 msgstr "Unda mitiririko ya kazi ya YAML ya kichochezi-hadi-kitendo, kanuni za matawi, na upandishaji wa SLA kwenye Growth, Scale, au Enterprise."
 
 #: src/components/settings/workflows-panel.tsx
-msgid "Build your first trigger-to-action workflow on the left."
-msgstr "Unda mtiririko wako wa kwanza wa kazi wa kichochezi-hadi-kitendo upande wa kushoto."
-
-#: src/components/settings/workflows-panel.tsx
-msgid "Builder & Workflows"
-msgstr "Kiundaji na Mitiririko ya Kazi"
+msgid "Build visual rules with real workspace pickers, test with the dry-run simulator, or switch to exact YAML round-trip editing."
+msgstr "Jenga kanuni za kuona kwa viteuzi halisi vya nafasi ya kazi, jaribu kwa kiigaji cha majaribio, au badilisha kwenda uhariri sahihi wa YAML."
 
 #: src/components/inbox/conversation-list.tsx
 msgid "Bulk actions"
@@ -1542,9 +1713,17 @@ msgstr "Muda wa kusubiri mfululizo wa ujumbe (ms)"
 msgid "Business account ID"
 msgstr "Kitambulisho cha akaunti ya biashara"
 
+#: src/components/settings/automation/sla-policies-tab.tsx
+msgid "Business hours"
+msgstr "Saa za kazi"
+
 #: src/components/settings/analytics-dashboard.tsx
 msgid "Business Hours"
 msgstr "Saa za Kazi"
+
+#: src/components/settings/automation/sla-policy-modal.tsx
+msgid "Business hours (Mon–Fri 09:00–17:00)"
+msgstr "Saa za kazi (Jumatatu–Ijumaa 09:00–17:00)"
 
 #: src/components/settings/workflows-panel.tsx
 msgid "Business Hours & OOO"
@@ -1559,8 +1738,8 @@ msgid "Business hours avg"
 msgstr "Wastani wa saa za kazi"
 
 #: src/components/settings/automation/business-hours-tab.tsx
-msgid "Business Hours, Out-of-Office & Auto-Resolve"
-msgstr "Saa za Kazi, Nje ya Ofisi na Utatuzi wa Kiotomatiki"
+msgid "Business Hours, Holidays & Out-of-Office"
+msgstr "Saa za Kazi, Sikukuu na Nje ya Ofisi"
 
 #: src/components/settings/billing-settings-page.tsx
 msgid "Buy by card"
@@ -1616,6 +1795,11 @@ msgstr "Inaweza kufikia mazungumzo yaliyokabidhiwa tu na wawasiliani wa kusoma p
 #. Cancel button in SLA policy modal
 #. Cancel button in custom attribute dialog
 #. Cancel button in delete workspace dialog
+#. Cancel deleting SLA policy
+#. Cancel deleting a macro
+#. Cancel deleting assignment policy
+#. Cancel deleting proactive trigger
+#. Cancel deleting workflow
 #: src/components/crm/companies-page.tsx
 #: src/components/crm/contact-detail-panel.tsx
 #: src/components/crm/contact-form-dialog.tsx
@@ -1626,14 +1810,28 @@ msgstr "Inaweza kufikia mazungumzo yaliyokabidhiwa tu na wawasiliani wa kusoma p
 #: src/components/inbox/timeline-pane.tsx
 #: src/components/knowledge/portals-card.tsx
 #: src/components/onboarding/create-workspace-form.tsx
+#: src/components/settings/automation/assignment-policies-tab.tsx
+#: src/components/settings/automation/macros-tab.tsx
+#: src/components/settings/automation/sla-policies-tab.tsx
 #: src/components/settings/automation/sla-policy-modal.tsx
 #: src/components/settings/custom-attributes-panel.tsx
+#: src/components/settings/proactive-triggers-panel.tsx
 #: src/components/settings/roles-settings-page.tsx
 #: src/components/settings/sso-settings-page.tsx
+#: src/components/settings/workflows-panel.tsx
 #: src/components/settings/workspace/workspace-danger-zone-card.tsx
 #: src/components/sidebar/contact-inspector-crm.tsx
 msgid "Cancel"
 msgstr "Ghairi"
+
+#. Button canceling macro edit mode
+#. Cancel editing a proactive trigger
+#. Cancel editing an assignment policy
+#: src/components/settings/automation/assignment-policies-tab.tsx
+#: src/components/settings/automation/macro-builder-card.tsx
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
+msgid "Cancel edit"
+msgstr "Ghairi uhariri"
 
 #: src/components/knowledge/articles-card.tsx
 msgid "Cancel editing"
@@ -1643,9 +1841,12 @@ msgstr "Ghairi kuhariri"
 msgid "Cancel reply"
 msgstr "Ghairi jibu"
 
-#: src/components/settings/workflows-panel.tsx
-msgid "Canned Macros"
-msgstr "Makro Zilizoandaliwa"
+#. Fair assign limit badge showing max chats per minute window
+#. placeholder {0}: p.fairAssignCap
+#. placeholder {1}: p.fairAssignWindowMinutes
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "Cap: {0} / {1}m"
+msgstr "Kikomo: {0} / dak {1}"
 
 #: src/components/settings/billing-settings-page.tsx
 msgid "Card checkout failed"
@@ -1656,11 +1857,14 @@ msgid "Card Name"
 msgstr "Jina la Kadi"
 
 #. Filter label for conversation channel
+#. Select label for the target routing channel
+#. Simulator sample field label
 #. Summary card label for conversation channel
 #: src/components/analytics/sla-breaches-tab.tsx
 #: src/components/inbox/filter-builder-dialog.tsx
 #: src/components/settings/automation/assignment-policies-tab.tsx
 #: src/components/sidebar/contact-inspector.tsx
+#: src/components/workflows/workflow-simulator-panel.tsx
 msgid "Channel"
 msgstr "Njia"
 
@@ -1697,6 +1901,8 @@ msgid "Charge"
 msgstr "Tozo"
 
 #. Placeholder for widget launcher button text
+#. Preview widget launcher pill label
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
 #: src/components/settings/workspace/workspace-branding-card.tsx
 msgid "Chat with us"
 msgstr "Zungumza nasi"
@@ -1757,6 +1963,10 @@ msgstr "Kichina (zh)"
 msgid "Choose a CSV file"
 msgstr "Chagua faili la CSV"
 
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Choose a macro..."
+msgstr "Chagua makro..."
+
 #: src/components/auth/reset-password-form.tsx
 msgid "Choose a new password"
 msgstr "Chagua nenosiri jipya"
@@ -1773,7 +1983,15 @@ msgstr "Chagua faili dogo zaidi kabla ya kupakia."
 msgid "Choose a supported mobile money country"
 msgstr "Chagua nchi inayotumika kwa malipo ya simu"
 
-#: src/components/workflows/workflow-builder.tsx
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Choose a team..."
+msgstr "Chagua timu..."
+
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Choose a teammate..."
+msgstr "Chagua mwenzako..."
+
+#: src/components/workflows/workflow-action-editor.tsx
 msgid "Choose agent"
 msgstr "Chagua wakala"
 
@@ -1781,11 +1999,11 @@ msgstr "Chagua wakala"
 msgid "Choose an engineering or chat integration target."
 msgstr "Chagua lengo la muunganisho wa uhandisi au gumzo."
 
-#: src/components/workflows/workflow-builder.tsx
+#: src/components/workflows/workflow-action-editor.tsx
 msgid "Choose macro"
 msgstr "Chagua makro"
 
-#: src/components/workflows/workflow-builder.tsx
+#: src/components/workflows/workflow-action-editor.tsx
 msgid "Choose team"
 msgstr "Chagua timu"
 
@@ -1809,6 +2027,10 @@ msgstr "Safisha"
 msgid "Clear search"
 msgstr "Safisha utafutaji"
 
+#: src/components/settings/workflows-panel.tsx
+msgid "Click a workflow to edit or toggle it live."
+msgstr "Bofya mtiririko wa kazi ili kuuhariri au kuuwasha na kuuzima moja kwa moja."
+
 #: src/components/auth/verify-email-notice.tsx
 msgid "Click the verification link — you'll be signed in automatically and taken straight to workspace setup."
 msgstr "Bofya kiungo cha uthibitishaji — utaingizwa kiotomatiki na kupelekwa moja kwa moja kwenye usanidi wa nafasi ya kazi."
@@ -1829,6 +2051,10 @@ msgstr "Kitambulisho cha Client"
 msgid "Client Secret"
 msgstr "Siri ya Client"
 
+#: src/components/settings/automation/sla-policy-modal.tsx
+msgid "Clock Calculation"
+msgstr "Hesabu ya Saa"
+
 #: src/components/inbox/shortcuts-modal.tsx
 msgid "Close active menu or modal"
 msgstr "Funga menyu au dirisha linalofanya kazi"
@@ -1836,6 +2062,10 @@ msgstr "Funga menyu au dirisha linalofanya kazi"
 #: src/components/command-palette/command-palette.tsx
 msgid "Close command palette"
 msgstr "Funga paleti ya amri"
+
+#: src/components/composer/tiptap-composer.tsx
+msgid "Close macros menu"
+msgstr "Funga menyu ya makro"
 
 #. Aria label for mobile navigation drawer close button
 #: src/components/layout/mobile-nav-bar.tsx
@@ -1926,8 +2156,8 @@ msgid "Combine predicates to narrow the inbox, or save as a reusable view."
 msgstr "Unganisha masharti ili kuchuja kisanduku pokezi, au hifadhi kama mwonekano wa kutumika tena."
 
 #: src/components/settings/automation/macro-builder-card.tsx
-msgid "Combine reusable reply markdown with automated status, priority, and tag actions."
-msgstr "Unganisha Markdown ya jibu inayoweza kutumika tena na vitendo otomatiki vya hali, kipaumbele, na lebo."
+msgid "Combine templated replies with automated status, routing, priority, and tag actions."
+msgstr "Unganisha majibu ya kiolezo na vitendo vya kiotomatiki vya hali, uelekezaji, kipaumbele na lebo."
 
 #: src/components/settings/automation/macro-builder-card.tsx
 msgid "comma-separated tags"
@@ -1988,6 +2218,10 @@ msgstr "Kampuni imesasishwa"
 msgid "Complete checkout below to activate your selected <0>{selectedPlanHint}</0> plan."
 msgstr "Kamilisha malipo hapa chini ili kuwezesha mpango wako uliochagua wa <0>{selectedPlanHint}</0>."
 
+#: src/components/settings/automation/workflow-runs-tab.tsx
+msgid "Completed"
+msgstr "Imekamilika"
+
 #: src/components/settings/billing-settings-page.tsx
 msgid "Complimentary"
 msgstr "Bila malipo"
@@ -1995,6 +2229,27 @@ msgstr "Bila malipo"
 #: src/components/settings/billing-settings-page.tsx
 msgid "Complimentary internal workspace"
 msgstr "Nafasi ya kazi ya ndani isiyo na malipo"
+
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "Condition field"
+msgstr "Sehemu ya sharti"
+
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "Condition operator"
+msgstr "Kiendeshaji cha sharti"
+
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "Condition value"
+msgstr "Thamani ya sharti"
+
+#: src/components/settings/automation/sla-policies-tab.tsx
+msgid "Conditional"
+msgstr "Yenye masharti"
+
+#. Heading for conditional branches in the workflow builder
+#: src/components/workflows/workflow-builder.tsx
+msgid "Conditional branches"
+msgstr "Matawi yenye masharti"
 
 #: src/components/settings/ai-settings-panel.tsx
 msgid "Confidence threshold"
@@ -2029,8 +2284,8 @@ msgid "Configure domain-verified SSO with automatic JIT workspace provisioning."
 msgstr "Sanidi SSO iliyothibitishwa kwa kikoa pamoja na uundaji otomatiki wa akaunti za JIT kwenye nafasi ya kazi."
 
 #: src/components/settings/automation/sla-policy-modal.tsx
-msgid "Configure first-response and resolution targets in minutes."
-msgstr "Sanidi malengo ya jibu la kwanza na utatuzi kwa dakika."
+msgid "Configure response targets, operating hours, and optional matching rules."
+msgstr "Sanidi malengo ya majibu, saa za kazi na kanuni za ulinganishaji za hiari."
 
 #: src/components/settings/ai-settings-panel.tsx
 msgid "Configure Subiza Cloud AI autonomy rules, confidence thresholds, PII redaction, and inspect usage."
@@ -2069,9 +2324,15 @@ msgstr "Watoa Huduma Waliosanidiwa"
 msgid "Configured sources"
 msgstr "Vyanzo vilivyosanidiwa"
 
+#: src/components/settings/proactive-triggers-panel.tsx
+msgid "Configured Triggers (Priority Order)"
+msgstr "Vichochezi Vilivyosanidiwa (Mpangilio wa Kipaumbele)"
+
 #. Button to confirm deleting a company
+#. Confirmation button to delete SLA policy
 #. Default confirmation button label
 #: src/components/crm/companies-page.tsx
+#: src/components/settings/automation/sla-policies-tab.tsx
 #: src/components/sidebar/live-customer-cards.tsx
 msgid "Confirm"
 msgstr "Thibitisha"
@@ -2252,6 +2513,14 @@ msgstr "mwasiliani"
 msgid "Contact"
 msgstr "Mwasiliani"
 
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "Contact attribute (plan)"
+msgstr "Sifa ya mwasiliani (mpango)"
+
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
+msgid "Contact Attribute Matches (optional)"
+msgstr "Ulinganaji wa Sifa za Mwasiliani (hiari)"
+
 #: src/components/crm/contact-detail-panel.tsx
 #: src/components/sidebar/contact-inspector-crm.tsx
 msgid "Contact blocked"
@@ -2274,10 +2543,13 @@ msgid "Contact Details"
 msgstr "Maelezo ya Mwasiliani"
 
 #: src/components/sidebar/contact-inspector.tsx
+#: src/components/workflows/workflow-condition-editor.tsx
 msgid "Contact email"
 msgstr "Barua pepe ya mwasiliani"
 
+#. Simulator sample field label
 #: src/components/composer/tiptap-composer.tsx
+#: src/components/workflows/workflow-simulator-panel.tsx
 msgid "Contact Email"
 msgstr "Barua Pepe ya Mwasiliani"
 
@@ -2292,6 +2564,10 @@ msgstr "Kitambulisho cha Mwasiliani"
 #: src/components/sidebar/contact-inspector-crm.tsx
 msgid "Contact is blocked"
 msgstr "Mwasiliani amezuiwa"
+
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "Contact locale"
+msgstr "Lugha na eneo la mwasiliani"
 
 #: src/components/settings/ai/assistants-tab.tsx
 msgid "Contact Memory"
@@ -2356,8 +2632,10 @@ msgstr "Wawasiliani wameunganishwa"
 msgid "Contacts with matching email domains can be auto-linked."
 msgstr "Wawasiliani wenye vikoa vya barua pepe vinavyolingana wanaweza kuunganishwa kiotomatiki."
 
+#. Condition operator: substring or array contains
 #. Segment filter comparison operator
 #: src/components/crm/segments-sidebar.tsx
+#: src/components/workflows/workflow-condition-editor.tsx
 msgid "contains"
 msgstr "inajumuisha"
 
@@ -2398,15 +2676,15 @@ msgstr "Endelea na SSO"
 msgid "Control conversation visibility, channel access, and module-level permissions across your support organization."
 msgstr "Dhibiti mwonekano wa mazungumzo, ufikiaji wa njia, na ruhusa za kiwango cha moduli katika shirika lako la msaada."
 
-#: src/components/settings/automation/business-hours-tab.tsx
-msgid "Control off-hours automatic replies (when autonomous AI is off) and idle conversation auto-resolution."
-msgstr "Dhibiti majibu otomatiki ya nje ya saa za kazi (wakati AI inayojitegemea imezimwa) na utatuzi otomatiki wa mazungumzo yasiyo na shughuli."
-
 #. Custom attribute scope option
 #: src/components/analytics/sla-breaches-tab.tsx
 #: src/components/settings/custom-attributes-panel.tsx
 msgid "Conversation"
 msgstr "Mazungumzo"
+
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "Conversation channel"
+msgstr "Njia ya mazungumzo"
 
 #. Workflow trigger option label
 #: src/components/workflows/workflow-builder.tsx
@@ -2420,12 +2698,25 @@ msgid "Conversation ID"
 msgstr "Kitambulisho cha Mazungumzo"
 
 #: src/components/inbox/timeline-pane.tsx
+#: src/components/workflows/workflow-condition-editor.tsx
 msgid "Conversation priority"
 msgstr "Kipaumbele cha mazungumzo"
 
 #: src/components/settings/roles-settings-page.tsx
 msgid "Conversation Scope"
 msgstr "Wigo wa Mazungumzo"
+
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "Conversation status"
+msgstr "Hali ya mazungumzo"
+
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "Conversation subject"
+msgstr "Mada ya mazungumzo"
+
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "Conversation tags"
+msgstr "Lebo za mazungumzo"
 
 #: src/components/inbox/shortcuts-modal.tsx
 msgid "Conversation Triage & Composer"
@@ -2479,6 +2770,10 @@ msgstr "Badilisha video kuwa MP4 na ujaribu tena."
 msgid "Copied"
 msgstr "Imenakiliwa"
 
+#: src/components/settings/automation/business-hours-tab.tsx
+msgid "Copied Monday hours to Tuesday–Friday"
+msgstr "Saa za Jumatatu zimenakiliwa kwenda Jumanne–Ijumaa"
+
 #: src/components/sidebar/contact-inspector.tsx
 msgid "Copied snippet"
 msgstr "Kipande kimenakiliwa"
@@ -2527,8 +2822,10 @@ msgstr "Ulinzi wa Copilot Pekee"
 #. Button that copies email webhook URL
 #. Button that copies the HMAC secret
 #. Button that copies the workspace ID
+#. Copy JS track snippet button
 #: src/components/settings/email-channels-panel.tsx
 #: src/components/settings/omnichannel-channels-panel.tsx
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
 #: src/components/settings/workspace/workspace-identity-card.tsx
 #: src/components/settings/workspace/workspace-security-card.tsx
 msgid "Copy"
@@ -2563,6 +2860,10 @@ msgstr "Nakili URL ya Kituo cha Msaada"
 #: src/components/settings/teams/team-row.tsx
 msgid "Copy ID for {0}"
 msgstr "Nakili kitambulisho cha {0}"
+
+#: src/components/settings/automation/business-hours-tab.tsx
+msgid "Copy Mon to Tue–Fri"
+msgstr "Nakili Jumatatu kwenda Jumanne–Ijumaa"
 
 #: src/components/sidebar/contact-inspector.tsx
 msgid "Copy script tag"
@@ -2622,6 +2923,10 @@ msgstr "Haikuweza kuunda nafasi ya kazi"
 #: src/components/settings/roles-settings-page.tsx
 msgid "Could not delete custom role"
 msgstr "Haikuweza kufuta jukumu maalum"
+
+#: src/components/settings/automation/sla-policies-tab.tsx
+msgid "Could not delete SLA policy"
+msgstr "Haikuweza kufuta sera ya SLA"
 
 #: src/components/settings/sso-settings-page.tsx
 msgid "Could not delete SSO provider"
@@ -2724,6 +3029,10 @@ msgstr "Imeshindwa kuanza usajili wa 2FA"
 msgid "Could not start Copilot chat"
 msgstr "Imeshindwa kuanzisha gumzo la Copilot"
 
+#: src/components/settings/automation/sla-policies-tab.tsx
+msgid "Could not update SLA policy"
+msgstr "Haikuweza kusasisha sera ya SLA"
+
 #: src/components/auth/login-form.tsx
 msgid "Could not verify SSO domain."
 msgstr "Imeshindwa kuthibitisha kikoa cha SSO."
@@ -2745,7 +3054,7 @@ msgstr "Unda"
 msgid "Create & Continue"
 msgstr "Unda na Endelea"
 
-#: src/components/settings/workflows-panel.tsx
+#: src/components/settings/automation/macros-tab.tsx
 msgid "Create a canned response template to speed up repetitive replies."
 msgstr "Unda kiolezo cha jibu lililoandaliwa mapema ili kuharakisha majibu yanayojirudia."
 
@@ -2766,8 +3075,8 @@ msgid "Create a round-robin or balanced capacity policy on the left."
 msgstr "Unda sera ya mzunguko wa zamu au uwezo uliosawazishwa upande wa kushoto."
 
 #: src/components/settings/proactive-triggers-panel.tsx
-msgid "Create a rule above to greet visitors automatically on high-intent pages."
-msgstr "Unda kanuni hapo juu ili kuwasalimia wageni kiotomatiki kwenye kurasa zenye nia ya juu."
+msgid "Create a rule above to greet visitors automatically on high-intent pages like /pricing or /checkout."
+msgstr "Unda kanuni hapo juu ili kusalimia wageni kiotomatiki kwenye kurasa zenye dhamira ya juu kama /pricing au /checkout."
 
 #: src/components/settings/developer-panel.tsx
 msgid "Create a scoped REST API key above to authenticate external requests."
@@ -2794,9 +3103,13 @@ msgstr "Unda Msaidizi wa AI"
 msgid "Create an isolated support workspace with its own channels, AI settings, and knowledge base."
 msgstr "Unda nafasi ya kazi ya msaada iliyotengwa yenye njia zake, mipangilio ya AI, na Kituo cha Maarifa."
 
+#: src/components/settings/automation/sla-policies-tab.tsx
+msgid "Create an SLA policy to track first-response and resolution deadlines across your inbox and analytics."
+msgstr "Unda sera ya SLA ili kufuatilia makataa ya jibu la kwanza na utatuzi kwenye kisanduku pokezi na uchanganuzi wako."
+
 #: src/components/settings/automation/assignment-policies-tab.tsx
-msgid "Create Assignment Policy v2"
-msgstr "Unda Sera ya Ukabidhi v2"
+msgid "Create Assignment Policy"
+msgstr "Unda Sera ya Ukabidhi"
 
 #: src/components/settings/ai/assistants-tab.tsx
 msgid "Create Assistant"
@@ -2825,6 +3138,10 @@ msgstr "Unda mwasiliani"
 #: src/components/settings/roles-settings-page.tsx
 msgid "Create Custom Role"
 msgstr "Unda Jukumu Maalum"
+
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Create GitHub / Linear issue"
+msgstr "Unda tatizo la GitHub / Linear"
 
 #: src/components/inbox/issue-link-popover.tsx
 #: src/components/settings/integrations-panel.tsx
@@ -2895,7 +3212,7 @@ msgstr "Unda sifa ya kwanza"
 msgid "Create the primary owner account and provision your first RLS-isolated workspace."
 msgstr "Unda akaunti kuu ya mmiliki na uandae nafasi yako ya kwanza ya kazi iliyotengwa na RLS."
 
-#: src/components/settings/proactive-triggers-panel.tsx
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
 msgid "Create trigger"
 msgstr "Unda kichochezi"
 
@@ -2939,12 +3256,10 @@ msgstr "Inaunda akaunti..."
 
 #. Loading state while creating a workspace
 #. Submit button loading state while creating a semantic monitor
-#. Submit button loading state while creating a trigger
 #. Submit button while creating an ingestion source
 #: src/components/knowledge/sources-card.tsx
 #: src/components/onboarding/create-workspace-form.tsx
 #: src/components/settings/ai/monitors-tab.tsx
-#: src/components/settings/proactive-triggers-panel.tsx
 msgid "Creating..."
 msgstr "Inaunda..."
 
@@ -3159,10 +3474,6 @@ msgstr "Aina ya data"
 msgid "Date"
 msgstr "Tarehe"
 
-#: src/components/settings/workflows-panel.tsx
-msgid "Declarative YAML workflow automation with deterministic branching, SLA policies, and reusable macros."
-msgstr "Otomatiki ya mtiririko wa kazi wa YAML yenye matawi dhahiri, sera za SLA, na makro zinazoweza kutumika tena."
-
 #. Subtitle under Show on all pages radio option
 #: src/components/settings/workspace/workspace-widget-visibility-card.tsx
 msgid "Default across your site"
@@ -3180,6 +3491,10 @@ msgstr "Muunganisho chaguo-msingi"
 msgid "Default corner for the live chat launcher. Embeds can still override this per page."
 msgstr "Kona chaguo-msingi ya kianzishi cha gumzo la moja kwa moja. Upachikaji bado unaweza kubatilisha hili kwa kila ukurasa."
 
+#: src/components/settings/automation/sla-policies-tab.tsx
+msgid "Default fallback"
+msgstr "Mbadala wa chaguo-msingi"
+
 #: src/components/settings/sso-settings-page.tsx
 msgid "Default JIT Role"
 msgstr "Jukumu Chaguo-msingi la JIT"
@@ -3189,8 +3504,12 @@ msgid "Default Locale"
 msgstr "Lugha Chaguo-msingi"
 
 #: src/components/workflows/workflow-builder.tsx
-msgid "Default path"
-msgstr "Njia chaguo-msingi"
+msgid "Default path actions"
+msgstr "Vitendo vya njia ya chaguo-msingi"
+
+#: src/components/settings/automation/sla-policy-modal.tsx
+msgid "Default policy — applies to any conversation that does not match a more specific conditional SLA policy."
+msgstr "Sera ya chaguo-msingi — hutumika kwa mazungumzo yoyote ambayo hayalingani na sera mahususi ya SLA yenye masharti."
 
 #: src/components/settings/roles-settings-page.tsx
 msgid "Default workspace role (no override)"
@@ -3199,6 +3518,10 @@ msgstr "Jukumu chaguo-msingi la nafasi ya kazi (hakuna ubatilishaji)"
 #: src/components/settings/roles-settings-page.tsx
 msgid "Define granular conversation visibility scopes, channel restrictions, and module permissions."
 msgstr "Fafanua wigo mahususi wa mwonekano wa mazungumzo, vikwazo vya njia, na ruhusa za moduli."
+
+#: src/components/settings/automation/business-hours-tab.tsx
+msgid "Define operating hours for SLA calculations, off-hours auto-replies, and idle thread auto-resolution."
+msgstr "Weka saa za kazi kwa hesabu za SLA, majibu ya kiotomatiki nje ya saa za kazi, na utatuzi wa kiotomatiki wa mazungumzo yasiyofanya kazi."
 
 #: src/components/settings/workspace/workspace-labels-card.tsx
 msgid "Define standardized conversation labels with colors for consistent triage and filtering."
@@ -3217,7 +3540,15 @@ msgid "Deflection Rate"
 msgstr "Kiwango cha Utatuzi Kiotomatiki"
 
 #. Bulk action button to delete selected articles
+#. Confirm deleting assignment policy
+#. Confirm deleting proactive trigger
+#. Confirm deleting workflow
+#. Confirmation button deleting a macro
 #: src/components/knowledge/articles-card.tsx
+#: src/components/settings/automation/assignment-policies-tab.tsx
+#: src/components/settings/automation/macros-tab.tsx
+#: src/components/settings/proactive-triggers-panel.tsx
+#: src/components/settings/workflows-panel.tsx
 msgid "Delete"
 msgstr "Futa"
 
@@ -3227,7 +3558,11 @@ msgstr "Futa"
 msgid "Delete \"{0}\"?"
 msgstr "Futa \"{0}\"?"
 
+#. Accessible label for SLA policy delete button
 #. Accessible label for button deleting a saved segment
+#. Accessible label for macro delete button
+#. Accessible label for proactive trigger delete button
+#. Accessible label for workflow delete button
 #. Aria label for button that deletes a custom attribute
 #. Aria label for button that deletes a semantic monitor
 #. Aria label for button that deletes a team
@@ -3242,10 +3577,13 @@ msgstr "Futa \"{0}\"?"
 #: src/components/knowledge/portals-card.tsx
 #: src/components/settings/ai/assistants-tab.tsx
 #: src/components/settings/ai/monitors-tab.tsx
+#: src/components/settings/automation/macros-tab.tsx
+#: src/components/settings/automation/sla-policies-tab.tsx
 #: src/components/settings/custom-attributes-panel.tsx
 #: src/components/settings/email-channels-panel.tsx
 #: src/components/settings/integrations-panel.tsx
 #: src/components/settings/omnichannel-channels-panel.tsx
+#: src/components/settings/proactive-triggers-panel.tsx
 #: src/components/settings/teams/team-row.tsx
 #: src/components/settings/whatsapp-channels-panel.tsx
 #: src/components/settings/workflows-panel.tsx
@@ -3395,6 +3733,14 @@ msgstr "Arifa za eneo-kazi zitafika hata wakati programu imefungwa."
 msgid "Details"
 msgstr "Maelezo"
 
+#: src/components/settings/automation/sla-policy-modal.tsx
+msgid "Detect"
+msgstr "Gundua"
+
+#: src/components/workflows/workflow-templates.ts
+msgid "Detect billing/invoice requests and tag automatically"
+msgstr "Gundua maombi ya malipo/ankara na weka lebo kiotomatiki"
+
 #: src/components/settings/ai/monitors-tab.tsx
 msgid "Detect recurring product bugs, churn signals, or compliance topics across live and recent conversations in plain English."
 msgstr "Gundua hitilafu za bidhaa zinazojirudia, ishara za wateja kuondoka, au mada za uzingatiaji wa sheria katika mazungumzo ya moja kwa moja na ya hivi karibuni kwa lugha ya kawaida."
@@ -3435,10 +3781,10 @@ msgstr "Mwelekeo"
 msgid "Disable 2FA"
 msgstr "Zima 2FA"
 
-#. Badge when a proactive trigger is inactive
 #. Pre-chat form toggle state label
 #. Pre-chat preview badge when the form is turned off
-#: src/components/settings/proactive-triggers-panel.tsx
+#: src/components/settings/automation/business-hours-tab.tsx
+#: src/components/settings/proactive/proactive-rule-simulator.tsx
 #: src/components/settings/sso-settings-page.tsx
 #: src/components/settings/workspace/prechat/prechat-preview.tsx
 #: src/components/settings/workspace/workspace-prechat-card.tsx
@@ -3473,6 +3819,10 @@ msgstr "Imeshindwa kupuuza"
 #: src/components/settings/developer-panel.tsx
 msgid "Dismiss secret banner"
 msgstr "Funga bango la siri"
+
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
+msgid "Display delay after match (seconds)"
+msgstr "Muda wa kuchelewa kuonyesha baada ya kulingana (sekunde)"
 
 #: src/components/settings/custom-attributes-panel.tsx
 msgid "Display name"
@@ -3512,13 +3862,17 @@ msgstr "Usiakisi kila jibu la wakala kwenye Slack."
 msgid "Docs path"
 msgstr "Njia ya nyaraka"
 
+#. Condition operator: negated contains
 #. Segment filter comparison operator
 #: src/components/crm/segments-sidebar.tsx
+#: src/components/workflows/workflow-condition-editor.tsx
 msgid "does not contain"
 msgstr "haina"
 
+#. Condition operator: inequality
 #. Segment filter comparison operator
 #: src/components/crm/segments-sidebar.tsx
+#: src/components/workflows/workflow-condition-editor.tsx
 msgid "does not equal"
 msgstr "hailingani na"
 
@@ -3585,18 +3939,57 @@ msgstr "Orodha kunjuzi"
 msgid "Dropdown options (comma or newline separated)"
 msgstr "Chaguo za orodha kunjuzi (zimetenganishwa kwa koma au mstari mpya)"
 
+#: src/components/workflows/workflow-simulator-panel.tsx
+msgid "Dry-Run Simulator"
+msgstr "Kiigaji cha Majaribio"
+
+#. Accessible label for proactive trigger duplicate button
+#. Accessible label for workflow duplicate button
+#. placeholder {0}: trigger.name
+#. placeholder {0}: workflow.name
+#: src/components/settings/proactive-triggers-panel.tsx
+#: src/components/settings/workflows-panel.tsx
+msgid "Duplicate {0}"
+msgstr "Rudufu {0}"
+
+#: src/components/settings/workflows-panel.tsx
+msgid "Duplicate workflow"
+msgstr "Rudufu mtiririko wa kazi"
+
 #. Language option in default locale select
 #: src/components/settings/workspace/workspace-branding-card.tsx
 msgid "Dutch (nl)"
 msgstr "Kiholanzi (nl)"
 
-#: src/components/settings/automation/business-hours-tab.tsx
-msgid "e.g. 2880 (48 hours)"
-msgstr "k.m. 2880 (saa 48)"
+#. Placeholder for optional fair-assign cap input
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "e.g. 10 (optional)"
+msgstr "mf. 10 (hiari)"
+
+#. Placeholder for optional fair-assign window input
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "e.g. 60 (optional)"
+msgstr "mf. 60 (hiari)"
+
+#: src/components/settings/automation/macro-builder-card.tsx
+msgid "e.g. Acknowledge & tag billing"
+msgstr "mf. Thibitisha na weka lebo ya malipo"
 
 #: src/components/settings/workspace/prechat/prechat-field-editor.tsx
 msgid "e.g. Company name"
 msgstr "k.m. Jina la kampuni"
+
+#: src/components/settings/automation/sla-policy-modal.tsx
+msgid "e.g. Enterprise Priority SLA"
+msgstr "mf. SLA ya Kipaumbele cha Biashara Kubwa"
+
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
+msgid "e.g. Pricing page assist"
+msgstr "mf. Msaada wa ukurasa wa bei"
+
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "e.g. refund or billing dispute"
+msgstr "mf. kurejeshewa pesa au mgogoro wa malipo"
 
 #. Example saved inbox view name placeholder
 #: src/components/inbox/filter-builder-dialog.tsx
@@ -3612,12 +4005,14 @@ msgstr "k.m. Wateja wa VIP"
 #. Button to edit the selected contact
 #: src/components/crm/companies-page.tsx
 #: src/components/crm/contact-detail-panel.tsx
-#: src/components/settings/workflows-panel.tsx
+#: src/components/settings/automation/sla-policies-tab.tsx
 msgid "Edit"
 msgstr "Hariri"
 
 #. Accessible label for button editing a saved segment
 #. Accessible label for button editing an article
+#. Accessible label for macro edit button
+#. Accessible label for proactive trigger edit button
 #. Aria label for button that edits a custom attribute
 #. Aria label for button that edits a team
 #. Card title when editing an existing AI assistant
@@ -3629,7 +4024,9 @@ msgstr "Hariri"
 #: src/components/knowledge/collections-card.tsx
 #: src/components/knowledge/portals-card.tsx
 #: src/components/settings/ai/assistants-tab.tsx
+#: src/components/settings/automation/macros-tab.tsx
 #: src/components/settings/custom-attributes-panel.tsx
+#: src/components/settings/proactive-triggers-panel.tsx
 #: src/components/settings/teams/team-row.tsx
 msgid "Edit {0}"
 msgstr "Hariri {0}"
@@ -3638,6 +4035,10 @@ msgstr "Hariri {0}"
 #: src/components/inbox/ai-timeline-items.tsx
 msgid "Edit args"
 msgstr "Hariri hoja"
+
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "Edit Assignment Policy"
+msgstr "Hariri Sera ya Ukabidhi"
 
 #: src/components/settings/custom-attributes-panel.tsx
 msgid "Edit attribute"
@@ -3659,9 +4060,27 @@ msgstr "Hariri Jukumu Maalum"
 msgid "Edit Identity Provider"
 msgstr "Hariri Mtoa Utambulisho"
 
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "Edit in YAML"
+msgstr "Hariri kwa YAML"
+
+#: src/components/settings/automation/macro-builder-card.tsx
+msgid "Edit Macro"
+msgstr "Hariri Makro"
+
 #: src/components/inbox/ai-timeline-items.tsx
 msgid "Edit MCP tool arguments"
 msgstr "Hariri hoja za zana ya MCP"
+
+#. Aria label for button that edits an assignment policy
+#. placeholder {0}: p.name
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "Edit policy {0}"
+msgstr "Hariri sera {0}"
+
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
+msgid "Edit Proactive Trigger"
+msgstr "Hariri Kichochezi Tendaji"
 
 #: src/components/settings/sso-settings-page.tsx
 msgid "Edit provider"
@@ -3694,10 +4113,16 @@ msgid "Edited arguments must be valid JSON"
 msgstr "Hoja zilizohaririwa lazima ziwe JSON halali"
 
 #. Status notice when loading a workflow into the builder
+#. Status notice when loading a workflow into the builder
+#. placeholder {0}: found.name
 #. placeholder {0}: workflow.name
 #: src/components/workflows/workflow-builder.tsx
 msgid "Editing {0}"
 msgstr "Inahariri {0}"
+
+#: src/components/workflows/workflow-builder.tsx
+msgid "Editing saved"
+msgstr "Inahariri iliyohifadhiwa"
 
 #: src/components/composer/tiptap-composer.tsx
 msgid "Editor AI"
@@ -3809,6 +4234,10 @@ msgstr "Embeddings"
 msgid "Embeddings & Domain"
 msgstr "Embeddings na Kikoa"
 
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
+msgid "Emit custom events from your app with <0>{trackSnippet}</0>"
+msgstr "Tuma matukio maalum kutoka kwenye programu yako kwa <0>{trackSnippet}</0>"
+
 #. Heading for emoji autocomplete popover
 #: src/components/composer/tiptap-composer.tsx
 msgid "Emoji"
@@ -3844,12 +4273,12 @@ msgstr "Washa SAML 2.0, OIDC yenye PKCE, uthibitishaji wa kikoa cha DNS, na utoa
 msgid "Enable Two-Factor Authentication"
 msgstr "Washa Uthibitishaji wa Hatua Mbili"
 
-#. Badge when a proactive trigger is active
 #. Pre-chat form toggle state label
 #. Toggle label indicating whether the SLA policy is active
+#. Toggle label indicating whether the proactive trigger is active
 #. Toggle label indicating whether the workflow is active
 #: src/components/settings/automation/sla-policy-modal.tsx
-#: src/components/settings/proactive-triggers-panel.tsx
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
 #: src/components/settings/sso-settings-page.tsx
 #: src/components/settings/workspace/workspace-prechat-card.tsx
 #: src/components/workflows/workflow-builder.tsx
@@ -3912,6 +4341,11 @@ msgstr "Ingiza anwani halali ya barua pepe"
 #: src/components/settings/workspace/workspace-profile-card.tsx
 msgid "Enter a valid hostname (e.g. help.acme.com)"
 msgstr "Ingiza jina halali la mwenyeji (k.m. help.acme.com)"
+
+#: src/components/settings/automation/business-hours-tab.tsx
+#: src/components/settings/automation/sla-policy-modal.tsx
+msgid "Enter a valid IANA timezone (e.g. UTC or America/New_York)."
+msgstr "Weka saa za eneo halali za IANA (mf. UTC au America/New_York)."
 
 #: src/components/settings/workspace/workspace-widget-visibility-card.tsx
 msgid "Enter a valid path or URL rule"
@@ -3980,11 +4414,21 @@ msgid "Enterprise SSO requires the Enterprise plan"
 msgstr "Enterprise SSO inahitaji mpango wa Enterprise"
 
 #: src/components/workflows/workflow-builder.tsx
-msgid "Entry condition"
-msgstr "Sharti la kuingia"
+msgid "Entry conditions"
+msgstr "Masharti ya kuingia"
 
+#: src/components/workflows/workflow-simulator-panel.tsx
+msgid "Entry conditions did not match"
+msgstr "Masharti ya kuingia hayakulingana"
+
+#: src/components/workflows/workflow-simulator-panel.tsx
+msgid "Entry conditions matched"
+msgstr "Masharti ya kuingia yamelingana"
+
+#. Condition operator: exact equality
 #. Segment filter comparison operator
 #: src/components/crm/segments-sidebar.tsx
+#: src/components/workflows/workflow-condition-editor.tsx
 msgid "equals"
 msgstr "inalingana na"
 
@@ -4025,18 +4469,29 @@ msgid "Escalated to human agents"
 msgstr "Imepelekwa kwa mawakala wa kibinadamu"
 
 #: src/components/settings/automation/assignment-policies-tab.tsx
-msgid "Evaluated automatically on team or queue assignment."
-msgstr "Hutathminiwa kiotomatiki wakati wa kukabidhi timu au foleni."
+msgid "Evaluated automatically on team, channel, or workspace routing."
+msgstr "Hutathminiwa kiotomatiki wakati wa uelekezaji wa timu, njia au nafasi ya kazi."
+
+#: src/components/settings/proactive-triggers-panel.tsx
+msgid "Every visit"
+msgstr "Kila ziara"
 
 #: src/components/settings/ai/monitors-tab.tsx
 msgid "Exclude rule (optional)"
 msgstr "Kanuni ya kuondoa (hiari)"
 
+#. Badge listing excluded URL patterns for a trigger
+#. placeholder {0}: trigger.rules.urlExcludes.join(', ')
+#: src/components/settings/proactive-triggers-panel.tsx
+msgid "Excludes: {0}"
+msgstr "Isipokuwa: {0}"
+
+#: src/components/settings/automation/workflow-runs-tab.tsx
 #: src/components/settings/workflows-panel.tsx
 msgid "Execution History"
 msgstr "Historia ya Utekelezaji"
 
-#: src/components/settings/workflows-panel.tsx
+#: src/components/settings/automation/workflow-runs-tab.tsx
 msgid "Executions will stream here whenever triggers fire."
 msgstr "Utekelezaji utaonekana hapa moja kwa moja wakati wowote vichochezi vinapoanza."
 
@@ -4096,7 +4551,7 @@ msgid "External Thread Links"
 msgstr "Viungo vya Mijadala ya Nje"
 
 #. Fallback error detail when creating a label fails
-#. Fallback error detail when creating a macro fails
+#. Fallback error detail when saving a macro fails
 #. Fallback error detail when saving an SLA policy fails
 #. Generic error fallback
 #. Message delivery status: failed to send
@@ -4104,6 +4559,7 @@ msgstr "Viungo vya Mijadala ya Nje"
 #: src/components/inbox/timeline-pane.tsx
 #: src/components/settings/automation/macro-builder-card.tsx
 #: src/components/settings/automation/sla-policy-modal.tsx
+#: src/components/settings/automation/workflow-runs-tab.tsx
 #: src/components/settings/workspace/workspace-labels-card.tsx
 msgid "Failed"
 msgstr "Imeshindwa"
@@ -4136,7 +4592,7 @@ msgstr "Imeshindwa kuunda mkusanyiko"
 msgid "Failed to create team"
 msgstr "Imeshindwa kuunda timu"
 
-#: src/components/settings/proactive-triggers-panel.tsx
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
 msgid "Failed to create trigger"
 msgstr "Imeshindwa kuunda kichochezi"
 
@@ -4164,6 +4620,10 @@ msgstr "Imeshindwa kufuta kampuni"
 msgid "Failed to delete contact"
 msgstr "Imeshindwa kufuta mwasiliani"
 
+#: src/components/settings/automation/macros-tab.tsx
+msgid "Failed to delete macro"
+msgstr "Imeshindwa kufuta makro"
+
 #: src/components/crm/contact-notes-panel.tsx
 msgid "Failed to delete note"
 msgstr "Imeshindwa kufuta maelezo"
@@ -4180,9 +4640,21 @@ msgstr "Imeshindwa kufuta kundi"
 msgid "Failed to delete team"
 msgstr "Imeshindwa kufuta timu"
 
+#: src/components/settings/proactive-triggers-panel.tsx
+msgid "Failed to delete trigger"
+msgstr "Imeshindwa kufuta kichochezi"
+
 #: src/components/settings/workflows-panel.tsx
 msgid "Failed to delete workflow"
 msgstr "Imeshindwa kufuta mtiririko wa kazi"
+
+#: src/components/settings/proactive-triggers-panel.tsx
+msgid "Failed to duplicate trigger"
+msgstr "Imeshindwa kurudufu kichochezi"
+
+#: src/components/settings/workflows-panel.tsx
+msgid "Failed to duplicate workflow"
+msgstr "Imeshindwa kurudufu mtiririko wa kazi"
 
 #: src/components/settings/integrations-panel.tsx
 msgid "Failed to link issue"
@@ -4350,13 +4822,30 @@ msgstr "Imeshindwa kusasisha mkusanyiko"
 msgid "Failed to update domain"
 msgstr "Imeshindwa kusasisha kikoa"
 
+#: src/components/settings/automation/macro-builder-card.tsx
+msgid "Failed to update macro"
+msgstr "Imeshindwa kusasisha makro"
+
 #: src/components/settings/members-invitations-panel.tsx
 msgid "Failed to update member"
 msgstr "Imeshindwa kusasisha mwanachama"
 
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "Failed to update policy"
+msgstr "Imeshindwa kusasisha sera"
+
 #: src/components/settings/teams/team-row.tsx
 msgid "Failed to update team"
 msgstr "Imeshindwa kusasisha timu"
+
+#: src/components/settings/proactive-triggers-panel.tsx
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
+msgid "Failed to update trigger"
+msgstr "Imeshindwa kusasisha kichochezi"
+
+#: src/components/settings/workflows-panel.tsx
+msgid "Failed to update workflow"
+msgstr "Imeshindwa kusasisha mtiririko wa kazi"
 
 #: src/components/settings/workspace/workspace-profile-card.tsx
 msgid "Failed to update workspace"
@@ -4372,8 +4861,8 @@ msgid "Fair"
 msgstr "Wastani"
 
 #: src/components/settings/automation/assignment-policies-tab.tsx
-msgid "Fair-Assign Cap"
-msgstr "Kikomo cha Ugawaji wa Haki"
+msgid "Fair-Assign Cap (max chats/window)"
+msgstr "Kikomo cha Ukabidhi wa Haki (mazungumzo ya juu/kipindi)"
 
 #: src/components/settings/automation/assignment-policies-tab.tsx
 msgid "Fair-Assign Window (min)"
@@ -4421,6 +4910,10 @@ msgstr "Chuja kwa ukadiriaji"
 msgid "Filter conversations"
 msgstr "Chuja mazungumzo"
 
+#: src/components/settings/automation/workflow-runs-tab.tsx
+msgid "Filter runs by status"
+msgstr "Chuja uendeshaji kwa hali"
+
 #. Heading for segment filter rules
 #: src/components/crm/segments-sidebar.tsx
 msgid "Filters"
@@ -4435,14 +4928,19 @@ msgstr "Vichujio huunganishwa kwa AND. Tumia attributes.<key> kwa sifa maalum."
 msgid "Finish setting up your account for <0>{0}</0>."
 msgstr "Maliza kusanidi akaunti yako ya <0>{0}</0>."
 
+#: src/components/inbox/sla-indicator.tsx
 #: src/components/settings/analytics-dashboard.tsx
 msgid "First Response"
 msgstr "Jibu la Kwanza"
 
 #. Column header for SLA first-response time target in minutes
 #: src/components/settings/automation/sla-policy-modal.tsx
-msgid "First Response (m)"
+msgid "First Response (min)"
 msgstr "Jibu la Kwanza (dak)"
+
+#: src/components/settings/automation/sla-policies-tab.tsx
+msgid "First response target"
+msgstr "Lengo la jibu la kwanza"
 
 #: src/components/crm/contact-detail-panel.tsx
 msgid "First seen"
@@ -4451,6 +4949,10 @@ msgstr "Ilionekana mara ya kwanza"
 #: src/components/setup/setup-wizard.tsx
 msgid "First Workspace"
 msgstr "Nafasi ya Kazi ya Kwanza"
+
+#: src/components/settings/automation/sla-policies-tab.tsx
+msgid "First-response and resolution targets evaluated on new conversations and priority changes. Conditional policies take precedence over defaults."
+msgstr "Malengo ya jibu la kwanza na utatuzi hutathminiwa kwenye mazungumzo mapya na mabadiliko ya kipaumbele. Sera zenye masharti hupewa kipaumbele kuliko za chaguo-msingi."
 
 #. Badge indicating initial instance setup
 #: src/components/setup/setup-wizard.tsx
@@ -4533,6 +5035,11 @@ msgstr "Nambari ya Mtumaji (E.164)"
 #: src/components/settings/email-channels-panel.tsx
 msgid "From: {0} <{1}> · Reply domain: <0>{2}</0>"
 msgstr "Kutoka: {0} <{1}> · Kikoa cha kujibu: <0>{2}</0>"
+
+#. Short abbreviation for First Response Time SLA
+#: src/components/inbox/sla-indicator.tsx
+msgid "FRT"
+msgstr "FRT"
 
 #: src/components/auth/signup-form.tsx
 msgid "Full Name"
@@ -4639,7 +5146,7 @@ msgstr "Nzuri"
 msgid "Granular RBAC & scopes"
 msgstr "RBAC ya kina na wigo"
 
-#: src/components/settings/proactive-triggers-panel.tsx
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
 msgid "Greeting message"
 msgstr "Ujumbe wa salamu"
 
@@ -4713,6 +5220,11 @@ msgstr "URL ya Kituo cha Msaada"
 msgid "Helper text"
 msgstr "Maandishi ya msaada"
 
+#. Example placeholder reply for a canned macro; CONTACT_NAME_TOKEN is a literal variable token
+#: src/components/settings/automation/macro-builder-card.tsx
+msgid "Hi {CONTACT_NAME_TOKEN}, thanks for reaching out — we are looking into this now."
+msgstr "Habari {CONTACT_NAME_TOKEN}, asante kwa kuwasiliana nasi — tunashughulikia hili sasa."
+
 #: src/components/settings/workspace/prechat/prechat-preview.tsx
 msgid "Hi there! How can we help?"
 msgstr "Habari! Tunawezaje kukusaidia?"
@@ -4785,6 +5297,10 @@ msgstr "Siri ya HMAC imebadilishwa"
 msgid "Hourly"
 msgstr "Kila saa"
 
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "HTTP method"
+msgstr "Njia ya HTTP"
+
 #. Example URL or path placeholder in the widget visibility tester
 #: src/components/settings/workspace/visibility/visibility-url-tester.tsx
 msgid "https://example.com/checkout or /pricing"
@@ -4832,6 +5348,10 @@ msgstr "Ikiwa akaunti ipo kwa barua pepe hii, tumetuma kiungo cha kuweka upya ne
 #: src/components/settings/ai/monitors-tab.tsx
 msgid "Ignore declined card or CVV errors"
 msgstr "Puuza hitilafu za kadi iliyokataliwa au CVV"
+
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "Ignores presence"
+msgstr "Hupuuza uwepo mtandaoni"
 
 #. Slash command label for uploading an image
 #: src/components/knowledge/editor/kb-block-editor.tsx
@@ -4957,6 +5477,11 @@ msgstr "Anzisha Subiza"
 msgid "Inline code"
 msgstr "Msimbo wa ndani ya mstari"
 
+#. Button inserting macro text into composer draft
+#: src/components/composer/tiptap-composer.tsx
+msgid "Insert"
+msgstr "Ingiza"
+
 #: src/components/knowledge/editor/kb-block-editor.tsx
 msgid "Insert a 3 × 2 table"
 msgstr "Weka jedwali la 3 × 2"
@@ -4992,6 +5517,10 @@ msgstr "Weka kigezo"
 #: src/components/sidebar/copilot-tab.tsx
 msgid "Inserted into reply composer"
 msgstr "Imewekwa kwenye kisanduku cha jibu"
+
+#: src/components/settings/automation/workflow-runs-tab.tsx
+msgid "Inspect recent deterministic workflow runs and per-action outcomes."
+msgstr "Kagua uendeshaji wa hivi karibuni wa mtiririko wa kazi na matokeo ya kila kitendo."
 
 #: src/components/inbox/conversation-list.tsx
 msgid "Instagram"
@@ -5037,10 +5566,16 @@ msgstr "Lugha ya kiolesura"
 
 #. Badge on internal agent-only note
 #. Composer tab for internal agent-only note
+#. Reply visibility option visible only to teammates
 #: src/components/composer/tiptap-composer.tsx
 #: src/components/inbox/timeline-pane.tsx
+#: src/components/workflows/workflow-action-editor.tsx
 msgid "Internal Note"
 msgstr "Maelezo ya Ndani"
+
+#: src/components/settings/automation/macro-builder-card.tsx
+msgid "Internal note text..."
+msgstr "Maandishi ya maelezo ya ndani..."
 
 #: src/components/settings/billing-settings-page.tsx
 msgid "Internal workspace · enterprise-equivalent access"
@@ -5066,6 +5601,10 @@ msgstr "JSON si sahihi"
 #: src/components/settings/workspace/workspace-prechat-card.tsx
 msgid "Invalid pre-chat configuration"
 msgstr "Usanidi wa kabla ya gumzo si sahihi"
+
+#: src/components/settings/automation/business-hours-tab.tsx
+msgid "Invalid timezone"
+msgstr "Saa za eneo si sahihi"
 
 #: src/components/auth/login-form.tsx
 #: src/components/settings/security-settings-page.tsx
@@ -5149,15 +5688,33 @@ msgstr "Alika timu yako"
 msgid "Invited as {roleLabel}."
 msgstr "Umealikwa kama {roleLabel}."
 
+#: src/components/settings/automation/macros-tab.tsx
+msgid "Invoke with / to insert text or # to send and execute actions."
+msgstr "Ita kwa / ili kuingiza maandishi au # ili kutuma na kutekeleza vitendo."
+
+#. Condition operator: field missing
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "is empty"
+msgstr "ni tupu"
+
+#. Condition operator: value not in list
 #. Segment filter comparison operator
 #: src/components/crm/segments-sidebar.tsx
+#: src/components/workflows/workflow-condition-editor.tsx
 msgid "is not one of"
 msgstr "si mojawapo ya"
 
+#. Condition operator: value in list
 #. Segment filter comparison operator
 #: src/components/crm/segments-sidebar.tsx
+#: src/components/workflows/workflow-condition-editor.tsx
 msgid "is one of"
 msgstr "ni mojawapo ya"
+
+#. Condition operator: field exists
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "is set"
+msgstr "imewekwa"
 
 #. Toolbar button to create or link an engineering issue
 #: src/components/inbox/issue-link-popover.tsx
@@ -5182,13 +5739,17 @@ msgid "Issue linked"
 msgstr "Tatizo limeunganishwa"
 
 #: src/components/inbox/issue-link-popover.tsx
-#: src/components/workflows/workflow-builder.tsx
+#: src/components/workflows/workflow-action-editor.tsx
 msgid "Issue title"
 msgstr "Kichwa cha tatizo"
 
 #: src/components/settings/integrations-panel.tsx
 msgid "Issue Title"
 msgstr "Kichwa cha Tatizo"
+
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Issue tracker provider"
+msgstr "Mtoa huduma wa ufuatiliaji wa matatizo"
 
 #: src/components/inbox/issue-link-popover.tsx
 msgid "Issue URL (optional)"
@@ -5527,11 +6088,19 @@ msgstr "Ikoni za gumzo mubashara lazima ziwe MB 2 au ndogo zaidi."
 msgid "Live Customer Cards"
 msgstr "Kadi Mubashara za Wateja"
 
+#: src/components/settings/proactive/proactive-rule-simulator.tsx
+msgid "Live Rule Simulator"
+msgstr "Kiigaji cha Kanuni cha Moja kwa Moja"
+
 #: src/components/settings/analytics-dashboard.tsx
 msgid "Live View"
 msgstr "Mwonekano Mubashara"
 
-#: src/components/workflows/workflow-builder.tsx
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
+msgid "Live Visitor Preview"
+msgstr "Hakiki ya Mgeni ya Moja kwa Moja"
+
+#: src/components/workflows/workflow-action-editor.tsx
 msgid "Load balanced (Scale+)"
 msgstr "Uwiano wa mzigo (Scale+)"
 
@@ -5629,6 +6198,10 @@ msgstr "URL ya nembo"
 msgid "Long text"
 msgstr "Maandishi marefu"
 
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "Longest waiting customer"
+msgstr "Mteja aliyesubiri muda mrefu zaidi"
+
 #. SLA conversation priority tier
 #: src/components/analytics/sla-breaches-tab.tsx
 #: src/components/settings/automation/sla-policy-modal.tsx
@@ -5643,6 +6216,10 @@ msgstr "Makro imeundwa"
 msgid "Macro creation failed"
 msgstr "Kuunda makro kumeshindikana"
 
+#: src/components/settings/automation/macros-tab.tsx
+msgid "Macro deleted"
+msgstr "Makro imefutwa"
+
 #: src/components/composer/tiptap-composer.tsx
 msgid "Macro executed"
 msgstr "Makro imetekelezwa"
@@ -5650,6 +6227,20 @@ msgstr "Makro imetekelezwa"
 #: src/components/composer/tiptap-composer.tsx
 msgid "Macro failed"
 msgstr "Makro imeshindikana"
+
+#: src/components/settings/automation/macro-builder-card.tsx
+msgid "Macro updated"
+msgstr "Makro imesasishwa"
+
+#. Composer toolbar button opening the macros browser
+#: src/components/composer/tiptap-composer.tsx
+#: src/components/settings/workflows-panel.tsx
+msgid "Macros"
+msgstr "Makro"
+
+#: src/components/composer/tiptap-composer.tsx
+msgid "Macros (/ to insert, # to run)"
+msgstr "Makro (/ kuingiza, # kutekeleza)"
 
 #: src/components/settings/email-channels-panel.tsx
 msgid "Mailbox connected via OAuth"
@@ -5701,10 +6292,14 @@ msgstr "Lebo Zinazosimamiwa"
 
 #. Workflow trigger option label
 #: src/components/workflows/workflow-builder.tsx
-msgid "Manual macro"
-msgstr "Makro ya mkono"
+msgid "Manual macro executed"
+msgstr "Makro ya mkono imetekelezwa"
 
-#: src/components/workflows/workflow-builder.tsx
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "Manual macro title"
+msgstr "Kichwa cha makro ya mkono"
+
+#: src/components/workflows/workflow-action-editor.tsx
 msgid "Manual queue"
 msgstr "Foleni ya mkono"
 
@@ -5721,9 +6316,31 @@ msgstr "Weka zote kuwa zimesomwa"
 msgid "Markdown / Text"
 msgstr "Markdown / Maandishi"
 
+#. Prefix before ALL/ANY match selector
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "Match"
+msgstr "Linganisha"
+
 #: src/components/settings/ai/monitors-tab.tsx
 msgid "Match criteria (positive prompt)"
 msgstr "Vigezo vya ulinganifu (maelekezo chanya)"
+
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
+msgid "Match visitors by custom attributes passed to SubizaSettings.attributes or Subiza('identify')."
+msgstr "Linganisha wageni kwa sifa maalum zinazotumwa kwa SubizaSettings.attributes au Subiza('identify')."
+
+#: src/components/settings/proactive/proactive-rule-simulator.tsx
+msgid "Matched (lower priority)"
+msgstr "Imelingana (kipaumbele cha chini)"
+
+#: src/components/settings/proactive/proactive-rule-simulator.tsx
+msgid "Matches all visitors (no filters configured)"
+msgstr "Inalingana na wageni wote (hakuna vichujio vilivyosanidiwa)"
+
+#. Condition operator: regular expression match
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "matches regex"
+msgstr "inalingana na regex"
 
 #: src/components/settings/members-invitations-panel.tsx
 msgid "Max concurrent chats"
@@ -5859,13 +6476,31 @@ msgstr "Unganisha wawasiliani wawili waliochaguliwa"
 msgid "Message"
 msgstr "Ujumbe"
 
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "Message body"
+msgstr "Kiini cha ujumbe"
+
 #: src/components/composer/tiptap-composer.tsx
 msgid "Message composer"
 msgstr "Kihariri ujumbe"
 
+#. Workflow trigger option label
+#: src/components/workflows/workflow-builder.tsx
+msgid "Message or event created"
+msgstr "Ujumbe au tukio limeundwa"
+
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "Message sender type"
+msgstr "Aina ya mtumaji wa ujumbe"
+
 #: src/components/inbox/conversation-list.tsx
 msgid "Messenger"
 msgstr "Messenger"
+
+#. SLA target satisfied status
+#: src/components/inbox/sla-indicator.tsx
+msgid "Met"
+msgstr "Imefikiwa"
 
 #: src/components/settings/sso-settings-page.tsx
 msgid "Metadata URL or XML (optional)"
@@ -5879,13 +6514,17 @@ msgstr "Vipimo vinatolewa kutoka kwa majedwali ya muhtasari ya kila saa na kila 
 msgid "Mine Gaps Now"
 msgstr "Tafuta Mapengo Sasa"
 
-#: src/components/settings/proactive-triggers-panel.tsx
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
 msgid "Minimum seconds on page"
 msgstr "Sekunde za chini kabisa kwenye ukurasa"
 
 #: src/components/knowledge/kb-suggestions-card.tsx
 msgid "Mining failed"
 msgstr "Utafutaji wa mapengo umeshindikana"
+
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Minutes (e.g. 60)"
+msgstr "Dakika (mf. 60)"
 
 #: src/components/settings/billing-settings-page.tsx
 msgid "Mobile money charge failed"
@@ -5978,7 +6617,7 @@ msgstr "Kisanduku pokezi changu"
 #: src/components/knowledge/sources-card.tsx
 #: src/components/settings/custom-attributes-panel.tsx
 #: src/components/settings/mcp-settings-panel.tsx
-#: src/components/settings/proactive-triggers-panel.tsx
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
 #: src/components/settings/whatsapp-channels-panel.tsx
 #: src/components/settings/workspace/prechat/prechat-preview.tsx
 msgid "Name"
@@ -5997,9 +6636,9 @@ msgstr "Uelekezaji"
 msgid "Navigation & Layout"
 msgstr "Uelekezaji na Mpangilio"
 
-#: src/components/workflows/workflow-builder.tsx
-msgid "Nested branch conditions — edit in YAML"
-msgstr "Masharti ya matawi yaliyopachikwa — hariri katika YAML"
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "Nested or negated YAML condition preserved"
+msgstr "Sharti la YAML lililopachikwa au lililokanushwa limehifadhiwa"
 
 #: src/components/settings/billing-settings-page.tsx
 msgid "Network"
@@ -6009,10 +6648,12 @@ msgstr "Mtandao"
 msgid "Network error while uploading media"
 msgstr "Hitilafu ya mtandao wakati wa kupakia media"
 
+#. Button resetting workflow builder to a blank new workflow
 #. Button starting a new Copilot chat thread
 #. Button that starts creating a new AI assistant
 #: src/components/settings/ai/assistants-tab.tsx
 #: src/components/sidebar/copilot-tab.tsx
+#: src/components/workflows/workflow-builder.tsx
 msgid "New"
 msgstr "Mpya"
 
@@ -6041,26 +6682,22 @@ msgstr "Maelezo mapya"
 msgid "New Password"
 msgstr "Nenosiri Jipya"
 
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
+msgid "New Proactive Trigger"
+msgstr "Kichochezi Kipya Tendaji"
+
 #: src/components/crm/segments-sidebar.tsx
 msgid "New segment"
 msgstr "Kundi jipya"
 
+#: src/components/settings/automation/sla-policies-tab.tsx
 #: src/components/settings/automation/sla-policy-modal.tsx
-#: src/components/settings/workflows-panel.tsx
 msgid "New SLA Policy"
 msgstr "Sera Mpya ya SLA"
 
 #: src/components/auth/login-form.tsx
 msgid "New to Subiza? <0>Create an account</0>"
 msgstr "Mgeni kwenye Subiza? <0>Fungua akaunti</0>"
-
-#: src/components/settings/proactive-triggers-panel.tsx
-msgid "New Trigger Rule"
-msgstr "Kanuni Mpya ya Kichochezi"
-
-#: src/components/workflows/workflow-builder.tsx
-msgid "New workflow"
-msgstr "Mtiririko mpya wa kazi"
 
 #: src/components/layout/app-shell.tsx
 #: src/components/layout/mobile-nav-bar.tsx
@@ -6130,6 +6767,10 @@ msgstr "Hapana"
 #: src/components/analytics/dimension-report-tab.tsx
 msgid "No {title} data in range"
 msgstr "Hakuna data ya {title} katika kipindi hiki"
+
+#: src/components/workflows/workflow-simulator-panel.tsx
+msgid "No actions would run for this sample input."
+msgstr "Hakuna vitendo ambavyo vingetekelezwa kwa ingizo hili la mfano."
 
 #: src/components/inbox/issue-link-popover.tsx
 msgid "No active GitHub or Linear connection is configured for this workspace."
@@ -6217,9 +6858,9 @@ msgstr "Hakuna sehemu maalum zilizosanidiwa. Sehemu za kawaida za Jina na Barua 
 msgid "No custom roles created yet."
 msgstr "Hakuna majukumu maalum yaliyoundwa bado."
 
-#: src/components/settings/workflows-panel.tsx
-msgid "No custom SLA policies yet"
-msgstr "Hakuna sera maalum za SLA bado"
+#: src/components/workflows/workflow-builder.tsx
+msgid "No default actions. Add an action or configure conditional branches."
+msgstr "Hakuna vitendo vya chaguo-msingi. Ongeza kitendo au sanidi matawi yenye masharti."
 
 #: src/components/settings/mcp-settings-panel.tsx
 msgid "No description provided"
@@ -6237,6 +6878,10 @@ msgstr "Hakuna miunganisho ya barua pepe iliyosanidiwa"
 msgid "No embedding model"
 msgstr "Hakuna modeli ya embedding"
 
+#: src/components/settings/proactive/proactive-rule-simulator.tsx
+msgid "No enabled trigger matches this simulated visitor."
+msgstr "Hakuna kichochezi kilichowashwa kinacholingana na mgeni huyu wa majaribio."
+
 #: src/components/settings/workspace/workspace-widget-visibility-card.tsx
 msgid "No excluded pages yet. Add a path or URL pattern above."
 msgstr "Hakuna kurasa zilizotengwa bado. Ongeza njia au muundo wa URL hapo juu."
@@ -6248,10 +6893,6 @@ msgstr "Hakuna viungo vya nje bado"
 #: src/components/knowledge/sources-card.tsx
 msgid "No external sources configured"
 msgstr "Hakuna vyanzo vya nje vilivyosanidiwa"
-
-#: src/components/settings/automation/macro-builder-card.tsx
-msgid "No extra actions. Add actions to run automatically when invoked via #."
-msgstr "Hakuna vitendo vya ziada. Ongeza vitendo vya kuendeshwa kiotomatiki vinapoitwa kupitia #."
 
 #: src/components/crm/csv-import-dialog.tsx
 msgid "No file selected"
@@ -6269,9 +6910,17 @@ msgstr "Hakuna vichujio — kundi hili linajumuisha kila mwasiliani."
 msgid "No first response yet"
 msgstr "Hakuna jibu la kwanza bado"
 
+#: src/components/settings/automation/macro-builder-card.tsx
+msgid "No follow-up actions. Add actions to run automatically when invoked via # or the composer macro menu."
+msgstr "Hakuna vitendo vya ufuatiliaji. Ongeza vitendo vya kutekelezwa kiotomatiki vinapoitwa kupitia # au menyu ya makro ya kiandikio."
+
 #: src/components/analytics/ai-handoff-tab.tsx
 msgid "No handoffs recorded"
 msgstr "Hakuna makabidhiano yaliyorekodiwa"
+
+#: src/components/settings/automation/business-hours-tab.tsx
+msgid "No holidays scheduled. Business-hour SLA clocks pause on listed dates."
+msgstr "Hakuna sikukuu zilizopangwa. Saa za SLA za saa za kazi husimama katika tarehe zilizoorodheshwa."
 
 #: src/components/crm/companies-page.tsx
 msgid "No linked contacts. Link contacts from their profile or by matching email domain."
@@ -6281,7 +6930,11 @@ msgstr "Hakuna wawasiliani waliounganishwa. Unganisha wawasiliani kutoka kwenye 
 msgid "No live card endpoints"
 msgstr "Hakuna miisho ya kadi mubashara"
 
-#: src/components/settings/workflows-panel.tsx
+#: src/components/composer/tiptap-composer.tsx
+msgid "No macros available. Create macros under Automation → Macros."
+msgstr "Hakuna makro zinazopatikana. Unda makro chini ya Uendeshaji Otomatiki → Makro."
+
+#: src/components/settings/automation/macros-tab.tsx
 msgid "No macros yet"
 msgstr "Hakuna makro bado"
 
@@ -6304,6 +6957,10 @@ msgstr "Hakuna vipande vinavyolingana"
 #: src/components/command-palette/command-palette.tsx
 msgid "No matching commands or threads."
 msgstr "Hakuna amri au mazungumzo yanayolingana."
+
+#: src/components/settings/automation/macros-tab.tsx
+msgid "No matching macros"
+msgstr "Hakuna makro zinazolingana"
 
 #: src/components/inbox/conversation-list.tsx
 msgid "No matching threads"
@@ -6377,9 +7034,17 @@ msgstr "Hakuna timu za uelekezaji ambazo zimesanidiwa bado."
 msgid "No routing teams yet"
 msgstr "Hakuna timu za uelekezaji bado"
 
+#: src/components/settings/automation/workflow-runs-tab.tsx
+msgid "No runs match this status"
+msgstr "Hakuna uendeshaji unaolingana na hali hii"
+
 #: src/components/analytics/sla-breaches-tab.tsx
 msgid "No SLA breaches"
 msgstr "Hakuna ukiukaji wa SLA"
+
+#: src/components/settings/automation/sla-policies-tab.tsx
+msgid "No SLA policies configured"
+msgstr "Hakuna sera za SLA zilizosanidiwa"
 
 #: src/components/settings/sso-settings-page.tsx
 msgid "No SSO providers configured yet."
@@ -6417,7 +7082,7 @@ msgstr "Hakuna uwasilishaji wa Webhook bado."
 msgid "No WhatsApp channels connected"
 msgstr "Hakuna njia za WhatsApp zilizounganishwa"
 
-#: src/components/settings/workflows-panel.tsx
+#: src/components/settings/automation/workflow-runs-tab.tsx
 msgid "No workflow runs yet"
 msgstr "Hakuna uendeshaji wa mtiririko wa kazi bado"
 
@@ -6438,6 +7103,10 @@ msgstr "Hakuna"
 #: src/components/settings/automation/sla-policy-modal.tsx
 msgid "Normal"
 msgstr "Kawaida"
+
+#: src/components/settings/proactive/proactive-rule-simulator.tsx
+msgid "Not matched"
+msgstr "Haijalingana"
 
 #. Collapsible inspector section for contact notes
 #. Contact detail tab showing internal team notes
@@ -6502,11 +7171,10 @@ msgstr "OAuth imeshindikana"
 msgid "OAuth stores encrypted tokens on the server and avoids copying bot tokens manually."
 msgstr "OAuth huhifadhi tokeni zilizosimbwa kwenye seva na kuepuka kunakili tokeni za boti kwa mkono."
 
-#. Boolean setting state label
-#. Boolean setting state label
-#: src/components/settings/automation/assignment-policies-tab.tsx
-msgid "off"
-msgstr "imezimwa"
+#. Suffix after ALL/ANY match selector
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "of these rules"
+msgstr "za kanuni hizi"
 
 #. AI autonomy mode label when disabled
 #: src/components/settings/ai-settings-panel.tsx
@@ -6541,15 +7209,17 @@ msgstr "Kichwa cha nje ya mtandao"
 msgid "Oldest / Lowest first"
 msgstr "Ya zamani zaidi / Chini zaidi kwanza"
 
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "Oldest created first"
+msgstr "Zilizoundwa zamani zaidi kwanza"
+
 #: src/components/settings/channels-page.tsx
 msgid "Omnichannel Ready"
 msgstr "Tayari kwa Njia Zote"
 
-#. Boolean setting state label
-#. Boolean setting state label
-#: src/components/settings/automation/assignment-policies-tab.tsx
-msgid "on"
-msgstr "imewashwa"
+#: src/components/settings/proactive-triggers-panel.tsx
+msgid "Once per visitor"
+msgstr "Mara moja kwa kila mgeni"
 
 #: src/components/onboarding/workspace-onboarding-flow.tsx
 msgid "Once you open an invitation link from your email, you'll join that workspace automatically."
@@ -6560,6 +7230,14 @@ msgstr "Ukifungua kiungo cha mwaliko kutoka kwenye barua pepe yako, utajiunga na
 #: src/components/settings/workspace/prechat/prechat-preview.tsx
 msgid "Online"
 msgstr "Mtandaoni"
+
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "Online presence required"
+msgstr "Uwepo mtandaoni unahitajika"
+
+#: src/components/settings/automation/sla-policy-modal.tsx
+msgid "Only apply when conditions match"
+msgstr "Tumia tu wakati masharti yanalingana"
 
 #: src/components/knowledge/editor/kb-block-editor.tsx
 msgid "Only image files are supported"
@@ -6618,6 +7296,10 @@ msgstr "Fungua paleti ya amri"
 msgid "Open Command Palette"
 msgstr "Fungua Paleti ya Amri"
 
+#: src/components/settings/automation/workflow-runs-tab.tsx
+msgid "Open conversation"
+msgstr "Fungua mazungumzo"
+
 #: src/components/analytics/live-view-tab.tsx
 msgid "Open Conversations"
 msgstr "Mazungumzo Wazi"
@@ -6646,6 +7328,11 @@ msgstr "Fungua menyu ya urambazaji"
 #: src/components/notifications/notification-bell.tsx
 msgid "Open notification center"
 msgstr "Fungua kituo cha arifa"
+
+#. Live badge showing workspace is currently within business hours
+#: src/components/settings/automation/business-hours-tab.tsx
+msgid "Open now · {liveClock}"
+msgstr "Wazi sasa · {liveClock}"
 
 #: src/components/auth/verify-email-notice.tsx
 msgid "Open the email sent to <0>{email}</0> (check spam if it doesn't arrive within a minute)."
@@ -6693,12 +7380,6 @@ msgstr "Inafungua nafasi yako ya kazi..."
 msgid "Operator"
 msgstr "Kiendeshaji"
 
-#. Placeholder for optional fair-assign cap input
-#. Placeholder for optional fair-assign window input
-#: src/components/settings/automation/assignment-policies-tab.tsx
-msgid "Optional"
-msgstr "Si lazima"
-
 #: src/components/settings/workspace/workspace-labels-card.tsx
 msgid "Optional description"
 msgstr "Maelezo ya hiari"
@@ -6706,6 +7387,10 @@ msgstr "Maelezo ya hiari"
 #: src/components/settings/workspace/prechat/prechat-field-editor.tsx
 msgid "Optional hint inside input"
 msgstr "Kidokezo cha hiari ndani ya sehemu ya kuingiza"
+
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Optional issue description template"
+msgstr "Kiolezo cha hiari cha maelezo ya tatizo"
 
 #: src/components/settings/workspace/prechat/prechat-field-editor.tsx
 msgid "Optional note below input"
@@ -6745,6 +7430,11 @@ msgstr "Panga mikusanyiko ya umma ya kituo cha msaada, leta nyaraka za nje, na b
 #: src/components/inbox/timeline-pane.tsx
 msgid "Original message unavailable"
 msgstr "Ujumbe asilia haupatikani"
+
+#. Live badge showing workspace is currently outside business hours
+#: src/components/settings/automation/business-hours-tab.tsx
+msgid "Out of office · {liveClock}"
+msgstr "Nje ya ofisi · {liveClock}"
 
 #: src/components/settings/automation/business-hours-tab.tsx
 msgid "Out-of-Office Auto-Responder"
@@ -6835,8 +7525,14 @@ msgstr "Bandika URL ya webhook iliyo hapa chini kwenye mipangilio yako ya Meta A
 msgid "Paste this tag before <0></body></0> on your web application or marketing site."
 msgstr "Bandika lebo hii kabla ya <0></body></0> kwenye programu yako ya wavuti au tovuti ya uuzaji."
 
+#. Badge when a proactive trigger is inactive
+#. Badge when an SLA policy is paused
 #. Status badge when managed AI engine is paused
+#. Workflow status badge
 #: src/components/settings/ai-settings-panel.tsx
+#: src/components/settings/automation/sla-policies-tab.tsx
+#: src/components/settings/proactive-triggers-panel.tsx
+#: src/components/settings/workflows-panel.tsx
 msgid "Paused"
 msgstr "Imesitishwa"
 
@@ -6910,10 +7606,18 @@ msgstr "Futa kabisa nafasi hii ya kazi pamoja na mazungumzo yote, wawasiliani, m
 msgid "Permission denied"
 msgstr "Ruhusa imekataliwa"
 
+#. Filter tab showing personal macros
+#. Macro visibility badge
 #. Saved view visible only to current agent
 #: src/components/inbox/filter-builder-dialog.tsx
+#: src/components/settings/automation/macros-tab.tsx
 msgid "Personal"
 msgstr "Binafsi"
+
+#. Macro visibility private to current user
+#: src/components/settings/automation/macro-builder-card.tsx
+msgid "Personal only"
+msgstr "Binafsi pekee"
 
 #. CSV import target field for phone
 #. Contact profile field label for phone number
@@ -6939,6 +7643,10 @@ msgstr "Nambari ya simu"
 #: src/components/settings/whatsapp-channels-panel.tsx
 msgid "Phone number ID"
 msgstr "ID ya nambari ya simu"
+
+#: src/components/settings/workflows-panel.tsx
+msgid "Pick a starter template or build your first trigger-to-action workflow on the left."
+msgstr "Chagua kiolezo cha kuanzia au jenga mtiririko wako wa kwanza wa kazi kutoka kichochezi hadi kitendo upande wa kushoto."
 
 #: src/components/auth/reset-password-form.tsx
 msgid "Pick a strong password with at least 10 characters."
@@ -7089,18 +7797,27 @@ msgstr "Barua Pepe Kuu ya Msaada"
 #. Filter label for conversation priority
 #. Heading for conversation priority dropdown
 #. Placeholder for numeric binding priority
+#. Simulator sample field label
 #. Sort option for conversation priority
 #: src/components/analytics/sla-breaches-tab.tsx
 #: src/components/inbox/filter-builder-dialog.tsx
 #: src/components/inbox/timeline-pane.tsx
 #: src/components/settings/ai/assistants-tab.tsx
 #: src/components/settings/automation/sla-policy-modal.tsx
+#: src/components/workflows/workflow-simulator-panel.tsx
 msgid "Priority"
 msgstr "Kipaumbele"
 
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
+msgid "Priority (lower fires first)"
+msgstr "Kipaumbele (namba ndogo huanza kwanza)"
+
 #. Numeric priority label on a proactive trigger card
+#. Priority number on winning simulated trigger
 #. placeholder {0}: trigger.priority
+#. placeholder {0}: winner.trigger.priority
 #: src/components/settings/proactive-triggers-panel.tsx
+#: src/components/settings/proactive/proactive-rule-simulator.tsx
 msgid "Priority {0}"
 msgstr "Kipaumbele {0}"
 
@@ -7149,9 +7866,25 @@ msgstr "Maelezo ya siri ya timu kuhusu mwasiliani huyu yanaonekana hapa."
 msgid "Private to workspace agents"
 msgstr "Binafsi kwa mawakala wa nafasi ya kazi"
 
-#: src/components/settings/proactive-triggers-panel.tsx
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
 msgid "Proactive trigger created"
 msgstr "Kichochezi tendaji kimeundwa"
+
+#: src/components/settings/proactive-triggers-panel.tsx
+msgid "Proactive trigger deleted"
+msgstr "Kichochezi tendaji kimefutwa"
+
+#: src/components/settings/proactive-triggers-panel.tsx
+msgid "Proactive trigger enabled"
+msgstr "Kichochezi tendaji kimewashwa"
+
+#: src/components/settings/proactive-triggers-panel.tsx
+msgid "Proactive trigger paused"
+msgstr "Kichochezi tendaji kimesitishwa"
+
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
+msgid "Proactive trigger updated"
+msgstr "Kichochezi tendaji kimesasishwa"
 
 #: src/components/command-palette/command-palette.tsx
 #: src/components/layout/navigation-config.ts
@@ -7217,8 +7950,14 @@ msgstr "Sehemu za umma na za ndani"
 msgid "Public help-center and private internal sections."
 msgstr "Sehemu za umma za kituo cha msaada na sehemu binafsi za ndani."
 
+#: src/components/settings/automation/business-hours-tab.tsx
+msgid "Public Holidays (SLA & OOO Excluded Dates)"
+msgstr "Sikukuu za Umma (Tarehe Zisizohesabiwa za SLA na Nje ya Ofisi)"
+
 #. Composer tab for customer-visible reply
+#. Reply visibility option sent to the customer
 #: src/components/composer/tiptap-composer.tsx
+#: src/components/workflows/workflow-action-editor.tsx
 msgid "Public Reply"
 msgstr "Jibu la Umma"
 
@@ -7269,6 +8008,10 @@ msgstr "Foleni"
 #: src/components/layout/secondary-sidebar.tsx
 msgid "Quick jump..."
 msgstr "Rukia haraka..."
+
+#: src/components/workflows/workflow-builder.tsx
+msgid "Quick-start templates"
+msgstr "Violezo vya kuanza haraka"
 
 #. ARIA label for blockquote formatting button
 #. Editor toolbar button for blockquote
@@ -7329,10 +8072,6 @@ msgstr "Sababu: {0} Ujumbe unaoingia kutoka kwa mwasiliani huyu hupuuzwa kimyaki
 msgid "Recent Conversations"
 msgstr "Mazungumzo ya Hivi Karibuni"
 
-#: src/components/settings/workflows-panel.tsx
-msgid "Recent deterministic workflow evaluations."
-msgstr "Tathmini za hivi karibuni za mtiririko wa kazi wa kikanuni."
-
 #: src/components/settings/audit-log-panel.tsx
 msgid "Recent Events"
 msgstr "Matukio ya Hivi Karibuni"
@@ -7369,8 +8108,10 @@ msgstr "Inakuelekeza kwa {providerName}..."
 msgid "Redirecting..."
 msgstr "Inaelekeza..."
 
+#. Button refreshing workflow execution history
 #. Button that reloads the audit log
 #: src/components/settings/audit-log-panel.tsx
+#: src/components/settings/automation/workflow-runs-tab.tsx
 msgid "Refresh"
 msgstr "Onyesha upya"
 
@@ -7459,6 +8200,18 @@ msgstr "Ondoa {targetUrl} na usitishe uwasilishaji wote wa matukio yajayo."
 msgid "Remove action"
 msgstr "Ondoa kitendo"
 
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
+msgid "Remove attribute match"
+msgstr "Ondoa ulinganaji wa sifa"
+
+#: src/components/workflows/workflow-builder.tsx
+msgid "Remove branch action"
+msgstr "Ondoa kitendo cha tawi"
+
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "Remove condition"
+msgstr "Ondoa sharti"
+
 #: src/components/settings/workspace/prechat/prechat-field-editor.tsx
 msgid "Remove field"
 msgstr "Ondoa sehemu"
@@ -7466,6 +8219,15 @@ msgstr "Ondoa sehemu"
 #: src/components/crm/segments-sidebar.tsx
 msgid "Remove filter"
 msgstr "Ondoa kichujio"
+
+#. Accessible label for button removing a holiday date
+#: src/components/settings/automation/business-hours-tab.tsx
+msgid "Remove holiday {date}"
+msgstr "Ondoa sikukuu {date}"
+
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Remove labels / tags"
+msgstr "Ondoa lebo / tagi"
 
 #: src/components/settings/members-invitations-panel.tsx
 msgid "Remove member"
@@ -7555,6 +8317,9 @@ msgstr "Omba kiungo kipya cha kuweka upya"
 #: src/components/inbox/ai-timeline-items.tsx
 #: src/components/inbox/conversation-list.tsx
 #: src/components/inbox/timeline-pane.tsx
+#: src/components/settings/automation/assignment-policies-tab.tsx
+#: src/components/settings/automation/macros-tab.tsx
+#: src/components/settings/automation/sla-policies-tab.tsx
 #: src/components/sidebar/live-customer-cards.tsx
 msgid "Request failed"
 msgstr "Ombi limeshindikana"
@@ -7565,7 +8330,6 @@ msgid "Request failed ({0})"
 msgstr "Ombi limeshindikana ({0})"
 
 #: src/components/settings/privacy-panel.tsx
-#: src/components/settings/proactive-triggers-panel.tsx
 #: src/components/settings/whatsapp-channels-panel.tsx
 #: src/lib/api.ts
 msgid "Request failed ({status})"
@@ -7586,9 +8350,9 @@ msgstr "Hitaji jina wakati wa kuwasilisha"
 msgid "Required"
 msgstr "Inahitajika"
 
-#: src/components/settings/proactive-triggers-panel.tsx
-msgid "Required events"
-msgstr "Matukio yanayohitajika"
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
+msgid "Required custom events (optional, comma-separated)"
+msgstr "Matukio maalum yanayohitajika (hiari, yametenganishwa kwa koma)"
 
 #: src/components/settings/workspace/prechat/prechat-field-editor.tsx
 msgid "Required only if visitor submits the form (skipping stays allowed)"
@@ -7660,10 +8424,19 @@ msgstr "Weka upya nenosiri lako"
 msgid "Resize image"
 msgstr "Badilisha ukubwa wa picha"
 
+#. Short label for Resolution SLA target
+#: src/components/inbox/sla-indicator.tsx
+msgid "Resolution"
+msgstr "Utatuzi"
+
 #. Column header for SLA resolution time target in minutes
 #: src/components/settings/automation/sla-policy-modal.tsx
-msgid "Resolution (m)"
+msgid "Resolution (min)"
 msgstr "Utatuzi (dak)"
+
+#: src/components/settings/automation/sla-policies-tab.tsx
+msgid "Resolution target"
+msgstr "Lengo la utatuzi"
 
 #: src/components/settings/analytics-dashboard.tsx
 msgid "Resolution target met"
@@ -7709,9 +8482,9 @@ msgstr "Zingatia kiwango cha juu kwa wakati mmoja"
 msgid "Respect online presence"
 msgstr "Zingatia hali ya kuwa mtandaoni"
 
-#: src/components/settings/workflows-panel.tsx
-msgid "Response and resolution targets evaluated with workspace business hours."
-msgstr "Malengo ya majibu na utatuzi hutathminiwa kulingana na saa za kazi za nafasi ya kazi."
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "Respects chat capacity"
+msgstr "Huheshimu uwezo wa mazungumzo"
 
 #: src/components/settings/developer-panel.tsx
 msgid "REST & Webhooks"
@@ -7819,9 +8592,18 @@ msgstr "Tengeneza upya siri"
 msgid "Rotate widget HMAC secret?"
 msgstr "Tengeneza upya siri ya HMAC ya wijeti?"
 
-#: src/components/workflows/workflow-builder.tsx
+#. Assignment distribution mode badge
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "Round Robin"
+msgstr "Mzunguko wa Zamu"
+
+#: src/components/workflows/workflow-action-editor.tsx
 msgid "Round robin (Scale+)"
 msgstr "Mzunguko sawa (Scale+)"
+
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "Round Robin (strict rotation)"
+msgstr "Mzunguko wa Zamu (mzunguko kamili)"
 
 #. Label for the AI routing model card
 #: src/components/settings/ai-settings-panel.tsx
@@ -7865,11 +8647,8 @@ msgstr "Timu za Uelekezaji"
 msgid "Row {0}: {1}"
 msgstr "Mstari {0}: {1}"
 
-#: src/components/settings/proactive-triggers-panel.tsx
-msgid "Rules are additive: every configured predicate must match before the widget opens."
-msgstr "Kanuni huongezana: kila sharti lililowekwa lazima lilingane kabla wijeti haijafunguka."
-
 #. Action badge to execute a macro
+#. Button immediately sending and executing a macro
 #: src/components/composer/tiptap-composer.tsx
 msgid "Run"
 msgstr "Endesha"
@@ -7878,7 +8657,12 @@ msgstr "Endesha"
 msgid "Run a 7-day backfill or wait for new inbound messages matching this monitor."
 msgstr "Endesha ujazaji wa nyuma wa siku 7 au subiri ujumbe mpya unaoingia unaolingana na kifuatiliaji hiki."
 
+#: src/components/workflows/workflow-simulator-panel.tsx
+msgid "Run Dry-Run"
+msgstr "Endesha Majaribio"
+
 #: src/components/composer/tiptap-composer.tsx
+#: src/components/workflows/workflow-action-editor.tsx
 msgid "Run macro"
 msgstr "Endesha makro"
 
@@ -7886,7 +8670,7 @@ msgstr "Endesha makro"
 msgid "Run Macro (#)"
 msgstr "Endesha Makro (#)"
 
-#: src/components/workflows/workflow-builder.tsx
+#: src/components/workflows/workflow-action-editor.tsx
 msgid "Run the configured AI agent"
 msgstr "Endesha wakala wa AI aliyewekwa"
 
@@ -7894,6 +8678,10 @@ msgstr "Endesha wakala wa AI aliyewekwa"
 #: src/components/inbox/ai-timeline-items.tsx
 msgid "Running..."
 msgstr "Inaendesha..."
+
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "Runs on every matching trigger event"
+msgstr "Huendeshwa kwenye kila tukio la kichochezi linalolingana"
 
 #. Example comma-separated dropdown options placeholder
 #: src/components/settings/workspace/prechat/prechat-field-editor.tsx
@@ -7907,6 +8695,11 @@ msgstr "Utambulisho wa SAML 2.0 na OIDC"
 #: src/components/settings/sso-settings-page.tsx
 msgid "SAML 2.0 and OIDC SSO are part of Subiza Enterprise (/ee). Set SUBIZA_LICENSE_KEY to enable this module."
 msgstr "SAML 2.0 na OIDC SSO ni sehemu ya Subiza Enterprise (/ee). Weka SUBIZA_LICENSE_KEY ili kuwasha moduli hii."
+
+#. Simulator sample field label
+#: src/components/workflows/workflow-simulator-panel.tsx
+msgid "Sample Message Body"
+msgstr "Mfano wa Kiini cha Ujumbe"
 
 #. Day of week in business hours schedule
 #: src/components/settings/automation/business-hours-tab.tsx
@@ -8035,7 +8828,7 @@ msgstr "Hifadhi mtiririko wa kazi"
 msgid "Save your backup codes somewhere safe."
 msgstr "Hifadhi misimbo yako ya akiba mahali salama."
 
-#: src/components/settings/workflows-panel.tsx
+#: src/components/settings/automation/macros-tab.tsx
 msgid "Saved Macros"
 msgstr "Makro Zilizohifadhiwa"
 
@@ -8051,9 +8844,11 @@ msgstr "Mionekano Iliyohifadhiwa"
 msgid "Saved Workflows"
 msgstr "Mitiririko ya Kazi Iliyohifadhiwa"
 
+#. Loading label while saving a workflow
 #. Submit button loading state while saving AI agent settings
 #. Submit button loading state while saving MCP tool policies
 #. Submit button loading state while saving a macro
+#. Submit button loading state while saving a proactive trigger
 #. Submit button loading state while saving an AI assistant
 #. Submit button loading state while saving an SLA policy
 #. Submit button loading state while saving branding settings
@@ -8079,11 +8874,13 @@ msgstr "Mitiririko ya Kazi Iliyohifadhiwa"
 #: src/components/settings/email-channels-panel.tsx
 #: src/components/settings/mcp-settings-panel.tsx
 #: src/components/settings/privacy-panel.tsx
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
 #: src/components/settings/teams/team-row.tsx
 #: src/components/settings/workspace/workspace-branding-card.tsx
 #: src/components/settings/workspace/workspace-prechat-card.tsx
 #: src/components/settings/workspace/workspace-profile-card.tsx
 #: src/components/settings/workspace/workspace-widget-visibility-card.tsx
+#: src/components/workflows/workflow-builder.tsx
 msgid "Saving..."
 msgstr "Inahifadhi..."
 
@@ -8114,17 +8911,17 @@ msgid "Scanning..."
 msgstr "Inakagua..."
 
 #. Custom attributes table column header for record scope
-#. Input label for assignment policy scope (workspace or team)
+#. Input label for assignment policy scope (workspace, team, or channel)
 #. Select label for custom attribute record scope
 #: src/components/settings/automation/assignment-policies-tab.tsx
 #: src/components/settings/custom-attributes-panel.tsx
 msgid "Scope"
 msgstr "Wigo"
 
-#. placeholder {0}: p.targetType
+#. Assignment policy target scope label
 #: src/components/settings/automation/assignment-policies-tab.tsx
-msgid "Scope: {0} · Presence: {presenceState} · Capacity: {capacityState}"
-msgstr "Wigo: {0} · Uwepo: {presenceState} · Uwezo: {capacityState}"
+msgid "Scope: {targetLabel}"
+msgstr "Wigo: {targetLabel}"
 
 #: src/components/settings/developer-panel.tsx
 msgid "Scoped API keys, Standard Webhooks with DLQ replay, and Live Customer Cards. OpenAPI docs available at /docs."
@@ -8168,6 +8965,10 @@ msgstr "Tafuta kwenye Kituo cha Maarifa"
 msgid "Search knowledge chunks..."
 msgstr "Tafuta vipande vya maarifa..."
 
+#: src/components/composer/tiptap-composer.tsx
+msgid "Search macros..."
+msgstr "Tafuta makro..."
+
 #: src/components/crm/companies-page.tsx
 msgid "Search name or domain…"
 msgstr "Tafuta jina au kikoa…"
@@ -8180,9 +8981,17 @@ msgstr "Tafuta jina, barua pepe au simu…"
 msgid "Search Playground"
 msgstr "Uwanja wa Majaribio ya Utafutaji"
 
+#: src/components/settings/automation/macros-tab.tsx
+msgid "Search title, shortcut, or text..."
+msgstr "Tafuta kichwa, njia ya mkato au maandishi..."
+
 #: src/components/settings/members-invitations-panel.tsx
 msgid "Seat limit reached ({seatsOccupied} / {seatLimit}). Revoke a pending invite or upgrade your plan to add more members."
 msgstr "Kikomo cha nafasi kimefikiwa ({seatsOccupied} / {seatLimit}). Batilisha mwaliko unaosubiri au panda daraja mpango wako ili kuongeza wanachama zaidi."
+
+#: src/components/settings/proactive/proactive-rule-simulator.tsx
+msgid "Seconds on page"
+msgstr "Sekunde kwenye ukurasa"
 
 #: src/components/settings/developer-panel.tsx
 msgid "Secret copied to clipboard"
@@ -8241,6 +9050,10 @@ msgstr "Chagua mazungumzo ili kukagua maelezo ya mwasiliani."
 msgid "Select a monitor to view trend spikes and matched conversations."
 msgstr "Chagua kifuatiliaji ili kuona miinuko ya mwelekeo na mazungumzo yaliyooana."
 
+#: src/components/settings/automation/macro-builder-card.tsx
+msgid "Select agent..."
+msgstr "Chagua wakala..."
+
 #: src/components/inbox/conversation-list.tsx
 msgid "Select all conversations"
 msgstr "Chagua mazungumzo yote"
@@ -8253,13 +9066,33 @@ msgstr "Chagua chaguo…"
 msgid "Select exactly two contacts to merge"
 msgstr "Chagua wawasiliani wawili haswa ili kuwaunganisha"
 
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Select macro"
+msgstr "Chagua makro"
+
 #: src/components/settings/roles-settings-page.tsx
 msgid "Select member..."
 msgstr "Chagua mwanachama..."
 
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Select team"
+msgstr "Chagua timu"
+
+#: src/components/settings/automation/macro-builder-card.tsx
+msgid "Select team..."
+msgstr "Chagua timu..."
+
+#: src/components/workflows/workflow-builder.tsx
+msgid "Select workflow to edit"
+msgstr "Chagua mtiririko wa kazi wa kuhariri"
+
 #: src/components/layout/mobile-nav-bar.tsx
 msgid "Select workspace"
 msgstr "Chagua nafasi ya kazi"
+
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Select workspace agent"
+msgstr "Chagua wakala wa nafasi ya kazi"
 
 #: src/components/settings/email-channels-panel.tsx
 msgid "Self-Hosted IMAP / SMTP"
@@ -8300,11 +9133,16 @@ msgstr "Tuma nakala kwa barua pepe"
 msgid "Send Invitation"
 msgstr "Tuma Mwaliko"
 
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Send outbound webhook"
+msgstr "Tuma Webhook ya nje"
+
 #: src/components/inbox/shortcuts-modal.tsx
 msgid "Send reply and resolve"
 msgstr "Tuma jibu na tatua"
 
 #: src/components/inbox/shortcuts-modal.tsx
+#: src/components/workflows/workflow-action-editor.tsx
 msgid "Send reply or internal note"
 msgstr "Tuma jibu au maelezo ya ndani"
 
@@ -8315,6 +9153,10 @@ msgstr "Tuma kiungo cha kuweka upya"
 #: src/components/auth/login-form.tsx
 msgid "Send sign-in link"
 msgstr "Tuma kiungo cha kuingia"
+
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Send Slack alert"
+msgstr "Tuma tahadhari ya Slack"
 
 #: src/components/inbox/timeline-pane.tsx
 msgid "Send Transcript"
@@ -8350,12 +9192,24 @@ msgid "Sent"
 msgstr "Imetumwa"
 
 #: src/components/settings/proactive-triggers-panel.tsx
-msgid "Server-evaluated URL, dwell-time, event, and attribute rules that engage visitors inside the web widget."
-msgstr "Kanuni zinazotathminiwa na seva za URL, muda wa kukaa, matukio, na sifa zinazowashirikisha wageni ndani ya wijeti ya wavuti."
+msgid "Server-evaluated URL, dwell-time, custom event, and contact attribute rules that engage visitors with a non-intrusive widget bubble."
+msgstr "Kanuni zinazotathminiwa na seva za URL, muda wa kukaa, matukio maalum na sifa za mwasiliani zinazowashirikisha wageni kupitia kiputo cha wijeti kisichosumbua."
 
 #: src/components/layout/primary-rail.tsx
 msgid "Session"
 msgstr "Kipindi"
+
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "Set both Fair-Assign Window and Fair-Assign Cap together, or leave both empty."
+msgstr "Weka Kipindi cha Ukabidhi wa Haki na Kikomo cha Ukabidhi wa Haki pamoja, au acha vyote viwili vikiwa tupu."
+
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Set priority"
+msgstr "Weka kipaumbele"
+
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Set status"
+msgstr "Weka hali"
 
 #: src/components/settings/billing-settings-page.tsx
 msgid "Set SUBIZA_LICENSE_KEY and configure Polar or Flutterwave to enable cloud billing."
@@ -8373,9 +9227,20 @@ msgstr "Shiriki maelezo machache ili tuweze kukusaidia haraka zaidi."
 msgid "Share resolved autonomously"
 msgstr "Sehemu iliyotatuliwa kiotomatiki"
 
+#. Filter tab showing workspace-shared macros
+#. Macro visibility badge
+#: src/components/settings/automation/macros-tab.tsx
+msgid "Shared"
+msgstr "Zilizoshirikiwa"
+
 #: src/components/knowledge/articles-card.tsx
 msgid "Shared across translations"
 msgstr "Inashirikiwa kwenye tafsiri zote"
+
+#. Macro visibility shared with whole workspace
+#: src/components/settings/automation/macro-builder-card.tsx
+msgid "Shared with workspace"
+msgstr "Imeshirikiwa na nafasi ya kazi"
 
 #. Pre-chat field type option for single-line text input
 #: src/components/settings/workspace/prechat/prechat-field-editor.tsx
@@ -8413,6 +9278,10 @@ msgstr "Onyesha Njia za Mkato za Kibodi"
 #: src/components/settings/workspace/workspace-widget-visibility-card.tsx
 msgid "Show on all pages"
 msgstr "Onyesha kwenye kurasa zote"
+
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
+msgid "Show once per visitor"
+msgstr "Onyesha mara moja kwa kila mgeni"
 
 #: src/components/auth/password-input.tsx
 msgid "Show password"
@@ -8534,6 +9403,14 @@ msgstr "Umeondoka"
 msgid "Signing in..."
 msgstr "Inaingia..."
 
+#: src/components/settings/proactive/proactive-rule-simulator.tsx
+msgid "Simulate a visitor session to see which trigger wins by priority and why others match or skip."
+msgstr "Igiza kipindi cha mgeni ili kuona kichochezi gani kinashinda kwa kipaumbele na kwa nini vingine vinalingana au vinarukwa."
+
+#: src/components/workflows/workflow-simulator-panel.tsx
+msgid "Simulation failed"
+msgstr "Uigaji umeshindwa"
+
 #: src/components/settings/workspace/prechat/prechat-preview.tsx
 msgid "Skip & chat anonymously"
 msgstr "Ruka na zungumza bila kujitambulisha"
@@ -8544,12 +9421,17 @@ msgstr "Ruka kwa sasa"
 
 #. CSV import stat for skipped CSV rows
 #: src/components/crm/csv-import-dialog.tsx
+#: src/components/settings/automation/workflow-runs-tab.tsx
 msgid "Skipped"
 msgstr "Imerukwa"
 
 #: src/components/analytics/dimension-report-tab.tsx
 msgid "SLA %"
 msgstr "SLA %"
+
+#: src/components/workflows/workflow-templates.ts
+msgid "SLA Breach Alert"
+msgstr "Tahadhari ya Ukiukaji wa SLA"
 
 #. Workflow trigger option label
 #: src/components/workflows/workflow-builder.tsx
@@ -8561,26 +9443,59 @@ msgstr "SLA imekiukwa"
 msgid "SLA Breached"
 msgstr "SLA Imekiukwa"
 
+#. Tooltip for breached SLA pill in conversation list
+#: src/components/inbox/sla-indicator.tsx
+msgid "SLA breached {delta} ago"
+msgstr "SLA ilikiukwa {delta} zilizopita"
+
 #: src/components/analytics/sla-breaches-tab.tsx
 #: src/components/settings/analytics-dashboard.tsx
 msgid "SLA Breaches"
 msgstr "Ukiukaji wa SLA"
 
+#. Tooltip for upcoming SLA countdown pill in conversation list
+#: src/components/inbox/sla-indicator.tsx
+msgid "SLA due in {delta}"
+msgstr "SLA inakamilika baada ya {delta}"
+
+#. Header pill when resolved conversation met SLA
+#: src/components/inbox/sla-indicator.tsx
 #: src/components/settings/analytics-dashboard.tsx
 msgid "SLA Met"
 msgstr "SLA Imetimizwa"
 
+#: src/components/settings/automation/sla-policies-tab.tsx
 #: src/components/settings/workflows-panel.tsx
 msgid "SLA Policies"
 msgstr "Sera za SLA"
+
+#: src/components/settings/workflows-panel.tsx
+msgid "SLA policies require Growth or higher"
+msgstr "Sera za SLA zinahitaji mpango wa Growth au wa juu zaidi"
 
 #: src/components/settings/automation/sla-policy-modal.tsx
 msgid "SLA policy created"
 msgstr "Sera ya SLA imeundwa"
 
+#: src/components/settings/automation/sla-policies-tab.tsx
+msgid "SLA policy deleted"
+msgstr "Sera ya SLA imefutwa"
+
+#: src/components/settings/automation/sla-policies-tab.tsx
+msgid "SLA policy enabled"
+msgstr "Sera ya SLA imewashwa"
+
+#: src/components/settings/automation/sla-policies-tab.tsx
+msgid "SLA policy paused"
+msgstr "Sera ya SLA imesitishwa"
+
 #: src/components/settings/automation/sla-policy-modal.tsx
 msgid "SLA policy updated"
 msgstr "Sera ya SLA imesasishwa"
+
+#: src/components/inbox/sla-indicator.tsx
+msgid "SLA Targets"
+msgstr "Malengo ya SLA"
 
 #. Workflow trigger option label
 #: src/components/workflows/workflow-builder.tsx
@@ -8599,6 +9514,11 @@ msgstr "Slack"
 #: src/components/settings/slack-connection-controls.tsx
 msgid "Slack channel"
 msgstr "Kituo cha Slack"
+
+#. Placeholder for Slack alert message body; SLACK_TEMPLATE_HINT lists template tokens
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Slack message (supports {SLACK_TEMPLATE_HINT})"
+msgstr "Ujumbe wa Slack (inasaidia {SLACK_TEMPLATE_HINT})"
 
 #: src/components/settings/slack-connection-controls.tsx
 msgid "Slack settings saved"
@@ -8642,6 +9562,10 @@ msgstr "Ahirisha"
 #: src/components/inbox/timeline-pane.tsx
 msgid "Snooze (H)"
 msgstr "Ahirisha (H)"
+
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Snooze duration in minutes"
+msgstr "Muda wa kuahirisha kwa dakika"
 
 #: src/components/command-palette/command-palette.tsx
 msgid "Snooze for 1 hour"
@@ -8717,6 +9641,14 @@ msgstr "Kihispania (es)"
 msgid "Specialize assistants by channel, language, and schedule."
 msgstr "Bainisha wasaidizi kulingana na njia, lugha, na ratiba."
 
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "Specific channel"
+msgstr "Njia mahususi"
+
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "Specific team"
+msgstr "Timu mahususi"
+
 #: src/components/settings/sso-settings-page.tsx
 msgid "SSO provider configured"
 msgstr "Mtoa huduma wa SSO amesanidiwa"
@@ -8763,6 +9695,10 @@ msgstr "Anzisha nafasi yako ya kazi ya msaada ya Subiza kwa sekunde chache."
 msgid "Starter plan"
 msgstr "Mpango wa Starter"
 
+#: src/components/workflows/workflow-builder.tsx
+msgid "Starter template loaded — customize and save"
+msgstr "Kiolezo cha kuanzia kimepakiwa — badilisha upendavyo na hifadhi"
+
 #: src/components/knowledge/knowledge-panel.tsx
 #: src/components/settings/ai-settings-panel.tsx
 #: src/components/settings/channels-page.tsx
@@ -8776,8 +9712,10 @@ msgstr "Inaanza kuleta…"
 
 #. Filter label for conversation status
 #. Form label for article publication status
+#. Simulator sample field label
 #: src/components/inbox/filter-builder-dialog.tsx
 #: src/components/knowledge/articles-card.tsx
+#: src/components/workflows/workflow-simulator-panel.tsx
 msgid "Status"
 msgstr "Hali"
 
@@ -8802,8 +9740,10 @@ msgstr "Imara"
 
 #. Label for email subject input in composer
 #. Liquid variable label for conversation subject
+#. Simulator sample field label
 #: src/components/composer/email-composer-fields.tsx
 #: src/components/composer/tiptap-composer.tsx
+#: src/components/workflows/workflow-simulator-panel.tsx
 msgid "Subject"
 msgstr "Mada"
 
@@ -8974,6 +9914,15 @@ msgstr "Agizo la mfumo"
 msgid "Table"
 msgstr "Jedwali"
 
+#: src/components/workflows/workflow-templates.ts
+msgid "Tag urgent conversations and notify your support team"
+msgstr "Weka lebo kwenye mazungumzo ya dharura na arifu timu yako ya msaada"
+
+#. Simulator sample field label
+#: src/components/workflows/workflow-simulator-panel.tsx
+msgid "Tags"
+msgstr "Lebo"
+
 #: src/components/sidebar/contact-inspector.tsx
 msgid "Tags & AI Triage"
 msgstr "Lebo na Uchambuzi wa AI"
@@ -8981,6 +9930,14 @@ msgstr "Lebo na Uchambuzi wa AI"
 #: src/components/knowledge/kb-suggestions-card.tsx
 msgid "Target collection for publishing"
 msgstr "Mkusanyiko lengwa wa kuchapisha"
+
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Target priority"
+msgstr "Kipaumbele lengwa"
+
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Target status"
+msgstr "Hali lengwa"
 
 #. Filter label for support routing team
 #. Select label for the target routing team
@@ -9020,6 +9977,10 @@ msgstr "Jina la timu lazima liwe na angalau herufi 2"
 msgid "Team Queue Load"
 msgstr "Mzigo wa Foleni ya Timu"
 
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Team routing strategy"
+msgstr "Mkakati wa uelekezaji wa timu"
+
 #: src/components/settings/teams/team-row.tsx
 msgid "Team updated"
 msgstr "Timu imesasishwa"
@@ -9058,6 +10019,10 @@ msgstr "Violezo vimesawazishwa"
 msgid "Test"
 msgstr "Jaribu"
 
+#: src/components/workflows/workflow-builder.tsx
+msgid "Test / Dry-Run"
+msgstr "Jaribu / Majaribio"
+
 #. Heading for the live URL rule tester in widget visibility settings
 #: src/components/settings/workspace/visibility/visibility-url-tester.tsx
 msgid "Test a URL or path"
@@ -9071,6 +10036,11 @@ msgstr "Jaribu mlio"
 msgid "Test semantic pgvector retrieval fused with Postgres full-text search."
 msgstr "Jaribu urejeshaji wa kisemantiki wa pgvector uliounganishwa na utafutaji kamili wa maandishi wa Postgres."
 
+#. Loading label while running workflow dry-run test
+#: src/components/workflows/workflow-simulator-panel.tsx
+msgid "Testing..."
+msgstr "Inajaribu..."
+
 #. Custom attribute data type option
 #: src/components/settings/custom-attributes-panel.tsx
 msgid "Text"
@@ -9079,10 +10049,6 @@ msgstr "Maandishi"
 #: src/components/settings/workspace/workspace-widget-visibility-card.tsx
 msgid "That page rule is already in the list"
 msgstr "Kanuni hiyo ya ukurasa tayari ipo kwenye orodha"
-
-#: src/components/settings/workflows-panel.tsx
-msgid "The automation engine evaluates matching policies with business hours when conversations are created."
-msgstr "Injini ya uotomatishaji hutathmini sera zinazolingana pamoja na saa za kazi mazungumzo yanapoundwa."
 
 #: src/components/settings/workspace/visibility/visibility-url-tester.tsx
 msgid "The floating launcher is shown on all pages."
@@ -9194,23 +10160,21 @@ msgstr "Usaidizi wa Daraja la 1"
 msgid "Time"
 msgstr "Muda"
 
-#. Workflow trigger option label
-#: src/components/workflows/workflow-builder.tsx
-msgid "Timeline event created"
-msgstr "Tukio la mfuatano wa matukio limeundwa"
-
 #. CSV import target field for timezone
 #. Contact profile field label for timezone
 #. Form label for contact timezone
-#. Input label for the SLA policy timezone
 #. Label for the workspace timezone selector
 #: src/components/crm/contact-detail-panel.tsx
 #: src/components/crm/contact-form-dialog.tsx
 #: src/components/crm/csv-import-dialog.tsx
-#: src/components/settings/automation/sla-policy-modal.tsx
 #: src/components/settings/workspace/workspace-branding-card.tsx
 msgid "Timezone"
 msgstr "Ukanda wa saa"
+
+#. Input label for the SLA policy timezone
+#: src/components/settings/automation/sla-policy-modal.tsx
+msgid "Timezone (IANA)"
+msgstr "Saa za eneo (IANA)"
 
 #: src/components/settings/workspace/visibility/visibility-url-tester.tsx
 msgid "Tip: you have a domain-specific rule configured. Enter a full URL (including the domain) to test domain rules accurately."
@@ -9232,6 +10196,18 @@ msgstr "hadi"
 #: src/components/inbox/timeline-pane.tsx
 msgid "Today"
 msgstr "Leo"
+
+#. Accessible label for SLA policy enable/disable switch
+#. Accessible label for proactive trigger enable switch
+#. Accessible label for workflow enable/disable switch
+#. placeholder {0}: policy.name
+#. placeholder {0}: trigger.name
+#. placeholder {0}: workflow.name
+#: src/components/settings/automation/sla-policies-tab.tsx
+#: src/components/settings/proactive-triggers-panel.tsx
+#: src/components/settings/workflows-panel.tsx
+msgid "Toggle {0}"
+msgstr "Washa/zima {0}"
 
 #: src/components/auth/auth-shell.tsx
 #: src/components/layout/mobile-nav-bar.tsx
@@ -9260,6 +10236,12 @@ msgstr "Onyesha/ficha Kikagua (Cmd/Ctrl+.)"
 #: src/components/settings/developer-panel.tsx
 msgid "Toggle live card {0}"
 msgstr "Washa/zima kadi ya moja kwa moja {0}"
+
+#. Accessible label for assignment policy enable switch
+#. placeholder {0}: p.name
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "Toggle policy {0}"
+msgstr "Washa/zima sera {0}"
 
 #: src/components/command-palette/command-palette.tsx
 #: src/components/inbox/shortcuts-modal.tsx
@@ -9325,6 +10307,14 @@ msgstr "Sera za zana na vizuizi vya usalama vya seva"
 #: src/components/settings/billing-settings-page.tsx
 msgid "Top-up credits expire after 12 months. Monthly included credits do not roll over."
 msgstr "Salio za nyongeza huisha muda wake baada ya miezi 12. Salio zilizojumuishwa kila mwezi hazihamishiwi mwezi unaofuata."
+
+#: src/components/settings/workflows-panel.tsx
+msgid "Track first-response and resolution SLAs with business hours and live inbox breach indicators on Growth, Scale, or Enterprise."
+msgstr "Fuatilia SLA za jibu la kwanza na utatuzi ukiwa na saa za kazi na viashiria vya moja kwa moja vya ukiukaji kwenye kisanduku pokezi katika mipango ya Growth, Scale, au Enterprise."
+
+#: src/components/settings/proactive/proactive-rule-simulator.tsx
+msgid "Tracked events"
+msgstr "Matukio yanayofuatiliwa"
 
 #: src/components/settings/automation/assignment-policies-tab.tsx
 msgid "Transactionally allocate conversations respecting online presence, max concurrent chats, and fair-assign caps."
@@ -9419,6 +10409,18 @@ msgstr "Pendekezo la uainishaji limeshindikana"
 msgid "Trigger"
 msgstr "Kichochezi"
 
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Trigger AI agent"
+msgstr "Anzisha wakala wa AI"
+
+#: src/components/settings/proactive-triggers-panel.tsx
+msgid "Trigger duplicated"
+msgstr "Kichochezi kimerudufiwa"
+
+#: src/components/settings/automation/macros-tab.tsx
+msgid "Try a different search term or visibility filter."
+msgstr "Jaribu neno tofauti la utafutaji au kichujio cha mwonekano."
+
 #: src/components/inbox/conversation-list.tsx
 msgid "Try adjusting your search query or clearing active filters."
 msgstr "Jaribu kurekebisha utafutaji wako au kuondoa vichujio vinavyotumika."
@@ -9463,6 +10465,10 @@ msgstr "Aina"
 #: src/components/settings/workspace/workspace-danger-zone-card.tsx
 msgid "Type <0>{0}</0> to confirm"
 msgstr "Andika <0>{0}</0> ili kuthibitisha"
+
+#: src/components/settings/automation/macro-builder-card.tsx
+msgid "Type <0>/{cleanShortcut}</0> to insert or <1>#{cleanShortcut}</1> to run"
+msgstr "Andika <0>/{cleanShortcut}</0> kuingiza au <1>#{cleanShortcut}</1> kutekeleza"
 
 #: src/components/command-palette/command-palette.tsx
 msgid "Type a command, page, or jump to conversation..."
@@ -9600,6 +10606,10 @@ msgstr "Mkusanyiko usiojulikana"
 msgid "unknown tool"
 msgstr "zana isiyojulikana"
 
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "Unlimited capacity"
+msgstr "Uwezo usio na kikomo"
+
 #: src/components/settings/ai-settings-panel.tsx
 msgid "Unlock autonomous support agents, agent copilot drafting, semantic monitors, and BYOK provider keys on Starter, Growth, Scale, or Enterprise."
 msgstr "Fungua mawakala wa usaidizi wa kiotomatiki, uandishi wa rasimu wa Copilot, vichunguzi vya kimaana, na funguo za watoa huduma wa BYOK kwenye mipango ya Starter, Growth, Scale, au Enterprise."
@@ -9653,13 +10663,29 @@ msgstr "Hadi 20MB. Safu ya kwanza lazima iwe safu ya vichwa."
 msgid "Update Assistant"
 msgstr "Sasisha Msaidizi"
 
+#: src/components/settings/automation/macro-builder-card.tsx
+msgid "Update macro"
+msgstr "Sasisha makro"
+
 #: src/components/auth/reset-password-form.tsx
 msgid "Update password"
 msgstr "Sasisha nenosiri"
 
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "Update Policy"
+msgstr "Sasisha Sera"
+
 #: src/components/settings/sso-settings-page.tsx
 msgid "Update SSO Provider"
 msgstr "Sasisha Mtoa Huduma wa SSO"
+
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
+msgid "Update trigger"
+msgstr "Sasisha kichochezi"
+
+#: src/components/workflows/workflow-builder.tsx
+msgid "Update workflow"
+msgstr "Sasisha mtiririko wa kazi"
 
 #: src/components/settings/workspace/workspace-security-card.tsx
 msgid "Update your backend signing key immediately."
@@ -9773,13 +10799,17 @@ msgstr "Dharura"
 msgid "URL & dwell widget rules"
 msgstr "Kanuni za wijeti za URL na muda wa kukaa"
 
-#: src/components/settings/proactive-triggers-panel.tsx
-msgid "URL contains"
-msgstr "URL ina"
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
+msgid "URL contains (match any)"
+msgstr "URL ina (linganisha yoyote)"
 
 #: src/components/knowledge/sources-card.tsx
 msgid "URL Crawler"
 msgstr "Kikusanyaji cha URL"
+
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
+msgid "URL excludes (never fire on)"
+msgstr "URL huondoa (usianze kamwe kwenye)"
 
 #. Badge listing URL substring rules for a trigger
 #: src/components/settings/proactive-triggers-panel.tsx
@@ -9822,6 +10852,7 @@ msgstr "Tumia URL ya kushiriki au kupachika ya YouTube, Vimeo, au Loom."
 msgid "Use authenticator app instead"
 msgstr "Tumia programu ya uthibitishaji badala yake"
 
+#: src/components/settings/automation/business-hours-tab.tsx
 #: src/components/settings/workspace/workspace-branding-card.tsx
 msgid "Use browser timezone"
 msgstr "Tumia ukanda wa saa wa kivinjari"
@@ -9872,6 +10903,7 @@ msgstr "thamani"
 
 #. Accessible label for segment filter value input
 #: src/components/crm/segments-sidebar.tsx
+#: src/components/workflows/workflow-condition-editor.tsx
 msgid "Value"
 msgstr "Thamani"
 
@@ -9884,6 +10916,11 @@ msgstr "Thamani ya {key}"
 #: src/components/composer/tiptap-composer.tsx
 msgid "Variables ({{)"
 msgstr "Vigezo ({{)"
+
+#. Prefix before clickable template variable chips
+#: src/components/settings/automation/macro-builder-card.tsx
+msgid "Variables:"
+msgstr "Vigezo:"
 
 #: src/components/auth/login-form.tsx
 #: src/components/auth/verify-email-notice.tsx
@@ -9936,10 +10973,6 @@ msgstr "Inathibitisha ufikiaji wa nafasi ya kazi na hali ya mwaliko."
 msgid "Verifying..."
 msgstr "Inathibitisha..."
 
-#: src/components/workflows/workflow-builder.tsx
-msgid "Versioned update"
-msgstr "Sasisho lenye toleo"
-
 #. Slash command label for uploading a video
 #: src/components/knowledge/editor/kb-block-editor.tsx
 msgid "Video"
@@ -9971,6 +11004,10 @@ msgstr "Mtazamaji"
 msgid "Views"
 msgstr "Mionekano"
 
+#: src/components/workflows/workflow-templates.ts
+msgid "VIP Escalation"
+msgstr "Upandishaji wa VIP"
+
 #: src/components/settings/workspace/visibility/visibility-url-tester.tsx
 msgid "Visible because this URL did not match any excluded page rule."
 msgstr "Inaonekana kwa sababu URL hii haikulingana na kanuni yoyote ya ukurasa uliotengwa."
@@ -10001,13 +11038,25 @@ msgstr "Inaonekana kwa sababu URL hii ililingana na kanuni inayoruhusiwa <0>{0}<
 msgid "Visitor"
 msgstr "Mgeni"
 
+#: src/components/settings/proactive/proactive-rule-simulator.tsx
+msgid "Visitor attributes (key=value, comma-separated)"
+msgstr "Sifa za mgeni (key=value, zimetenganishwa kwa koma)"
+
 #: src/components/settings/proactive-triggers-panel.tsx
 msgid "Visitor Engagement"
 msgstr "Ushirikishaji wa Wageni"
 
+#: src/components/settings/proactive/proactive-rule-simulator.tsx
+msgid "Visitor Page URL"
+msgstr "URL ya Ukurasa wa Mgeni"
+
 #: src/components/settings/workspace/prechat/prechat-preview.tsx
 msgid "Visitors start chatting immediately without a form."
 msgstr "Wageni huanza kuzungumza mara moja bila fomu."
+
+#: src/components/settings/workflows-panel.tsx
+msgid "Visual & YAML automation engine with live dry-run simulation, SLA targets, canned macros, and smart routing."
+msgstr "Injini ya uendeshaji otomatiki ya kuona na YAML yenye uigaji wa majaribio wa moja kwa moja, malengo ya SLA, makro zilizoandaliwa na uelekezaji mahiri."
 
 #: src/components/layout/navigation-config.ts
 msgid "Visual builder, macros & SLAs"
@@ -10016,10 +11065,6 @@ msgstr "Kiunda cha kuona, makro na SLA"
 #: src/components/workflows/workflow-builder.tsx
 msgid "Visual editor"
 msgstr "Kihariri cha kuona"
-
-#: src/components/settings/workflows-panel.tsx
-msgid "Visual nodes stay authoritative in memory with exact YAML round-trip editing."
-msgstr "Vifundo vya kuona hubaki kuwa chanzo kikuu kwenye kumbukumbu pamoja na uhariri sahihi wa pande mbili wa YAML."
 
 #: src/components/settings/analytics-dashboard.tsx
 msgid "Volume"
@@ -10033,10 +11078,15 @@ msgstr "Paa za kiasi huonekana kiotomatiki mazungumzo yanapofunguliwa katika nji
 msgid "Waiting for agent claim"
 msgstr "Inasubiri wakala kuchukua"
 
+#. SLA warning threshold percentage option
+#: src/components/settings/automation/sla-policy-modal.tsx
+msgid "Warn at {pct}% elapsed"
+msgstr "Onya wakati {pct}% imepita"
+
 #. SLA policy warning threshold percentage badge
-#: src/components/settings/workflows-panel.tsx
-msgid "Warning at {thresholdPct}%"
-msgstr "Onyo kwa {thresholdPct}%"
+#: src/components/settings/automation/sla-policies-tab.tsx
+msgid "Warn at {thresholdPct}%"
+msgstr "Onya kwa {thresholdPct}%"
 
 #: src/components/settings/automation/sla-policy-modal.tsx
 msgid "Warning Threshold"
@@ -10229,6 +11279,14 @@ msgstr "Hakikisho la Wijeti"
 msgid "Widget script tag copied"
 msgstr "Lebo ya skripti ya wijeti imenakiliwa"
 
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "widget, email"
+msgstr "widget, email"
+
+#: src/components/settings/proactive/proactive-rule-simulator.tsx
+msgid "Winner"
+msgstr "Mshindi"
+
 #: src/components/auth/login-form.tsx
 msgid "Work email"
 msgstr "Barua pepe ya kazini"
@@ -10250,6 +11308,11 @@ msgstr "Kiunda cha Mtiririko wa Kazi"
 msgid "Workflow deleted"
 msgstr "Mtiririko wa kazi umefutwa"
 
+#: src/components/settings/workflows-panel.tsx
+msgid "Workflow duplicated"
+msgstr "Mtiririko wa kazi umerudufiwa"
+
+#: src/components/settings/workflows-panel.tsx
 #: src/components/workflows/workflow-builder.tsx
 msgid "Workflow enabled"
 msgstr "Mtiririko wa kazi umewashwa"
@@ -10258,9 +11321,17 @@ msgstr "Mtiririko wa kazi umewashwa"
 msgid "Workflow name"
 msgstr "Jina la mtiririko wa kazi"
 
+#: src/components/settings/workflows-panel.tsx
+msgid "Workflow paused"
+msgstr "Mtiririko wa kazi umesitishwa"
+
 #: src/components/workflows/workflow-builder.tsx
 msgid "Workflow saved"
 msgstr "Mtiririko wa kazi umehifadhiwa"
+
+#: src/components/workflows/workflow-builder.tsx
+msgid "Workflow trigger"
+msgstr "Kichochezi cha mtiririko wa kazi"
 
 #: src/components/workflows/workflow-builder.tsx
 msgid "Workflow updated"
@@ -10271,6 +11342,7 @@ msgid "Workflow validation failed"
 msgstr "Uthibitishaji wa mtiririko wa kazi umeshindikana"
 
 #: src/components/settings/roles-settings-page.tsx
+#: src/components/settings/workflows-panel.tsx
 msgid "Workflows"
 msgstr "Mitiririko ya kazi"
 
@@ -10305,9 +11377,10 @@ msgstr "Nafasi ya kazi"
 msgid "Workspace \"{0}\" created"
 msgstr "Nafasi ya kazi \"{0}\" imeundwa"
 
-#: src/components/settings/automation/business-hours-tab.tsx
-msgid "Workspace Business Hours Timezone (IANA)"
-msgstr "Ukanda wa Saa wa Saa za Kazi za Nafasi ya Kazi (IANA)"
+#. placeholder {0}: workspaceBusinessHours ? '' : ' (Mon–Fri 09:00–17:00)'
+#: src/components/settings/automation/sla-policy-modal.tsx
+msgid "Workspace business hours{0}"
+msgstr "Saa za kazi za nafasi ya kazi{0}"
 
 #: src/components/settings/workspace/workspace-danger-zone-card.tsx
 msgid "Workspace deleted"
@@ -10379,13 +11452,27 @@ msgstr "Slug ya Nafasi ya Kazi"
 msgid "Workspace system prompt"
 msgstr "Maelekezo ya mfumo ya nafasi ya kazi"
 
+#: src/components/settings/automation/business-hours-tab.tsx
+msgid "Workspace Timezone (IANA)"
+msgstr "Saa za Eneo za Nafasi ya Kazi (IANA)"
+
 #: src/components/knowledge/embedding-card.tsx
 msgid "Workspace-owned BYOK embedding configuration. Saving a model change starts a zero-downtime reindex."
 msgstr "Usanidi wa uwekaji wa BYOK unaomilikiwa na nafasi ya kazi. Kuhifadhi mabadiliko ya modeli huanzisha uorodheshaji upya bila kukatiza huduma."
 
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "Workspace-wide"
+msgstr "Nafasi nzima ya kazi"
+
 #: src/components/layout/primary-rail.tsx
 msgid "Workspaces"
 msgstr "Nafasi za kazi"
+
+#. Simulator banner showing the winning proactive trigger
+#. placeholder {0}: winner.trigger.name
+#: src/components/settings/proactive/proactive-rule-simulator.tsx
+msgid "Would fire: {0}"
+msgstr "Kingeanzishwa: {0}"
 
 #. Tab to edit email reply
 #: src/components/composer/tiptap-composer.tsx
@@ -10402,8 +11489,8 @@ msgid "Write a message to preview the React Email layout."
 msgstr "Andika ujumbe ili kuhakiki mpangilio wa React Email."
 
 #: src/components/composer/tiptap-composer.tsx
-msgid "Write a public reply... (/ for macros, ⌘Enter to send, ⇧⌘Enter to resolve)"
-msgstr "Andika jibu la umma... (/ kwa makro, ⌘Enter kutuma, ⇧⌘Enter kutatua)"
+msgid "Write a public reply... (/ insert macro, # run macro, ⌘Enter to send)"
+msgstr "Andika jibu la umma... (/ ingiza makro, # endesha makro, ⌘Enter kutuma)"
 
 #: src/components/knowledge/articles-card.tsx
 msgid "Write an article above or ingest a GitHub / URL / PDF source."
@@ -10486,6 +11573,10 @@ msgstr "Jina Lako"
 #: src/components/auth/reset-password-form.tsx
 msgid "Your password has been reset. You can now sign in with your new password."
 msgstr "Nenosiri lako limewekwa upya. Sasa unaweza kuingia kwa nenosiri lako jipya."
+
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
+msgid "Your proactive greeting appears here..."
+msgstr "Salamu yako tendaji inaonekana hapa..."
 
 #: src/components/settings/channels-page.tsx
 msgid "Zero-dependency Shadow DOM launcher (< 16 KB gzipped) with Constructable Stylesheets and real-time WebSocket chat."

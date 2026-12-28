@@ -1,16 +1,30 @@
-/* biome-ignore-all lint/suspicious/noExplicitAny: The visual builder edits a discriminated workflow union through localized draft mutations. */
 import type { MessageDescriptor } from '@lingui/core'
 import { msg } from '@lingui/core/macro'
 import { Trans, useLingui } from '@lingui/react/macro'
-import type { WorkflowAction, WorkflowDefinition, WorkflowTrigger } from '@subiza/shared'
-import {
-  CONVERSATION_PRIORITY_VALUES,
-  CONVERSATION_STATUS_VALUES,
-  WORKFLOW_TRIGGER_VALUES,
-  workflowDefinitionSchema
+import type {
+  MacroDto,
+  TeamSummary,
+  WorkflowAction,
+  WorkflowDefinition,
+  WorkflowRecordDto,
+  WorkflowTrigger,
+  WorkspaceLabelDto,
+  WorkspaceMemberSummaryDto
 } from '@subiza/shared'
-import { Code2, GitBranch, Play, Plus, Trash2, Workflow } from 'lucide-react'
-import { useMemo, useState } from 'react'
+import { WORKFLOW_TRIGGER_VALUES, workflowDefinitionSchema } from '@subiza/shared'
+import {
+  CheckCircle2,
+  Code2,
+  FlaskConical,
+  GitBranch,
+  Play,
+  Plus,
+  RotateCcw,
+  Sparkles,
+  Trash2,
+  Workflow
+} from 'lucide-react'
+import { useEffect, useMemo, useState } from 'react'
 import { parse as parseYaml, stringify as stringifyYaml } from 'yaml'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -18,18 +32,26 @@ import { Input } from '@/components/ui/input'
 import { Select } from '@/components/ui/select'
 import { Switch } from '@/components/ui/switch'
 import { Textarea } from '@/components/ui/textarea'
-import { i18n } from '@/i18n'
+import {
+  ACTION_TYPE_LABELS,
+  createDefaultWorkflowAction,
+  describeWorkflowAction,
+  WorkflowActionEditor
+} from '@/components/workflows/workflow-action-editor'
+import { WorkflowConditionEditor } from '@/components/workflows/workflow-condition-editor'
+import { WorkflowSimulatorPanel } from '@/components/workflows/workflow-simulator-panel'
+import { WORKFLOW_TEMPLATES } from '@/components/workflows/workflow-templates'
 import { saveWorkflow, updateWorkflow, validateWorkflow } from '@/lib/api'
 import { cn } from '@/lib/utils'
 import { toast } from '@/stores/toast-store'
 
-const triggerLabels: Record<WorkflowTrigger, MessageDescriptor> = {
+const TRIGGER_LABELS: Record<WorkflowTrigger, MessageDescriptor> = {
   'conversation.created': msg({
     message: 'Conversation created',
     comment: 'Workflow trigger option label'
   }),
   'timeline_event.created': msg({
-    message: 'Timeline event created',
+    message: 'Message or event created',
     comment: 'Workflow trigger option label'
   }),
   'form.submitted': msg({
@@ -43,25 +65,10 @@ const triggerLabels: Record<WorkflowTrigger, MessageDescriptor> = {
   'ai.escalated': msg({ message: 'AI escalated', comment: 'Workflow trigger option label' }),
   'sla.warning': msg({ message: 'SLA warning', comment: 'Workflow trigger option label' }),
   'sla.breached': msg({ message: 'SLA breached', comment: 'Workflow trigger option label' }),
-  manual_macro: msg({ message: 'Manual macro', comment: 'Workflow trigger option label' })
+  manual_macro: msg({ message: 'Manual macro executed', comment: 'Workflow trigger option label' })
 }
 
-const actionTypes = [
-  'assign_agent',
-  'assign_team',
-  'add_tags',
-  'remove_tags',
-  'set_priority',
-  'set_status',
-  'reply_template',
-  'trigger_ai_agent',
-  'send_webhook',
-  'invoke_macro',
-  'send_slack_alert',
-  'create_issue'
-] as const
-
-const defaultDefinition: WorkflowDefinition = {
+const DEFAULT_DEFINITION: WorkflowDefinition = {
   version: 1,
   name: 'New workflow',
   enabled: true,
@@ -71,81 +78,16 @@ const defaultDefinition: WorkflowDefinition = {
   branches: []
 }
 
-function createAction(type: (typeof actionTypes)[number]): WorkflowAction {
-  switch (type) {
-    case 'assign_agent':
-      return { type, agentEmail: '' }
-    case 'assign_team':
-      return { type, teamSlug: '', strategy: 'manual' }
-    case 'add_tags':
-    case 'remove_tags':
-      return { type, tags: ['vip'] }
-    case 'set_priority':
-      return { type, priority: 'high' }
-    case 'set_status':
-      return { type, status: 'open' }
-    case 'reply_template':
-      return {
-        type,
-        bodyMarkdown: 'Thanks for reaching out — we are investigating.',
-        visibility: 'public'
-      }
-    case 'trigger_ai_agent':
-      return { type }
-    case 'send_webhook':
-      return { type, url: 'https://example.com/hook', method: 'POST', headers: {} }
-    case 'invoke_macro':
-      return { type, shortcut: '' }
-    case 'send_slack_alert':
-      return { type, channel: '#support', text: 'A workflow requires attention' }
-    case 'create_issue':
-      return { type, provider: 'github', title: 'Customer issue', bodyTemplate: '' }
-  }
-}
-
-function parseTags(value: string) {
-  return value
-    .split(',')
-    .map((tag) => tag.trim())
-    .filter(Boolean)
-}
-
-function actionSummary(action: WorkflowAction) {
-  switch (action.type) {
-    case 'assign_agent':
-      return action.agentEmail || action.agentId || i18n._(msg`Choose agent`)
-    case 'assign_team':
-      return action.teamSlug || action.teamId || i18n._(msg`Choose team`)
-    case 'add_tags':
-    case 'remove_tags':
-      return action.tags.join(', ')
-    case 'set_priority':
-      return action.priority
-    case 'set_status':
-      return action.status
-    case 'reply_template':
-      return action.bodyMarkdown.slice(0, 70)
-    case 'send_webhook':
-      return action.url
-    case 'invoke_macro':
-      return action.shortcut || action.macroId || i18n._(msg`Choose macro`)
-    case 'send_slack_alert':
-      return `${action.channel}: ${action.text}`
-    case 'create_issue':
-      return `${action.provider}: ${action.title}`
-    case 'trigger_ai_agent':
-      return i18n._(msg`Run the configured AI agent`)
-  }
-}
-
 function NodeCard({
   tone,
   title,
+  badge,
   children,
   onDelete
 }: {
   tone: 'trigger' | 'condition' | 'action' | 'branch'
   title: string
+  badge?: string | undefined
   children: React.ReactNode
   onDelete?: (() => void) | undefined
 }) {
@@ -158,14 +100,18 @@ function NodeCard({
   return (
     <div className={cn('rounded-xl border p-3.5 shadow-sm surface-elevated', toneClass)}>
       <div className="mb-2.5 flex items-center justify-between gap-2">
-        <p className="type-caption font-semibold uppercase tracking-wider text-foreground/90">
-          {title}
-        </p>
+        <div className="flex items-center gap-2">
+          <p className="type-caption font-semibold uppercase tracking-wider text-foreground/90">
+            {title}
+          </p>
+          {badge ? <Badge pill>{badge}</Badge> : null}
+        </div>
         {onDelete ? (
           <Button
             type="button"
             variant="ghost"
             size="icon"
+            aria-label={`Remove ${title}`}
             className="h-6 w-6 text-subtle-foreground hover:text-destructive"
             onClick={onDelete}
           >
@@ -180,7 +126,7 @@ function NodeCard({
 
 function Connector({ label }: { label?: string }) {
   return (
-    <div className="relative flex h-8 items-center justify-center">
+    <div className="relative flex h-7 items-center justify-center">
       <div className="h-full w-px bg-border" />
       {label ? (
         <span className="absolute rounded-full border border-border/80 bg-background px-2 py-0.5 font-mono text-[10px] text-subtle-foreground">
@@ -191,184 +137,89 @@ function Connector({ label }: { label?: string }) {
   )
 }
 
-function ActionEditor({
-  action,
-  onChange
-}: {
-  action: WorkflowAction
-  onChange: (action: WorkflowAction) => void
-}) {
-  const { t } = useLingui()
-  const update = (patch: Record<string, unknown>) =>
-    onChange({ ...action, ...patch } as WorkflowAction)
-  return (
-    <div className="space-y-2">
-      <Select
-        value={action.type}
-        onChange={(e) => onChange(createAction(e.target.value as never))}
-        className="h-8"
-      >
-        {actionTypes.map((type) => (
-          <option key={type} value={type}>
-            {type.replaceAll('_', ' ')}
-          </option>
-        ))}
-      </Select>
-      {(action.type === 'add_tags' || action.type === 'remove_tags') && (
-        <Input
-          value={action.tags.join(', ')}
-          onChange={(e) => update({ tags: parseTags(e.target.value) })}
-          placeholder="vip, escalation"
-          className="h-8 text-xs"
-        />
-      )}
-      {action.type === 'assign_agent' && (
-        <Input
-          value={action.agentEmail ?? ''}
-          onChange={(e) => update({ agentEmail: e.target.value })}
-          placeholder="agent@example.com"
-          className="h-8 text-xs"
-        />
-      )}
-      {action.type === 'assign_team' && (
-        <div className="grid grid-cols-2 gap-1.5">
-          <Input
-            value={action.teamSlug ?? ''}
-            onChange={(e) => update({ teamSlug: e.target.value })}
-            placeholder="support-team"
-            className="h-8 text-xs"
-          />
-          <Select
-            value={action.strategy ?? 'manual'}
-            onChange={(e) => update({ strategy: e.target.value })}
-            className="h-8 text-xs"
-          >
-            <option value="manual">{t`Manual queue`}</option>
-            <option value="round_robin">{t`Round robin (Scale+)`}</option>
-            <option value="load_balanced">{t`Load balanced (Scale+)`}</option>
-          </Select>
-        </div>
-      )}
-      {action.type === 'set_priority' && (
-        <Select
-          value={action.priority}
-          onChange={(e) => update({ priority: e.target.value })}
-          className="h-8"
-        >
-          {CONVERSATION_PRIORITY_VALUES.map((priority) => (
-            <option key={priority} value={priority}>
-              {priority}
-            </option>
-          ))}
-        </Select>
-      )}
-      {action.type === 'set_status' && (
-        <Select
-          value={action.status}
-          onChange={(e) => update({ status: e.target.value })}
-          className="h-8"
-        >
-          {CONVERSATION_STATUS_VALUES.map((status) => (
-            <option key={status} value={status}>
-              {status}
-            </option>
-          ))}
-        </Select>
-      )}
-      {action.type === 'reply_template' && (
-        <Textarea
-          value={action.bodyMarkdown}
-          onChange={(e) => update({ bodyMarkdown: e.target.value })}
-          className="min-h-20"
-        />
-      )}
-      {action.type === 'send_webhook' && (
-        <Input
-          value={action.url}
-          onChange={(e) => update({ url: e.target.value })}
-          placeholder="https://example.com/hook"
-          className="h-8 font-mono text-xs"
-        />
-      )}
-      {action.type === 'invoke_macro' && (
-        <Input
-          value={action.shortcut ?? ''}
-          onChange={(e) => update({ shortcut: e.target.value })}
-          placeholder="macro-shortcut"
-          className="h-8 text-xs"
-        />
-      )}
-      {action.type === 'send_slack_alert' && (
-        <>
-          <Input
-            value={action.channel}
-            onChange={(e) => update({ channel: e.target.value })}
-            placeholder="#engineering"
-            className="h-8 text-xs"
-          />
-          <Textarea
-            value={action.text}
-            onChange={(e) => update({ text: e.target.value })}
-            className="min-h-16"
-          />
-        </>
-      )}
-      {action.type === 'create_issue' && (
-        <>
-          <Select
-            value={action.provider}
-            onChange={(e) => update({ provider: e.target.value })}
-            className="h-8"
-          >
-            <option value="github">GitHub</option>
-            <option value="linear">Linear</option>
-          </Select>
-          <Input
-            value={action.title}
-            onChange={(e) => update({ title: e.target.value })}
-            placeholder={t`Issue title`}
-            className="h-8 text-xs"
-          />
-        </>
-      )}
-    </div>
-  )
+export interface WorkflowBuilderProps {
+  workspaceId: string
+  workflows?: WorkflowRecordDto[]
+  selectedWorkflowId?: string | null
+  onSelectWorkflow?: (workflowId: string | null) => void
+  members?: WorkspaceMemberSummaryDto[]
+  teams?: TeamSummary[]
+  macros?: MacroDto[]
+  labels?: WorkspaceLabelDto[]
+  onSaved: () => void
 }
 
 export function WorkflowBuilder({
   workspaceId,
-  workflows,
+  workflows = [],
+  selectedWorkflowId = null,
+  onSelectWorkflow,
+  members = [],
+  teams = [],
+  macros = [],
+  labels = [],
   onSaved
-}: {
-  workspaceId: string
-  workflows?: Array<{ id: string; name: string; yamlSource: string }>
-  onSaved: () => void
-}) {
+}: WorkflowBuilderProps) {
   const { t } = useLingui()
-  const [definition, setDefinition] = useState<WorkflowDefinition>(defaultDefinition)
+  const [definition, setDefinition] = useState<WorkflowDefinition>(DEFAULT_DEFINITION)
   const [yamlMode, setYamlMode] = useState(false)
+  const [showSimulator, setShowSimulator] = useState(false)
   const [validation, setValidation] = useState<{ valid: boolean; errors: string[] } | null>(null)
   const [editingWorkflowId, setEditingWorkflowId] = useState<string | null>(null)
+  const [isSaving, setIsSaving] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
+
   const yamlSource = useMemo(
     () => stringifyYaml(definition, { indent: 2, lineWidth: 100 }),
     [definition]
   )
   const [yamlDraft, setYamlDraft] = useState(yamlSource)
 
+  // Allow parent list cards to load a workflow directly into the builder.
+  useEffect(() => {
+    if (selectedWorkflowId === editingWorkflowId) return
+    if (!selectedWorkflowId) {
+      setEditingWorkflowId(null)
+      setDefinition(DEFAULT_DEFINITION)
+      setValidation(null)
+      return
+    }
+    const found = workflows.find((item) => item.id === selectedWorkflowId)
+    if (!found) return
+    try {
+      const parsed = workflowDefinitionSchema.parse(parseYaml(found.yamlSource))
+      setEditingWorkflowId(found.id)
+      setDefinition(parsed)
+      setYamlDraft(found.yamlSource)
+      setValidation(null)
+      setNotice(
+        t({
+          message: `Editing ${found.name}`,
+          comment: 'Status notice when loading a workflow into the builder'
+        })
+      )
+    } catch (error) {
+      setNotice(error instanceof Error ? error.message : String(error))
+    }
+  }, [editingWorkflowId, selectedWorkflowId, t, workflows])
+
   function resetBuilder() {
     setEditingWorkflowId(null)
-    setDefinition(defaultDefinition)
+    onSelectWorkflow?.(null)
+    setDefinition(DEFAULT_DEFINITION)
     setValidation(null)
+    setNotice(null)
   }
 
   function loadWorkflow(workflowId: string) {
-    const workflow = workflows?.find((item) => item.id === workflowId)
+    const workflow = workflows.find((item) => item.id === workflowId)
     if (!workflow) return
     try {
       const parsed = workflowDefinitionSchema.parse(parseYaml(workflow.yamlSource))
       setEditingWorkflowId(workflow.id)
+      onSelectWorkflow?.(workflow.id)
       setDefinition(parsed)
+      setYamlDraft(workflow.yamlSource)
       setValidation(null)
       setNotice(
         t({
@@ -381,8 +232,18 @@ export function WorkflowBuilder({
     }
   }
 
+  function applyTemplate(templateDef: WorkflowDefinition) {
+    setEditingWorkflowId(null)
+    onSelectWorkflow?.(null)
+    setDefinition(structuredClone(templateDef))
+    setYamlMode(false)
+    setValidation(null)
+    setNotice(t`Starter template loaded — customize and save`)
+  }
+
   function updateDefinition(patch: Partial<WorkflowDefinition>) {
     setDefinition((current) => ({ ...current, ...patch }))
+    setValidation(null)
   }
 
   function updateAction(index: number, action: WorkflowAction) {
@@ -390,6 +251,7 @@ export function WorkflowBuilder({
       ...current,
       actions: current.actions.map((item, itemIndex) => (itemIndex === index ? action : item))
     }))
+    setValidation(null)
   }
 
   function updateBranchAction(branchIndex: number, actionIndex: number, action: WorkflowAction) {
@@ -406,6 +268,21 @@ export function WorkflowBuilder({
           : branch
       )
     }))
+    setValidation(null)
+  }
+
+  function removeBranchAction(branchIndex: number, actionIndex: number) {
+    setDefinition((current) => ({
+      ...current,
+      branches: current.branches.map((branch, index) => {
+        if (index !== branchIndex || branch.actions.length <= 1) return branch
+        return {
+          ...branch,
+          actions: branch.actions.filter((_, i) => i !== actionIndex)
+        }
+      })
+    }))
+    setValidation(null)
   }
 
   function syncYamlEditor() {
@@ -427,22 +304,27 @@ export function WorkflowBuilder({
   }
 
   async function validate() {
-    const result = await validateWorkflow(workspaceId, yamlSource)
+    const source = yamlMode ? yamlDraft : yamlSource
+    const result = await validateWorkflow(workspaceId, source)
     setValidation({ valid: result.valid, errors: result.errors })
     return result.valid
   }
 
   async function save() {
+    setIsSaving(true)
     try {
+      const source = yamlMode ? yamlDraft : yamlSource
       if (!(await validate())) {
         toast.error(t`Workflow validation failed`)
         return
       }
       const result = editingWorkflowId
-        ? await updateWorkflow(workspaceId, editingWorkflowId, yamlSource)
-        : await saveWorkflow(workspaceId, yamlSource)
-      // Keep subsequent saves versioned updates instead of accidentally creating duplicates.
-      if (!editingWorkflowId && result.workflow?.id) setEditingWorkflowId(result.workflow.id)
+        ? await updateWorkflow(workspaceId, editingWorkflowId, source)
+        : await saveWorkflow(workspaceId, source)
+      if (!editingWorkflowId && result.workflow?.id) {
+        setEditingWorkflowId(result.workflow.id)
+        onSelectWorkflow?.(result.workflow.id)
+      }
       const label = editingWorkflowId ? t`Workflow updated` : t`Workflow saved`
       setNotice(label)
       toast.success(label, definition.name)
@@ -451,24 +333,25 @@ export function WorkflowBuilder({
       const message = err instanceof Error ? err.message : t`Failed to save workflow`
       setNotice(message)
       toast.error(t`Failed to save workflow`, message)
+    } finally {
+      setIsSaving(false)
     }
   }
 
-  const conditionLeaf =
-    definition.conditions && 'field' in definition.conditions ? definition.conditions : null
-
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
+      {/* Top toolbar: workflow picker, starter templates, simulator & YAML toggle */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
           <div className="w-56">
             <Select
+              aria-label={t`Select workflow to edit`}
               value={editingWorkflowId ?? ''}
               onChange={(e) => (e.target.value ? loadWorkflow(e.target.value) : resetBuilder())}
-              className="h-8"
+              className="h-8 text-xs"
             >
-              <option value="">{t`New workflow`}</option>
-              {workflows?.map((workflow) => (
+              <option value="">{t`+ Create new workflow`}</option>
+              {workflows.map((workflow) => (
                 <option key={workflow.id} value={workflow.id}>
                   {t({
                     message: `Edit: ${workflow.name}`,
@@ -479,18 +362,63 @@ export function WorkflowBuilder({
             </Select>
           </div>
           {editingWorkflowId ? (
-            <Badge pill>
-              <Trans>Versioned update</Trans>
-            </Badge>
+            <>
+              <Badge pill tone="info">
+                <Trans>Editing saved</Trans>
+              </Badge>
+              <Button type="button" variant="ghost" size="xs" onClick={resetBuilder}>
+                <RotateCcw className="h-3 w-3" />
+                <Trans comment="Button resetting workflow builder to a blank new workflow">
+                  New
+                </Trans>
+              </Button>
+            </>
           ) : null}
         </div>
 
-        <Button type="button" variant="secondary" size="xs" onClick={syncYamlEditor}>
-          {yamlMode ? <Workflow className="h-3 w-3" /> : <Code2 className="h-3 w-3" />}
-          {yamlMode ? <Trans>Visual editor</Trans> : <Trans>YAML editor</Trans>}
-        </Button>
+        <div className="flex items-center gap-1.5">
+          <Button
+            type="button"
+            variant={showSimulator ? 'primary' : 'secondary'}
+            size="xs"
+            onClick={() => setShowSimulator((prev) => !prev)}
+          >
+            <FlaskConical className="h-3 w-3" />
+            <Trans>Test / Dry-Run</Trans>
+          </Button>
+          <Button type="button" variant="secondary" size="xs" onClick={syncYamlEditor}>
+            {yamlMode ? <Workflow className="h-3 w-3" /> : <Code2 className="h-3 w-3" />}
+            {yamlMode ? <Trans>Visual editor</Trans> : <Trans>YAML editor</Trans>}
+          </Button>
+        </div>
       </div>
 
+      {/* Starter templates strip when building a new workflow */}
+      {!editingWorkflowId ? (
+        <div className="rounded-xl border border-border/70 bg-background/50 p-2.5 space-y-2">
+          <div className="flex items-center gap-1.5 text-[11px] font-medium text-subtle-foreground">
+            <Sparkles className="h-3 w-3 text-primary-text" />
+            <Trans>Quick-start templates</Trans>
+          </div>
+          <div className="grid gap-1.5 sm:grid-cols-2 lg:grid-cols-4">
+            {WORKFLOW_TEMPLATES.map((tpl) => (
+              <button
+                key={tpl.id}
+                type="button"
+                onClick={() => applyTemplate(tpl.definition)}
+                className="cursor-pointer rounded-lg border border-border/80 bg-card px-2.5 py-2 text-left transition-colors hover:border-primary/45 hover:bg-primary-subtle/20 active:scale-[0.99]"
+              >
+                <p className="text-[11px] font-semibold text-foreground">{t(tpl.title)}</p>
+                <p className="mt-0.5 line-clamp-2 text-[10px] text-muted-foreground">
+                  {t(tpl.description)}
+                </p>
+              </button>
+            ))}
+          </div>
+        </div>
+      ) : null}
+
+      {/* Name + Enabled bar */}
       <div className="flex flex-wrap items-center gap-3 rounded-xl border border-border/80 bg-background/60 p-3">
         <div className="min-w-[200px] flex-1">
           <Input
@@ -504,18 +432,30 @@ export function WorkflowBuilder({
         </div>
         <div className="flex items-center gap-2">
           <Switch
+            id="workflow-enabled-switch"
             aria-label={t`Workflow enabled`}
             checked={definition.enabled}
             onCheckedChange={(checked) => updateDefinition({ enabled: checked })}
           />
-          <span className="text-xs text-muted-foreground">
+          <label
+            htmlFor="workflow-enabled-switch"
+            className="cursor-pointer text-xs text-muted-foreground"
+          >
             <Trans comment="Toggle label indicating whether the workflow is active">Enabled</Trans>
-          </span>
+          </label>
         </div>
       </div>
 
+      {/* Optional inline Dry-Run Simulator */}
+      {showSimulator ? (
+        <WorkflowSimulatorPanel
+          workspaceId={workspaceId}
+          yamlSource={yamlMode ? yamlDraft : yamlSource}
+        />
+      ) : null}
+
       {yamlMode ? (
-        <div className="space-y-3">
+        <div className="space-y-2.5">
           <Textarea
             mono
             value={yamlDraft}
@@ -528,8 +468,8 @@ export function WorkflowBuilder({
         </div>
       ) : (
         <div className="surface-grid overflow-x-auto rounded-xl border border-border/80 bg-muted/25 p-5">
-          <div className="mx-auto flex min-w-[680px] max-w-4xl flex-col items-center">
-            <div className="w-80">
+          <div className="mx-auto flex min-w-[600px] max-w-4xl flex-col items-center">
+            <div className="w-full max-w-md">
               <NodeCard
                 tone="trigger"
                 title={t({
@@ -538,105 +478,45 @@ export function WorkflowBuilder({
                 })}
               >
                 <Select
+                  aria-label={t`Workflow trigger`}
                   value={definition.trigger}
                   onChange={(e) => updateDefinition({ trigger: e.target.value as WorkflowTrigger })}
-                  className="h-8"
+                  className="h-8 text-xs"
                 >
                   {WORKFLOW_TRIGGER_VALUES.map((trigger) => (
                     <option key={trigger} value={trigger}>
-                      {t(triggerLabels[trigger])}
+                      {t(TRIGGER_LABELS[trigger])}
                     </option>
                   ))}
                 </Select>
               </NodeCard>
             </div>
+
             <Connector
               label={t({
                 message: 'when',
                 comment: 'Connector badge between trigger and entry condition nodes'
               })}
             />
-            <div className="w-80">
+
+            <div className="w-full max-w-xl">
               <NodeCard
                 tone="condition"
-                title={t`Entry condition`}
+                title={t`Entry conditions`}
                 onDelete={
-                  conditionLeaf ? () => updateDefinition({ conditions: undefined }) : undefined
+                  definition.conditions
+                    ? () => updateDefinition({ conditions: undefined })
+                    : undefined
                 }
               >
-                {conditionLeaf ? (
-                  <div className="grid grid-cols-3 gap-1.5">
-                    <Input
-                      value={conditionLeaf.field}
-                      onChange={(e) =>
-                        updateDefinition({
-                          conditions: { ...conditionLeaf, field: e.target.value }
-                        })
-                      }
-                      className="h-8 font-mono text-xs"
-                    />
-                    <Select
-                      value={conditionLeaf.op}
-                      onChange={(e) =>
-                        updateDefinition({
-                          conditions: { ...conditionLeaf, op: e.target.value as never }
-                        })
-                      }
-                      className="h-8 px-1.5"
-                    >
-                      {[
-                        'equals',
-                        'not_equals',
-                        'contains',
-                        'not_contains',
-                        'exists',
-                        'not_exists',
-                        'in',
-                        'not_in',
-                        'gt',
-                        'gte',
-                        'lt',
-                        'lte',
-                        'matches',
-                        'ai_detects',
-                        'ai_not_detects'
-                      ].map((op) => (
-                        <option key={op} value={op}>
-                          {op}
-                        </option>
-                      ))}
-                    </Select>
-                    <Input
-                      value={String(conditionLeaf.value ?? '')}
-                      onChange={(e) =>
-                        updateDefinition({
-                          conditions: { ...conditionLeaf, value: e.target.value }
-                        })
-                      }
-                      className="h-8 text-xs"
-                    />
-                  </div>
-                ) : (
-                  <Button
-                    type="button"
-                    variant="secondary"
-                    size="xs"
-                    onClick={() =>
-                      updateDefinition({
-                        conditions: {
-                          field: 'conversation.priority',
-                          op: 'equals',
-                          value: 'urgent'
-                        }
-                      })
-                    }
-                  >
-                    <Plus className="h-3 w-3" />
-                    <Trans>Add condition</Trans>
-                  </Button>
-                )}
+                <WorkflowConditionEditor
+                  value={definition.conditions}
+                  onChange={(next) => updateDefinition({ conditions: next })}
+                  onOpenYaml={syncYamlEditor}
+                />
               </NodeCard>
             </div>
+
             <Connector
               label={t({
                 message: 'then',
@@ -648,7 +528,7 @@ export function WorkflowBuilder({
               <div className="space-y-2.5">
                 <div className="flex items-center justify-between">
                   <p className="text-xs font-semibold text-foreground">
-                    <Trans>Default path</Trans>
+                    <Trans>Default path actions</Trans>
                   </p>
                   <Button
                     type="button"
@@ -657,7 +537,7 @@ export function WorkflowBuilder({
                     onClick={() =>
                       setDefinition((current) => ({
                         ...current,
-                        actions: [...current.actions, createAction('add_tags')]
+                        actions: [...current.actions, createDefaultWorkflowAction('add_tags')]
                       }))
                     }
                   >
@@ -667,25 +547,41 @@ export function WorkflowBuilder({
                     </Trans>
                   </Button>
                 </div>
-                {definition.actions.map((action, index) => (
-                  <NodeCard
-                    // biome-ignore lint/suspicious/noArrayIndexKey: Draft actions are append/delete-only and have no stable server id before persistence.
-                    key={`${action.type}-${index}`}
-                    tone="action"
-                    title={action.type.replaceAll('_', ' ')}
-                    onDelete={() =>
-                      setDefinition((current) => ({
-                        ...current,
-                        actions: current.actions.filter((_, i) => i !== index)
-                      }))
-                    }
-                  >
-                    <ActionEditor action={action} onChange={(next) => updateAction(index, next)} />
-                    <p className="mt-2 truncate font-mono type-micro text-subtle-foreground">
-                      {actionSummary(action)}
-                    </p>
-                  </NodeCard>
-                ))}
+                {definition.actions.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-border/80 bg-card/50 p-4 text-center text-[11px] text-subtle-foreground">
+                    <Trans>
+                      No default actions. Add an action or configure conditional branches.
+                    </Trans>
+                  </div>
+                ) : (
+                  definition.actions.map((action, index) => (
+                    <NodeCard
+                      // biome-ignore lint/suspicious/noArrayIndexKey: Draft actions have no server id before persistence.
+                      key={`${action.type}-${index}`}
+                      tone="action"
+                      title={t(ACTION_TYPE_LABELS[action.type])}
+                      badge={`#${index + 1}`}
+                      onDelete={() =>
+                        setDefinition((current) => ({
+                          ...current,
+                          actions: current.actions.filter((_, i) => i !== index)
+                        }))
+                      }
+                    >
+                      <WorkflowActionEditor
+                        action={action}
+                        onChange={(next) => updateAction(index, next)}
+                        members={members}
+                        teams={teams}
+                        macros={macros}
+                        labels={labels}
+                      />
+                      <p className="mt-2 truncate font-mono type-micro text-subtle-foreground">
+                        {describeWorkflowAction(action)}
+                      </p>
+                    </NodeCard>
+                  ))
+                )}
               </div>
 
               <div className="space-y-2.5">
@@ -693,7 +589,7 @@ export function WorkflowBuilder({
                   <p className="flex items-center gap-1.5 text-xs font-semibold text-foreground">
                     <GitBranch className="h-3.5 w-3.5 text-primary-text" />
                     <Trans comment="Heading for conditional branches in the workflow builder">
-                      Branches
+                      Conditional branches
                     </Trans>
                   </p>
                   <Button
@@ -710,9 +606,9 @@ export function WorkflowBuilder({
                             conditions: {
                               field: 'conversation.channel',
                               op: 'equals',
-                              value: 'slack'
+                              value: 'email'
                             },
-                            actions: [createAction('send_slack_alert')]
+                            actions: [createDefaultWorkflowAction('add_tags')]
                           }
                         ]
                       }))
@@ -724,169 +620,145 @@ export function WorkflowBuilder({
                     </Trans>
                   </Button>
                 </div>
-                {definition.branches.map((branch, branchIndex) => (
-                  <NodeCard
-                    // biome-ignore lint/suspicious/noArrayIndexKey: Draft branches are append/delete-only and have no stable server id before persistence.
-                    key={`${branch.name}-${branchIndex}`}
-                    tone="branch"
-                    title={branch.name}
-                    onDelete={() =>
-                      setDefinition((current) => ({
-                        ...current,
-                        branches: current.branches.filter((_, i) => i !== branchIndex)
-                      }))
-                    }
-                  >
-                    <Input
-                      value={branch.name}
-                      onChange={(e) =>
+                {definition.branches.length === 0 ? (
+                  <div className="rounded-xl border border-dashed border-border/80 bg-card/50 p-4 text-center text-[11px] text-subtle-foreground">
+                    <Trans>
+                      Branches run additional actions when extra conditions match (evaluated top to
+                      bottom).
+                    </Trans>
+                  </div>
+                ) : (
+                  definition.branches.map((branch, branchIndex) => (
+                    <NodeCard
+                      // biome-ignore lint/suspicious/noArrayIndexKey: Draft branches have no server id before persistence.
+                      key={`${branch.name}-${branchIndex}`}
+                      tone="branch"
+                      title={branch.name}
+                      onDelete={() =>
                         setDefinition((current) => ({
                           ...current,
-                          branches: current.branches.map((item, i) =>
-                            i === branchIndex ? { ...item, name: e.target.value } : item
-                          )
-                        }))
-                      }
-                      className="mb-2 h-8 text-xs"
-                    />
-                    {'field' in branch.conditions ? (
-                      <div className="mb-2 grid grid-cols-3 gap-1">
-                        <Input
-                          value={branch.conditions.field}
-                          onChange={(e) =>
-                            setDefinition((current) => ({
-                              ...current,
-                              branches: current.branches.map((item, i) =>
-                                i === branchIndex
-                                  ? {
-                                      ...item,
-                                      conditions: {
-                                        ...(item.conditions as any),
-                                        field: e.target.value
-                                      }
-                                    }
-                                  : item
-                              )
-                            }))
-                          }
-                          className="h-7 font-mono text-[10px]"
-                        />
-                        <Select
-                          value={branch.conditions.op}
-                          onChange={(e) =>
-                            setDefinition((current) => ({
-                              ...current,
-                              branches: current.branches.map((item, i) =>
-                                i === branchIndex
-                                  ? {
-                                      ...item,
-                                      conditions: {
-                                        ...(item.conditions as any),
-                                        op: e.target.value
-                                      }
-                                    }
-                                  : item
-                              )
-                            }))
-                          }
-                          className="h-7 text-[10px]"
-                        >
-                          {[
-                            'equals',
-                            'not_equals',
-                            'contains',
-                            'not_contains',
-                            'exists',
-                            'not_exists',
-                            'in',
-                            'not_in',
-                            'gt',
-                            'gte',
-                            'lt',
-                            'lte',
-                            'matches',
-                            'ai_detects',
-                            'ai_not_detects'
-                          ].map((op) => (
-                            <option key={op} value={op}>
-                              {op}
-                            </option>
-                          ))}
-                        </Select>
-                        <Input
-                          value={String(branch.conditions.value ?? '')}
-                          onChange={(e) =>
-                            setDefinition((current) => ({
-                              ...current,
-                              branches: current.branches.map((item, i) =>
-                                i === branchIndex
-                                  ? {
-                                      ...item,
-                                      conditions: {
-                                        ...(item.conditions as any),
-                                        value: e.target.value
-                                      }
-                                    }
-                                  : item
-                              )
-                            }))
-                          }
-                          className="h-7 text-[10px]"
-                        />
-                      </div>
-                    ) : (
-                      <Badge>
-                        <Trans>Nested branch conditions — edit in YAML</Trans>
-                      </Badge>
-                    )}
-                    {branch.actions.map((action, actionIndex) => (
-                      <div
-                        // biome-ignore lint/suspicious/noArrayIndexKey: Branch draft actions are append/delete-only and have no stable server id before persistence.
-                        key={`${action.type}-${actionIndex}`}
-                        className="mb-2 rounded-lg border border-border/80 bg-background/70 p-2"
-                      >
-                        <ActionEditor
-                          action={action}
-                          onChange={(next) => updateBranchAction(branchIndex, actionIndex, next)}
-                        />
-                      </div>
-                    ))}
-                    <Button
-                      type="button"
-                      variant="secondary"
-                      size="xs"
-                      onClick={() =>
-                        setDefinition((current) => ({
-                          ...current,
-                          branches: current.branches.map((item, i) =>
-                            i === branchIndex
-                              ? {
-                                  ...item,
-                                  actions: [...item.actions, createAction('reply_template')]
-                                }
-                              : item
-                          )
+                          branches: current.branches.filter((_, i) => i !== branchIndex)
                         }))
                       }
                     >
-                      <Plus className="h-3 w-3" />
-                      <Trans>Branch action</Trans>
-                    </Button>
-                  </NodeCard>
-                ))}
+                      <div className="space-y-2.5">
+                        <Input
+                          aria-label={t`Branch name`}
+                          value={branch.name}
+                          onChange={(e) =>
+                            setDefinition((current) => ({
+                              ...current,
+                              branches: current.branches.map((item, i) =>
+                                i === branchIndex ? { ...item, name: e.target.value } : item
+                              )
+                            }))
+                          }
+                          className="h-8 text-xs font-medium"
+                        />
+
+                        <WorkflowConditionEditor
+                          compact
+                          required
+                          defaultField="conversation.channel"
+                          defaultValue="email"
+                          value={branch.conditions}
+                          onChange={(next) => {
+                            if (!next) return
+                            setDefinition((current) => ({
+                              ...current,
+                              branches: current.branches.map((item, i) =>
+                                i === branchIndex ? { ...item, conditions: next } : item
+                              )
+                            }))
+                          }}
+                          onOpenYaml={syncYamlEditor}
+                        />
+
+                        <div className="space-y-2 pt-1">
+                          {branch.actions.map((action, actionIndex) => (
+                            <div
+                              // biome-ignore lint/suspicious/noArrayIndexKey: Branch draft actions have no server id.
+                              key={`${action.type}-${actionIndex}`}
+                              className="rounded-lg border border-border/80 bg-background/80 p-2.5"
+                            >
+                              <div className="mb-1.5 flex items-center justify-between gap-2">
+                                <span className="type-micro font-medium text-muted-foreground">
+                                  {t(ACTION_TYPE_LABELS[action.type])}
+                                </span>
+                                {branch.actions.length > 1 ? (
+                                  <button
+                                    type="button"
+                                    aria-label={t`Remove branch action`}
+                                    onClick={() => removeBranchAction(branchIndex, actionIndex)}
+                                    className="cursor-pointer rounded p-0.5 text-subtle-foreground hover:text-destructive"
+                                  >
+                                    <Trash2 className="h-3 w-3" />
+                                  </button>
+                                ) : null}
+                              </div>
+                              <WorkflowActionEditor
+                                action={action}
+                                onChange={(next) =>
+                                  updateBranchAction(branchIndex, actionIndex, next)
+                                }
+                                members={members}
+                                teams={teams}
+                                macros={macros}
+                                labels={labels}
+                              />
+                            </div>
+                          ))}
+                        </div>
+
+                        <Button
+                          type="button"
+                          variant="secondary"
+                          size="xs"
+                          onClick={() =>
+                            setDefinition((current) => ({
+                              ...current,
+                              branches: current.branches.map((item, i) =>
+                                i === branchIndex
+                                  ? {
+                                      ...item,
+                                      actions: [
+                                        ...item.actions,
+                                        createDefaultWorkflowAction('reply_template')
+                                      ]
+                                    }
+                                  : item
+                              )
+                            }))
+                          }
+                        >
+                          <Plus className="h-3 w-3" />
+                          <Trans>Add branch action</Trans>
+                        </Button>
+                      </div>
+                    </NodeCard>
+                  ))
+                )}
               </div>
             </div>
           </div>
         </div>
       )}
 
+      {/* Save / Validate footer */}
       <div className="flex flex-wrap items-center gap-2.5">
         <Button type="button" variant="secondary" size="sm" onClick={() => void validate()}>
+          <CheckCircle2 className="h-3.5 w-3.5" />
           <Trans comment="Button that validates the workflow YAML definition">Validate</Trans>
         </Button>
-        <Button type="button" size="sm" onClick={() => void save()}>
+        <Button type="button" size="sm" disabled={isSaving} onClick={() => void save()}>
           <Play className="h-3 w-3" />
-          <Trans>Save workflow</Trans>
+          {isSaving ? (
+            <Trans comment="Loading label while saving a workflow">Saving...</Trans>
+          ) : editingWorkflowId ? (
+            <Trans>Update workflow</Trans>
+          ) : (
+            <Trans>Save workflow</Trans>
+          )}
         </Button>
         {validation ? (
           <Badge dot pill tone={validation.valid ? 'success' : 'destructive'}>
@@ -899,6 +771,7 @@ export function WorkflowBuilder({
         ) : null}
         {notice ? <span className="text-xs text-subtle-foreground">{notice}</span> : null}
       </div>
+
       {validation?.errors.length ? (
         <pre className="rounded-lg border border-destructive/30 bg-destructive-subtle/40 p-3 font-mono text-xs text-destructive">
           {validation.errors.join('\n')}

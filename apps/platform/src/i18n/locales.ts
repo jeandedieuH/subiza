@@ -1,4 +1,4 @@
-export const locales = ['en', 'fr', 'es', 'de', 'rw', 'sw', 'ar', 'he'] as const
+export const locales = ['en', 'fr', 'es', 'de', 'pt', 'rw', 'sw', 'ar', 'he'] as const
 export type Locale = (typeof locales)[number]
 export const sourceLocale: Locale = 'en'
 

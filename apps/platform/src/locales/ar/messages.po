@@ -33,7 +33,7 @@ msgstr "(خاصة)"
 
 #. Count of follow-up actions attached to a macro
 #. placeholder {0}: macro.actions.length
-#: src/components/settings/workflows-panel.tsx
+#: src/components/settings/automation/macros-tab.tsx
 msgid "{0, plural, one {# action} other {# actions}}"
 msgstr "{0, plural, zero {لا توجد إجراءات} one {إجراء واحد} two {إجراءان} few {# إجراءات} many {# إجراءً} other {# إجراء}}"
 
@@ -41,6 +41,12 @@ msgstr "{0, plural, zero {لا توجد إجراءات} one {إجراء واحد
 #: src/components/knowledge/articles-card.tsx
 msgid "{0, plural, one {# article affected} other {# articles affected}}"
 msgstr "{0, plural, zero {لم يتأثر أي مقال} one {مقال واحد متأثر} two {مقالان متأثران} few {# مقالات متأثرة} many {# مقالاً متأثراً} other {# مقال متأثر}}"
+
+#. Count of conditional branches in a saved workflow
+#. placeholder {0}: workflow.definition.branches.length
+#: src/components/settings/workflows-panel.tsx
+msgid "{0, plural, one {# branch} other {# branches}}"
+msgstr ""
 
 #. Count of tools cached from an MCP server
 #. placeholder {0}: server.tools.length
@@ -151,6 +157,12 @@ msgstr "{0} — انسخ هذا السر الآن، فلن يُعرض مرة أ�
 msgid "{0} AI resolutions"
 msgstr "{0} حلول بالذكاء الاصطناعي"
 
+#. Validation error when business hours closing time is before opening time
+#. placeholder {0}: t(label)
+#: src/components/settings/automation/business-hours-tab.tsx
+msgid "{0} closing time must be after opening time."
+msgstr ""
+
 #. placeholder {0}: data.usage.overQuotaConversations
 #: src/components/settings/billing-settings-page.tsx
 msgid "{0} conversation(s) are paused because your monthly conversation limit was reached. Upgrade your plan to unlock them immediately."
@@ -170,6 +182,12 @@ msgstr ""
 #: src/components/setup/setup-wizard.tsx
 msgid "{0} initialized"
 msgstr "تمت تهيئة {0}"
+
+#. Validation error when SLA resolution target is shorter than first response
+#. placeholder {0}: pair.label
+#: src/components/settings/automation/sla-policy-modal.tsx
+msgid "{0} resolution time must be greater than or equal to first response time."
+msgstr ""
 
 #. placeholder {0}: data.totals.conversationsResolved
 #. placeholder {1}: data.totals.reopenedCount ?? 0
@@ -247,6 +265,11 @@ msgstr "{0}ي"
 msgid "{0}s dwell"
 msgstr "بقاء {0}ث"
 
+#. Count of actions in a saved workflow card
+#: src/components/settings/workflows-panel.tsx
+msgid "{actionCount, plural, one {# action} other {# actions}}"
+msgstr ""
+
 #: src/components/settings/members-invitations-panel.tsx
 msgid "{cap, plural, one {# chat} other {# chats}}"
 msgstr "{cap, plural, zero {لا توجد محادثات} one {محادثة واحدة} two {محادثتان} few {# محادثات} many {# محادثة} other {# محادثة}}"
@@ -277,11 +300,6 @@ msgstr "سيفقد {memberEmail} حق الوصول إلى مساحة العمل 
 msgid "{minutes}m"
 msgstr "{minutes}د"
 
-#. SLA warning threshold percentage option
-#: src/components/settings/automation/sla-policy-modal.tsx
-msgid "{pct}% elapsed"
-msgstr "انقضى {pct}%"
-
 #. Retention duration subtitle in toast
 #: src/components/settings/privacy-panel.tsx
 msgid "{retentionDays} days"
@@ -310,35 +328,73 @@ msgstr "* (وصول كامل)"
 msgid "/checkout, /app/*, or docs.example.com/*"
 msgstr ""
 
-#. Button that appends an add-tags action to a macro
 #: src/components/settings/automation/macro-builder-card.tsx
 msgid "+ Add Tags"
 msgstr "+ إضافة وسوم"
 
-#. Button that appends a set-priority action to a macro
+#: src/components/settings/automation/macro-builder-card.tsx
+msgid "+ Agent"
+msgstr ""
+
+#: src/components/workflows/workflow-builder.tsx
+msgid "+ Create new workflow"
+msgstr ""
+
+#: src/components/settings/automation/macro-builder-card.tsx
+msgid "+ Internal Note"
+msgstr ""
+
 #: src/components/settings/automation/macro-builder-card.tsx
 msgid "+ Priority"
 msgstr "+ الأولوية"
 
-#. Button that appends a remove-tags action to a macro
 #: src/components/settings/automation/macro-builder-card.tsx
 msgid "+ Remove Tags"
 msgstr "+ إزالة وسوم"
 
-#. Button that appends a set-status action to a macro
 #: src/components/settings/automation/macro-builder-card.tsx
 msgid "+ Status"
 msgstr "+ الحالة"
+
+#: src/components/settings/automation/macro-builder-card.tsx
+msgid "+ Team"
+msgstr ""
+
+#. Additional display delay in seconds
+#. placeholder {0}: trigger.delaySeconds
+#: src/components/settings/proactive-triggers-panel.tsx
+msgid "+{0}s delay"
+msgstr ""
+
+#. Condition operator: less than
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "<"
+msgstr ""
 
 #. Badge showing the gzipped bundle size of the web widget
 #: src/components/settings/channels-page.tsx
 msgid "< 16 KB gzipped"
 msgstr "< 16 كيلوبايت مضغوطة (gzip)"
 
+#. Condition operator: less than or equal
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "<="
+msgstr ""
+
 #. Subtitle identifying MCP tool name and host server
 #: src/components/inbox/ai-timeline-items.tsx
 msgid "<0>{toolName}</0> on {serverName}"
 msgstr "<0>{toolName}</0> على {serverName}"
+
+#. Condition operator: greater than
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid ">"
+msgstr ""
+
+#. Condition operator: greater than or equal
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid ">="
+msgstr ""
 
 #: src/components/settings/ai-settings-panel.tsx
 msgid "$0 BYOK Markup"
@@ -371,6 +427,14 @@ msgstr "2,500 رصيد ذكاء اصطناعي"
 #: src/components/settings/security-settings-page.tsx
 msgid "2. Enter the 6-digit code to activate 2FA"
 msgstr "2. أدخل الرمز المكوّن من 6 أرقام لتفعيل 2FA"
+
+#: src/components/settings/automation/sla-policies-tab.tsx
+msgid "24/7 Calendar hours"
+msgstr ""
+
+#: src/components/settings/automation/sla-policy-modal.tsx
+msgid "24/7 Calendar hours (never pauses)"
+msgstr ""
 
 #: src/components/layout/navigation-config.ts
 msgid "2FA authenticator & language"
@@ -467,19 +531,25 @@ msgstr "اكتمل الإجراء"
 msgid "Action failed"
 msgstr "فشل الإجراء"
 
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Action type"
+msgstr ""
+
 #. Custom attributes table column header for row actions
 #: src/components/settings/custom-attributes-panel.tsx
 msgid "Actions"
 msgstr "الإجراءات"
 
 #. API key status badge
+#. Badge when a proactive trigger is active
+#. Badge when an SLA policy is active
+#. Workflow status badge
+#: src/components/settings/automation/sla-policies-tab.tsx
 #: src/components/settings/developer-panel.tsx
+#: src/components/settings/proactive-triggers-panel.tsx
+#: src/components/settings/workflows-panel.tsx
 msgid "Active"
 msgstr "نشط"
-
-#: src/components/settings/workflows-panel.tsx
-msgid "Active and draft automation definitions."
-msgstr "تعريفات الأتمتة النشطة والمسودات."
 
 #: src/components/settings/automation/assignment-policies-tab.tsx
 msgid "Active Assignment Policies"
@@ -500,10 +570,6 @@ msgstr "المراقبات النشطة"
 #: src/components/settings/billing-settings-page.tsx
 msgid "Active Plan"
 msgstr "الخطة النشطة"
-
-#: src/components/settings/proactive-triggers-panel.tsx
-msgid "Active Triggers"
-msgstr "المشغّلات النشطة"
 
 #: src/components/settings/billing-settings-page.tsx
 msgid "Active workspace members"
@@ -537,15 +603,31 @@ msgstr "أضف ملاحظة خاصة حول جهة الاتصال هذه…"
 msgid "Add a webhook provider or IMAP/SMTP mailbox above to ingest and reply to support emails."
 msgstr "أضف مزود Webhook أو صندوق بريد IMAP/SMTP أعلاه لاستقبال رسائل الدعم والرد عليها."
 
+#: src/components/workflows/workflow-templates.ts
+msgid "Add an internal note and raise priority when AI hands off"
+msgstr ""
+
 #: src/components/composer/tiptap-composer.tsx
 msgid "Add an internal note... (@ to mention teammate, ⌘Enter to post)"
 msgstr "أضف ملاحظة داخلية... (استخدم @ للإشارة إلى زميل، و⌘Enter للنشر)"
+
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "Add another condition"
+msgstr ""
+
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
+msgid "Add attribute"
+msgstr ""
+
+#: src/components/workflows/workflow-builder.tsx
+msgid "Add branch action"
+msgstr ""
 
 #: src/components/knowledge/editor/kb-block-editor.tsx
 msgid "Add column"
 msgstr "إضافة عمود"
 
-#: src/components/workflows/workflow-builder.tsx
+#: src/components/workflows/workflow-condition-editor.tsx
 msgid "Add condition"
 msgstr "إضافة شرط"
 
@@ -565,6 +647,11 @@ msgstr "إضافة حقل"
 msgid "Add filter"
 msgstr "إضافة عامل تصفية"
 
+#. Button adding a public holiday date
+#: src/components/settings/automation/business-hours-tab.tsx
+msgid "Add Holiday"
+msgstr ""
+
 #: src/components/settings/sso-settings-page.tsx
 msgid "Add Identity Provider"
 msgstr "إضافة موفّر هوية"
@@ -582,6 +669,10 @@ msgstr "إضافة تصنيف إلى المحادثة"
 #: src/components/sidebar/contact-inspector.tsx
 msgid "Add label..."
 msgstr "إضافة تصنيف..."
+
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Add labels / tags"
+msgstr ""
 
 #: src/components/settings/developer-panel.tsx
 msgid "Add live card"
@@ -633,10 +724,6 @@ msgstr "أضف بيانات اعتماد Meta Cloud API أعلاه لاستقب�
 #: src/components/settings/mcp-settings-panel.tsx
 msgid "Adding..."
 msgstr "جارٍ الإضافة..."
-
-#: src/components/settings/proactive-triggers-panel.tsx
-msgid "Additional delay seconds"
-msgstr "ثوانٍ إضافية للتأخير"
 
 #: src/components/onboarding/invite-teammates-step.tsx
 #: src/components/settings/sso-settings-page.tsx
@@ -719,6 +806,16 @@ msgstr "شحن رصيد الذكاء الاصطناعي"
 msgid "AI Deflection"
 msgstr "تحويلات الذكاء الاصطناعي"
 
+#. Condition operator: LLM detects predicate
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "AI detects"
+msgstr ""
+
+#. Condition operator: LLM does not detect predicate
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "AI does not detect"
+msgstr ""
+
 #. Composer button opening Editor AI rewrite menu
 #: src/components/composer/tiptap-composer.tsx
 msgid "AI Edit"
@@ -739,9 +836,17 @@ msgstr ""
 msgid "AI escalated"
 msgstr "تم التصعيد بواسطة الذكاء الاصطناعي"
 
+#: src/components/workflows/workflow-templates.ts
+msgid "AI Escalation Follow-up"
+msgstr ""
+
 #: src/components/analytics/ai-handoff-tab.tsx
 msgid "AI Handed Off"
 msgstr "تم تحويلها للبشر"
+
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "AI handoff reason"
+msgstr ""
 
 #: src/components/analytics/ai-handoff-tab.tsx
 msgid "AI Handoff Reasons"
@@ -768,23 +873,38 @@ msgstr "إنفاق الذكاء الاصطناعي"
 msgid "AI trace"
 msgstr "تتبع الذكاء الاصطناعي"
 
+#: src/components/workflows/workflow-templates.ts
+msgid "Alert Slack and escalate priority whenever an SLA breaches"
+msgstr ""
+
 #: src/components/settings/slack-connection-controls.tsx
 msgid "Alerts only"
 msgstr "التنبيهات فقط"
 
 #. Audit log filter chip showing all events
 #. Filter option showing all contacts
+#. Filter tab showing all macros
 #. Notification filter tab showing all notifications
 #: src/components/crm/contacts-page.tsx
 #: src/components/inbox/conversation-list.tsx
 #: src/components/notifications/notifications-page.tsx
 #: src/components/settings/audit-log-panel.tsx
+#: src/components/settings/automation/macros-tab.tsx
 msgid "All"
 msgstr "الكل"
+
+#. Boolean AND condition toggle
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "All (AND)"
+msgstr ""
 
 #: src/components/crm/segments-sidebar.tsx
 msgid "All companies"
 msgstr "جميع الشركات"
+
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
+msgid "All configured conditions must match before the floating proactive bubble appears above the chat launcher."
+msgstr ""
 
 #: src/components/crm/segments-sidebar.tsx
 msgid "All contacts"
@@ -810,6 +930,14 @@ msgstr "كل الأولويات"
 #: src/components/analytics/csat-responses-tab.tsx
 msgid "All ratings"
 msgstr "كل التقييمات"
+
+#: src/components/settings/automation/sla-policy-modal.tsx
+msgid "All SLA target durations must be at least 1 minute."
+msgstr ""
+
+#: src/components/settings/automation/workflow-runs-tab.tsx
+msgid "All statuses"
+msgstr ""
 
 #: src/components/sidebar/copilot-tab.tsx
 msgid "All Threads"
@@ -888,15 +1016,15 @@ msgstr ""
 msgid "Anonymous Visitor"
 msgstr "زائر مجهول"
 
-#. Fallback when no URL filter is set
-#: src/components/settings/proactive-triggers-panel.tsx
-msgid "any"
-msgstr "أي"
-
 #. Any channel binding fallback
 #: src/components/settings/ai/assistants-tab.tsx
 msgid "Any"
 msgstr "أي"
+
+#. Boolean OR condition toggle
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "Any (OR)"
+msgstr ""
 
 #: src/components/inbox/filter-builder-dialog.tsx
 msgid "Any assignee"
@@ -911,6 +1039,11 @@ msgstr "أي قناة"
 #: src/components/inbox/filter-builder-dialog.tsx
 msgid "Any label"
 msgstr "أي تصنيف"
+
+#. Fallback when no URL include filter is set
+#: src/components/settings/proactive-triggers-panel.tsx
+msgid "any page"
+msgstr ""
 
 #: src/components/inbox/filter-builder-dialog.tsx
 msgid "Any priority"
@@ -1098,6 +1231,14 @@ msgstr "تعيين وكيل"
 msgid "Assign Custom Role to Member"
 msgstr "تعيين دور مخصص لعضو"
 
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Assign to agent"
+msgstr ""
+
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Assign to team"
+msgstr ""
+
 #. Placeholder option for bulk assign select
 #: src/components/inbox/conversation-list.tsx
 msgid "Assign..."
@@ -1116,16 +1257,28 @@ msgid "Assignee"
 msgstr "المعيّن إليه"
 
 #: src/components/settings/workflows-panel.tsx
-msgid "Assignment Policies"
-msgstr "سياسات التعيين"
+msgid "Assignment"
+msgstr ""
+
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "Assignment policy created"
+msgstr ""
 
 #: src/components/settings/automation/assignment-policies-tab.tsx
 msgid "Assignment policy deleted"
 msgstr "تم حذف سياسة التعيين"
 
 #: src/components/settings/automation/assignment-policies-tab.tsx
-msgid "Assignment policy saved"
-msgstr "تم حفظ سياسة التعيين"
+msgid "Assignment policy enabled"
+msgstr ""
+
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "Assignment policy paused"
+msgstr ""
+
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "Assignment policy updated"
+msgstr ""
 
 #: src/components/analytics/ai-handoff-tab.tsx
 msgid "Assistant"
@@ -1223,8 +1376,8 @@ msgid "Auto collection"
 msgstr "مجموعة تلقائية"
 
 #: src/components/settings/automation/business-hours-tab.tsx
-msgid "Auto-Resolve Idle Open Threads (minutes, optional)"
-msgstr "الحل التلقائي للمحادثات المفتوحة الخاملة (بالدقائق، اختياري)"
+msgid "Auto-Resolve Idle Open Threads (minutes)"
+msgstr ""
 
 #: src/components/settings/ai-settings-panel.tsx
 msgid "Auto-respond when grounded confidence meets your threshold."
@@ -1263,10 +1416,6 @@ msgstr "وضع الاستقلالية"
 #: src/components/onboarding/create-workspace-form.tsx
 msgid "Available — used for your workspace and Help Center URL."
 msgstr ""
-
-#: src/components/settings/workflows-panel.tsx
-msgid "Available workspace response templates."
-msgstr "قوالب الردود المتاحة في مساحة العمل."
 
 #: src/components/analytics/dimension-report-tab.tsx
 msgid "Avg FRT"
@@ -1328,6 +1477,15 @@ msgstr "رمز احتياطي"
 msgid "Backup codes copied"
 msgstr "تم نسخ الرموز الاحتياطية"
 
+#. Assignment distribution mode badge
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "Balanced"
+msgstr ""
+
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "Balanced Load (fewest active chats)"
+msgstr ""
+
 #: src/components/knowledge/embedding-card.tsx
 msgid "Base URL"
 msgstr "عنوان URL الأساسي"
@@ -1356,6 +1514,10 @@ msgstr "الفوترة والأرصدة"
 #: src/components/settings/ai/assistants-tab.tsx
 msgid "Billing AI"
 msgstr "ذكاء الفوترة"
+
+#: src/components/workflows/workflow-templates.ts
+msgid "Billing Auto-Triage"
+msgstr ""
 
 #: src/components/settings/billing-settings-page.tsx
 msgid "Billing request failed ({status})"
@@ -1433,13 +1595,17 @@ msgid "Branch"
 msgstr "فرع"
 
 #: src/components/workflows/workflow-builder.tsx
-msgid "Branch action"
-msgstr "إجراء الفرع"
+msgid "Branch name"
+msgstr ""
 
-#. Heading for conditional branches in the workflow builder
+#. Badge showing a workflow branch that matched during dry-run
+#: src/components/workflows/workflow-simulator-panel.tsx
+msgid "Branch: {branchName}"
+msgstr ""
+
 #: src/components/workflows/workflow-builder.tsx
-msgid "Branches"
-msgstr "الفروع"
+msgid "Branches run additional actions when extra conditions match (evaluated top to bottom)."
+msgstr ""
 
 #: src/components/knowledge/portals-card.tsx
 msgid "Brand color (hex)"
@@ -1465,10 +1631,19 @@ msgstr "تم حفظ العلامة التجارية والتوطين"
 msgid "Breach"
 msgstr "تجاوز"
 
+#. SLA target missed status
+#: src/components/inbox/sla-indicator.tsx
+msgid "Breached"
+msgstr ""
+
 #. placeholder {0}: createdWorkspace.name
 #: src/components/onboarding/workspace-onboarding-flow.tsx
 msgid "Bring support agents and admins into <0>{0}</0>."
 msgstr "أضف وكلاء الدعم والمشرفين إلى <0>{0}</0>."
+
+#: src/components/composer/tiptap-composer.tsx
+msgid "Browse macros"
+msgstr ""
 
 #: src/components/notifications/notifications-page.tsx
 msgid "Browser notifications active while workspace is open."
@@ -1479,12 +1654,8 @@ msgid "Build trigger-to-action YAML workflows, branching rules, and SLA escalati
 msgstr ""
 
 #: src/components/settings/workflows-panel.tsx
-msgid "Build your first trigger-to-action workflow on the left."
-msgstr "أنشئ أول سير عمل من مشغّل إلى إجراء على اليسار."
-
-#: src/components/settings/workflows-panel.tsx
-msgid "Builder & Workflows"
-msgstr "المنشئ وسير العمل"
+msgid "Build visual rules with real workspace pickers, test with the dry-run simulator, or switch to exact YAML round-trip editing."
+msgstr ""
 
 #: src/components/inbox/conversation-list.tsx
 msgid "Bulk actions"
@@ -1542,9 +1713,17 @@ msgstr "مهلة تجميع الرسائل المتتابعة (مللي ثاني
 msgid "Business account ID"
 msgstr "معرّف حساب الأعمال"
 
+#: src/components/settings/automation/sla-policies-tab.tsx
+msgid "Business hours"
+msgstr ""
+
 #: src/components/settings/analytics-dashboard.tsx
 msgid "Business Hours"
 msgstr "ساعات العمل"
+
+#: src/components/settings/automation/sla-policy-modal.tsx
+msgid "Business hours (Mon–Fri 09:00–17:00)"
+msgstr ""
 
 #: src/components/settings/workflows-panel.tsx
 msgid "Business Hours & OOO"
@@ -1559,8 +1738,8 @@ msgid "Business hours avg"
 msgstr "متوسط ساعات العمل"
 
 #: src/components/settings/automation/business-hours-tab.tsx
-msgid "Business Hours, Out-of-Office & Auto-Resolve"
-msgstr "ساعات العمل، وخارج المكتب، والحل التلقائي"
+msgid "Business Hours, Holidays & Out-of-Office"
+msgstr ""
 
 #: src/components/settings/billing-settings-page.tsx
 msgid "Buy by card"
@@ -1616,6 +1795,11 @@ msgstr "الوصول للمحادثات المعينة وجهات الاتصال
 #. Cancel button in SLA policy modal
 #. Cancel button in custom attribute dialog
 #. Cancel button in delete workspace dialog
+#. Cancel deleting SLA policy
+#. Cancel deleting a macro
+#. Cancel deleting assignment policy
+#. Cancel deleting proactive trigger
+#. Cancel deleting workflow
 #: src/components/crm/companies-page.tsx
 #: src/components/crm/contact-detail-panel.tsx
 #: src/components/crm/contact-form-dialog.tsx
@@ -1626,14 +1810,28 @@ msgstr "الوصول للمحادثات المعينة وجهات الاتصال
 #: src/components/inbox/timeline-pane.tsx
 #: src/components/knowledge/portals-card.tsx
 #: src/components/onboarding/create-workspace-form.tsx
+#: src/components/settings/automation/assignment-policies-tab.tsx
+#: src/components/settings/automation/macros-tab.tsx
+#: src/components/settings/automation/sla-policies-tab.tsx
 #: src/components/settings/automation/sla-policy-modal.tsx
 #: src/components/settings/custom-attributes-panel.tsx
+#: src/components/settings/proactive-triggers-panel.tsx
 #: src/components/settings/roles-settings-page.tsx
 #: src/components/settings/sso-settings-page.tsx
+#: src/components/settings/workflows-panel.tsx
 #: src/components/settings/workspace/workspace-danger-zone-card.tsx
 #: src/components/sidebar/contact-inspector-crm.tsx
 msgid "Cancel"
 msgstr "إلغاء"
+
+#. Button canceling macro edit mode
+#. Cancel editing a proactive trigger
+#. Cancel editing an assignment policy
+#: src/components/settings/automation/assignment-policies-tab.tsx
+#: src/components/settings/automation/macro-builder-card.tsx
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
+msgid "Cancel edit"
+msgstr ""
 
 #: src/components/knowledge/articles-card.tsx
 msgid "Cancel editing"
@@ -1643,9 +1841,12 @@ msgstr "إلغاء التحرير"
 msgid "Cancel reply"
 msgstr "إلغاء الرد"
 
-#: src/components/settings/workflows-panel.tsx
-msgid "Canned Macros"
-msgstr "الماكرو الجاهز"
+#. Fair assign limit badge showing max chats per minute window
+#. placeholder {0}: p.fairAssignCap
+#. placeholder {1}: p.fairAssignWindowMinutes
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "Cap: {0} / {1}m"
+msgstr ""
 
 #: src/components/settings/billing-settings-page.tsx
 msgid "Card checkout failed"
@@ -1656,11 +1857,14 @@ msgid "Card Name"
 msgstr "اسم البطاقة"
 
 #. Filter label for conversation channel
+#. Select label for the target routing channel
+#. Simulator sample field label
 #. Summary card label for conversation channel
 #: src/components/analytics/sla-breaches-tab.tsx
 #: src/components/inbox/filter-builder-dialog.tsx
 #: src/components/settings/automation/assignment-policies-tab.tsx
 #: src/components/sidebar/contact-inspector.tsx
+#: src/components/workflows/workflow-simulator-panel.tsx
 msgid "Channel"
 msgstr "القناة"
 
@@ -1697,6 +1901,8 @@ msgid "Charge"
 msgstr "خصم"
 
 #. Placeholder for widget launcher button text
+#. Preview widget launcher pill label
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
 #: src/components/settings/workspace/workspace-branding-card.tsx
 msgid "Chat with us"
 msgstr "تحدث معنا"
@@ -1757,6 +1963,10 @@ msgstr "الصينية (zh)"
 msgid "Choose a CSV file"
 msgstr "اختر ملف CSV"
 
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Choose a macro..."
+msgstr ""
+
 #: src/components/auth/reset-password-form.tsx
 msgid "Choose a new password"
 msgstr ""
@@ -1773,7 +1983,15 @@ msgstr "اختر ملفاً أصغر قبل الرفع."
 msgid "Choose a supported mobile money country"
 msgstr "اختر بلداً يدعم الدفع عبر الهاتف المحمول"
 
-#: src/components/workflows/workflow-builder.tsx
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Choose a team..."
+msgstr ""
+
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Choose a teammate..."
+msgstr ""
+
+#: src/components/workflows/workflow-action-editor.tsx
 msgid "Choose agent"
 msgstr "اختر وكيلاً"
 
@@ -1781,11 +1999,11 @@ msgstr "اختر وكيلاً"
 msgid "Choose an engineering or chat integration target."
 msgstr "اختر وجهة تكامل هندسية أو محادثة."
 
-#: src/components/workflows/workflow-builder.tsx
+#: src/components/workflows/workflow-action-editor.tsx
 msgid "Choose macro"
 msgstr "اختر ماكرو"
 
-#: src/components/workflows/workflow-builder.tsx
+#: src/components/workflows/workflow-action-editor.tsx
 msgid "Choose team"
 msgstr "اختر فريقاً"
 
@@ -1809,6 +2027,10 @@ msgstr "مسح"
 msgid "Clear search"
 msgstr "مسح البحث"
 
+#: src/components/settings/workflows-panel.tsx
+msgid "Click a workflow to edit or toggle it live."
+msgstr ""
+
 #: src/components/auth/verify-email-notice.tsx
 msgid "Click the verification link — you'll be signed in automatically and taken straight to workspace setup."
 msgstr "انقر على رابط التحقق — سيتم تسجيل دخولك تلقائياً والانتقال مباشرةً إلى إعداد مساحة العمل."
@@ -1829,6 +2051,10 @@ msgstr "معرّف العميل"
 msgid "Client Secret"
 msgstr "سر العميل"
 
+#: src/components/settings/automation/sla-policy-modal.tsx
+msgid "Clock Calculation"
+msgstr ""
+
 #: src/components/inbox/shortcuts-modal.tsx
 msgid "Close active menu or modal"
 msgstr "إغلاق القائمة أو النافذة النشطة"
@@ -1836,6 +2062,10 @@ msgstr "إغلاق القائمة أو النافذة النشطة"
 #: src/components/command-palette/command-palette.tsx
 msgid "Close command palette"
 msgstr "إغلاق لوحة الأوامر"
+
+#: src/components/composer/tiptap-composer.tsx
+msgid "Close macros menu"
+msgstr ""
 
 #. Aria label for mobile navigation drawer close button
 #: src/components/layout/mobile-nav-bar.tsx
@@ -1926,8 +2156,8 @@ msgid "Combine predicates to narrow the inbox, or save as a reusable view."
 msgstr "اجمع الشروط لتضييق نطاق صندوق الوارد، أو احفظها كعرض قابل لإعادة الاستخدام."
 
 #: src/components/settings/automation/macro-builder-card.tsx
-msgid "Combine reusable reply markdown with automated status, priority, and tag actions."
-msgstr "اجمع بين ردود Markdown القابلة لإعادة الاستخدام وإجراءات الحالة والأولوية والوسوم التلقائية."
+msgid "Combine templated replies with automated status, routing, priority, and tag actions."
+msgstr ""
 
 #: src/components/settings/automation/macro-builder-card.tsx
 msgid "comma-separated tags"
@@ -1988,6 +2218,10 @@ msgstr "تم تحديث الشركة"
 msgid "Complete checkout below to activate your selected <0>{selectedPlanHint}</0> plan."
 msgstr ""
 
+#: src/components/settings/automation/workflow-runs-tab.tsx
+msgid "Completed"
+msgstr ""
+
 #: src/components/settings/billing-settings-page.tsx
 msgid "Complimentary"
 msgstr "مجاني"
@@ -1995,6 +2229,27 @@ msgstr "مجاني"
 #: src/components/settings/billing-settings-page.tsx
 msgid "Complimentary internal workspace"
 msgstr "مساحة عمل داخلية مجانية"
+
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "Condition field"
+msgstr ""
+
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "Condition operator"
+msgstr ""
+
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "Condition value"
+msgstr ""
+
+#: src/components/settings/automation/sla-policies-tab.tsx
+msgid "Conditional"
+msgstr ""
+
+#. Heading for conditional branches in the workflow builder
+#: src/components/workflows/workflow-builder.tsx
+msgid "Conditional branches"
+msgstr ""
 
 #: src/components/settings/ai-settings-panel.tsx
 msgid "Confidence threshold"
@@ -2029,8 +2284,8 @@ msgid "Configure domain-verified SSO with automatic JIT workspace provisioning."
 msgstr "إعداد تسجيل الدخول الموحد الموثق بالنطاق مع التزويد التلقائي."
 
 #: src/components/settings/automation/sla-policy-modal.tsx
-msgid "Configure first-response and resolution targets in minutes."
-msgstr "اضبط أهداف الاستجابة الأولى والحل بالدقائق."
+msgid "Configure response targets, operating hours, and optional matching rules."
+msgstr ""
 
 #: src/components/settings/ai-settings-panel.tsx
 msgid "Configure Subiza Cloud AI autonomy rules, confidence thresholds, PII redaction, and inspect usage."
@@ -2069,9 +2324,15 @@ msgstr "الموفّرون المُعدّون"
 msgid "Configured sources"
 msgstr "المصادر المُعدّة"
 
+#: src/components/settings/proactive-triggers-panel.tsx
+msgid "Configured Triggers (Priority Order)"
+msgstr ""
+
 #. Button to confirm deleting a company
+#. Confirmation button to delete SLA policy
 #. Default confirmation button label
 #: src/components/crm/companies-page.tsx
+#: src/components/settings/automation/sla-policies-tab.tsx
 #: src/components/sidebar/live-customer-cards.tsx
 msgid "Confirm"
 msgstr "تأكيد"
@@ -2252,6 +2513,14 @@ msgstr "جهة اتصال"
 msgid "Contact"
 msgstr "جهة الاتصال"
 
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "Contact attribute (plan)"
+msgstr ""
+
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
+msgid "Contact Attribute Matches (optional)"
+msgstr ""
+
 #: src/components/crm/contact-detail-panel.tsx
 #: src/components/sidebar/contact-inspector-crm.tsx
 msgid "Contact blocked"
@@ -2274,10 +2543,13 @@ msgid "Contact Details"
 msgstr "تفاصيل جهة الاتصال"
 
 #: src/components/sidebar/contact-inspector.tsx
+#: src/components/workflows/workflow-condition-editor.tsx
 msgid "Contact email"
 msgstr "بريد جهة الاتصال"
 
+#. Simulator sample field label
 #: src/components/composer/tiptap-composer.tsx
+#: src/components/workflows/workflow-simulator-panel.tsx
 msgid "Contact Email"
 msgstr "بريد جهة الاتصال"
 
@@ -2292,6 +2564,10 @@ msgstr "معرّف جهة الاتصال"
 #: src/components/sidebar/contact-inspector-crm.tsx
 msgid "Contact is blocked"
 msgstr "جهة الاتصال محظورة"
+
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "Contact locale"
+msgstr ""
 
 #: src/components/settings/ai/assistants-tab.tsx
 msgid "Contact Memory"
@@ -2356,8 +2632,10 @@ msgstr "تم دمج جهات الاتصال"
 msgid "Contacts with matching email domains can be auto-linked."
 msgstr "يمكن ربط جهات الاتصال التي تتطابق نطاقات بريدها الإلكتروني تلقائياً."
 
+#. Condition operator: substring or array contains
 #. Segment filter comparison operator
 #: src/components/crm/segments-sidebar.tsx
+#: src/components/workflows/workflow-condition-editor.tsx
 msgid "contains"
 msgstr "يحتوي على"
 
@@ -2398,15 +2676,15 @@ msgstr "المتابعة عبر SSO"
 msgid "Control conversation visibility, channel access, and module-level permissions across your support organization."
 msgstr ""
 
-#: src/components/settings/automation/business-hours-tab.tsx
-msgid "Control off-hours automatic replies (when autonomous AI is off) and idle conversation auto-resolution."
-msgstr "تحكّم في الردود التلقائية خارج أوقات العمل (عندما يكون الذكاء الاصطناعي الذاتي متوقفاً) والحل التلقائي للمحادثات الخاملة."
-
 #. Custom attribute scope option
 #: src/components/analytics/sla-breaches-tab.tsx
 #: src/components/settings/custom-attributes-panel.tsx
 msgid "Conversation"
 msgstr "المحادثة"
+
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "Conversation channel"
+msgstr ""
 
 #. Workflow trigger option label
 #: src/components/workflows/workflow-builder.tsx
@@ -2420,12 +2698,25 @@ msgid "Conversation ID"
 msgstr "معرّف المحادثة"
 
 #: src/components/inbox/timeline-pane.tsx
+#: src/components/workflows/workflow-condition-editor.tsx
 msgid "Conversation priority"
 msgstr "أولوية المحادثة"
 
 #: src/components/settings/roles-settings-page.tsx
 msgid "Conversation Scope"
 msgstr "نطاق المحادثات"
+
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "Conversation status"
+msgstr ""
+
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "Conversation subject"
+msgstr ""
+
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "Conversation tags"
+msgstr ""
 
 #: src/components/inbox/shortcuts-modal.tsx
 msgid "Conversation Triage & Composer"
@@ -2479,6 +2770,10 @@ msgstr "حوّل الفيديو إلى صيغة MP4 وأعد المحاولة."
 msgid "Copied"
 msgstr "تم النسخ"
 
+#: src/components/settings/automation/business-hours-tab.tsx
+msgid "Copied Monday hours to Tuesday–Friday"
+msgstr ""
+
 #: src/components/sidebar/contact-inspector.tsx
 msgid "Copied snippet"
 msgstr "تم نسخ المقتطف"
@@ -2527,8 +2822,10 @@ msgstr "حماية وضع Copilot فقط"
 #. Button that copies email webhook URL
 #. Button that copies the HMAC secret
 #. Button that copies the workspace ID
+#. Copy JS track snippet button
 #: src/components/settings/email-channels-panel.tsx
 #: src/components/settings/omnichannel-channels-panel.tsx
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
 #: src/components/settings/workspace/workspace-identity-card.tsx
 #: src/components/settings/workspace/workspace-security-card.tsx
 msgid "Copy"
@@ -2563,6 +2860,10 @@ msgstr "نسخ رابط مركز المساعدة"
 #: src/components/settings/teams/team-row.tsx
 msgid "Copy ID for {0}"
 msgstr "نسخ معرّف {0}"
+
+#: src/components/settings/automation/business-hours-tab.tsx
+msgid "Copy Mon to Tue–Fri"
+msgstr ""
 
 #: src/components/sidebar/contact-inspector.tsx
 msgid "Copy script tag"
@@ -2622,6 +2923,10 @@ msgstr "تعذر إنشاء مساحة العمل"
 #: src/components/settings/roles-settings-page.tsx
 msgid "Could not delete custom role"
 msgstr "تعذر حذف الدور المخصص"
+
+#: src/components/settings/automation/sla-policies-tab.tsx
+msgid "Could not delete SLA policy"
+msgstr ""
 
 #: src/components/settings/sso-settings-page.tsx
 msgid "Could not delete SSO provider"
@@ -2724,6 +3029,10 @@ msgstr "تعذر بدء تفعيل 2FA"
 msgid "Could not start Copilot chat"
 msgstr "تعذر بدء محادثة Copilot"
 
+#: src/components/settings/automation/sla-policies-tab.tsx
+msgid "Could not update SLA policy"
+msgstr ""
+
 #: src/components/auth/login-form.tsx
 msgid "Could not verify SSO domain."
 msgstr "تعذر التحقق من نطاق SSO."
@@ -2745,7 +3054,7 @@ msgstr "إنشاء"
 msgid "Create & Continue"
 msgstr "إنشاء ومتابعة"
 
-#: src/components/settings/workflows-panel.tsx
+#: src/components/settings/automation/macros-tab.tsx
 msgid "Create a canned response template to speed up repetitive replies."
 msgstr "أنشئ قالب رد جاهز لتسريع الردود المتكررة."
 
@@ -2766,8 +3075,8 @@ msgid "Create a round-robin or balanced capacity policy on the left."
 msgstr "أنشئ سياسة توزيع دوري أو سعة متوازنة على اليسار."
 
 #: src/components/settings/proactive-triggers-panel.tsx
-msgid "Create a rule above to greet visitors automatically on high-intent pages."
-msgstr "أنشئ قاعدة أعلاه للترحيب بالزوار تلقائياً في الصفحات عالية الأهمية."
+msgid "Create a rule above to greet visitors automatically on high-intent pages like /pricing or /checkout."
+msgstr ""
 
 #: src/components/settings/developer-panel.tsx
 msgid "Create a scoped REST API key above to authenticate external requests."
@@ -2794,9 +3103,13 @@ msgstr "إنشاء مساعد ذكاء اصطناعي"
 msgid "Create an isolated support workspace with its own channels, AI settings, and knowledge base."
 msgstr "أنشئ مساحة دعم معزولة بقنواتها وإعدادات الذكاء الاصطناعي وقاعدة المعرفة الخاصة بها."
 
+#: src/components/settings/automation/sla-policies-tab.tsx
+msgid "Create an SLA policy to track first-response and resolution deadlines across your inbox and analytics."
+msgstr ""
+
 #: src/components/settings/automation/assignment-policies-tab.tsx
-msgid "Create Assignment Policy v2"
-msgstr "إنشاء سياسة تعيين v2"
+msgid "Create Assignment Policy"
+msgstr ""
 
 #: src/components/settings/ai/assistants-tab.tsx
 msgid "Create Assistant"
@@ -2825,6 +3138,10 @@ msgstr "إنشاء جهة اتصال"
 #: src/components/settings/roles-settings-page.tsx
 msgid "Create Custom Role"
 msgstr "إنشاء دور مخصص"
+
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Create GitHub / Linear issue"
+msgstr ""
 
 #: src/components/inbox/issue-link-popover.tsx
 #: src/components/settings/integrations-panel.tsx
@@ -2895,7 +3212,7 @@ msgstr "إنشاء السمة الأولى"
 msgid "Create the primary owner account and provision your first RLS-isolated workspace."
 msgstr "أنشئ حساب المالك الرئيسي وأسِّس أول مساحة عمل معزولة بـ RLS."
 
-#: src/components/settings/proactive-triggers-panel.tsx
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
 msgid "Create trigger"
 msgstr "إنشاء مشغّل"
 
@@ -2939,12 +3256,10 @@ msgstr "جارٍ إنشاء الحساب..."
 
 #. Loading state while creating a workspace
 #. Submit button loading state while creating a semantic monitor
-#. Submit button loading state while creating a trigger
 #. Submit button while creating an ingestion source
 #: src/components/knowledge/sources-card.tsx
 #: src/components/onboarding/create-workspace-form.tsx
 #: src/components/settings/ai/monitors-tab.tsx
-#: src/components/settings/proactive-triggers-panel.tsx
 msgid "Creating..."
 msgstr "جارٍ الإنشاء..."
 
@@ -3159,10 +3474,6 @@ msgstr "نوع البيانات"
 msgid "Date"
 msgstr "تاريخ"
 
-#: src/components/settings/workflows-panel.tsx
-msgid "Declarative YAML workflow automation with deterministic branching, SLA policies, and reusable macros."
-msgstr "أتمتة سير العمل بصيغة YAML تصريحية مع تفرّع حتمي وسياسات SLA وماكرو قابل لإعادة الاستخدام."
-
 #. Subtitle under Show on all pages radio option
 #: src/components/settings/workspace/workspace-widget-visibility-card.tsx
 msgid "Default across your site"
@@ -3180,6 +3491,10 @@ msgstr "الاتصال الافتراضي"
 msgid "Default corner for the live chat launcher. Embeds can still override this per page."
 msgstr ""
 
+#: src/components/settings/automation/sla-policies-tab.tsx
+msgid "Default fallback"
+msgstr ""
+
 #: src/components/settings/sso-settings-page.tsx
 msgid "Default JIT Role"
 msgstr "الدور الافتراضي للتزويد الفوري"
@@ -3189,8 +3504,12 @@ msgid "Default Locale"
 msgstr "اللغة الافتراضية"
 
 #: src/components/workflows/workflow-builder.tsx
-msgid "Default path"
-msgstr "المسار الافتراضي"
+msgid "Default path actions"
+msgstr ""
+
+#: src/components/settings/automation/sla-policy-modal.tsx
+msgid "Default policy — applies to any conversation that does not match a more specific conditional SLA policy."
+msgstr ""
 
 #: src/components/settings/roles-settings-page.tsx
 msgid "Default workspace role (no override)"
@@ -3199,6 +3518,10 @@ msgstr "الدور الافتراضي لمساحة العمل"
 #: src/components/settings/roles-settings-page.tsx
 msgid "Define granular conversation visibility scopes, channel restrictions, and module permissions."
 msgstr "حدّد نطاقات رؤية المحادثات وتقييد القنوات وصلاحيات الوحدات."
+
+#: src/components/settings/automation/business-hours-tab.tsx
+msgid "Define operating hours for SLA calculations, off-hours auto-replies, and idle thread auto-resolution."
+msgstr ""
 
 #: src/components/settings/workspace/workspace-labels-card.tsx
 msgid "Define standardized conversation labels with colors for consistent triage and filtering."
@@ -3217,7 +3540,15 @@ msgid "Deflection Rate"
 msgstr "نسبة الحل الذاتي"
 
 #. Bulk action button to delete selected articles
+#. Confirm deleting assignment policy
+#. Confirm deleting proactive trigger
+#. Confirm deleting workflow
+#. Confirmation button deleting a macro
 #: src/components/knowledge/articles-card.tsx
+#: src/components/settings/automation/assignment-policies-tab.tsx
+#: src/components/settings/automation/macros-tab.tsx
+#: src/components/settings/proactive-triggers-panel.tsx
+#: src/components/settings/workflows-panel.tsx
 msgid "Delete"
 msgstr "حذف"
 
@@ -3227,7 +3558,11 @@ msgstr "حذف"
 msgid "Delete \"{0}\"?"
 msgstr "هل تريد حذف \"{0}\"؟"
 
+#. Accessible label for SLA policy delete button
 #. Accessible label for button deleting a saved segment
+#. Accessible label for macro delete button
+#. Accessible label for proactive trigger delete button
+#. Accessible label for workflow delete button
 #. Aria label for button that deletes a custom attribute
 #. Aria label for button that deletes a semantic monitor
 #. Aria label for button that deletes a team
@@ -3242,10 +3577,13 @@ msgstr "هل تريد حذف \"{0}\"؟"
 #: src/components/knowledge/portals-card.tsx
 #: src/components/settings/ai/assistants-tab.tsx
 #: src/components/settings/ai/monitors-tab.tsx
+#: src/components/settings/automation/macros-tab.tsx
+#: src/components/settings/automation/sla-policies-tab.tsx
 #: src/components/settings/custom-attributes-panel.tsx
 #: src/components/settings/email-channels-panel.tsx
 #: src/components/settings/integrations-panel.tsx
 #: src/components/settings/omnichannel-channels-panel.tsx
+#: src/components/settings/proactive-triggers-panel.tsx
 #: src/components/settings/teams/team-row.tsx
 #: src/components/settings/whatsapp-channels-panel.tsx
 #: src/components/settings/workflows-panel.tsx
@@ -3395,6 +3733,14 @@ msgstr "ستصل إشعارات سطح المكتب حتى عند إغلاق ا�
 msgid "Details"
 msgstr "التفاصيل"
 
+#: src/components/settings/automation/sla-policy-modal.tsx
+msgid "Detect"
+msgstr ""
+
+#: src/components/workflows/workflow-templates.ts
+msgid "Detect billing/invoice requests and tag automatically"
+msgstr ""
+
 #: src/components/settings/ai/monitors-tab.tsx
 msgid "Detect recurring product bugs, churn signals, or compliance topics across live and recent conversations in plain English."
 msgstr "اكتشف أخطاء المنتج المتكررة أو مؤشرات فقدان العملاء أو مواضيع الامتثال عبر المحادثات المباشرة والأخيرة بلغة بسيطة."
@@ -3435,10 +3781,10 @@ msgstr "الاتجاه"
 msgid "Disable 2FA"
 msgstr "تعطيل 2FA"
 
-#. Badge when a proactive trigger is inactive
 #. Pre-chat form toggle state label
 #. Pre-chat preview badge when the form is turned off
-#: src/components/settings/proactive-triggers-panel.tsx
+#: src/components/settings/automation/business-hours-tab.tsx
+#: src/components/settings/proactive/proactive-rule-simulator.tsx
 #: src/components/settings/sso-settings-page.tsx
 #: src/components/settings/workspace/prechat/prechat-preview.tsx
 #: src/components/settings/workspace/workspace-prechat-card.tsx
@@ -3473,6 +3819,10 @@ msgstr "فشل التجاهل"
 #: src/components/settings/developer-panel.tsx
 msgid "Dismiss secret banner"
 msgstr "إخفاء شريط السر"
+
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
+msgid "Display delay after match (seconds)"
+msgstr ""
 
 #: src/components/settings/custom-attributes-panel.tsx
 msgid "Display name"
@@ -3512,13 +3862,17 @@ msgstr "لا تعكس كل رد للوكيل في Slack."
 msgid "Docs path"
 msgstr "مسار التوثيق"
 
+#. Condition operator: negated contains
 #. Segment filter comparison operator
 #: src/components/crm/segments-sidebar.tsx
+#: src/components/workflows/workflow-condition-editor.tsx
 msgid "does not contain"
 msgstr "لا يحتوي على"
 
+#. Condition operator: inequality
 #. Segment filter comparison operator
 #: src/components/crm/segments-sidebar.tsx
+#: src/components/workflows/workflow-condition-editor.tsx
 msgid "does not equal"
 msgstr "لا يساوي"
 
@@ -3585,18 +3939,57 @@ msgstr "قائمة منسدلة"
 msgid "Dropdown options (comma or newline separated)"
 msgstr "خيارات القائمة المنسدلة (مفصولة بفواصل أو أسطر جديدة)"
 
+#: src/components/workflows/workflow-simulator-panel.tsx
+msgid "Dry-Run Simulator"
+msgstr ""
+
+#. Accessible label for proactive trigger duplicate button
+#. Accessible label for workflow duplicate button
+#. placeholder {0}: trigger.name
+#. placeholder {0}: workflow.name
+#: src/components/settings/proactive-triggers-panel.tsx
+#: src/components/settings/workflows-panel.tsx
+msgid "Duplicate {0}"
+msgstr ""
+
+#: src/components/settings/workflows-panel.tsx
+msgid "Duplicate workflow"
+msgstr ""
+
 #. Language option in default locale select
 #: src/components/settings/workspace/workspace-branding-card.tsx
 msgid "Dutch (nl)"
 msgstr "الهولندية (nl)"
 
-#: src/components/settings/automation/business-hours-tab.tsx
-msgid "e.g. 2880 (48 hours)"
-msgstr "مثل: 2880 (48 ساعة)"
+#. Placeholder for optional fair-assign cap input
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "e.g. 10 (optional)"
+msgstr ""
+
+#. Placeholder for optional fair-assign window input
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "e.g. 60 (optional)"
+msgstr ""
+
+#: src/components/settings/automation/macro-builder-card.tsx
+msgid "e.g. Acknowledge & tag billing"
+msgstr ""
 
 #: src/components/settings/workspace/prechat/prechat-field-editor.tsx
 msgid "e.g. Company name"
 msgstr "مثل: اسم الشركة"
+
+#: src/components/settings/automation/sla-policy-modal.tsx
+msgid "e.g. Enterprise Priority SLA"
+msgstr ""
+
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
+msgid "e.g. Pricing page assist"
+msgstr ""
+
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "e.g. refund or billing dispute"
+msgstr ""
 
 #. Example saved inbox view name placeholder
 #: src/components/inbox/filter-builder-dialog.tsx
@@ -3612,12 +4005,14 @@ msgstr "مثل: عملاء VIP"
 #. Button to edit the selected contact
 #: src/components/crm/companies-page.tsx
 #: src/components/crm/contact-detail-panel.tsx
-#: src/components/settings/workflows-panel.tsx
+#: src/components/settings/automation/sla-policies-tab.tsx
 msgid "Edit"
 msgstr "تحرير"
 
 #. Accessible label for button editing a saved segment
 #. Accessible label for button editing an article
+#. Accessible label for macro edit button
+#. Accessible label for proactive trigger edit button
 #. Aria label for button that edits a custom attribute
 #. Aria label for button that edits a team
 #. Card title when editing an existing AI assistant
@@ -3629,7 +4024,9 @@ msgstr "تحرير"
 #: src/components/knowledge/collections-card.tsx
 #: src/components/knowledge/portals-card.tsx
 #: src/components/settings/ai/assistants-tab.tsx
+#: src/components/settings/automation/macros-tab.tsx
 #: src/components/settings/custom-attributes-panel.tsx
+#: src/components/settings/proactive-triggers-panel.tsx
 #: src/components/settings/teams/team-row.tsx
 msgid "Edit {0}"
 msgstr "تحرير {0}"
@@ -3638,6 +4035,10 @@ msgstr "تحرير {0}"
 #: src/components/inbox/ai-timeline-items.tsx
 msgid "Edit args"
 msgstr "تحرير الوسائط"
+
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "Edit Assignment Policy"
+msgstr ""
 
 #: src/components/settings/custom-attributes-panel.tsx
 msgid "Edit attribute"
@@ -3659,9 +4060,27 @@ msgstr ""
 msgid "Edit Identity Provider"
 msgstr ""
 
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "Edit in YAML"
+msgstr ""
+
+#: src/components/settings/automation/macro-builder-card.tsx
+msgid "Edit Macro"
+msgstr ""
+
 #: src/components/inbox/ai-timeline-items.tsx
 msgid "Edit MCP tool arguments"
 msgstr "تحرير وسائط أداة MCP"
+
+#. Aria label for button that edits an assignment policy
+#. placeholder {0}: p.name
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "Edit policy {0}"
+msgstr ""
+
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
+msgid "Edit Proactive Trigger"
+msgstr ""
 
 #: src/components/settings/sso-settings-page.tsx
 msgid "Edit provider"
@@ -3694,10 +4113,16 @@ msgid "Edited arguments must be valid JSON"
 msgstr "يجب أن تكون الوسائط المحرَّرة بصيغة JSON صالحة"
 
 #. Status notice when loading a workflow into the builder
+#. Status notice when loading a workflow into the builder
+#. placeholder {0}: found.name
 #. placeholder {0}: workflow.name
 #: src/components/workflows/workflow-builder.tsx
 msgid "Editing {0}"
 msgstr "جارٍ تحرير {0}"
+
+#: src/components/workflows/workflow-builder.tsx
+msgid "Editing saved"
+msgstr ""
 
 #: src/components/composer/tiptap-composer.tsx
 msgid "Editor AI"
@@ -3809,6 +4234,10 @@ msgstr "التضمينات المتجهية"
 msgid "Embeddings & Domain"
 msgstr "التضمينات والنطاق"
 
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
+msgid "Emit custom events from your app with <0>{trackSnippet}</0>"
+msgstr ""
+
 #. Heading for emoji autocomplete popover
 #: src/components/composer/tiptap-composer.tsx
 msgid "Emoji"
@@ -3844,12 +4273,12 @@ msgstr ""
 msgid "Enable Two-Factor Authentication"
 msgstr "تفعيل المصادقة الثنائية"
 
-#. Badge when a proactive trigger is active
 #. Pre-chat form toggle state label
 #. Toggle label indicating whether the SLA policy is active
+#. Toggle label indicating whether the proactive trigger is active
 #. Toggle label indicating whether the workflow is active
 #: src/components/settings/automation/sla-policy-modal.tsx
-#: src/components/settings/proactive-triggers-panel.tsx
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
 #: src/components/settings/sso-settings-page.tsx
 #: src/components/settings/workspace/workspace-prechat-card.tsx
 #: src/components/workflows/workflow-builder.tsx
@@ -3912,6 +4341,11 @@ msgstr "أدخل عنوان بريد إلكتروني صالحاً"
 #: src/components/settings/workspace/workspace-profile-card.tsx
 msgid "Enter a valid hostname (e.g. help.acme.com)"
 msgstr "أدخل اسم مضيف صالحاً (مثل: help.acme.com)"
+
+#: src/components/settings/automation/business-hours-tab.tsx
+#: src/components/settings/automation/sla-policy-modal.tsx
+msgid "Enter a valid IANA timezone (e.g. UTC or America/New_York)."
+msgstr ""
 
 #: src/components/settings/workspace/workspace-widget-visibility-card.tsx
 msgid "Enter a valid path or URL rule"
@@ -3980,11 +4414,21 @@ msgid "Enterprise SSO requires the Enterprise plan"
 msgstr ""
 
 #: src/components/workflows/workflow-builder.tsx
-msgid "Entry condition"
-msgstr "شرط الدخول"
+msgid "Entry conditions"
+msgstr ""
 
+#: src/components/workflows/workflow-simulator-panel.tsx
+msgid "Entry conditions did not match"
+msgstr ""
+
+#: src/components/workflows/workflow-simulator-panel.tsx
+msgid "Entry conditions matched"
+msgstr ""
+
+#. Condition operator: exact equality
 #. Segment filter comparison operator
 #: src/components/crm/segments-sidebar.tsx
+#: src/components/workflows/workflow-condition-editor.tsx
 msgid "equals"
 msgstr "يساوي"
 
@@ -4025,18 +4469,29 @@ msgid "Escalated to human agents"
 msgstr "مُحالة إلى وكلاء بشريين"
 
 #: src/components/settings/automation/assignment-policies-tab.tsx
-msgid "Evaluated automatically on team or queue assignment."
-msgstr "يُقيَّم تلقائياً عند التعيين إلى فريق أو قائمة انتظار."
+msgid "Evaluated automatically on team, channel, or workspace routing."
+msgstr ""
+
+#: src/components/settings/proactive-triggers-panel.tsx
+msgid "Every visit"
+msgstr ""
 
 #: src/components/settings/ai/monitors-tab.tsx
 msgid "Exclude rule (optional)"
 msgstr "قاعدة الاستبعاد (اختياري)"
 
+#. Badge listing excluded URL patterns for a trigger
+#. placeholder {0}: trigger.rules.urlExcludes.join(', ')
+#: src/components/settings/proactive-triggers-panel.tsx
+msgid "Excludes: {0}"
+msgstr ""
+
+#: src/components/settings/automation/workflow-runs-tab.tsx
 #: src/components/settings/workflows-panel.tsx
 msgid "Execution History"
 msgstr "سجل التنفيذ"
 
-#: src/components/settings/workflows-panel.tsx
+#: src/components/settings/automation/workflow-runs-tab.tsx
 msgid "Executions will stream here whenever triggers fire."
 msgstr "ستظهر عمليات التنفيذ هنا كلما تم تشغيل المشغّلات."
 
@@ -4096,7 +4551,7 @@ msgid "External Thread Links"
 msgstr "روابط المحادثات الخارجية"
 
 #. Fallback error detail when creating a label fails
-#. Fallback error detail when creating a macro fails
+#. Fallback error detail when saving a macro fails
 #. Fallback error detail when saving an SLA policy fails
 #. Generic error fallback
 #. Message delivery status: failed to send
@@ -4104,6 +4559,7 @@ msgstr "روابط المحادثات الخارجية"
 #: src/components/inbox/timeline-pane.tsx
 #: src/components/settings/automation/macro-builder-card.tsx
 #: src/components/settings/automation/sla-policy-modal.tsx
+#: src/components/settings/automation/workflow-runs-tab.tsx
 #: src/components/settings/workspace/workspace-labels-card.tsx
 msgid "Failed"
 msgstr "فشل"
@@ -4136,7 +4592,7 @@ msgstr "فشل إنشاء المجموعة"
 msgid "Failed to create team"
 msgstr "فشل إنشاء الفريق"
 
-#: src/components/settings/proactive-triggers-panel.tsx
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
 msgid "Failed to create trigger"
 msgstr "فشل إنشاء المشغّل"
 
@@ -4164,6 +4620,10 @@ msgstr "فشل حذف الشركة"
 msgid "Failed to delete contact"
 msgstr "فشل حذف جهة الاتصال"
 
+#: src/components/settings/automation/macros-tab.tsx
+msgid "Failed to delete macro"
+msgstr ""
+
 #: src/components/crm/contact-notes-panel.tsx
 msgid "Failed to delete note"
 msgstr "فشل حذف الملاحظة"
@@ -4180,8 +4640,20 @@ msgstr "فشل حذف الشريحة"
 msgid "Failed to delete team"
 msgstr "فشل حذف الفريق"
 
+#: src/components/settings/proactive-triggers-panel.tsx
+msgid "Failed to delete trigger"
+msgstr ""
+
 #: src/components/settings/workflows-panel.tsx
 msgid "Failed to delete workflow"
+msgstr ""
+
+#: src/components/settings/proactive-triggers-panel.tsx
+msgid "Failed to duplicate trigger"
+msgstr ""
+
+#: src/components/settings/workflows-panel.tsx
+msgid "Failed to duplicate workflow"
 msgstr ""
 
 #: src/components/settings/integrations-panel.tsx
@@ -4350,13 +4822,30 @@ msgstr ""
 msgid "Failed to update domain"
 msgstr "فشل تحديث النطاق"
 
+#: src/components/settings/automation/macro-builder-card.tsx
+msgid "Failed to update macro"
+msgstr ""
+
 #: src/components/settings/members-invitations-panel.tsx
 msgid "Failed to update member"
 msgstr "فشل تحديث العضو"
 
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "Failed to update policy"
+msgstr ""
+
 #: src/components/settings/teams/team-row.tsx
 msgid "Failed to update team"
 msgstr "فشل تحديث الفريق"
+
+#: src/components/settings/proactive-triggers-panel.tsx
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
+msgid "Failed to update trigger"
+msgstr ""
+
+#: src/components/settings/workflows-panel.tsx
+msgid "Failed to update workflow"
+msgstr ""
 
 #: src/components/settings/workspace/workspace-profile-card.tsx
 msgid "Failed to update workspace"
@@ -4372,8 +4861,8 @@ msgid "Fair"
 msgstr "مقبول"
 
 #: src/components/settings/automation/assignment-policies-tab.tsx
-msgid "Fair-Assign Cap"
-msgstr "الحد الأقصى للتوزيع العادل"
+msgid "Fair-Assign Cap (max chats/window)"
+msgstr ""
 
 #: src/components/settings/automation/assignment-policies-tab.tsx
 msgid "Fair-Assign Window (min)"
@@ -4421,6 +4910,10 @@ msgstr "تصفية حسب التقييم"
 msgid "Filter conversations"
 msgstr "تصفية المحادثات"
 
+#: src/components/settings/automation/workflow-runs-tab.tsx
+msgid "Filter runs by status"
+msgstr ""
+
 #. Heading for segment filter rules
 #: src/components/crm/segments-sidebar.tsx
 msgid "Filters"
@@ -4435,14 +4928,19 @@ msgstr "تُدمج عوامل التصفية بالرابط AND. استخدم at
 msgid "Finish setting up your account for <0>{0}</0>."
 msgstr "أكمل إعداد حسابك للبريد <0>{0}</0>."
 
+#: src/components/inbox/sla-indicator.tsx
 #: src/components/settings/analytics-dashboard.tsx
 msgid "First Response"
 msgstr "أول استجابة"
 
 #. Column header for SLA first-response time target in minutes
 #: src/components/settings/automation/sla-policy-modal.tsx
-msgid "First Response (m)"
-msgstr "الاستجابة الأولى (د)"
+msgid "First Response (min)"
+msgstr ""
+
+#: src/components/settings/automation/sla-policies-tab.tsx
+msgid "First response target"
+msgstr ""
 
 #: src/components/crm/contact-detail-panel.tsx
 msgid "First seen"
@@ -4451,6 +4949,10 @@ msgstr "أول ظهور"
 #: src/components/setup/setup-wizard.tsx
 msgid "First Workspace"
 msgstr "أول مساحة عمل"
+
+#: src/components/settings/automation/sla-policies-tab.tsx
+msgid "First-response and resolution targets evaluated on new conversations and priority changes. Conditional policies take precedence over defaults."
+msgstr ""
 
 #. Badge indicating initial instance setup
 #: src/components/setup/setup-wizard.tsx
@@ -4533,6 +5035,11 @@ msgstr ""
 #: src/components/settings/email-channels-panel.tsx
 msgid "From: {0} <{1}> · Reply domain: <0>{2}</0>"
 msgstr "من: {0} <{1}> · نطاق الرد: <0>{2}</0>"
+
+#. Short abbreviation for First Response Time SLA
+#: src/components/inbox/sla-indicator.tsx
+msgid "FRT"
+msgstr ""
 
 #: src/components/auth/signup-form.tsx
 msgid "Full Name"
@@ -4639,7 +5146,7 @@ msgstr "جيد"
 msgid "Granular RBAC & scopes"
 msgstr "صلاحيات RBAC ونطاقات دقيقة"
 
-#: src/components/settings/proactive-triggers-panel.tsx
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
 msgid "Greeting message"
 msgstr "رسالة الترحيب"
 
@@ -4713,6 +5220,11 @@ msgstr "رابط مركز المساعدة"
 msgid "Helper text"
 msgstr "نص توضيحي"
 
+#. Example placeholder reply for a canned macro; CONTACT_NAME_TOKEN is a literal variable token
+#: src/components/settings/automation/macro-builder-card.tsx
+msgid "Hi {CONTACT_NAME_TOKEN}, thanks for reaching out — we are looking into this now."
+msgstr ""
+
 #: src/components/settings/workspace/prechat/prechat-preview.tsx
 msgid "Hi there! How can we help?"
 msgstr "مرحباً! كيف يمكننا مساعدتك؟"
@@ -4785,6 +5297,10 @@ msgstr "تم تدوير سر HMAC"
 msgid "Hourly"
 msgstr "ساعي"
 
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "HTTP method"
+msgstr ""
+
 #. Example URL or path placeholder in the widget visibility tester
 #: src/components/settings/workspace/visibility/visibility-url-tester.tsx
 msgid "https://example.com/checkout or /pricing"
@@ -4832,6 +5348,10 @@ msgstr ""
 #: src/components/settings/ai/monitors-tab.tsx
 msgid "Ignore declined card or CVV errors"
 msgstr "تجاهل أخطاء رفض البطاقة أو رمز CVV"
+
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "Ignores presence"
+msgstr ""
 
 #. Slash command label for uploading an image
 #: src/components/knowledge/editor/kb-block-editor.tsx
@@ -4957,6 +5477,11 @@ msgstr "تهيئة Subiza"
 msgid "Inline code"
 msgstr "شيفرة مضمنة"
 
+#. Button inserting macro text into composer draft
+#: src/components/composer/tiptap-composer.tsx
+msgid "Insert"
+msgstr ""
+
 #: src/components/knowledge/editor/kb-block-editor.tsx
 msgid "Insert a 3 × 2 table"
 msgstr "إدراج جدول 3 × 2"
@@ -4992,6 +5517,10 @@ msgstr "إدراج متغير"
 #: src/components/sidebar/copilot-tab.tsx
 msgid "Inserted into reply composer"
 msgstr "تم الإدراج في محرر الرد"
+
+#: src/components/settings/automation/workflow-runs-tab.tsx
+msgid "Inspect recent deterministic workflow runs and per-action outcomes."
+msgstr ""
 
 #: src/components/inbox/conversation-list.tsx
 msgid "Instagram"
@@ -5037,10 +5566,16 @@ msgstr "لغة الواجهة"
 
 #. Badge on internal agent-only note
 #. Composer tab for internal agent-only note
+#. Reply visibility option visible only to teammates
 #: src/components/composer/tiptap-composer.tsx
 #: src/components/inbox/timeline-pane.tsx
+#: src/components/workflows/workflow-action-editor.tsx
 msgid "Internal Note"
 msgstr "ملاحظة داخلية"
+
+#: src/components/settings/automation/macro-builder-card.tsx
+msgid "Internal note text..."
+msgstr ""
 
 #: src/components/settings/billing-settings-page.tsx
 msgid "Internal workspace · enterprise-equivalent access"
@@ -5066,6 +5601,10 @@ msgstr ""
 #: src/components/settings/workspace/workspace-prechat-card.tsx
 msgid "Invalid pre-chat configuration"
 msgstr "إعدادات ما قبل الدردشة غير صالحة"
+
+#: src/components/settings/automation/business-hours-tab.tsx
+msgid "Invalid timezone"
+msgstr ""
 
 #: src/components/auth/login-form.tsx
 #: src/components/settings/security-settings-page.tsx
@@ -5149,15 +5688,33 @@ msgstr "ادعُ فريقك"
 msgid "Invited as {roleLabel}."
 msgstr ""
 
+#: src/components/settings/automation/macros-tab.tsx
+msgid "Invoke with / to insert text or # to send and execute actions."
+msgstr ""
+
+#. Condition operator: field missing
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "is empty"
+msgstr ""
+
+#. Condition operator: value not in list
 #. Segment filter comparison operator
 #: src/components/crm/segments-sidebar.tsx
+#: src/components/workflows/workflow-condition-editor.tsx
 msgid "is not one of"
 msgstr "ليس ضمن"
 
+#. Condition operator: value in list
 #. Segment filter comparison operator
 #: src/components/crm/segments-sidebar.tsx
+#: src/components/workflows/workflow-condition-editor.tsx
 msgid "is one of"
 msgstr "ضمن"
+
+#. Condition operator: field exists
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "is set"
+msgstr ""
 
 #. Toolbar button to create or link an engineering issue
 #: src/components/inbox/issue-link-popover.tsx
@@ -5182,13 +5739,17 @@ msgid "Issue linked"
 msgstr "تم ربط المشكلة"
 
 #: src/components/inbox/issue-link-popover.tsx
-#: src/components/workflows/workflow-builder.tsx
+#: src/components/workflows/workflow-action-editor.tsx
 msgid "Issue title"
 msgstr "عنوان المشكلة"
 
 #: src/components/settings/integrations-panel.tsx
 msgid "Issue Title"
 msgstr "عنوان المشكلة"
+
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Issue tracker provider"
+msgstr ""
 
 #: src/components/inbox/issue-link-popover.tsx
 msgid "Issue URL (optional)"
@@ -5527,11 +6088,19 @@ msgstr ""
 msgid "Live Customer Cards"
 msgstr "بطاقات العملاء المباشرة"
 
+#: src/components/settings/proactive/proactive-rule-simulator.tsx
+msgid "Live Rule Simulator"
+msgstr ""
+
 #: src/components/settings/analytics-dashboard.tsx
 msgid "Live View"
 msgstr "العرض المباشر"
 
-#: src/components/workflows/workflow-builder.tsx
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
+msgid "Live Visitor Preview"
+msgstr ""
+
+#: src/components/workflows/workflow-action-editor.tsx
 msgid "Load balanced (Scale+)"
 msgstr ""
 
@@ -5629,6 +6198,10 @@ msgstr ""
 msgid "Long text"
 msgstr "نص طويل"
 
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "Longest waiting customer"
+msgstr ""
+
 #. SLA conversation priority tier
 #: src/components/analytics/sla-breaches-tab.tsx
 #: src/components/settings/automation/sla-policy-modal.tsx
@@ -5643,6 +6216,10 @@ msgstr "تم إنشاء الماكرو"
 msgid "Macro creation failed"
 msgstr "فشل إنشاء الماكرو"
 
+#: src/components/settings/automation/macros-tab.tsx
+msgid "Macro deleted"
+msgstr ""
+
 #: src/components/composer/tiptap-composer.tsx
 msgid "Macro executed"
 msgstr "تم تنفيذ الماكرو"
@@ -5650,6 +6227,20 @@ msgstr "تم تنفيذ الماكرو"
 #: src/components/composer/tiptap-composer.tsx
 msgid "Macro failed"
 msgstr "فشل الماكرو"
+
+#: src/components/settings/automation/macro-builder-card.tsx
+msgid "Macro updated"
+msgstr ""
+
+#. Composer toolbar button opening the macros browser
+#: src/components/composer/tiptap-composer.tsx
+#: src/components/settings/workflows-panel.tsx
+msgid "Macros"
+msgstr ""
+
+#: src/components/composer/tiptap-composer.tsx
+msgid "Macros (/ to insert, # to run)"
+msgstr ""
 
 #: src/components/settings/email-channels-panel.tsx
 msgid "Mailbox connected via OAuth"
@@ -5701,10 +6292,14 @@ msgstr "التصنيفات المُدارة"
 
 #. Workflow trigger option label
 #: src/components/workflows/workflow-builder.tsx
-msgid "Manual macro"
-msgstr "ماكرو يدوي"
+msgid "Manual macro executed"
+msgstr ""
 
-#: src/components/workflows/workflow-builder.tsx
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "Manual macro title"
+msgstr ""
+
+#: src/components/workflows/workflow-action-editor.tsx
 msgid "Manual queue"
 msgstr ""
 
@@ -5721,9 +6316,31 @@ msgstr "تعليم الكل كمقروء"
 msgid "Markdown / Text"
 msgstr "Markdown / نص"
 
+#. Prefix before ALL/ANY match selector
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "Match"
+msgstr ""
+
 #: src/components/settings/ai/monitors-tab.tsx
 msgid "Match criteria (positive prompt)"
 msgstr "معايير المطابقة (موجه إيجابي)"
+
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
+msgid "Match visitors by custom attributes passed to SubizaSettings.attributes or Subiza('identify')."
+msgstr ""
+
+#: src/components/settings/proactive/proactive-rule-simulator.tsx
+msgid "Matched (lower priority)"
+msgstr ""
+
+#: src/components/settings/proactive/proactive-rule-simulator.tsx
+msgid "Matches all visitors (no filters configured)"
+msgstr ""
+
+#. Condition operator: regular expression match
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "matches regex"
+msgstr ""
 
 #: src/components/settings/members-invitations-panel.tsx
 msgid "Max concurrent chats"
@@ -5859,12 +6476,30 @@ msgstr "دمج جهتي الاتصال المحددتين"
 msgid "Message"
 msgstr "رسالة"
 
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "Message body"
+msgstr ""
+
 #: src/components/composer/tiptap-composer.tsx
 msgid "Message composer"
 msgstr "محرر الرسائل"
 
+#. Workflow trigger option label
+#: src/components/workflows/workflow-builder.tsx
+msgid "Message or event created"
+msgstr ""
+
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "Message sender type"
+msgstr ""
+
 #: src/components/inbox/conversation-list.tsx
 msgid "Messenger"
+msgstr ""
+
+#. SLA target satisfied status
+#: src/components/inbox/sla-indicator.tsx
+msgid "Met"
 msgstr ""
 
 #: src/components/settings/sso-settings-page.tsx
@@ -5879,13 +6514,17 @@ msgstr "تُقدَّم المقاييس من جداول تجميعية ساعي�
 msgid "Mine Gaps Now"
 msgstr "استخراج الفجوات الآن"
 
-#: src/components/settings/proactive-triggers-panel.tsx
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
 msgid "Minimum seconds on page"
 msgstr "الحد الأدنى للثواني في الصفحة"
 
 #: src/components/knowledge/kb-suggestions-card.tsx
 msgid "Mining failed"
 msgstr "فشل استخراج الفجوات"
+
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Minutes (e.g. 60)"
+msgstr ""
 
 #: src/components/settings/billing-settings-page.tsx
 msgid "Mobile money charge failed"
@@ -5978,7 +6617,7 @@ msgstr "بريدي الوارد"
 #: src/components/knowledge/sources-card.tsx
 #: src/components/settings/custom-attributes-panel.tsx
 #: src/components/settings/mcp-settings-panel.tsx
-#: src/components/settings/proactive-triggers-panel.tsx
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
 #: src/components/settings/whatsapp-channels-panel.tsx
 #: src/components/settings/workspace/prechat/prechat-preview.tsx
 msgid "Name"
@@ -5997,9 +6636,9 @@ msgstr "التنقل"
 msgid "Navigation & Layout"
 msgstr "التنقل والتخطيط"
 
-#: src/components/workflows/workflow-builder.tsx
-msgid "Nested branch conditions — edit in YAML"
-msgstr "شروط فرع متداخلة — حرّرها بصيغة YAML"
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "Nested or negated YAML condition preserved"
+msgstr ""
 
 #: src/components/settings/billing-settings-page.tsx
 msgid "Network"
@@ -6009,10 +6648,12 @@ msgstr "الشبكة"
 msgid "Network error while uploading media"
 msgstr "خطأ في الشبكة أثناء رفع الوسائط"
 
+#. Button resetting workflow builder to a blank new workflow
 #. Button starting a new Copilot chat thread
 #. Button that starts creating a new AI assistant
 #: src/components/settings/ai/assistants-tab.tsx
 #: src/components/sidebar/copilot-tab.tsx
+#: src/components/workflows/workflow-builder.tsx
 msgid "New"
 msgstr "جديد"
 
@@ -6041,26 +6682,22 @@ msgstr "ملاحظة جديدة"
 msgid "New Password"
 msgstr ""
 
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
+msgid "New Proactive Trigger"
+msgstr ""
+
 #: src/components/crm/segments-sidebar.tsx
 msgid "New segment"
 msgstr "شريحة جديدة"
 
+#: src/components/settings/automation/sla-policies-tab.tsx
 #: src/components/settings/automation/sla-policy-modal.tsx
-#: src/components/settings/workflows-panel.tsx
 msgid "New SLA Policy"
 msgstr "سياسة SLA جديدة"
 
 #: src/components/auth/login-form.tsx
 msgid "New to Subiza? <0>Create an account</0>"
 msgstr "جديد في Subiza؟ <0>أنشئ حساباً</0>"
-
-#: src/components/settings/proactive-triggers-panel.tsx
-msgid "New Trigger Rule"
-msgstr "قاعدة مشغّل جديدة"
-
-#: src/components/workflows/workflow-builder.tsx
-msgid "New workflow"
-msgstr "سير عمل جديد"
 
 #: src/components/layout/app-shell.tsx
 #: src/components/layout/mobile-nav-bar.tsx
@@ -6130,6 +6767,10 @@ msgstr "لا"
 #: src/components/analytics/dimension-report-tab.tsx
 msgid "No {title} data in range"
 msgstr "لا توجد بيانات {title} في النطاق"
+
+#: src/components/workflows/workflow-simulator-panel.tsx
+msgid "No actions would run for this sample input."
+msgstr ""
 
 #: src/components/inbox/issue-link-popover.tsx
 msgid "No active GitHub or Linear connection is configured for this workspace."
@@ -6217,9 +6858,9 @@ msgstr "لم يتم إعداد حقول مخصصة. سيظهر حقلا الاس
 msgid "No custom roles created yet."
 msgstr "لم يتم إنشاء أدوار مخصصة بعد."
 
-#: src/components/settings/workflows-panel.tsx
-msgid "No custom SLA policies yet"
-msgstr "لا توجد سياسات SLA مخصصة بعد"
+#: src/components/workflows/workflow-builder.tsx
+msgid "No default actions. Add an action or configure conditional branches."
+msgstr ""
 
 #: src/components/settings/mcp-settings-panel.tsx
 msgid "No description provided"
@@ -6237,6 +6878,10 @@ msgstr "لا توجد اتصالات بريد إلكتروني مُعدّة"
 msgid "No embedding model"
 msgstr "لا يوجد نموذج تضمين"
 
+#: src/components/settings/proactive/proactive-rule-simulator.tsx
+msgid "No enabled trigger matches this simulated visitor."
+msgstr ""
+
 #: src/components/settings/workspace/workspace-widget-visibility-card.tsx
 msgid "No excluded pages yet. Add a path or URL pattern above."
 msgstr ""
@@ -6248,10 +6893,6 @@ msgstr "لا توجد روابط خارجية بعد"
 #: src/components/knowledge/sources-card.tsx
 msgid "No external sources configured"
 msgstr "لا توجد مصادر خارجية مُعدّة"
-
-#: src/components/settings/automation/macro-builder-card.tsx
-msgid "No extra actions. Add actions to run automatically when invoked via #."
-msgstr "لا توجد إجراءات إضافية. أضف إجراءات للتشغيل التلقائي عند الاستدعاء عبر #."
 
 #: src/components/crm/csv-import-dialog.tsx
 msgid "No file selected"
@@ -6269,9 +6910,17 @@ msgstr "لا توجد عوامل تصفية — تطابق هذه الشريحة
 msgid "No first response yet"
 msgstr "لا توجد استجابة أولى بعد"
 
+#: src/components/settings/automation/macro-builder-card.tsx
+msgid "No follow-up actions. Add actions to run automatically when invoked via # or the composer macro menu."
+msgstr ""
+
 #: src/components/analytics/ai-handoff-tab.tsx
 msgid "No handoffs recorded"
 msgstr "لا توجد تحويلات مسجلة"
+
+#: src/components/settings/automation/business-hours-tab.tsx
+msgid "No holidays scheduled. Business-hour SLA clocks pause on listed dates."
+msgstr ""
 
 #: src/components/crm/companies-page.tsx
 msgid "No linked contacts. Link contacts from their profile or by matching email domain."
@@ -6281,7 +6930,11 @@ msgstr "لا توجد جهات اتصال مرتبطة. اربط جهات الا
 msgid "No live card endpoints"
 msgstr "لا توجد نقاط نهاية للبطاقات المباشرة"
 
-#: src/components/settings/workflows-panel.tsx
+#: src/components/composer/tiptap-composer.tsx
+msgid "No macros available. Create macros under Automation → Macros."
+msgstr ""
+
+#: src/components/settings/automation/macros-tab.tsx
 msgid "No macros yet"
 msgstr "لا توجد وحدات ماكرو بعد"
 
@@ -6304,6 +6957,10 @@ msgstr "لا توجد مقاطع مطابقة"
 #: src/components/command-palette/command-palette.tsx
 msgid "No matching commands or threads."
 msgstr "لا توجد أوامر أو محادثات مطابقة."
+
+#: src/components/settings/automation/macros-tab.tsx
+msgid "No matching macros"
+msgstr ""
 
 #: src/components/inbox/conversation-list.tsx
 msgid "No matching threads"
@@ -6377,9 +7034,17 @@ msgstr "لم يتم إعداد أي فرق توجيه بعد."
 msgid "No routing teams yet"
 msgstr "لا توجد فرق توجيه بعد"
 
+#: src/components/settings/automation/workflow-runs-tab.tsx
+msgid "No runs match this status"
+msgstr ""
+
 #: src/components/analytics/sla-breaches-tab.tsx
 msgid "No SLA breaches"
 msgstr "لا توجد تجاوزات SLA"
+
+#: src/components/settings/automation/sla-policies-tab.tsx
+msgid "No SLA policies configured"
+msgstr ""
 
 #: src/components/settings/sso-settings-page.tsx
 msgid "No SSO providers configured yet."
@@ -6417,7 +7082,7 @@ msgstr "لا توجد تسليمات Webhook بعد."
 msgid "No WhatsApp channels connected"
 msgstr "لا توجد قنوات WhatsApp متصلة"
 
-#: src/components/settings/workflows-panel.tsx
+#: src/components/settings/automation/workflow-runs-tab.tsx
 msgid "No workflow runs yet"
 msgstr "لا توجد عمليات تشغيل لسير العمل بعد"
 
@@ -6438,6 +7103,10 @@ msgstr "لا شيء"
 #: src/components/settings/automation/sla-policy-modal.tsx
 msgid "Normal"
 msgstr "عادية"
+
+#: src/components/settings/proactive/proactive-rule-simulator.tsx
+msgid "Not matched"
+msgstr ""
 
 #. Collapsible inspector section for contact notes
 #. Contact detail tab showing internal team notes
@@ -6502,11 +7171,10 @@ msgstr ""
 msgid "OAuth stores encrypted tokens on the server and avoids copying bot tokens manually."
 msgstr "يخزّن OAuth الرموز المشفّرة على الخادم ويغنيك عن نسخ رموز البوت يدوياً."
 
-#. Boolean setting state label
-#. Boolean setting state label
-#: src/components/settings/automation/assignment-policies-tab.tsx
-msgid "off"
-msgstr "متوقف"
+#. Suffix after ALL/ANY match selector
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "of these rules"
+msgstr ""
 
 #. AI autonomy mode label when disabled
 #: src/components/settings/ai-settings-panel.tsx
@@ -6541,15 +7209,17 @@ msgstr "عنوان وضع عدم الاتصال"
 msgid "Oldest / Lowest first"
 msgstr "الأقدم / الأدنى أولاً"
 
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "Oldest created first"
+msgstr ""
+
 #: src/components/settings/channels-page.tsx
 msgid "Omnichannel Ready"
 msgstr "جاهز لتعدد القنوات"
 
-#. Boolean setting state label
-#. Boolean setting state label
-#: src/components/settings/automation/assignment-policies-tab.tsx
-msgid "on"
-msgstr "مفعّل"
+#: src/components/settings/proactive-triggers-panel.tsx
+msgid "Once per visitor"
+msgstr ""
 
 #: src/components/onboarding/workspace-onboarding-flow.tsx
 msgid "Once you open an invitation link from your email, you'll join that workspace automatically."
@@ -6560,6 +7230,14 @@ msgstr "بمجرد فتح رابط الدعوة من بريدك الإلكترو
 #: src/components/settings/workspace/prechat/prechat-preview.tsx
 msgid "Online"
 msgstr "متصل"
+
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "Online presence required"
+msgstr ""
+
+#: src/components/settings/automation/sla-policy-modal.tsx
+msgid "Only apply when conditions match"
+msgstr ""
 
 #: src/components/knowledge/editor/kb-block-editor.tsx
 msgid "Only image files are supported"
@@ -6618,6 +7296,10 @@ msgstr "فتح لوحة الأوامر"
 msgid "Open Command Palette"
 msgstr "فتح لوحة الأوامر"
 
+#: src/components/settings/automation/workflow-runs-tab.tsx
+msgid "Open conversation"
+msgstr ""
+
 #: src/components/analytics/live-view-tab.tsx
 msgid "Open Conversations"
 msgstr "المحادثات المفتوحة"
@@ -6646,6 +7328,11 @@ msgstr "فتح قائمة التنقل"
 #: src/components/notifications/notification-bell.tsx
 msgid "Open notification center"
 msgstr "فتح مركز الإشعارات"
+
+#. Live badge showing workspace is currently within business hours
+#: src/components/settings/automation/business-hours-tab.tsx
+msgid "Open now · {liveClock}"
+msgstr ""
 
 #: src/components/auth/verify-email-notice.tsx
 msgid "Open the email sent to <0>{email}</0> (check spam if it doesn't arrive within a minute)."
@@ -6693,12 +7380,6 @@ msgstr "جارٍ فتح مساحة عملك..."
 msgid "Operator"
 msgstr "عامل المقارنة"
 
-#. Placeholder for optional fair-assign cap input
-#. Placeholder for optional fair-assign window input
-#: src/components/settings/automation/assignment-policies-tab.tsx
-msgid "Optional"
-msgstr "اختياري"
-
 #: src/components/settings/workspace/workspace-labels-card.tsx
 msgid "Optional description"
 msgstr "وصف اختياري"
@@ -6706,6 +7387,10 @@ msgstr "وصف اختياري"
 #: src/components/settings/workspace/prechat/prechat-field-editor.tsx
 msgid "Optional hint inside input"
 msgstr "تلميح اختياري داخل الحقل"
+
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Optional issue description template"
+msgstr ""
 
 #: src/components/settings/workspace/prechat/prechat-field-editor.tsx
 msgid "Optional note below input"
@@ -6745,6 +7430,11 @@ msgstr "نظّم مجموعات مركز المساعدة العام، واست�
 #: src/components/inbox/timeline-pane.tsx
 msgid "Original message unavailable"
 msgstr "الرسالة الأصلية غير متاحة"
+
+#. Live badge showing workspace is currently outside business hours
+#: src/components/settings/automation/business-hours-tab.tsx
+msgid "Out of office · {liveClock}"
+msgstr ""
 
 #: src/components/settings/automation/business-hours-tab.tsx
 msgid "Out-of-Office Auto-Responder"
@@ -6835,8 +7525,14 @@ msgstr "الصق رابط Webhook أدناه في إعدادات لوحة تطب
 msgid "Paste this tag before <0></body></0> on your web application or marketing site."
 msgstr "الصق هذا الوسم قبل <0></body></0> في تطبيق الويب أو موقعك التسويقي."
 
+#. Badge when a proactive trigger is inactive
+#. Badge when an SLA policy is paused
 #. Status badge when managed AI engine is paused
+#. Workflow status badge
 #: src/components/settings/ai-settings-panel.tsx
+#: src/components/settings/automation/sla-policies-tab.tsx
+#: src/components/settings/proactive-triggers-panel.tsx
+#: src/components/settings/workflows-panel.tsx
 msgid "Paused"
 msgstr "متوقف مؤقتاً"
 
@@ -6910,10 +7606,18 @@ msgstr "احذف مساحة العمل هذه نهائياً مع جميع ال�
 msgid "Permission denied"
 msgstr "تم رفض الإذن"
 
+#. Filter tab showing personal macros
+#. Macro visibility badge
 #. Saved view visible only to current agent
 #: src/components/inbox/filter-builder-dialog.tsx
+#: src/components/settings/automation/macros-tab.tsx
 msgid "Personal"
 msgstr "شخصي"
+
+#. Macro visibility private to current user
+#: src/components/settings/automation/macro-builder-card.tsx
+msgid "Personal only"
+msgstr ""
 
 #. CSV import target field for phone
 #. Contact profile field label for phone number
@@ -6939,6 +7643,10 @@ msgstr "رقم الهاتف"
 #: src/components/settings/whatsapp-channels-panel.tsx
 msgid "Phone number ID"
 msgstr "معرّف رقم الهاتف"
+
+#: src/components/settings/workflows-panel.tsx
+msgid "Pick a starter template or build your first trigger-to-action workflow on the left."
+msgstr ""
 
 #: src/components/auth/reset-password-form.tsx
 msgid "Pick a strong password with at least 10 characters."
@@ -7089,18 +7797,27 @@ msgstr "البريد الإلكتروني الرئيسي للدعم"
 #. Filter label for conversation priority
 #. Heading for conversation priority dropdown
 #. Placeholder for numeric binding priority
+#. Simulator sample field label
 #. Sort option for conversation priority
 #: src/components/analytics/sla-breaches-tab.tsx
 #: src/components/inbox/filter-builder-dialog.tsx
 #: src/components/inbox/timeline-pane.tsx
 #: src/components/settings/ai/assistants-tab.tsx
 #: src/components/settings/automation/sla-policy-modal.tsx
+#: src/components/workflows/workflow-simulator-panel.tsx
 msgid "Priority"
 msgstr "الأولوية"
 
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
+msgid "Priority (lower fires first)"
+msgstr ""
+
 #. Numeric priority label on a proactive trigger card
+#. Priority number on winning simulated trigger
 #. placeholder {0}: trigger.priority
+#. placeholder {0}: winner.trigger.priority
 #: src/components/settings/proactive-triggers-panel.tsx
+#: src/components/settings/proactive/proactive-rule-simulator.tsx
 msgid "Priority {0}"
 msgstr "الأولوية {0}"
 
@@ -7149,9 +7866,25 @@ msgstr "تظهر هنا ملاحظات الفريق الخاصة حول جهة �
 msgid "Private to workspace agents"
 msgstr "خاص بوكلاء مساحة العمل"
 
-#: src/components/settings/proactive-triggers-panel.tsx
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
 msgid "Proactive trigger created"
 msgstr "تم إنشاء المشغّل الاستباقي"
+
+#: src/components/settings/proactive-triggers-panel.tsx
+msgid "Proactive trigger deleted"
+msgstr ""
+
+#: src/components/settings/proactive-triggers-panel.tsx
+msgid "Proactive trigger enabled"
+msgstr ""
+
+#: src/components/settings/proactive-triggers-panel.tsx
+msgid "Proactive trigger paused"
+msgstr ""
+
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
+msgid "Proactive trigger updated"
+msgstr ""
 
 #: src/components/command-palette/command-palette.tsx
 #: src/components/layout/navigation-config.ts
@@ -7217,8 +7950,14 @@ msgstr "أقسام عامة وداخلية"
 msgid "Public help-center and private internal sections."
 msgstr "مركز مساعدة عام وأقسام داخلية خاصة."
 
+#: src/components/settings/automation/business-hours-tab.tsx
+msgid "Public Holidays (SLA & OOO Excluded Dates)"
+msgstr ""
+
 #. Composer tab for customer-visible reply
+#. Reply visibility option sent to the customer
 #: src/components/composer/tiptap-composer.tsx
+#: src/components/workflows/workflow-action-editor.tsx
 msgid "Public Reply"
 msgstr "رد عام"
 
@@ -7269,6 +8008,10 @@ msgstr "قوائم الانتظار"
 #: src/components/layout/secondary-sidebar.tsx
 msgid "Quick jump..."
 msgstr "انتقال سريع..."
+
+#: src/components/workflows/workflow-builder.tsx
+msgid "Quick-start templates"
+msgstr ""
 
 #. ARIA label for blockquote formatting button
 #. Editor toolbar button for blockquote
@@ -7329,10 +8072,6 @@ msgstr "السبب: {0} يتم تجاهل الرسائل الواردة من ج�
 msgid "Recent Conversations"
 msgstr "المحادثات الأخيرة"
 
-#: src/components/settings/workflows-panel.tsx
-msgid "Recent deterministic workflow evaluations."
-msgstr "أحدث تقييمات سير العمل الحتمية."
-
 #: src/components/settings/audit-log-panel.tsx
 msgid "Recent Events"
 msgstr "الأحداث الأخيرة"
@@ -7369,8 +8108,10 @@ msgstr "جارٍ إعادة التوجيه إلى {providerName}..."
 msgid "Redirecting..."
 msgstr "جارٍ إعادة التوجيه..."
 
+#. Button refreshing workflow execution history
 #. Button that reloads the audit log
 #: src/components/settings/audit-log-panel.tsx
+#: src/components/settings/automation/workflow-runs-tab.tsx
 msgid "Refresh"
 msgstr "تحديث"
 
@@ -7459,6 +8200,18 @@ msgstr "أزل {targetUrl} وأوقف جميع تسليمات الأحداث ا�
 msgid "Remove action"
 msgstr "إزالة الإجراء"
 
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
+msgid "Remove attribute match"
+msgstr ""
+
+#: src/components/workflows/workflow-builder.tsx
+msgid "Remove branch action"
+msgstr ""
+
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "Remove condition"
+msgstr ""
+
 #: src/components/settings/workspace/prechat/prechat-field-editor.tsx
 msgid "Remove field"
 msgstr "إزالة الحقل"
@@ -7466,6 +8219,15 @@ msgstr "إزالة الحقل"
 #: src/components/crm/segments-sidebar.tsx
 msgid "Remove filter"
 msgstr "إزالة عامل التصفية"
+
+#. Accessible label for button removing a holiday date
+#: src/components/settings/automation/business-hours-tab.tsx
+msgid "Remove holiday {date}"
+msgstr ""
+
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Remove labels / tags"
+msgstr ""
 
 #: src/components/settings/members-invitations-panel.tsx
 msgid "Remove member"
@@ -7555,6 +8317,9 @@ msgstr ""
 #: src/components/inbox/ai-timeline-items.tsx
 #: src/components/inbox/conversation-list.tsx
 #: src/components/inbox/timeline-pane.tsx
+#: src/components/settings/automation/assignment-policies-tab.tsx
+#: src/components/settings/automation/macros-tab.tsx
+#: src/components/settings/automation/sla-policies-tab.tsx
 #: src/components/sidebar/live-customer-cards.tsx
 msgid "Request failed"
 msgstr "فشل الطلب"
@@ -7565,7 +8330,6 @@ msgid "Request failed ({0})"
 msgstr "فشل الطلب ({0})"
 
 #: src/components/settings/privacy-panel.tsx
-#: src/components/settings/proactive-triggers-panel.tsx
 #: src/components/settings/whatsapp-channels-panel.tsx
 #: src/lib/api.ts
 msgid "Request failed ({status})"
@@ -7586,9 +8350,9 @@ msgstr "طلب الاسم عند الإرسال"
 msgid "Required"
 msgstr "مطلوب"
 
-#: src/components/settings/proactive-triggers-panel.tsx
-msgid "Required events"
-msgstr "الأحداث المطلوبة"
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
+msgid "Required custom events (optional, comma-separated)"
+msgstr ""
 
 #: src/components/settings/workspace/prechat/prechat-field-editor.tsx
 msgid "Required only if visitor submits the form (skipping stays allowed)"
@@ -7660,10 +8424,19 @@ msgstr ""
 msgid "Resize image"
 msgstr "تغيير حجم الصورة"
 
+#. Short label for Resolution SLA target
+#: src/components/inbox/sla-indicator.tsx
+msgid "Resolution"
+msgstr ""
+
 #. Column header for SLA resolution time target in minutes
 #: src/components/settings/automation/sla-policy-modal.tsx
-msgid "Resolution (m)"
-msgstr "وقت الحل (د)"
+msgid "Resolution (min)"
+msgstr ""
+
+#: src/components/settings/automation/sla-policies-tab.tsx
+msgid "Resolution target"
+msgstr ""
 
 #: src/components/settings/analytics-dashboard.tsx
 msgid "Resolution target met"
@@ -7709,9 +8482,9 @@ msgstr "احترام الحد الأقصى للتزامن"
 msgid "Respect online presence"
 msgstr "احترام حالة الاتصال"
 
-#: src/components/settings/workflows-panel.tsx
-msgid "Response and resolution targets evaluated with workspace business hours."
-msgstr "تُقيَّم أهداف الاستجابة والحل وفق ساعات عمل مساحة العمل."
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "Respects chat capacity"
+msgstr ""
 
 #: src/components/settings/developer-panel.tsx
 msgid "REST & Webhooks"
@@ -7819,8 +8592,17 @@ msgstr "تدوير السر"
 msgid "Rotate widget HMAC secret?"
 msgstr "هل تريد تدوير سر HMAC للأداة؟"
 
-#: src/components/workflows/workflow-builder.tsx
+#. Assignment distribution mode badge
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "Round Robin"
+msgstr ""
+
+#: src/components/workflows/workflow-action-editor.tsx
 msgid "Round robin (Scale+)"
+msgstr ""
+
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "Round Robin (strict rotation)"
 msgstr ""
 
 #. Label for the AI routing model card
@@ -7865,11 +8647,8 @@ msgstr "فرق التوجيه"
 msgid "Row {0}: {1}"
 msgstr "الصف {0}: {1}"
 
-#: src/components/settings/proactive-triggers-panel.tsx
-msgid "Rules are additive: every configured predicate must match before the widget opens."
-msgstr "القواعد تراكمية: يجب أن يتطابق كل شرط مُعدّ قبل فتح الأداة."
-
 #. Action badge to execute a macro
+#. Button immediately sending and executing a macro
 #: src/components/composer/tiptap-composer.tsx
 msgid "Run"
 msgstr "تشغيل"
@@ -7878,7 +8657,12 @@ msgstr "تشغيل"
 msgid "Run a 7-day backfill or wait for new inbound messages matching this monitor."
 msgstr "شغّل استرجاعاً لمدة 7 أيام أو انتظر رسائل واردة جديدة تطابق هذا المراقب."
 
+#: src/components/workflows/workflow-simulator-panel.tsx
+msgid "Run Dry-Run"
+msgstr ""
+
 #: src/components/composer/tiptap-composer.tsx
+#: src/components/workflows/workflow-action-editor.tsx
 msgid "Run macro"
 msgstr "تشغيل ماكرو"
 
@@ -7886,7 +8670,7 @@ msgstr "تشغيل ماكرو"
 msgid "Run Macro (#)"
 msgstr "تشغيل ماكرو (#)"
 
-#: src/components/workflows/workflow-builder.tsx
+#: src/components/workflows/workflow-action-editor.tsx
 msgid "Run the configured AI agent"
 msgstr "تشغيل وكيل الذكاء الاصطناعي المُعدّ"
 
@@ -7894,6 +8678,10 @@ msgstr "تشغيل وكيل الذكاء الاصطناعي المُعدّ"
 #: src/components/inbox/ai-timeline-items.tsx
 msgid "Running..."
 msgstr "جارٍ التشغيل..."
+
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "Runs on every matching trigger event"
+msgstr ""
 
 #. Example comma-separated dropdown options placeholder
 #: src/components/settings/workspace/prechat/prechat-field-editor.tsx
@@ -7907,6 +8695,11 @@ msgstr "هوية SAML 2.0 وOIDC"
 #: src/components/settings/sso-settings-page.tsx
 msgid "SAML 2.0 and OIDC SSO are part of Subiza Enterprise (/ee). Set SUBIZA_LICENSE_KEY to enable this module."
 msgstr "SAML 2.0 وOIDC SSO جزء من Subiza Enterprise (/ee). اضبط SUBIZA_LICENSE_KEY لتفعيلها."
+
+#. Simulator sample field label
+#: src/components/workflows/workflow-simulator-panel.tsx
+msgid "Sample Message Body"
+msgstr ""
 
 #. Day of week in business hours schedule
 #: src/components/settings/automation/business-hours-tab.tsx
@@ -8035,7 +8828,7 @@ msgstr "حفظ سير العمل"
 msgid "Save your backup codes somewhere safe."
 msgstr "احفظ رموزك الاحتياطية في مكان آمن."
 
-#: src/components/settings/workflows-panel.tsx
+#: src/components/settings/automation/macros-tab.tsx
 msgid "Saved Macros"
 msgstr "الماكرو المحفوظ"
 
@@ -8051,9 +8844,11 @@ msgstr "العروض المحفوظة"
 msgid "Saved Workflows"
 msgstr "عمليات سير العمل المحفوظة"
 
+#. Loading label while saving a workflow
 #. Submit button loading state while saving AI agent settings
 #. Submit button loading state while saving MCP tool policies
 #. Submit button loading state while saving a macro
+#. Submit button loading state while saving a proactive trigger
 #. Submit button loading state while saving an AI assistant
 #. Submit button loading state while saving an SLA policy
 #. Submit button loading state while saving branding settings
@@ -8079,11 +8874,13 @@ msgstr "عمليات سير العمل المحفوظة"
 #: src/components/settings/email-channels-panel.tsx
 #: src/components/settings/mcp-settings-panel.tsx
 #: src/components/settings/privacy-panel.tsx
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
 #: src/components/settings/teams/team-row.tsx
 #: src/components/settings/workspace/workspace-branding-card.tsx
 #: src/components/settings/workspace/workspace-prechat-card.tsx
 #: src/components/settings/workspace/workspace-profile-card.tsx
 #: src/components/settings/workspace/workspace-widget-visibility-card.tsx
+#: src/components/workflows/workflow-builder.tsx
 msgid "Saving..."
 msgstr "جارٍ الحفظ..."
 
@@ -8114,17 +8911,17 @@ msgid "Scanning..."
 msgstr "جارٍ الفحص..."
 
 #. Custom attributes table column header for record scope
-#. Input label for assignment policy scope (workspace or team)
+#. Input label for assignment policy scope (workspace, team, or channel)
 #. Select label for custom attribute record scope
 #: src/components/settings/automation/assignment-policies-tab.tsx
 #: src/components/settings/custom-attributes-panel.tsx
 msgid "Scope"
 msgstr "النطاق"
 
-#. placeholder {0}: p.targetType
+#. Assignment policy target scope label
 #: src/components/settings/automation/assignment-policies-tab.tsx
-msgid "Scope: {0} · Presence: {presenceState} · Capacity: {capacityState}"
-msgstr "النطاق: {0} · الحضور: {presenceState} · السعة: {capacityState}"
+msgid "Scope: {targetLabel}"
+msgstr ""
 
 #: src/components/settings/developer-panel.tsx
 msgid "Scoped API keys, Standard Webhooks with DLQ replay, and Live Customer Cards. OpenAPI docs available at /docs."
@@ -8168,6 +8965,10 @@ msgstr "البحث في قاعدة المعرفة"
 msgid "Search knowledge chunks..."
 msgstr "البحث في مقاطع المعرفة..."
 
+#: src/components/composer/tiptap-composer.tsx
+msgid "Search macros..."
+msgstr ""
+
 #: src/components/crm/companies-page.tsx
 msgid "Search name or domain…"
 msgstr "ابحث بالاسم أو النطاق…"
@@ -8180,8 +8981,16 @@ msgstr "ابحث بالاسم أو البريد الإلكتروني أو اله
 msgid "Search Playground"
 msgstr "ساحة تجربة البحث"
 
+#: src/components/settings/automation/macros-tab.tsx
+msgid "Search title, shortcut, or text..."
+msgstr ""
+
 #: src/components/settings/members-invitations-panel.tsx
 msgid "Seat limit reached ({seatsOccupied} / {seatLimit}). Revoke a pending invite or upgrade your plan to add more members."
+msgstr ""
+
+#: src/components/settings/proactive/proactive-rule-simulator.tsx
+msgid "Seconds on page"
 msgstr ""
 
 #: src/components/settings/developer-panel.tsx
@@ -8241,6 +9050,10 @@ msgstr "اختر محادثة لعرض تفاصيل جهة الاتصال."
 msgid "Select a monitor to view trend spikes and matched conversations."
 msgstr "اختر مراقباً لعرض طفرات الاتجاه والمحادثات المطابقة."
 
+#: src/components/settings/automation/macro-builder-card.tsx
+msgid "Select agent..."
+msgstr ""
+
 #: src/components/inbox/conversation-list.tsx
 msgid "Select all conversations"
 msgstr "تحديد جميع المحادثات"
@@ -8253,13 +9066,33 @@ msgstr "اختر خياراً…"
 msgid "Select exactly two contacts to merge"
 msgstr "حدّد جهتي اتصال بالضبط للدمج"
 
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Select macro"
+msgstr ""
+
 #: src/components/settings/roles-settings-page.tsx
 msgid "Select member..."
 msgstr "اختر عضواً..."
 
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Select team"
+msgstr ""
+
+#: src/components/settings/automation/macro-builder-card.tsx
+msgid "Select team..."
+msgstr ""
+
+#: src/components/workflows/workflow-builder.tsx
+msgid "Select workflow to edit"
+msgstr ""
+
 #: src/components/layout/mobile-nav-bar.tsx
 msgid "Select workspace"
 msgstr "اختر مساحة عمل"
+
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Select workspace agent"
+msgstr ""
 
 #: src/components/settings/email-channels-panel.tsx
 msgid "Self-Hosted IMAP / SMTP"
@@ -8300,11 +9133,16 @@ msgstr "إرسال نص المحادثة بالبريد"
 msgid "Send Invitation"
 msgstr "إرسال دعوة"
 
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Send outbound webhook"
+msgstr ""
+
 #: src/components/inbox/shortcuts-modal.tsx
 msgid "Send reply and resolve"
 msgstr "إرسال الرد وحل المحادثة"
 
 #: src/components/inbox/shortcuts-modal.tsx
+#: src/components/workflows/workflow-action-editor.tsx
 msgid "Send reply or internal note"
 msgstr "إرسال رد أو ملاحظة داخلية"
 
@@ -8314,6 +9152,10 @@ msgstr ""
 
 #: src/components/auth/login-form.tsx
 msgid "Send sign-in link"
+msgstr ""
+
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Send Slack alert"
 msgstr ""
 
 #: src/components/inbox/timeline-pane.tsx
@@ -8350,12 +9192,24 @@ msgid "Sent"
 msgstr "تم الإرسال"
 
 #: src/components/settings/proactive-triggers-panel.tsx
-msgid "Server-evaluated URL, dwell-time, event, and attribute rules that engage visitors inside the web widget."
-msgstr "قواعد URL وزمن البقاء والأحداث والسمات المُقيَّمة على الخادم للتفاعل مع الزوار داخل أداة الويب."
+msgid "Server-evaluated URL, dwell-time, custom event, and contact attribute rules that engage visitors with a non-intrusive widget bubble."
+msgstr ""
 
 #: src/components/layout/primary-rail.tsx
 msgid "Session"
 msgstr "الجلسة"
+
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "Set both Fair-Assign Window and Fair-Assign Cap together, or leave both empty."
+msgstr ""
+
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Set priority"
+msgstr ""
+
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Set status"
+msgstr ""
 
 #: src/components/settings/billing-settings-page.tsx
 msgid "Set SUBIZA_LICENSE_KEY and configure Polar or Flutterwave to enable cloud billing."
@@ -8373,9 +9227,20 @@ msgstr "شارك بضع تفاصيل حتى نتمكن من مساعدتك بش�
 msgid "Share resolved autonomously"
 msgstr "النسبة المحلولة تلقائياً"
 
+#. Filter tab showing workspace-shared macros
+#. Macro visibility badge
+#: src/components/settings/automation/macros-tab.tsx
+msgid "Shared"
+msgstr ""
+
 #: src/components/knowledge/articles-card.tsx
 msgid "Shared across translations"
 msgstr "مشترك بين الترجمات"
+
+#. Macro visibility shared with whole workspace
+#: src/components/settings/automation/macro-builder-card.tsx
+msgid "Shared with workspace"
+msgstr ""
 
 #. Pre-chat field type option for single-line text input
 #: src/components/settings/workspace/prechat/prechat-field-editor.tsx
@@ -8412,6 +9277,10 @@ msgstr "إظهار اختصارات لوحة المفاتيح"
 #. Radio option to show the chat widget launcher on every page
 #: src/components/settings/workspace/workspace-widget-visibility-card.tsx
 msgid "Show on all pages"
+msgstr ""
+
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
+msgid "Show once per visitor"
 msgstr ""
 
 #: src/components/auth/password-input.tsx
@@ -8534,6 +9403,14 @@ msgstr "تم تسجيل الخروج"
 msgid "Signing in..."
 msgstr "جارٍ تسجيل الدخول..."
 
+#: src/components/settings/proactive/proactive-rule-simulator.tsx
+msgid "Simulate a visitor session to see which trigger wins by priority and why others match or skip."
+msgstr ""
+
+#: src/components/workflows/workflow-simulator-panel.tsx
+msgid "Simulation failed"
+msgstr ""
+
 #: src/components/settings/workspace/prechat/prechat-preview.tsx
 msgid "Skip & chat anonymously"
 msgstr "تخطٍ والدردشة كمجهول"
@@ -8544,12 +9421,17 @@ msgstr "تخطٍ الآن"
 
 #. CSV import stat for skipped CSV rows
 #: src/components/crm/csv-import-dialog.tsx
+#: src/components/settings/automation/workflow-runs-tab.tsx
 msgid "Skipped"
 msgstr "تم تخطيه"
 
 #: src/components/analytics/dimension-report-tab.tsx
 msgid "SLA %"
 msgstr "نسبة SLA"
+
+#: src/components/workflows/workflow-templates.ts
+msgid "SLA Breach Alert"
+msgstr ""
 
 #. Workflow trigger option label
 #: src/components/workflows/workflow-builder.tsx
@@ -8561,26 +9443,59 @@ msgstr "تم خرق SLA"
 msgid "SLA Breached"
 msgstr "تم خرق SLA"
 
+#. Tooltip for breached SLA pill in conversation list
+#: src/components/inbox/sla-indicator.tsx
+msgid "SLA breached {delta} ago"
+msgstr ""
+
 #: src/components/analytics/sla-breaches-tab.tsx
 #: src/components/settings/analytics-dashboard.tsx
 msgid "SLA Breaches"
 msgstr "تجاوزات SLA"
 
+#. Tooltip for upcoming SLA countdown pill in conversation list
+#: src/components/inbox/sla-indicator.tsx
+msgid "SLA due in {delta}"
+msgstr ""
+
+#. Header pill when resolved conversation met SLA
+#: src/components/inbox/sla-indicator.tsx
 #: src/components/settings/analytics-dashboard.tsx
 msgid "SLA Met"
 msgstr "SLA مستوفى"
 
+#: src/components/settings/automation/sla-policies-tab.tsx
 #: src/components/settings/workflows-panel.tsx
 msgid "SLA Policies"
 msgstr "سياسات SLA"
+
+#: src/components/settings/workflows-panel.tsx
+msgid "SLA policies require Growth or higher"
+msgstr ""
 
 #: src/components/settings/automation/sla-policy-modal.tsx
 msgid "SLA policy created"
 msgstr "تم إنشاء سياسة SLA"
 
+#: src/components/settings/automation/sla-policies-tab.tsx
+msgid "SLA policy deleted"
+msgstr ""
+
+#: src/components/settings/automation/sla-policies-tab.tsx
+msgid "SLA policy enabled"
+msgstr ""
+
+#: src/components/settings/automation/sla-policies-tab.tsx
+msgid "SLA policy paused"
+msgstr ""
+
 #: src/components/settings/automation/sla-policy-modal.tsx
 msgid "SLA policy updated"
 msgstr "تم تحديث سياسة SLA"
+
+#: src/components/inbox/sla-indicator.tsx
+msgid "SLA Targets"
+msgstr ""
 
 #. Workflow trigger option label
 #: src/components/workflows/workflow-builder.tsx
@@ -8599,6 +9514,11 @@ msgstr ""
 #: src/components/settings/slack-connection-controls.tsx
 msgid "Slack channel"
 msgstr "قناة Slack"
+
+#. Placeholder for Slack alert message body; SLACK_TEMPLATE_HINT lists template tokens
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Slack message (supports {SLACK_TEMPLATE_HINT})"
+msgstr ""
 
 #: src/components/settings/slack-connection-controls.tsx
 msgid "Slack settings saved"
@@ -8642,6 +9562,10 @@ msgstr "تأجيل"
 #: src/components/inbox/timeline-pane.tsx
 msgid "Snooze (H)"
 msgstr "تأجيل (H)"
+
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Snooze duration in minutes"
+msgstr ""
 
 #: src/components/command-palette/command-palette.tsx
 msgid "Snooze for 1 hour"
@@ -8717,6 +9641,14 @@ msgstr "الإسبانية (es)"
 msgid "Specialize assistants by channel, language, and schedule."
 msgstr "خصّص المساعدين حسب القناة واللغة والجدول الزمني."
 
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "Specific channel"
+msgstr ""
+
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "Specific team"
+msgstr ""
+
 #: src/components/settings/sso-settings-page.tsx
 msgid "SSO provider configured"
 msgstr "تم إعداد موفّر SSO"
@@ -8763,6 +9695,10 @@ msgstr "ابدأ مساحة عمل دعم Subiza الخاصة بك خلال ثو
 msgid "Starter plan"
 msgstr "خطة Starter"
 
+#: src/components/workflows/workflow-builder.tsx
+msgid "Starter template loaded — customize and save"
+msgstr ""
+
 #: src/components/knowledge/knowledge-panel.tsx
 #: src/components/settings/ai-settings-panel.tsx
 #: src/components/settings/channels-page.tsx
@@ -8776,8 +9712,10 @@ msgstr "جارٍ بدء الاستيراد…"
 
 #. Filter label for conversation status
 #. Form label for article publication status
+#. Simulator sample field label
 #: src/components/inbox/filter-builder-dialog.tsx
 #: src/components/knowledge/articles-card.tsx
+#: src/components/workflows/workflow-simulator-panel.tsx
 msgid "Status"
 msgstr "الحالة"
 
@@ -8802,8 +9740,10 @@ msgstr "قوية"
 
 #. Label for email subject input in composer
 #. Liquid variable label for conversation subject
+#. Simulator sample field label
 #: src/components/composer/email-composer-fields.tsx
 #: src/components/composer/tiptap-composer.tsx
+#: src/components/workflows/workflow-simulator-panel.tsx
 msgid "Subject"
 msgstr "الموضوع"
 
@@ -8974,6 +9914,15 @@ msgstr "موجه النظام"
 msgid "Table"
 msgstr "جدول"
 
+#: src/components/workflows/workflow-templates.ts
+msgid "Tag urgent conversations and notify your support team"
+msgstr ""
+
+#. Simulator sample field label
+#: src/components/workflows/workflow-simulator-panel.tsx
+msgid "Tags"
+msgstr ""
+
 #: src/components/sidebar/contact-inspector.tsx
 msgid "Tags & AI Triage"
 msgstr "الوسوم وفرز الذكاء الاصطناعي"
@@ -8981,6 +9930,14 @@ msgstr "الوسوم وفرز الذكاء الاصطناعي"
 #: src/components/knowledge/kb-suggestions-card.tsx
 msgid "Target collection for publishing"
 msgstr "المجموعة المستهدفة للنشر"
+
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Target priority"
+msgstr ""
+
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Target status"
+msgstr ""
 
 #. Filter label for support routing team
 #. Select label for the target routing team
@@ -9020,6 +9977,10 @@ msgstr "يجب أن يتكون اسم الفريق من حرفين على الأ
 msgid "Team Queue Load"
 msgstr "حمل قوائم الفريق"
 
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Team routing strategy"
+msgstr ""
+
 #: src/components/settings/teams/team-row.tsx
 msgid "Team updated"
 msgstr "تم تحديث الفريق"
@@ -9058,6 +10019,10 @@ msgstr ""
 msgid "Test"
 msgstr ""
 
+#: src/components/workflows/workflow-builder.tsx
+msgid "Test / Dry-Run"
+msgstr ""
+
 #. Heading for the live URL rule tester in widget visibility settings
 #: src/components/settings/workspace/visibility/visibility-url-tester.tsx
 msgid "Test a URL or path"
@@ -9071,6 +10036,11 @@ msgstr "تجربة النغمة"
 msgid "Test semantic pgvector retrieval fused with Postgres full-text search."
 msgstr "اختبر الاسترجاع الدلالي عبر pgvector المدمج مع البحث النصي الكامل في Postgres."
 
+#. Loading label while running workflow dry-run test
+#: src/components/workflows/workflow-simulator-panel.tsx
+msgid "Testing..."
+msgstr ""
+
 #. Custom attribute data type option
 #: src/components/settings/custom-attributes-panel.tsx
 msgid "Text"
@@ -9079,10 +10049,6 @@ msgstr "نص"
 #: src/components/settings/workspace/workspace-widget-visibility-card.tsx
 msgid "That page rule is already in the list"
 msgstr ""
-
-#: src/components/settings/workflows-panel.tsx
-msgid "The automation engine evaluates matching policies with business hours when conversations are created."
-msgstr "يُقيِّم محرك الأتمتة السياسات المطابقة مع ساعات العمل عند إنشاء المحادثات."
 
 #: src/components/settings/workspace/visibility/visibility-url-tester.tsx
 msgid "The floating launcher is shown on all pages."
@@ -9194,23 +10160,21 @@ msgstr "دعم المستوى الأول"
 msgid "Time"
 msgstr "الوقت"
 
-#. Workflow trigger option label
-#: src/components/workflows/workflow-builder.tsx
-msgid "Timeline event created"
-msgstr "تم إنشاء حدث في الجدول الزمني"
-
 #. CSV import target field for timezone
 #. Contact profile field label for timezone
 #. Form label for contact timezone
-#. Input label for the SLA policy timezone
 #. Label for the workspace timezone selector
 #: src/components/crm/contact-detail-panel.tsx
 #: src/components/crm/contact-form-dialog.tsx
 #: src/components/crm/csv-import-dialog.tsx
-#: src/components/settings/automation/sla-policy-modal.tsx
 #: src/components/settings/workspace/workspace-branding-card.tsx
 msgid "Timezone"
 msgstr "المنطقة الزمنية"
+
+#. Input label for the SLA policy timezone
+#: src/components/settings/automation/sla-policy-modal.tsx
+msgid "Timezone (IANA)"
+msgstr ""
 
 #: src/components/settings/workspace/visibility/visibility-url-tester.tsx
 msgid "Tip: you have a domain-specific rule configured. Enter a full URL (including the domain) to test domain rules accurately."
@@ -9232,6 +10196,18 @@ msgstr "إلى"
 #: src/components/inbox/timeline-pane.tsx
 msgid "Today"
 msgstr "اليوم"
+
+#. Accessible label for SLA policy enable/disable switch
+#. Accessible label for proactive trigger enable switch
+#. Accessible label for workflow enable/disable switch
+#. placeholder {0}: policy.name
+#. placeholder {0}: trigger.name
+#. placeholder {0}: workflow.name
+#: src/components/settings/automation/sla-policies-tab.tsx
+#: src/components/settings/proactive-triggers-panel.tsx
+#: src/components/settings/workflows-panel.tsx
+msgid "Toggle {0}"
+msgstr ""
 
 #: src/components/auth/auth-shell.tsx
 #: src/components/layout/mobile-nav-bar.tsx
@@ -9260,6 +10236,12 @@ msgstr "إظهار/إخفاء الفاحص (Cmd/Ctrl+.)"
 #: src/components/settings/developer-panel.tsx
 msgid "Toggle live card {0}"
 msgstr "تفعيل/إيقاف البطاقة المباشرة {0}"
+
+#. Accessible label for assignment policy enable switch
+#. placeholder {0}: p.name
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "Toggle policy {0}"
+msgstr ""
 
 #: src/components/command-palette/command-palette.tsx
 #: src/components/inbox/shortcuts-modal.tsx
@@ -9325,6 +10307,14 @@ msgstr "سياسات الأدوات والضوابط على الخادم"
 #: src/components/settings/billing-settings-page.tsx
 msgid "Top-up credits expire after 12 months. Monthly included credits do not roll over."
 msgstr "تنتهي صلاحية رصيد الشحن الإضافي بعد 12 شهراً. الرصيد الشهري المشمول لا يُرحَّل."
+
+#: src/components/settings/workflows-panel.tsx
+msgid "Track first-response and resolution SLAs with business hours and live inbox breach indicators on Growth, Scale, or Enterprise."
+msgstr ""
+
+#: src/components/settings/proactive/proactive-rule-simulator.tsx
+msgid "Tracked events"
+msgstr ""
 
 #: src/components/settings/automation/assignment-policies-tab.tsx
 msgid "Transactionally allocate conversations respecting online presence, max concurrent chats, and fair-assign caps."
@@ -9419,6 +10409,18 @@ msgstr "فشل اقتراح الفرز"
 msgid "Trigger"
 msgstr "المشغّل"
 
+#: src/components/workflows/workflow-action-editor.tsx
+msgid "Trigger AI agent"
+msgstr ""
+
+#: src/components/settings/proactive-triggers-panel.tsx
+msgid "Trigger duplicated"
+msgstr ""
+
+#: src/components/settings/automation/macros-tab.tsx
+msgid "Try a different search term or visibility filter."
+msgstr ""
+
 #: src/components/inbox/conversation-list.tsx
 msgid "Try adjusting your search query or clearing active filters."
 msgstr "جرّب تعديل عبارة البحث أو مسح عوامل التصفية النشطة."
@@ -9463,6 +10465,10 @@ msgstr "النوع"
 #: src/components/settings/workspace/workspace-danger-zone-card.tsx
 msgid "Type <0>{0}</0> to confirm"
 msgstr "اكتب <0>{0}</0> للتأكيد"
+
+#: src/components/settings/automation/macro-builder-card.tsx
+msgid "Type <0>/{cleanShortcut}</0> to insert or <1>#{cleanShortcut}</1> to run"
+msgstr ""
 
 #: src/components/command-palette/command-palette.tsx
 msgid "Type a command, page, or jump to conversation..."
@@ -9600,6 +10606,10 @@ msgstr "مجموعة غير معروفة"
 msgid "unknown tool"
 msgstr "أداة غير معروفة"
 
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "Unlimited capacity"
+msgstr ""
+
 #: src/components/settings/ai-settings-panel.tsx
 msgid "Unlock autonomous support agents, agent copilot drafting, semantic monitors, and BYOK provider keys on Starter, Growth, Scale, or Enterprise."
 msgstr ""
@@ -9653,12 +10663,28 @@ msgstr "حتى 20 ميجابايت. يجب أن يكون الصف الأول ص�
 msgid "Update Assistant"
 msgstr "تحديث المساعد"
 
+#: src/components/settings/automation/macro-builder-card.tsx
+msgid "Update macro"
+msgstr ""
+
 #: src/components/auth/reset-password-form.tsx
 msgid "Update password"
 msgstr ""
 
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "Update Policy"
+msgstr ""
+
 #: src/components/settings/sso-settings-page.tsx
 msgid "Update SSO Provider"
+msgstr ""
+
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
+msgid "Update trigger"
+msgstr ""
+
+#: src/components/workflows/workflow-builder.tsx
+msgid "Update workflow"
 msgstr ""
 
 #: src/components/settings/workspace/workspace-security-card.tsx
@@ -9773,13 +10799,17 @@ msgstr "عاجل"
 msgid "URL & dwell widget rules"
 msgstr "قواعد الروابط ومدة البقاء"
 
-#: src/components/settings/proactive-triggers-panel.tsx
-msgid "URL contains"
-msgstr "يحتوي URL على"
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
+msgid "URL contains (match any)"
+msgstr ""
 
 #: src/components/knowledge/sources-card.tsx
 msgid "URL Crawler"
 msgstr "زاحف URL"
+
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
+msgid "URL excludes (never fire on)"
+msgstr ""
 
 #. Badge listing URL substring rules for a trigger
 #: src/components/settings/proactive-triggers-panel.tsx
@@ -9822,6 +10852,7 @@ msgstr "استخدم رابط مشاركة أو تضمين من YouTube أو Vim
 msgid "Use authenticator app instead"
 msgstr "استخدم تطبيق المصادقة بدلاً من ذلك"
 
+#: src/components/settings/automation/business-hours-tab.tsx
 #: src/components/settings/workspace/workspace-branding-card.tsx
 msgid "Use browser timezone"
 msgstr "استخدام المنطقة الزمنية للمتصفح"
@@ -9872,6 +10903,7 @@ msgstr "القيمة"
 
 #. Accessible label for segment filter value input
 #: src/components/crm/segments-sidebar.tsx
+#: src/components/workflows/workflow-condition-editor.tsx
 msgid "Value"
 msgstr "القيمة"
 
@@ -9884,6 +10916,11 @@ msgstr "قيمة {key}"
 #: src/components/composer/tiptap-composer.tsx
 msgid "Variables ({{)"
 msgstr "المتغيرات ({{)"
+
+#. Prefix before clickable template variable chips
+#: src/components/settings/automation/macro-builder-card.tsx
+msgid "Variables:"
+msgstr ""
 
 #: src/components/auth/login-form.tsx
 #: src/components/auth/verify-email-notice.tsx
@@ -9936,10 +10973,6 @@ msgstr "جارٍ التحقق من الوصول إلى مساحة العمل و�
 msgid "Verifying..."
 msgstr "جارٍ التحقق..."
 
-#: src/components/workflows/workflow-builder.tsx
-msgid "Versioned update"
-msgstr "تحديث بإصدارات"
-
 #. Slash command label for uploading a video
 #: src/components/knowledge/editor/kb-block-editor.tsx
 msgid "Video"
@@ -9971,6 +11004,10 @@ msgstr "مشاهد"
 msgid "Views"
 msgstr "العروض"
 
+#: src/components/workflows/workflow-templates.ts
+msgid "VIP Escalation"
+msgstr ""
+
 #: src/components/settings/workspace/visibility/visibility-url-tester.tsx
 msgid "Visible because this URL did not match any excluded page rule."
 msgstr ""
@@ -10001,13 +11038,25 @@ msgstr ""
 msgid "Visitor"
 msgstr "زائر"
 
+#: src/components/settings/proactive/proactive-rule-simulator.tsx
+msgid "Visitor attributes (key=value, comma-separated)"
+msgstr ""
+
 #: src/components/settings/proactive-triggers-panel.tsx
 msgid "Visitor Engagement"
 msgstr "تفاعل الزوار"
 
+#: src/components/settings/proactive/proactive-rule-simulator.tsx
+msgid "Visitor Page URL"
+msgstr ""
+
 #: src/components/settings/workspace/prechat/prechat-preview.tsx
 msgid "Visitors start chatting immediately without a form."
 msgstr "يبدأ الزوار الدردشة فوراً دون نموذج."
+
+#: src/components/settings/workflows-panel.tsx
+msgid "Visual & YAML automation engine with live dry-run simulation, SLA targets, canned macros, and smart routing."
+msgstr ""
 
 #: src/components/layout/navigation-config.ts
 msgid "Visual builder, macros & SLAs"
@@ -10016,10 +11065,6 @@ msgstr "المنشئ المرئي والماكرو وSLA"
 #: src/components/workflows/workflow-builder.tsx
 msgid "Visual editor"
 msgstr "المحرر المرئي"
-
-#: src/components/settings/workflows-panel.tsx
-msgid "Visual nodes stay authoritative in memory with exact YAML round-trip editing."
-msgstr "تبقى العُقد المرئية مرجعية في الذاكرة مع تحرير متطابق ذهاباً وإياباً بصيغة YAML."
 
 #: src/components/settings/analytics-dashboard.tsx
 msgid "Volume"
@@ -10033,10 +11078,15 @@ msgstr "تظهر أشرطة الحجم تلقائياً عند فتح المحا
 msgid "Waiting for agent claim"
 msgstr "بانتظار استلام الوكيل"
 
+#. SLA warning threshold percentage option
+#: src/components/settings/automation/sla-policy-modal.tsx
+msgid "Warn at {pct}% elapsed"
+msgstr ""
+
 #. SLA policy warning threshold percentage badge
-#: src/components/settings/workflows-panel.tsx
-msgid "Warning at {thresholdPct}%"
-msgstr "تحذير عند {thresholdPct}%"
+#: src/components/settings/automation/sla-policies-tab.tsx
+msgid "Warn at {thresholdPct}%"
+msgstr ""
 
 #: src/components/settings/automation/sla-policy-modal.tsx
 msgid "Warning Threshold"
@@ -10229,6 +11279,14 @@ msgstr "معاينة الأداة"
 msgid "Widget script tag copied"
 msgstr "تم نسخ وسم script للأداة"
 
+#: src/components/workflows/workflow-condition-editor.tsx
+msgid "widget, email"
+msgstr ""
+
+#: src/components/settings/proactive/proactive-rule-simulator.tsx
+msgid "Winner"
+msgstr ""
+
 #: src/components/auth/login-form.tsx
 msgid "Work email"
 msgstr "بريد العمل"
@@ -10250,6 +11308,11 @@ msgstr "منشئ سير العمل"
 msgid "Workflow deleted"
 msgstr ""
 
+#: src/components/settings/workflows-panel.tsx
+msgid "Workflow duplicated"
+msgstr ""
+
+#: src/components/settings/workflows-panel.tsx
 #: src/components/workflows/workflow-builder.tsx
 msgid "Workflow enabled"
 msgstr "تم تفعيل سير العمل"
@@ -10258,9 +11321,17 @@ msgstr "تم تفعيل سير العمل"
 msgid "Workflow name"
 msgstr "اسم سير العمل"
 
+#: src/components/settings/workflows-panel.tsx
+msgid "Workflow paused"
+msgstr ""
+
 #: src/components/workflows/workflow-builder.tsx
 msgid "Workflow saved"
 msgstr "تم حفظ سير العمل"
+
+#: src/components/workflows/workflow-builder.tsx
+msgid "Workflow trigger"
+msgstr ""
 
 #: src/components/workflows/workflow-builder.tsx
 msgid "Workflow updated"
@@ -10271,6 +11342,7 @@ msgid "Workflow validation failed"
 msgstr "فشل التحقق من سير العمل"
 
 #: src/components/settings/roles-settings-page.tsx
+#: src/components/settings/workflows-panel.tsx
 msgid "Workflows"
 msgstr ""
 
@@ -10305,9 +11377,10 @@ msgstr "مساحة العمل"
 msgid "Workspace \"{0}\" created"
 msgstr "تم إنشاء مساحة العمل \"{0}\""
 
-#: src/components/settings/automation/business-hours-tab.tsx
-msgid "Workspace Business Hours Timezone (IANA)"
-msgstr "المنطقة الزمنية لساعات عمل مساحة العمل (IANA)"
+#. placeholder {0}: workspaceBusinessHours ? '' : ' (Mon–Fri 09:00–17:00)'
+#: src/components/settings/automation/sla-policy-modal.tsx
+msgid "Workspace business hours{0}"
+msgstr ""
 
 #: src/components/settings/workspace/workspace-danger-zone-card.tsx
 msgid "Workspace deleted"
@@ -10379,13 +11452,27 @@ msgstr "معرّف رابط مساحة العمل (Slug)"
 msgid "Workspace system prompt"
 msgstr "موجه النظام لمساحة العمل"
 
+#: src/components/settings/automation/business-hours-tab.tsx
+msgid "Workspace Timezone (IANA)"
+msgstr ""
+
 #: src/components/knowledge/embedding-card.tsx
 msgid "Workspace-owned BYOK embedding configuration. Saving a model change starts a zero-downtime reindex."
 msgstr "إعدادات التضمين المتجهي بنموذج BYOK المملوك لمساحة العمل. يؤدي تغيير النموذج وحفظه إلى بدء إعادة فهرسة دون توقف."
 
+#: src/components/settings/automation/assignment-policies-tab.tsx
+msgid "Workspace-wide"
+msgstr ""
+
 #: src/components/layout/primary-rail.tsx
 msgid "Workspaces"
 msgstr "مساحات العمل"
+
+#. Simulator banner showing the winning proactive trigger
+#. placeholder {0}: winner.trigger.name
+#: src/components/settings/proactive/proactive-rule-simulator.tsx
+msgid "Would fire: {0}"
+msgstr ""
 
 #. Tab to edit email reply
 #: src/components/composer/tiptap-composer.tsx
@@ -10402,8 +11489,8 @@ msgid "Write a message to preview the React Email layout."
 msgstr "اكتب رسالة لمعاينة تخطيط React Email."
 
 #: src/components/composer/tiptap-composer.tsx
-msgid "Write a public reply... (/ for macros, ⌘Enter to send, ⇧⌘Enter to resolve)"
-msgstr "اكتب رداً عاماً... (استخدم / للماكرو، ⌘Enter للإرسال، ⇧⌘Enter للحل)"
+msgid "Write a public reply... (/ insert macro, # run macro, ⌘Enter to send)"
+msgstr ""
 
 #: src/components/knowledge/articles-card.tsx
 msgid "Write an article above or ingest a GitHub / URL / PDF source."
@@ -10485,6 +11572,10 @@ msgstr "اسمك"
 
 #: src/components/auth/reset-password-form.tsx
 msgid "Your password has been reset. You can now sign in with your new password."
+msgstr ""
+
+#: src/components/settings/proactive/proactive-trigger-form-card.tsx
+msgid "Your proactive greeting appears here..."
 msgstr ""
 
 #: src/components/settings/channels-page.tsx

@@ -43,9 +43,10 @@ export interface WidgetConfigPayload {
   launcherLabel: string
   position?: WidgetPosition | undefined
   visibility?: WidgetVisibilityConfig | undefined
+  hasProactiveTriggers?: boolean | undefined
 }
 
-export type SubizaCommand = 'open' | 'close' | 'toggle' | 'identify' | 'hide' | 'show'
+export type SubizaCommand = 'open' | 'close' | 'toggle' | 'identify' | 'hide' | 'show' | 'track'
 
 export interface SubizaIdentifyPayload {
   userId: string
@@ -66,6 +67,7 @@ export interface SubizaMountContext {
   applyBrand: (color: string) => void
   onIdentify: (handler: (payload: SubizaIdentifyPayload) => void) => void
   onOpenChange: (handler: (open: boolean) => void) => void
+  onTrack: (handler: (eventName: string) => void) => void
 }
 
 /** Runtime controller returned by chat.js so the eager loader can cleanly

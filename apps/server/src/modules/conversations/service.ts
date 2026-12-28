@@ -41,6 +41,7 @@ import {
   type TimelineVisibility,
   toPublicId
 } from '@subiza/shared'
+import { computeConversationSlaStatus } from '@subiza/workflows'
 import { reserveConversationQuota, resolveWorkspaceEntitlement } from '../../libs/entitlements'
 import type { JobQueue } from '../../libs/job-queue'
 import type { AppLogger } from '../../libs/logger'
@@ -48,6 +49,7 @@ import type { RealtimeHub } from '../../libs/realtime-hub'
 import type { StorageDriver } from '../../libs/storage'
 import { aiJobNames } from '../ai/jobs'
 import { assignConversationByPolicy } from '../automation/inbox-operations-service'
+import { recalculateSlaForConversation } from '../automation/sla-service'
 import { dispatchOutboundEmailReply } from '../channels/service'
 import { buildCsatLink } from '../engagement'
 import { dispatchAgentNotification } from '../notifications/service'
@@ -169,6 +171,21 @@ export async function loadConversationSummary({
     subject: row.conv.subject,
     tags: row.conv.tagsText ?? [],
     snoozedUntil: row.conv.snoozedUntil ? row.conv.snoozedUntil.toISOString() : null,
+    slaPolicyId: row.conv.slaPolicyId ?? null,
+    firstResponseDueAt: row.conv.firstResponseDueAt
+      ? row.conv.firstResponseDueAt.toISOString()
+      : null,
+    firstRespondedAt: row.conv.firstRespondedAt ? row.conv.firstRespondedAt.toISOString() : null,
+    resolutionDueAt: row.conv.resolutionDueAt ? row.conv.resolutionDueAt.toISOString() : null,
+    resolvedAt: row.conv.resolvedAt ? row.conv.resolvedAt.toISOString() : null,
+    slaStatus: computeConversationSlaStatus({
+      status: row.conv.status,
+      firstResponseDueAt: row.conv.firstResponseDueAt,
+      firstRespondedAt: row.conv.firstRespondedAt,
+      resolutionDueAt: row.conv.resolutionDueAt,
+      resolvedAt: row.conv.resolvedAt,
+      metadata: row.conv.metadataJson
+    }),
     lastEventId: row.conv.lastEventId ? toPublicId('event', row.conv.lastEventId) : null,
     lastEventAt: row.conv.lastEventAt ? row.conv.lastEventAt.toISOString() : null,
     lastEventPreview: row.conv.lastEventPreview,
@@ -366,6 +383,23 @@ export async function listConversations({
         subject: row.conv.subject,
         tags: row.conv.tagsText ?? [],
         snoozedUntil: row.conv.snoozedUntil ? row.conv.snoozedUntil.toISOString() : null,
+        slaPolicyId: row.conv.slaPolicyId ?? null,
+        firstResponseDueAt: row.conv.firstResponseDueAt
+          ? row.conv.firstResponseDueAt.toISOString()
+          : null,
+        firstRespondedAt: row.conv.firstRespondedAt
+          ? row.conv.firstRespondedAt.toISOString()
+          : null,
+        resolutionDueAt: row.conv.resolutionDueAt ? row.conv.resolutionDueAt.toISOString() : null,
+        resolvedAt: row.conv.resolvedAt ? row.conv.resolvedAt.toISOString() : null,
+        slaStatus: computeConversationSlaStatus({
+          status: row.conv.status,
+          firstResponseDueAt: row.conv.firstResponseDueAt,
+          firstRespondedAt: row.conv.firstRespondedAt,
+          resolutionDueAt: row.conv.resolutionDueAt,
+          resolvedAt: row.conv.resolvedAt,
+          metadata: row.conv.metadataJson
+        }),
         lastEventId: row.conv.lastEventId ? toPublicId('event', row.conv.lastEventId) : null,
         lastEventAt: row.conv.lastEventAt ? row.conv.lastEventAt.toISOString() : null,
         lastEventPreview: row.conv.lastEventPreview,
@@ -1091,6 +1125,7 @@ export async function updateConversation({
           createdEvents,
           previousStatus: existing.status,
           nextStatus,
+          priorityChanged: input.priority !== undefined && input.priority !== existing.priority,
           previousAssigneeId: existing.assigneeId,
           nextAssigneeId:
             resolvedAssigneeId !== undefined ? resolvedAssigneeId : existing.assigneeId,
@@ -1114,11 +1149,20 @@ export async function updateConversation({
     }
   }
 
+  let finalSummary = txResult.summary
+  if (txResult.priorityChanged) {
+    await recalculateSlaForConversation({ dbClients, workspaceId, conversationId })
+    const refreshed = await withWorkspace({ db: dbClients.appDb, workspaceId }, async (tx) =>
+      loadConversationSummary({ tx, workspaceId, conversationId })
+    )
+    if (refreshed) finalSummary = refreshed
+  }
+
   const mappedEvents = txResult.createdEvents.map(mapTimelineEventRow)
   for (const event of mappedEvents) {
     await realtimeHub.publishTimelineEvent({ workspaceId, event })
   }
-  await realtimeHub.publishConversationUpdated({ workspaceId, conversation: txResult.summary })
+  await realtimeHub.publishConversationUpdated({ workspaceId, conversation: finalSummary })
 
   if (jobQueue && txResult.nextStatus === 'resolved' && txResult.previousStatus !== 'resolved') {
     await Promise.all([
@@ -1178,7 +1222,7 @@ export async function updateConversation({
   return {
     ok: true,
     data: {
-      conversation: txResult.summary,
+      conversation: finalSummary,
       events: mappedEvents
     }
   }

@@ -714,7 +714,17 @@ export async function createApp({
       .use(createAdminModule({ dbClients, authPlugin, keyConfig, env, jobQueue, pubsub }))
       .use(createMcpModule({ dbClients, authPlugin, realtimeHub, jobQueue, keyConfig, env }))
       .use(createDeveloperModule({ dbClients, authPlugin, keyConfig, jobQueue, env }))
-      .use(createAutomationModule({ dbClients, authPlugin, keyConfig, realtimeHub, jobQueue, env }))
+      .use(
+        createAutomationModule({
+          dbClients,
+          authPlugin,
+          keyConfig,
+          realtimeHub,
+          jobQueue,
+          storageDriver,
+          env
+        })
+      )
       .use(createNotificationsModule({ dbClients, authPlugin, realtimeHub, env }))
       .use(createIntegrationsModule({ dbClients, authPlugin, keyConfig, realtimeHub, env }))
       .use(createDeveloperPublicApiModule({ dbClients, realtimeHub }))

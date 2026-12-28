@@ -16,6 +16,7 @@ import {
   desc,
   eq,
   isNull,
+  proactiveWidgetTriggers,
   timelineEvents,
   withWorkspace,
   workspaceSequences,
@@ -952,7 +953,7 @@ export async function getWidgetConfig({
     return { ok: false, statusCode: 404, error: 'Workspace not found' }
   }
 
-  const workspace = await withWorkspace(
+  const loaded = await withWorkspace(
     { db: dbClients.appDb, workspaceId: workspaceUuid },
     async (tx) => {
       const [row] = await tx
@@ -965,10 +966,23 @@ export async function getWidgetConfig({
         .from(workspaces)
         .where(eq(workspaces.id, workspaceUuid))
         .limit(1)
-      return row ?? null
+      const [activeTrigger] = row
+        ? await tx
+            .select({ id: proactiveWidgetTriggers.id })
+            .from(proactiveWidgetTriggers)
+            .where(
+              and(
+                eq(proactiveWidgetTriggers.workspaceId, workspaceUuid),
+                eq(proactiveWidgetTriggers.enabled, true)
+              )
+            )
+            .limit(1)
+        : []
+      return { workspace: row ?? null, hasProactiveTriggers: Boolean(activeTrigger) }
     }
   )
 
+  const workspace = loaded.workspace
   if (!workspace) {
     return { ok: false, statusCode: 404, error: 'Workspace not found' }
   }
@@ -991,7 +1005,8 @@ export async function getWidgetConfig({
       launcherLabel: resolveLauncherLabel(locale ?? defaultLocale),
       position:
         workspace.settingsJson.widgetPosition === 'left' ? ('left' as const) : ('right' as const),
-      visibility: normalizeWidgetVisibility(workspace.settingsJson.widgetVisibility)
+      visibility: normalizeWidgetVisibility(workspace.settingsJson.widgetVisibility),
+      hasProactiveTriggers: loaded.hasProactiveTriggers
     }
   }
 }

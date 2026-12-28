@@ -5,8 +5,10 @@ import type {
   AiEditorAction,
   AttachmentDto,
   ConversationChannel,
+  MacroDto,
   WorkspaceMemberSummaryDto
 } from '@subiza/shared'
+import { useQuery } from '@tanstack/react-query'
 import { Placeholder } from '@tiptap/extensions'
 import { EditorContent, useEditor } from '@tiptap/react'
 import StarterKit from '@tiptap/starter-kit'
@@ -20,13 +22,15 @@ import {
   ListOrdered,
   Paperclip,
   Pencil,
+  Play,
   Quote,
   Send,
   Smile,
   Sparkles,
   StickyNote,
   Wand2,
-  X
+  X,
+  Zap
 } from 'lucide-react'
 import { type DragEvent, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { EmailComposerFields } from '@/components/composer/email-composer-fields'
@@ -35,6 +39,7 @@ import { Button } from '@/components/ui/button'
 import {
   buildApiUrl,
   createCopilotDraft,
+  fetchMacros,
   runEditorAssistApi,
   runMacroOnConversation,
   translateTextApi,
@@ -43,13 +48,6 @@ import {
 import { cn } from '@/lib/utils'
 import { type ComposerMode, useInboxStore } from '@/stores/inbox-store'
 import { toast } from '@/stores/toast-store'
-
-interface MacroOption {
-  id: string
-  title: string
-  shortcut: string | null
-  bodyMarkdown: string
-}
 
 const SUPPORT_EMOJIS = [
   { key: 'smile', char: '😊' },
@@ -225,14 +223,23 @@ export function TiptapComposer({
   const [editorAiOpen, setEditorAiOpen] = useState(false)
   const [copilotError, setCopilotError] = useState<string | null>(null)
   const [isDraggingFile, setIsDraggingFile] = useState(false)
-  const [macros, setMacros] = useState<MacroOption[]>([])
-  const [macrosLoadedFor, setMacrosLoadedFor] = useState<string | null>(null)
   const [slashQuery, setSlashQuery] = useState<string | null>(null)
   const [hashQuery, setHashQuery] = useState<string | null>(null)
+  const [macroMenuOpen, setMacroMenuOpen] = useState(false)
+  const [macroSearch, setMacroSearch] = useState('')
+  const [macroHighlightIndex, setMacroHighlightIndex] = useState(0)
   const [liquidQuery, setLiquidQuery] = useState<string | null>(null)
   const [emojiQuery, setEmojiQuery] = useState<string | null>(null)
   const [emojiMenuOpen, setEmojiMenuOpen] = useState(false)
   const [mentionQuery, setMentionQuery] = useState<string | null>(null)
+
+  const macrosQuery = useQuery({
+    queryKey: ['macros', workspaceId],
+    queryFn: () => fetchMacros(workspaceId),
+    enabled: Boolean(workspaceId),
+    staleTime: 60_000
+  })
+  const macros = macrosQuery.data?.macros ?? []
 
   const fileInputRef = useRef<HTMLInputElement | null>(null)
   const typingTimeoutRef = useRef<number | null>(null)
@@ -241,6 +248,7 @@ export function TiptapComposer({
   onTypingChangeRef.current = onTypingChange
   const submitRef = useRef<(resolveAfterSend?: boolean) => void>(() => {})
   const uploadFilesRef = useRef<(files: File[]) => void>(() => {})
+  const macroKeyHandlerRef = useRef<(event: KeyboardEvent) => boolean>(() => false)
 
   const stopTyping = useCallback(() => {
     if (typingTimeoutRef.current !== null) {
@@ -271,6 +279,8 @@ export function TiptapComposer({
     setCopilotError(null)
     setSlashQuery(null)
     setHashQuery(null)
+    setMacroMenuOpen(false)
+    setMacroSearch('')
     setLiquidQuery(null)
     setEmojiQuery(null)
     setEmojiMenuOpen(false)
@@ -309,7 +319,7 @@ export function TiptapComposer({
   const composerPlaceholder =
     composerMode === 'note'
       ? t`Add an internal note... (@ to mention teammate, ⌘Enter to post)`
-      : t`Write a public reply... (/ for macros, ⌘Enter to send, ⇧⌘Enter to resolve)`
+      : t`Write a public reply... (/ insert macro, # run macro, ⌘Enter to send)`
 
   const editor = useEditor(
     {
@@ -333,9 +343,13 @@ export function TiptapComposer({
           return true
         },
         handleKeyDown: (_view, event) => {
+          if (macroKeyHandlerRef.current(event)) {
+            return true
+          }
           if (event.key === 'Escape') {
             setSlashQuery(null)
             setHashQuery(null)
+            setMacroMenuOpen(false)
             setLiquidQuery(null)
             setEmojiQuery(null)
             setEmojiMenuOpen(false)
@@ -365,6 +379,7 @@ export function TiptapComposer({
 
         const hashMatch = /(?:^|\s)#([a-zA-Z0-9_-]*)$/.exec(textBeforeCursor)
         setHashQuery(hashMatch ? (hashMatch[1] ?? '') : null)
+        if (slashMatch || hashMatch) setMacroHighlightIndex(0)
 
         const liquidMatch = /\{\{([a-zA-Z0-9_.]*)$/.exec(textBeforeCursor)
         setLiquidQuery(liquidMatch ? (liquidMatch[1] ?? '') : null)
@@ -404,26 +419,6 @@ export function TiptapComposer({
   }, [clearPendingComposerInsert, conversationId, editor, pendingComposerInsert, setDraft])
 
   useEffect(() => {
-    if (
-      (slashQuery === null && hashQuery === null) ||
-      macrosLoadedFor === workspaceId ||
-      !workspaceId
-    )
-      return
-    setMacrosLoadedFor(workspaceId)
-    void fetch(buildApiUrl(`/api/v1/workspaces/${workspaceId}/macros`), {
-      credentials: 'include'
-    })
-      .then((res) => (res.ok ? res.json() : { macros: [] }))
-      .then((res: { macros?: MacroOption[] }) => {
-        setMacros(res.macros ?? [])
-      })
-      .catch(() => {
-        setMacrosLoadedFor(null)
-      })
-  }, [hashQuery, macrosLoadedFor, slashQuery, workspaceId])
-
-  useEffect(() => {
     if (composerFocusTick > 0 && editor) {
       editor.commands.focus('end')
     }
@@ -437,8 +432,36 @@ export function TiptapComposer({
       .filter(
         (m) => m.title.toLowerCase().includes(q) || (m.shortcut?.toLowerCase().includes(q) ?? false)
       )
-      .slice(0, 6)
+      .slice(0, 8)
   }, [hashQuery, macros, slashQuery])
+
+  const browsableMacros = useMemo(() => {
+    const q = macroSearch.trim().toLowerCase()
+    if (!q) return macros
+    return macros.filter(
+      (m) =>
+        m.title.toLowerCase().includes(q) ||
+        (m.shortcut?.toLowerCase().includes(q) ?? false) ||
+        m.bodyMarkdown.toLowerCase().includes(q)
+    )
+  }, [macroSearch, macros])
+
+  const interpolateMacroBody = useCallback(
+    (body: string) => {
+      const vars: Record<string, string> = {
+        'contact.name': liquidContext?.contactName ?? 'there',
+        'contact.email': liquidContext?.contactEmail ?? '',
+        'conversation.id': conversationId,
+        'conversation.subject': liquidContext?.conversationSubject ?? defaultSubject ?? '',
+        'agent.name': liquidContext?.agentName ?? '',
+        'workspace.name': liquidContext?.workspaceName ?? ''
+      }
+      return body.replace(/\{\{\s*([a-zA-Z0-9_.]+)\s*\}\}/g, (match, key: string) =>
+        Object.hasOwn(vars, key) ? (vars[key] ?? '') : match
+      )
+    },
+    [conversationId, defaultSubject, liquidContext]
+  )
 
   const liquidVariables = useMemo(() => {
     const items = [
@@ -499,13 +522,28 @@ export function TiptapComposer({
     editor.chain().focus().deleteRange({ from, to }).insertContent(replacement).run()
     setSlashQuery(null)
     setHashQuery(null)
+    setMacroMenuOpen(false)
+    setMacroSearch('')
     setLiquidQuery(null)
     setEmojiQuery(null)
     setMentionQuery(null)
   }
 
-  async function handleRunMacro(macro: MacroOption) {
-    insertTriggerReplacement((hashQuery?.length ?? 0) + 1, '')
+  function handleInsertMacro(macro: MacroDto, fromTrigger = true) {
+    const rendered = interpolateMacroBody(macro.bodyMarkdown)
+    if (fromTrigger) {
+      insertTriggerReplacement((slashQuery?.length ?? 0) + 1, rendered)
+    } else if (editor) {
+      editor.chain().focus().insertContent(rendered).run()
+    }
+    setMacroMenuOpen(false)
+  }
+
+  async function handleRunMacro(macro: MacroDto, fromTrigger = true) {
+    if (fromTrigger) {
+      insertTriggerReplacement((hashQuery?.length ?? 0) + 1, '')
+    }
+    setMacroMenuOpen(false)
     try {
       await runMacroOnConversation(workspaceId, macro.id, conversationId)
       toast.success(t`Macro executed`, macro.title)
@@ -515,6 +553,31 @@ export function TiptapComposer({
         error instanceof Error ? error.message : t`Unable to execute macro`
       )
     }
+  }
+
+  macroKeyHandlerRef.current = (event: KeyboardEvent) => {
+    const isMacroPopoverActive =
+      (hashQuery !== null || slashQuery !== null) && filteredMacros.length > 0
+    if (!isMacroPopoverActive) return false
+    if (event.key === 'ArrowDown') {
+      event.preventDefault()
+      setMacroHighlightIndex((i) => (i + 1) % filteredMacros.length)
+      return true
+    }
+    if (event.key === 'ArrowUp') {
+      event.preventDefault()
+      setMacroHighlightIndex((i) => (i - 1 + filteredMacros.length) % filteredMacros.length)
+      return true
+    }
+    if (event.key === 'Enter' || event.key === 'Tab') {
+      const selected = filteredMacros[macroHighlightIndex] ?? filteredMacros[0]
+      if (!selected) return false
+      event.preventDefault()
+      if (hashQuery !== null) void handleRunMacro(selected, true)
+      else handleInsertMacro(selected, true)
+      return true
+    }
+    return false
   }
 
   async function handleSubmit(resolveAfterSend = false) {
@@ -696,20 +759,37 @@ export function TiptapComposer({
             <div
               role="listbox"
               aria-label={t`Run macro`}
-              className="absolute bottom-full left-3 z-20 mb-2 w-80 overflow-hidden rounded-xl border border-border/90 bg-popover p-1 shadow-overlay"
+              className="popover-enter absolute bottom-full left-3 z-20 mb-2 w-88 overflow-hidden rounded-xl border border-border/90 bg-popover p-1 shadow-overlay"
             >
-              <p className="px-2 py-1 type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
-                <Trans>Run Macro (#)</Trans>
-              </p>
-              {filteredMacros.map((macro) => (
+              <div className="flex items-center justify-between px-2 py-1">
+                <p className="type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
+                  <Trans>Run Macro (#)</Trans>
+                </p>
+                <span className="font-mono text-[10px] text-subtle-foreground">↑↓ ↵</span>
+              </div>
+              {filteredMacros.map((macro, idx) => (
                 <button
                   key={macro.id}
                   type="button"
-                  onClick={() => void handleRunMacro(macro)}
-                  className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-foreground hover:bg-accent"
+                  role="option"
+                  aria-selected={idx === macroHighlightIndex}
+                  onMouseEnter={() => setMacroHighlightIndex(idx)}
+                  onClick={() => void handleRunMacro(macro, true)}
+                  className={cn(
+                    'flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-foreground',
+                    idx === macroHighlightIndex ? 'bg-accent' : 'hover:bg-accent'
+                  )}
                 >
-                  <span className="truncate font-medium">{macro.title}</span>
-                  <span className="font-mono type-micro text-primary-text">
+                  <div className="min-w-0 flex-1">
+                    <span className="block truncate font-medium">{macro.title}</span>
+                    {macro.actions.length > 0 ? (
+                      <span className="font-mono text-[10px] text-subtle-foreground">
+                        +{macro.actions.length} {macro.actions.length === 1 ? 'action' : 'actions'}
+                      </span>
+                    ) : null}
+                  </div>
+                  <span className="inline-flex shrink-0 items-center gap-1 rounded bg-primary-subtle px-1.5 py-0.5 font-mono type-micro text-primary-text">
+                    <Play className="h-2.5 w-2.5" />
                     <Trans comment="Action badge to execute a macro">Run</Trans>
                   </span>
                 </button>
@@ -719,28 +799,125 @@ export function TiptapComposer({
             <div
               role="listbox"
               aria-label={t`Insert macro`}
-              className="absolute bottom-full left-3 z-20 mb-2 w-80 overflow-hidden rounded-xl border border-border/90 bg-popover p-1 shadow-overlay"
+              className="popover-enter absolute bottom-full left-3 z-20 mb-2 w-88 overflow-hidden rounded-xl border border-border/90 bg-popover p-1 shadow-overlay"
             >
-              <p className="px-2 py-1 type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
-                <Trans>Insert Macro (/)</Trans>
-              </p>
-              {filteredMacros.map((macro) => (
+              <div className="flex items-center justify-between px-2 py-1">
+                <p className="type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
+                  <Trans>Insert Macro (/)</Trans>
+                </p>
+                <span className="font-mono text-[10px] text-subtle-foreground">↑↓ ↵</span>
+              </div>
+              {filteredMacros.map((macro, idx) => (
                 <button
                   key={macro.id}
                   type="button"
-                  onClick={() =>
-                    insertTriggerReplacement((slashQuery?.length ?? 0) + 1, macro.bodyMarkdown)
-                  }
-                  className="flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-foreground hover:bg-accent"
+                  role="option"
+                  aria-selected={idx === macroHighlightIndex}
+                  onMouseEnter={() => setMacroHighlightIndex(idx)}
+                  onClick={() => handleInsertMacro(macro, true)}
+                  className={cn(
+                    'flex w-full cursor-pointer items-center justify-between gap-2 rounded-lg px-2.5 py-1.5 text-left text-xs text-foreground',
+                    idx === macroHighlightIndex ? 'bg-accent' : 'hover:bg-accent'
+                  )}
                 >
                   <span className="truncate font-medium">{macro.title}</span>
-                  {macro.shortcut ? (
-                    <span className="font-mono type-micro text-subtle-foreground">
-                      /{macro.shortcut}
-                    </span>
-                  ) : null}
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    {macro.actions.length > 0 ? (
+                      <span className="font-mono text-[10px] text-primary-text">
+                        +{macro.actions.length}
+                      </span>
+                    ) : null}
+                    {macro.shortcut ? (
+                      <span className="font-mono type-micro text-subtle-foreground">
+                        /{macro.shortcut}
+                      </span>
+                    ) : null}
+                  </div>
                 </button>
               ))}
+            </div>
+          ) : macroMenuOpen ? (
+            <div
+              role="dialog"
+              aria-label={t`Browse macros`}
+              className="popover-enter absolute bottom-full left-3 z-20 mb-2 w-96 overflow-hidden rounded-xl border border-border/90 bg-popover p-2 shadow-overlay space-y-2"
+            >
+              <div className="flex items-center justify-between gap-2 px-1">
+                <p className="type-micro font-semibold uppercase tracking-wider text-subtle-foreground">
+                  <Trans>Macros</Trans>
+                </p>
+                <button
+                  type="button"
+                  aria-label={t`Close macros menu`}
+                  onClick={() => setMacroMenuOpen(false)}
+                  className="cursor-pointer rounded p-0.5 text-subtle-foreground hover:text-foreground"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              <input
+                type="text"
+                value={macroSearch}
+                onChange={(e) => setMacroSearch(e.target.value)}
+                placeholder={t`Search macros...`}
+                className="h-8 w-full rounded-lg border border-border bg-background px-2.5 text-xs text-foreground placeholder:text-subtle-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+              />
+              <div className="max-h-56 overflow-y-auto space-y-1">
+                {browsableMacros.length === 0 ? (
+                  <p className="py-4 text-center text-xs text-subtle-foreground">
+                    <Trans>No macros available. Create macros under Automation → Macros.</Trans>
+                  </p>
+                ) : (
+                  browsableMacros.map((macro) => (
+                    <div
+                      key={macro.id}
+                      className="flex items-center justify-between gap-2 rounded-lg border border-border/60 bg-background/60 px-2.5 py-2 text-xs"
+                    >
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-1.5">
+                          <span className="truncate font-medium text-foreground">
+                            {macro.title}
+                          </span>
+                          {macro.shortcut ? (
+                            <span className="font-mono text-[10px] text-subtle-foreground">
+                              /{macro.shortcut}
+                            </span>
+                          ) : null}
+                        </div>
+                        {macro.bodyMarkdown ? (
+                          <p className="truncate text-[11px] text-muted-foreground">
+                            {macro.bodyMarkdown}
+                          </p>
+                        ) : null}
+                      </div>
+                      <div className="flex shrink-0 items-center gap-1">
+                        {macro.bodyMarkdown ? (
+                          <Button
+                            type="button"
+                            variant="secondary"
+                            size="xs"
+                            onClick={() => handleInsertMacro(macro, false)}
+                          >
+                            <Trans comment="Button inserting macro text into composer draft">
+                              Insert
+                            </Trans>
+                          </Button>
+                        ) : null}
+                        <Button
+                          type="button"
+                          size="xs"
+                          onClick={() => void handleRunMacro(macro, false)}
+                        >
+                          <Play className="h-2.5 w-2.5" />
+                          <Trans comment="Button immediately sending and executing a macro">
+                            Run
+                          </Trans>
+                        </Button>
+                      </div>
+                    </div>
+                  ))
+                )}
+              </div>
             </div>
           ) : liquidQuery !== null && liquidVariables.length > 0 ? (
             <div
@@ -1150,6 +1327,24 @@ export function TiptapComposer({
                 ) : (
                   <Trans comment="Composer button opening Editor AI rewrite menu">AI Edit</Trans>
                 )}
+              </Button>
+
+              <Button
+                type="button"
+                variant={macroMenuOpen ? 'secondary' : 'ghost'}
+                size="xs"
+                onClick={() => {
+                  setMacroMenuOpen((prev) => !prev)
+                  setEmojiMenuOpen(false)
+                  setEditorAiOpen(false)
+                }}
+                aria-label={t`Browse macros`}
+                title={t`Macros (/ to insert, # to run)`}
+              >
+                <Zap className="h-3 w-3" />
+                <span className="hidden sm:inline">
+                  <Trans comment="Composer toolbar button opening the macros browser">Macros</Trans>
+                </span>
               </Button>
 
               <Button

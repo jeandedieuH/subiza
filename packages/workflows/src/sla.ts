@@ -110,7 +110,12 @@ export function addBusinessMinutes(
       if (currentMinute >= period.end) continue
 
       const waitMinutes = Math.max(0, period.start - currentMinute)
-      cursorMs += waitMinutes * 60_000
+      if (waitMinutes > 0) {
+        // Snap sub-minute remainder when waiting for a business window to open so
+        // due dates anchor cleanly to period.start (e.g. 09:00:00.000).
+        const subMinuteMs = cursorMs % 60_000
+        cursorMs += waitMinutes * 60_000 - subMinuteMs
+      }
 
       const activeMinute = Math.max(currentMinute, period.start)
       const available = period.end - activeMinute
@@ -122,10 +127,11 @@ export function addBusinessMinutes(
       }
     }
 
-    // Advance cleanly past the end of the current local day; recomputing parts handles DST shifts.
+    // Advance cleanly to the start of the next local day; recomputing parts handles DST shifts.
     const latestParts = getZonedParts(new Date(cursorMs), formatter)
     const minutesUntilNextDay = Math.max(1, 1440 - latestParts.minuteOfDay)
-    cursorMs += minutesUntilNextDay * 60_000
+    const subMinuteMs = cursorMs % 60_000
+    cursorMs += minutesUntilNextDay * 60_000 - subMinuteMs
   }
 
   return new Date(cursorMs)
@@ -217,4 +223,53 @@ export function calculateBusinessDurationMs(
   }
 
   return Math.round(totalBusinessMs)
+}
+
+export type ComputedSlaStatus = 'ok' | 'warning' | 'breached' | null
+
+/**
+ * Computes a conversation's live SLA state from persisted due timestamps and
+ * warning/breach metadata so list views, headers, and inspectors stay in sync.
+ */
+export function computeConversationSlaStatus({
+  status,
+  firstResponseDueAt,
+  firstRespondedAt,
+  resolutionDueAt,
+  resolvedAt,
+  metadata,
+  nowMs = Date.now()
+}: {
+  status: string
+  firstResponseDueAt: Date | string | null | undefined
+  firstRespondedAt: Date | string | null | undefined
+  resolutionDueAt: Date | string | null | undefined
+  resolvedAt: Date | string | null | undefined
+  metadata?: Record<string, unknown> | null | undefined
+  nowMs?: number
+}): ComputedSlaStatus {
+  const frtDue = firstResponseDueAt ? new Date(firstResponseDueAt).getTime() : null
+  const frtAt = firstRespondedAt ? new Date(firstRespondedAt).getTime() : null
+  const resDue = resolutionDueAt ? new Date(resolutionDueAt).getTime() : null
+  const resAt = resolvedAt ? new Date(resolvedAt).getTime() : null
+
+  if (!frtDue && !resDue) return null
+
+  const isClosed = status === 'resolved' || status === 'archived'
+  const frtBreached = Boolean(
+    frtDue && (frtAt !== null ? frtAt > frtDue : !isClosed && nowMs > frtDue)
+  )
+  const resBreached = Boolean(
+    resDue && (resAt !== null ? resAt > resDue : !isClosed && nowMs > resDue)
+  )
+  if (frtBreached || resBreached) return 'breached'
+
+  if (isClosed) return 'ok'
+
+  const meta = metadata ?? {}
+  const frtWarningActive = !frtAt && Boolean(meta.slaFirstResponseWarningAt || meta.slaWarningAt)
+  const resWarningActive = !resAt && Boolean(meta.slaResolutionWarningAt || meta.slaWarningAt)
+  if (frtWarningActive || resWarningActive) return 'warning'
+
+  return 'ok'
 }

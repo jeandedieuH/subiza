@@ -43,6 +43,7 @@ import {
 } from '@/components/inbox/ai-timeline-items'
 import { IssueLinkPopover } from '@/components/inbox/issue-link-popover'
 import { MarkdownContent } from '@/components/inbox/markdown-content'
+import { SlaHeaderPill } from '@/components/inbox/sla-indicator'
 import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -326,6 +327,7 @@ export function TimelinePane({
               <Badge dot pill tone={statusMeta.tone}>
                 {t(statusMeta.label)}
               </Badge>
+              <SlaHeaderPill conversation={conversation} />
               {conversation.channel === 'email' ? (
                 <Badge tone="info" pill className="hidden sm:inline-flex">
                   <Mail className="h-2.5 w-2.5" />

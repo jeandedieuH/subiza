@@ -2,6 +2,7 @@ import { describe, expect, it } from 'bun:test'
 import type { BusinessHoursConfig, WorkflowDefinition } from '@subiza/shared'
 import {
   addBusinessMinutes,
+  computeConversationSlaStatus,
   evaluateWorkflowCondition,
   parseWorkflowYaml,
   planWorkflowActions,
@@ -117,5 +118,70 @@ describe('SLA business hours calculation', () => {
     expect(() =>
       addBusinessMinutes(start, 60, { ...businessHours, timezone: 'Invalid/Timezone' })
     ).toThrow()
+  })
+
+  it('snaps sub-minute offsets cleanly when waiting for business hours to open', () => {
+    // Mon 08:30:45 EST = 13:30:45Z -> waits until 09:00:00 EST (14:00:00Z), +30m = 14:30:00Z
+    const start = new Date('2026-01-05T13:30:45.500Z')
+    const due = addBusinessMinutes(start, 30, businessHours)
+    expect(due.toISOString()).toBe('2026-01-05T14:30:00.000Z')
+  })
+
+  it('coerces numeric strings and comma lists in workflow conditions', () => {
+    expect(
+      evaluateWorkflowCondition(
+        { field: 'contact.attributes.seats', op: 'gte', value: '10' },
+        { contact: { attributes: { seats: 12 } } }
+      )
+    ).toBe(true)
+    expect(
+      evaluateWorkflowCondition(
+        { field: 'conversation.channel', op: 'in', value: 'widget, email' },
+        { conversation: { channel: 'email' } }
+      )
+    ).toBe(true)
+    expect(
+      evaluateWorkflowCondition(
+        { field: 'conversation.channel', op: 'not_in', value: ['slack', 'discord'] },
+        { conversation: { channel: 'email' } }
+      )
+    ).toBe(true)
+  })
+
+  it('computes live conversation SLA status for ok, warning, breached, and resolved threads', () => {
+    const now = new Date('2026-01-05T15:00:00Z').getTime()
+    expect(
+      computeConversationSlaStatus({
+        status: 'open',
+        firstResponseDueAt: '2026-01-05T14:45:00Z',
+        firstRespondedAt: null,
+        resolutionDueAt: '2026-01-05T18:00:00Z',
+        resolvedAt: null,
+        nowMs: now
+      })
+    ).toBe('breached')
+
+    expect(
+      computeConversationSlaStatus({
+        status: 'open',
+        firstResponseDueAt: '2026-01-05T15:30:00Z',
+        firstRespondedAt: null,
+        resolutionDueAt: '2026-01-05T18:00:00Z',
+        resolvedAt: null,
+        metadata: { slaFirstResponseWarningAt: '2026-01-05T14:55:00Z' },
+        nowMs: now
+      })
+    ).toBe('warning')
+
+    expect(
+      computeConversationSlaStatus({
+        status: 'resolved',
+        firstResponseDueAt: '2026-01-05T14:45:00Z',
+        firstRespondedAt: '2026-01-05T14:30:00Z',
+        resolutionDueAt: '2026-01-05T18:00:00Z',
+        resolvedAt: '2026-01-05T14:50:00Z',
+        nowMs: now
+      })
+    ).toBe('ok')
   })
 })

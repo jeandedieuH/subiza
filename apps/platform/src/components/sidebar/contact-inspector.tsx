@@ -21,6 +21,7 @@ import {
   X
 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { SlaInspectorCard } from '@/components/inbox/sla-indicator'
 import { InspectorCrmSections } from '@/components/sidebar/contact-inspector-crm'
 import { LiveCustomerCards } from '@/components/sidebar/live-customer-cards'
 import { Avatar } from '@/components/ui/avatar'
@@ -217,6 +218,8 @@ export function ContactInspector({
                 </div>
               </section>
             ) : null}
+
+            {conversation ? <SlaInspectorCard conversation={conversation} /> : null}
 
             {/* Verified & Linked Identities */}
             <section className="space-y-2">

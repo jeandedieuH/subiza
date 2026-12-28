@@ -11,6 +11,7 @@ export const LAUNCHER_LABELS = {
   fr: 'Discutez avec nous',
   es: 'Chatea con nosotros',
   de: 'Chatte mit uns',
+  pt: 'Converse conosco',
   rw: 'Vugana natwe',
   sw: 'Zungumza nasi',
   ar: 'تحدث معنا',

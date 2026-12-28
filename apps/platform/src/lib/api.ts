@@ -60,11 +60,13 @@ import type {
   KbReindexJobDto,
   KbSearchResultDto,
   KbSourceDto,
+  MacroDto,
   ManagedAiStatusDto,
   McpApprovalDto,
   McpServerDto,
   MergeContactsInputDto,
   NotificationPreferencesDto,
+  ProactiveTriggerDto,
   PublicEmbeddingConfig,
   PublicWorkspaceAiConfig,
   PushSubscriptionDto,
@@ -74,6 +76,7 @@ import type {
   SavedViewFilters,
   SendTranscriptInput,
   SetupStatusResponse,
+  SimulateWorkflowResultDto,
   SlaPolicyDto,
   SlugAvailabilityResponse,
   TeamSummary,
@@ -91,12 +94,16 @@ import type {
   UpsertCompanyInput,
   UpsertContactInput,
   UpsertCustomAttributeInput,
+  UpsertProactiveTriggerInput,
   UpsertSavedSegmentInput,
   UpsertSavedViewInput,
   UpsertSlaPolicyInput,
   UpsertWorkspaceAiConfigInput,
   UpsertWorkspaceLabelInput,
   WorkflowAction,
+  WorkflowDefinition,
+  WorkflowRecordDto,
+  WorkflowRunDto,
   WorkspaceCreationEligibility,
   WorkspaceDetail,
   WorkspaceLabelDto,
@@ -1025,10 +1032,10 @@ export async function fetchAutomationData(workspaceId: string) {
   const workflowsBlocked =
     workflowsRes.status === 'fulfilled' && workflowsRes.value?.error?.status === 403
   return {
-    workflows: safeList<any>(workflowsRes, 'workflows'),
-    runs: safeList<any>(runsRes, 'runs'),
-    macros: safeList<any>(macrosRes, 'macros'),
-    slaPolicies: safeList<any>(slaRes, 'policies'),
+    workflows: safeList<WorkflowRecordDto>(workflowsRes, 'workflows'),
+    runs: safeList<WorkflowRunDto>(runsRes, 'runs'),
+    macros: safeList<MacroDto>(macrosRes, 'macros'),
+    slaPolicies: safeList<SlaPolicyDto>(slaRes, 'policies'),
     workflowsBlocked
   }
 }
@@ -1045,14 +1052,48 @@ export async function validateWorkflow(workspaceId: string, yamlSource: string) 
   )
 }
 
+export async function simulateWorkflow(
+  workspaceId: string,
+  input: {
+    yamlSource?: string
+    definition?: WorkflowDefinition
+    context: Record<string, unknown>
+  }
+): Promise<SimulateWorkflowResultDto> {
+  return fetchJsonOrThrow<SimulateWorkflowResultDto>(
+    `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/workflows/simulate`,
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(input)
+    }
+  )
+}
+
 export async function saveWorkflow(workspaceId: string, yamlSource: string) {
   return unwrapAny(await automationApi.workspaces({ workspaceId }).workflows.post({ yamlSource }))
 }
 
-export async function updateWorkflow(workspaceId: string, workflowId: string, yamlSource: string) {
+export async function updateWorkflow(
+  workspaceId: string,
+  workflowId: string,
+  input:
+    | string
+    | {
+        yamlSource?: string
+        definition?: WorkflowDefinition
+        enabled?: boolean
+        name?: string
+      }
+) {
+  const body = typeof input === 'string' ? { yamlSource: input } : input
   return unwrapAny(
-    await automationApi.workspaces({ workspaceId }).workflows({ workflowId }).patch({ yamlSource })
+    await automationApi.workspaces({ workspaceId }).workflows({ workflowId }).patch(body)
   )
+}
+
+export async function fetchMacros(workspaceId: string): Promise<{ macros: MacroDto[] }> {
+  return unwrapAny(await automationApi.workspaces({ workspaceId }).macros.get())
 }
 
 export async function createMacro(
@@ -1064,13 +1105,43 @@ export async function createMacro(
     actions?: WorkflowAction[]
     visibility?: 'personal' | 'workspace'
   }
-) {
+): Promise<{ macro: MacroDto }> {
   return unwrapAny(
     await automationApi.workspaces({ workspaceId }).macros.post({
       ...input,
       actions: input.actions ?? [],
       visibility: input.visibility ?? 'workspace'
     })
+  )
+}
+
+export async function updateMacro(
+  workspaceId: string,
+  macroId: string,
+  input: {
+    title: string
+    shortcut: string | null
+    bodyMarkdown: string
+    actions?: WorkflowAction[]
+    visibility?: 'personal' | 'workspace'
+  }
+): Promise<{ macro: MacroDto }> {
+  return unwrapAny(
+    await automationApi
+      .workspaces({ workspaceId })
+      .macros({ macroId })
+      .patch({
+        ...input,
+        actions: input.actions ?? [],
+        visibility: input.visibility ?? 'workspace'
+      })
+  )
+}
+
+export async function deleteMacro(workspaceId: string, macroId: string): Promise<{ ok: boolean }> {
+  return fetchJsonOrThrow<{ ok: boolean }>(
+    `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/macros/${encodeURIComponent(macroId)}`,
+    { method: 'DELETE' }
   )
 }
 
@@ -1094,6 +1165,49 @@ export async function upsertSlaPolicy(
     slaPolicyId
       ? await ws['sla-policies']({ slaPolicyId }).patch(input)
       : await ws['sla-policies'].post(input)
+  )
+}
+
+export async function deleteSlaPolicy(
+  workspaceId: string,
+  slaPolicyId: string
+): Promise<{ ok: boolean }> {
+  return fetchJsonOrThrow<{ ok: boolean }>(
+    `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/sla-policies/${encodeURIComponent(slaPolicyId)}`,
+    { method: 'DELETE' }
+  )
+}
+
+export async function fetchProactiveTriggers(
+  workspaceId: string
+): Promise<{ triggers: ProactiveTriggerDto[] }> {
+  return fetchJsonOrThrow<{ triggers: ProactiveTriggerDto[] }>(
+    `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/proactive-triggers`
+  )
+}
+
+export async function upsertProactiveTrigger(
+  workspaceId: string,
+  input: UpsertProactiveTriggerInput,
+  triggerId?: string
+): Promise<{ trigger: ProactiveTriggerDto }> {
+  const path = triggerId
+    ? `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/proactive-triggers/${encodeURIComponent(triggerId)}`
+    : `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/proactive-triggers`
+  return fetchJsonOrThrow<{ trigger: ProactiveTriggerDto }>(path, {
+    method: triggerId ? 'PATCH' : 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(input)
+  })
+}
+
+export async function deleteProactiveTrigger(
+  workspaceId: string,
+  triggerId: string
+): Promise<{ ok: boolean }> {
+  return fetchJsonOrThrow<{ ok: boolean }>(
+    `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/proactive-triggers/${encodeURIComponent(triggerId)}`,
+    { method: 'DELETE' }
   )
 }
 

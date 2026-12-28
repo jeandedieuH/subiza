@@ -31,15 +31,14 @@ declare global {
 const DEFAULT_ARIA_LABEL = 'Chat'
 
 function isRtl(locale?: string): boolean {
-  return Boolean(locale && /^(ar|he|fa|ur)($|[-_])/i.test(locale))
+  return /^(ar|he|fa|ur)($|[-_])/i.test(locale ?? '')
 }
 
 // The eager loader uses the compact perceived-brightness check on a normalized
 // `#RRGGBB` color rather than the full shared WCAG contrast implementation.
 function launcherForeground(hex: string): string {
   const value = Number.parseInt(hex.slice(1), 16)
-  return (((value >> 16) & 255) * 299 + ((value >> 8) & 255) * 587 + (value & 255) * 114) / 1000 >
-    150
+  return ((value >> 16) & 255) * 299 + ((value >> 8) & 255) * 587 + (value & 255) * 114 > 150_000
     ? '#181207'
     : '#FFFFFF'
 }
@@ -88,7 +87,7 @@ function applyStylesheet(shadowRoot: ShadowRoot, cssText: string): void {
   if ('adoptedStyleSheets' in shadowRoot && typeof CSSStyleSheet !== 'undefined') {
     const sheet = new CSSStyleSheet()
     sheet.replaceSync(cssText)
-    shadowRoot.adoptedStyleSheets = [...shadowRoot.adoptedStyleSheets, sheet]
+    shadowRoot.adoptedStyleSheets = [sheet]
     return
   }
   const style = document.createElement('style')
@@ -186,7 +185,6 @@ function bootstrapWidget(): WidgetInstance | null {
   let chatLoaded = false
   let loadingPromise: Promise<void> | null = null
   let chatController: SubizaChatController | null = null
-  let identifyHandler: ((payload: SubizaIdentifyPayload) => void) | null = null
   let openChangeHandler: ((isOpen: boolean) => void) | null = null
   let configBrand: string | undefined
   let configLabel: string | null = null
@@ -198,7 +196,25 @@ function bootstrapWidget(): WidgetInstance | null {
   let visRequest = 0
   let configRequest = 0
   let warmTimer: ReturnType<typeof setTimeout> | null = null
-  const pendingIdentifies: SubizaIdentifyPayload[] = []
+  const makeQueue = <T>() => {
+    let fn: ((v: T) => void) | null = null
+    const buf: T[] = []
+    return [
+      (v: T) => {
+        if (fn) fn(v)
+        else {
+          buf.push(v)
+          void ensureChatLoaded()
+        }
+      },
+      (h: (v: T) => void) => {
+        fn = h
+        for (const item of buf.splice(0)) h(item)
+      }
+    ] as const
+  }
+  const [pushIdentify, onIdentify] = makeQueue<SubizaIdentifyPayload>()
+  const [pushTrack, onTrack] = makeQueue<string>()
   const apiBase = apiUrl.replace(/\/+$/, '')
   const chatUrl = resolveModuleUrl(scriptConfig.scriptSrc, apiBase, 'chat.js')
   const visUrl = resolveModuleUrl(scriptConfig.scriptSrc, apiBase, 'visibility.js')
@@ -295,17 +311,12 @@ function bootstrapWidget(): WidgetInstance | null {
     isOpen: () => open,
     setOpen,
     applyBrand,
-    onIdentify: (handler) => {
-      identifyHandler = handler
-      while (pendingIdentifies.length > 0) {
-        const item = pendingIdentifies.shift()
-        if (item) handler(item)
-      }
+    onIdentify,
+    onOpenChange: (h) => {
+      openChangeHandler = h
+      h(open)
     },
-    onOpenChange: (handler) => {
-      openChangeHandler = handler
-      handler(open)
-    }
+    onTrack
   }
 
   function ensureChatLoaded(): Promise<void> {
@@ -329,24 +340,17 @@ function bootstrapWidget(): WidgetInstance | null {
   launcher.addEventListener('click', onLauncherClick)
 
   const dispatch = (cmd: SubizaCommand, payload?: unknown) => {
-    if (cmd === 'open') setOpen(true)
-    else if (cmd === 'close') setOpen(false)
-    else if (cmd === 'toggle') setOpen(!open)
-    else if (cmd === 'hide' || cmd === 'show') {
+    if (cmd === 'open' || cmd === 'close' || cmd === 'toggle') {
+      setOpen(cmd === 'toggle' ? !open : cmd === 'open')
+    } else if (cmd === 'hide' || cmd === 'show') {
       imperativeHidden = cmd === 'hide'
       syncLauncher()
     } else if (cmd === 'identify' && payload && typeof payload === 'object') {
-      const idPayload = payload as SubizaIdentifyPayload
-      settings.userId = idPayload.userId
-      settings.userHash = idPayload.userHash
-      if (idPayload.name) settings.name = idPayload.name
-      if (idPayload.email) settings.email = idPayload.email
-      if (idPayload.attributes) settings.attributes = idPayload.attributes
-      if (identifyHandler) identifyHandler(idPayload)
-      else {
-        pendingIdentifies.push(idPayload)
-        void ensureChatLoaded()
-      }
+      Object.assign(settings, payload)
+      pushIdentify(payload as SubizaIdentifyPayload)
+    } else if (cmd === 'track' && payload) {
+      const ev = typeof payload === 'string' ? payload : (payload as { event?: string }).event
+      if (ev) pushTrack(ev)
     }
   }
 
@@ -356,24 +360,25 @@ function bootstrapWidget(): WidgetInstance | null {
   // Public launcher configuration: paints the workspace brand color, localized
   // call-to-action, and page visibility rules before chat.js ever loads.
   const fetchConfig = () => {
-    const requestId = ++configRequest
+    const reqId = ++configRequest
+    const enc = encodeURIComponent
     fetch(
-      `${apiBase}/api/v1/widget/config?workspaceId=${encodeURIComponent(workspaceId)}${settings.locale ? `&locale=${encodeURIComponent(settings.locale)}` : ''}`
+      `${apiBase}/api/v1/widget/config?workspaceId=${enc(workspaceId)}${settings.locale ? `&locale=${enc(settings.locale)}` : ''}`
     )
-      .then((res) => (res.ok ? (res.json() as Promise<WidgetConfigPayload>) : null))
+      .then((res) => (res.ok ? (res.json() as Promise<WidgetConfigPayload>) : Promise.reject()))
       .then((config) => {
-        if (!config) throw Error()
-        if (destroyed || requestId !== configRequest) return
+        if (destroyed || reqId !== configRequest) return
         configBrand = config.brandColor
         configLabel = config.launcherText ?? config.launcherLabel
         configPosition = config.position
+        returning ||= Boolean(config.hasProactiveTriggers)
         applyVisualSettings()
         applyVisibilityRules(config.visibility)
       })
       .catch(() => {
         // Offline or a stale self-hosted server without /config: degrade to the
         // embedder override or the English default rather than hiding the launcher.
-        if (destroyed || requestId !== configRequest) return
+        if (destroyed || reqId !== configRequest) return
         configLabel ??= 'Chat with us'
         rulesResolved = true
         applyVisualSettings()
@@ -382,13 +387,13 @@ function bootstrapWidget(): WidgetInstance | null {
 
   const update = (next: SubizaWidgetSettings) => {
     if (destroyed) return
-    const previousLocale = settings.locale
+    const prevLocale = settings.locale
     if (next.hideLauncher !== settings.hideLauncher) imperativeHidden = null
     settings = { ...next, workspaceId, apiUrl }
     ctx.settings = settings
-    if (settings.userId) returning = true
+    returning ||= Boolean(settings.userId)
     applyVisualSettings()
-    if (settings.locale !== previousLocale) fetchConfig()
+    if (settings.locale !== prevLocale) fetchConfig()
     chatController?.updateSettings(settings)
   }
 

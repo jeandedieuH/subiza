@@ -84,7 +84,8 @@ export const widgetContextSchema = z.object({
   pageTitle: z.string().max(200).optional(),
   timeOnPageSeconds: z.number().int().min(0).max(86_400).default(0),
   events: z.array(z.string().trim().min(1).max(80)).max(30).default([]),
-  attributes: z.record(z.string(), z.unknown()).default({})
+  attributes: z.record(z.string(), z.unknown()).default({}),
+  seenTriggerIds: z.array(z.string().trim().min(1).max(120)).max(100).default([])
 })
 export type WidgetContextInput = z.infer<typeof widgetContextSchema>
 

@@ -41,6 +41,27 @@ function readAiCache(
   return typeof hit === 'boolean' ? hit : undefined
 }
 
+function toFiniteNumber(value: unknown): number | null {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null
+  if (typeof value === 'string' && value.trim().length > 0) {
+    const parsed = Number(value)
+    return Number.isFinite(parsed) ? parsed : null
+  }
+  return null
+}
+
+function normalizeListValue(value: unknown): unknown[] | null {
+  if (Array.isArray(value)) return value
+  if (typeof value === 'string') {
+    const items = value
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean)
+    return items.length > 0 ? items : []
+  }
+  return null
+}
+
 function compare(
   left: unknown,
   leaf: WorkflowConditionLeaf,
@@ -59,14 +80,26 @@ function compare(
         : false
     case 'not_contains':
       return !compare(left, { ...leaf, op: 'contains' }, context)
-    case 'gt':
-      return typeof left === 'number' && typeof right === 'number' ? left > right : false
-    case 'gte':
-      return typeof left === 'number' && typeof right === 'number' ? left >= right : false
-    case 'lt':
-      return typeof left === 'number' && typeof right === 'number' ? left < right : false
-    case 'lte':
-      return typeof left === 'number' && typeof right === 'number' ? left <= right : false
+    case 'gt': {
+      const l = toFiniteNumber(left)
+      const r = toFiniteNumber(right)
+      return l !== null && r !== null ? l > r : false
+    }
+    case 'gte': {
+      const l = toFiniteNumber(left)
+      const r = toFiniteNumber(right)
+      return l !== null && r !== null ? l >= r : false
+    }
+    case 'lt': {
+      const l = toFiniteNumber(left)
+      const r = toFiniteNumber(right)
+      return l !== null && r !== null ? l < r : false
+    }
+    case 'lte': {
+      const l = toFiniteNumber(left)
+      const r = toFiniteNumber(right)
+      return l !== null && r !== null ? l <= r : false
+    }
     case 'matches':
       if (
         typeof left !== 'string' ||
@@ -86,10 +119,14 @@ function compare(
       return left !== undefined && left !== null
     case 'not_exists':
       return left === undefined || left === null
-    case 'in':
-      return Array.isArray(right) && right.includes(left)
-    case 'not_in':
-      return Array.isArray(right) && !right.includes(left)
+    case 'in': {
+      const list = normalizeListValue(right)
+      return Boolean(list?.includes(left))
+    }
+    case 'not_in': {
+      const list = normalizeListValue(right)
+      return list !== null && !list.includes(left)
+    }
     case 'ai_detects': {
       const cached = readAiCache(context, leaf.field, right)
       return cached ?? false

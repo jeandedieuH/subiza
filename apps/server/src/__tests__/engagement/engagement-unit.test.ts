@@ -1,4 +1,10 @@
 import { describe, expect, it } from 'bun:test'
+import {
+  businessHoursSchema,
+  explainProactiveRules,
+  isValidIanaTimezone,
+  slaPriorityTargetSchema
+} from '@subiza/shared'
 import { formatMetricTotals } from '../../modules/analytics'
 import { evaluateProactiveRules } from '../../modules/engagement'
 
@@ -32,6 +38,56 @@ describe('proactive trigger evaluation', () => {
     expect(evaluateProactiveRules({ rules: { events: ['checkout_started'] }, context: base })).toBe(
       false
     )
+  })
+
+  it('produces per-predicate explanations for the proactive rule simulator', () => {
+    const result = explainProactiveRules({
+      rules: {
+        urlIncludes: ['/pricing'],
+        urlExcludes: ['/enterprise'],
+        minTimeOnPageSeconds: 30,
+        events: ['pricing_viewed'],
+        attributeEquals: { plan: 'starter' }
+      },
+      context: { ...base, events: [], attributes: { plan: 'growth' } }
+    })
+    expect(result.matched).toBe(false)
+    expect(result.reasons.find((r) => r.rule === 'urlIncludes')?.passed).toBe(true)
+    expect(result.reasons.find((r) => r.rule === 'urlExcludes')?.passed).toBe(true)
+    expect(result.reasons.find((r) => r.rule === 'minTimeOnPageSeconds')?.passed).toBe(true)
+    expect(result.reasons.find((r) => r.rule === 'events')?.passed).toBe(false)
+    expect(result.reasons.find((r) => r.rule === 'attributeEquals')?.passed).toBe(false)
+  })
+})
+
+describe('business hours and SLA schema validation', () => {
+  it('validates IANA timezones and closing times after opening times', () => {
+    expect(isValidIanaTimezone('America/New_York')).toBe(true)
+    expect(isValidIanaTimezone('Not/A_Zone')).toBe(false)
+    expect(
+      businessHoursSchema.safeParse({
+        timezone: 'Not/A_Zone',
+        schedule: { mon: [{ start: '09:00', end: '17:00' }] },
+        holidays: []
+      }).success
+    ).toBe(false)
+    expect(
+      businessHoursSchema.safeParse({
+        timezone: 'UTC',
+        schedule: { mon: [{ start: '17:00', end: '09:00' }] },
+        holidays: []
+      }).success
+    ).toBe(false)
+  })
+
+  it('enforces resolutionMinutes >= firstResponseMinutes on SLA targets', () => {
+    expect(
+      slaPriorityTargetSchema.safeParse({ firstResponseMinutes: 60, resolutionMinutes: 30 }).success
+    ).toBe(false)
+    expect(
+      slaPriorityTargetSchema.safeParse({ firstResponseMinutes: 30, resolutionMinutes: 120 })
+        .success
+    ).toBe(true)
   })
 })
 

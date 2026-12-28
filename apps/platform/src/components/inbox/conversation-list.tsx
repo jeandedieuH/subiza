@@ -18,6 +18,7 @@ import { Link } from '@tanstack/react-router'
 import { Bot, Filter, Globe, Inbox, Mail, MessageCircle, Search, X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { FilterBuilderDialog } from '@/components/inbox/filter-builder-dialog'
+import { SlaListBadge } from '@/components/inbox/sla-indicator'
 import { Avatar } from '@/components/ui/avatar'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -347,8 +348,6 @@ export function ConversationList({
                 conv.contactName ??
                 conv.contactEmail ??
                 t({ message: 'Visitor', comment: 'Fallback display name for anonymous contact' })
-              const hasSlaBreach = conv.tags.includes('sla:breached')
-              const hasSlaWarning = !hasSlaBreach && conv.tags.includes('sla:warning')
 
               return (
                 <div
@@ -440,15 +439,7 @@ export function ConversationList({
                               AI
                             </span>
                           ) : null}
-                          {hasSlaBreach ? (
-                            <span className="rounded border border-destructive/40 bg-destructive-subtle/60 px-1 py-0.5 font-mono text-[9px] text-destructive">
-                              SLA!
-                            </span>
-                          ) : hasSlaWarning ? (
-                            <span className="rounded border border-warning/40 bg-warning-subtle/60 px-1 py-0.5 font-mono text-[9px] text-warning">
-                              SLA
-                            </span>
-                          ) : null}
+                          <SlaListBadge conversation={conv} />
                           {conv.tags
                             .filter((tag) => !tag.startsWith('sla:'))
                             .slice(0, 1)

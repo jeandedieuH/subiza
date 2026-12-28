@@ -8,6 +8,8 @@ describe('resolveLauncherLabel', () => {
     expect(resolveLauncherLabel('fr')).toBe(LAUNCHER_LABELS.fr)
     expect(resolveLauncherLabel('fr-CA')).toBe(LAUNCHER_LABELS.fr)
     expect(resolveLauncherLabel('de')).toBe(LAUNCHER_LABELS.de)
+    expect(resolveLauncherLabel('pt')).toBe(LAUNCHER_LABELS.pt)
+    expect(resolveLauncherLabel('pt-BR')).toBe(LAUNCHER_LABELS.pt)
     expect(resolveLauncherLabel('rw')).toBe(LAUNCHER_LABELS.rw)
     expect(resolveLauncherLabel('sw')).toBe(LAUNCHER_LABELS.sw)
     expect(resolveLauncherLabel('sw-KE')).toBe(LAUNCHER_LABELS.sw)
@@ -22,12 +24,12 @@ describe('resolveLauncherLabel', () => {
     expect(resolveLauncherLabel(undefined)).toBe(DEFAULT_LAUNCHER_LABEL)
     expect(resolveLauncherLabel('')).toBe(DEFAULT_LAUNCHER_LABEL)
     expect(resolveLauncherLabel('xx')).toBe(DEFAULT_LAUNCHER_LABEL)
-    expect(resolveLauncherLabel('pt-BR')).toBe(DEFAULT_LAUNCHER_LABEL)
+    expect(resolveLauncherLabel('ja-JP')).toBe(DEFAULT_LAUNCHER_LABEL)
   })
 
   test('ships a label for every widget locale', () => {
-    // locales.ts in the widget bundles fr/es/de/rw/sw/ar/he — keep the maps aligned.
-    for (const locale of ['fr', 'es', 'de', 'rw', 'sw', 'ar', 'he'] as const) {
+    // locales.ts in the widget bundles fr/es/de/pt/rw/sw/ar/he — keep the maps aligned.
+    for (const locale of ['fr', 'es', 'de', 'pt', 'rw', 'sw', 'ar', 'he'] as const) {
       expect(LAUNCHER_LABELS[locale]).toBeTruthy()
     }
   })

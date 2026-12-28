@@ -76,7 +76,8 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
   let supportTypingTimer: number | null = null
   let pingTimer: number | null = null
   const proactiveTimers = new Set<number>()
-  let stopPoller: (() => void) | undefined
+  const trackedEvents: string[] = []
+  let poller: { stop: () => void; track: (ev: string) => void; clearTeaser: () => void } | undefined
   let cleanupCsat: (() => void) | undefined
   let activeCsatUrl: string | null = null
   let helpLocale = ''
@@ -1049,59 +1050,59 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
   }
 
   const startProactive = () => {
-    stopPoller?.()
+    poller?.stop()
+    poller = undefined
     for (const timer of proactiveTimers) window.clearTimeout(timer)
     proactiveTimers.clear()
     if (!sessionToken || disposed) return
     const tok = sessionToken
-    const scheduleProactive = (fn: () => void, ms: number) => {
-      const id = window.setTimeout(() => {
-        proactiveTimers.delete(id)
-        if (!disposed) fn()
-      }, ms)
-      proactiveTimers.add(id)
-    }
-    scheduleProactive(() => {
+    const id = window.setTimeout(() => {
+      proactiveTimers.delete(id)
+      if (disposed) return
       void loadWidgetChunk<{
         startProactivePoller: (o: {
           apiUrl: string
           sessionToken: string
           workspaceId: string
           attributes: Record<string, unknown>
-          onTrigger: (t: { id: string; messageMarkdown: string; delaySeconds: number }) => void
-        }) => () => void
+          initialEvents: string[]
+          shadowRoot: ShadowRoot
+          isOpen: () => boolean
+          closeLabel: () => string
+          supportLabel: () => string
+          getConversationId: () => string | null
+          onOpen: () => void
+          onTrigger: (m: WidgetMessage) => void
+        }) => { stop: () => void; track: (ev: string) => void; clearTeaser: () => void }
       }>(ctx.moduleBaseUrl, 'extras.js').then((mod) => {
         if (disposed) return
-        stopPoller = mod.startProactivePoller({
+        poller = mod.startProactivePoller({
           apiUrl,
           sessionToken: tok,
           workspaceId: settings.workspaceId,
           attributes: settings.attributes ?? {},
-          onTrigger: (trigger) => {
-            scheduleProactive(() => {
-              messages = [
-                ...messages,
-                {
-                  id: `proactive-${trigger.id}`,
-                  conversationId: conversationId ?? '',
-                  seqNum: -1,
-                  actorType: 'system',
-                  actorName: 'Support',
-                  eventType: 'message',
-                  bodyMarkdown: trigger.messageMarkdown,
-                  attachments: [],
-                  createdAt: new Date().toISOString()
-                }
-              ]
-              activeTab = 'chat'
+          initialEvents: trackedEvents,
+          shadowRoot: ctx.shadowRoot,
+          isOpen: () => isOpen,
+          closeLabel: () => strings.close,
+          supportLabel: () => strings.support ?? 'Support',
+          getConversationId: () => conversationId,
+          onOpen: () => {
+            chatTabUnread = false
+            ctx.setOpen(true)
+          },
+          onTrigger: (msg) => {
+            if (!messages.some((m) => m.id === msg.id)) messages = [...messages, msg]
+            activeTab = 'chat'
+            if (isOpen) {
               chatTabUnread = false
-              ctx.setOpen(true)
               renderPanel()
-            }, trigger.delaySeconds * 1000)
+            }
           }
         })
       })
-    }, 4500)
+    }, 1500)
+    proactiveTimers.add(id)
   }
 
   const initSession = (active: SubizaWidgetSettings): Promise<void> =>
@@ -1177,7 +1178,13 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
 
   ctx.onOpenChange((nextOpen) => {
     isOpen = nextOpen
+    if (nextOpen) poller?.clearTeaser()
     renderPanel()
+  })
+
+  ctx.onTrack((ev) => {
+    trackedEvents.push(ev)
+    poller?.track(ev)
   })
 
   ctx.onIdentify((payload: SubizaIdentifyPayload) => {
@@ -1225,7 +1232,7 @@ export function mountSubizaChat(ctx: SubizaMountContext): SubizaChatController {
     proactiveTimers.clear()
     pingTimer = null
     clearSupportTyping()
-    stopPoller?.()
+    poller?.stop()
     cleanupCsat?.()
     header.destroy()
     composer.destroy()

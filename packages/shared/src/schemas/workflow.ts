@@ -194,6 +194,7 @@ export const workflowRunSchema = z.object({
   id: z.string(),
   workspaceId: z.string(),
   workflowId: z.string(),
+  workflowName: z.string().nullable().optional(),
   triggerType: z.enum(WORKFLOW_TRIGGER_VALUES),
   conversationId: z.string().nullable(),
   timelineEventId: z.string().nullable(),
@@ -206,6 +207,34 @@ export const workflowRunSchema = z.object({
 
 export type WorkflowRunDto = z.infer<typeof workflowRunSchema>
 
+export const simulateWorkflowInputSchema = z
+  .object({
+    yamlSource: z.string().min(1).optional(),
+    definition: workflowDefinitionSchema.optional(),
+    context: z.record(z.string(), z.unknown()).default({})
+  })
+  .refine((value) => Boolean(value.yamlSource || value.definition), {
+    message: 'Provide either yamlSource or definition'
+  })
+
+export type SimulateWorkflowInput = z.infer<typeof simulateWorkflowInputSchema>
+
+export const simulateWorkflowResultSchema = z.object({
+  valid: z.boolean(),
+  errors: z.array(z.string()),
+  entryConditionMatched: z.boolean(),
+  matchedBranches: z.array(z.string()),
+  plannedActions: z.array(
+    z.object({
+      source: z.enum(['root', 'branch']),
+      branchName: z.string().optional(),
+      action: workflowActionSchema
+    })
+  )
+})
+
+export type SimulateWorkflowResultDto = z.infer<typeof simulateWorkflowResultSchema>
+
 export const workflowValidationResultSchema = z.object({
   valid: z.boolean(),
   definition: workflowDefinitionSchema.nullable(),
@@ -215,13 +244,31 @@ export const workflowValidationResultSchema = z.object({
 
 export type WorkflowValidationResultDto = z.infer<typeof workflowValidationResultSchema>
 
-export const businessHoursPeriodSchema = z.object({
-  start: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Expected HH:mm'),
-  end: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Expected HH:mm')
-})
+/** Checks whether a string is a recognized IANA timezone identifier (e.g. "America/New_York", "UTC"). */
+export function isValidIanaTimezone(timezone: string): boolean {
+  const trimmed = timezone.trim()
+  if (!trimmed) return false
+  try {
+    new Intl.DateTimeFormat('en-US', { timeZone: trimmed })
+    return true
+  } catch {
+    return false
+  }
+}
+
+export const businessHoursPeriodSchema = z
+  .object({
+    start: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Expected HH:mm'),
+    end: z.string().regex(/^(([01]\d|2[0-3]):[0-5]\d|24:00)$/, 'Expected HH:mm')
+  })
+  .refine((value) => value.start < value.end, {
+    message: 'Closing time must be after opening time'
+  })
 
 export const businessHoursSchema = z.object({
-  timezone: z.string().trim().min(1).default('UTC'),
+  timezone: z.string().trim().min(1).default('UTC').refine(isValidIanaTimezone, {
+    message: 'Invalid IANA timezone (e.g. UTC or America/New_York)'
+  }),
   schedule: z
     .object({
       mon: z.array(businessHoursPeriodSchema).default([]),
@@ -246,10 +293,14 @@ export const businessHoursSchema = z.object({
 
 export type BusinessHoursConfig = z.infer<typeof businessHoursSchema>
 
-export const slaPriorityTargetSchema = z.object({
-  firstResponseMinutes: z.number().int().positive().max(100_000),
-  resolutionMinutes: z.number().int().positive().max(500_000)
-})
+export const slaPriorityTargetSchema = z
+  .object({
+    firstResponseMinutes: z.number().int().positive().max(100_000),
+    resolutionMinutes: z.number().int().positive().max(500_000)
+  })
+  .refine((value) => value.resolutionMinutes >= value.firstResponseMinutes, {
+    message: 'Resolution target must be greater than or equal to first response target'
+  })
 
 export const slaTargetsByPrioritySchema = z.object({
   urgent: slaPriorityTargetSchema,

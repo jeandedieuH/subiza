@@ -98,7 +98,9 @@ export const widgetConfigResponseSchema = z.object({
   /** Corner placement of the launcher and panel ('right' or 'left'). */
   position: widgetPositionSchema,
   /** Page-level visibility rules controlling where the floating launcher is shown. */
-  visibility: widgetVisibilitySchema.optional()
+  visibility: widgetVisibilitySchema.optional(),
+  /** True when the workspace has at least one enabled proactive trigger so loader.js can warm chat.js for new visitors. */
+  hasProactiveTriggers: z.boolean().optional()
 })
 
 export type WidgetConfigResponse = z.infer<typeof widgetConfigResponseSchema>
